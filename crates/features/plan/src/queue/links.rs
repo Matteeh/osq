@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use osq_core::ChangeStatus;
 use osq_kernel_storage::{ChangeEntry, Location};
 
+use super::Landing;
 use super::parse::QueueItem;
 
 /// One change folder that names a queue item, with the queue fields its brief holds.
@@ -88,25 +89,33 @@ fn ambiguous(slug: &str, folders: &[Folder], location: &str) -> String {
 /// Chooses one item's state from its folders, after any ambiguity was refused.
 ///
 /// Implements: rust-plan/queue-states
-pub(super) fn select(item: &QueueItem, groups: Option<&Groups>) -> Choice {
+pub(super) fn select(
+    item: &QueueItem,
+    groups: Option<&Groups>,
+    landing: Option<&Landing>,
+) -> Result<Choice, String> {
     let rejections = groups.map_or(0, |groups| groups.rejected.len());
     let Some(groups) = groups else {
-        return unplanned(rejections);
+        return Ok(unplanned(rejections));
     };
     if let Some(folder) = groups.archived.first() {
-        return chosen("landed", folder, item, rejections);
+        let state = match landing {
+            Some(landing) if !landing.holds(&folder.entry.folder)? => "archived",
+            _ => "landed",
+        };
+        return Ok(chosen(state, folder, item, rejections));
     }
     if let Some((folder, status)) = groups
         .active
         .first()
         .and_then(|folder| folder.status.map(|status| (folder, status)))
     {
-        return chosen(map_status(status), folder, item, rejections);
+        return Ok(chosen(map_status(status), folder, item, rejections));
     }
     if let Some(folder) = groups.rejected.last() {
-        return chosen("rejected", folder, item, rejections);
+        return Ok(chosen("rejected", folder, item, rejections));
     }
-    unplanned(rejections)
+    Ok(unplanned(rejections))
 }
 
 /// Builds the choice for one selected folder.

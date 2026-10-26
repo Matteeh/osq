@@ -1,0 +1,19 @@
+---
+scope_resolver: 2
+scope_hash: sha256:9a3b1d03288d75d404477cd769d1b2b4954212049a52b72f9dda7924e7c56da1
+build_stamp: 7015dd2f
+project_commit: e5e2bdc0
+exit_code: 0
+scope_files:
+  crates/features/plan/src/next.rs: sha256:6f2e76acf46e4321a16231cef33823a45dee1d59051e6fb7ef56b7af22a7fce5
+  crates/features/plan/src/queue.rs: sha256:b5cb783ec4fc17d7dffc99226efd8a34eeca6a772cf030c9136219ab6bb18985
+  crates/features/plan/src/queue/links.rs: sha256:fa1f2dc5bf7c57abd0de3d6ad6cec37333d8cf0cba387ec37334dd2dea037c40
+  crates/features/plan/src/queue/parse.rs: sha256:306d623a5c861a9a1d4a6b9a7ba932e45b86836368c75ae0006ba822b33bb5c8
+  crates/features/plan/src/queue/text.rs: sha256:bc0b588689f7f66d7de0b8085a24b9f2a01084b0de775386c0f9301a4767c115
+  crates/features/plan/src/trees.rs: sha256:95ca8184f0addc2090455627a115c191d39cd62ad6af701ba9880ef15cb098b6
+  crates/features/plan/tests/queue_trees.rs: sha256:3cca52150543ef436d335ef16ccdb77284c37ffb2c98b32babde733069723848
+original_scope_hash: sha256:3bfa8376f7c9cf732d69fa507a1cac57f5b31c9a9fb0aa0760b59b6751b17ecf
+recertified_at: 2026-10-26T16:25:25.393Z
+recertification_count: 1
+---
+2026-10-26T15:58:00.618Z

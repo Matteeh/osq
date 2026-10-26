@@ -79,6 +79,24 @@ pub fn read_retry_context(folder: &Path, task: &str) -> RetryContext {
     context
 }
 
+/// Reads the body of the dead marker `task` left in the change `folder`.
+///
+/// A marker that cannot be read or whose body is empty gives none. A retained
+/// `<task>.<n>.md` marker never counts.
+///
+/// Implements: rust-storage/dead-marker-output
+#[must_use]
+pub fn read_dead_output(folder: &Path, task: &str) -> Option<String> {
+    let path = folder.join(".run").join("dead").join(format!("{task}.md"));
+    let content = fs::read_to_string(path).ok()?;
+    let output = strip_ansi(markdown_body(&content));
+    if output.is_empty() {
+        None
+    } else {
+        Some(output)
+    }
+}
+
 /// Takes a whole-number `attempt` from an event's data when it fits `u64`.
 fn take_attempt(context: &mut RetryContext, data: Option<&Map<String, Value>>) {
     if let Some(attempt) = data

@@ -1,46 +1,92 @@
 //! Choosing the next queue item and ordering the active failures.
 
-use std::cmp::Ordering;
 use std::collections::BTreeMap;
-
-use osq_kernel_storage::ChangeSnapshot;
 
 use crate::queue::{Groups, QueueItem, QueueRow, QueueState, change_id};
 
-/// One active failure, ready to print.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Failure {
-    /// The change folder's leading digits, or its whole name.
-    change_id: String,
-    /// The failed target: a task number or `change`.
-    target: String,
-    /// Why it failed.
-    reason: String,
-}
+use super::blocking;
+use super::failure::{self, Failure};
 
-/// Chooses the first eligible item, refusing when none is or a rejection needs `--replan`.
+/// The refusal header for failures that block the chosen item.
+const ACTIVE_FAILURES: &str = "Queue planning is blocked by active failures:";
+
+/// Chooses the named or first eligible item, refusing when none is or a
+/// rejection needs `--replan`.
 ///
 /// Implements: rust-plan/next-queue-item
-pub(super) fn choose(state: &QueueState, replan: bool) -> Result<(&QueueItem, &QueueRow), String> {
-    let Some(index) = state
-        .rows
-        .iter()
-        .position(|row| matches!(row.state, "unplanned" | "rejected") && row.unmet.is_empty())
-    else {
-        return Err(format!(
-            "No queue item is eligible to plan.\n{}",
-            summary(&state.rows)
-        ));
+pub(super) fn choose<'a>(
+    state: &'a QueueState,
+    slug: Option<&str>,
+    replan: bool,
+    failures: &[Failure],
+) -> Result<(&'a QueueItem, &'a QueueRow), String> {
+    let index = match slug {
+        Some(slug) => named(state, slug, failures)?,
+        None => first(state, failures)?,
     };
     let row = &state.rows[index];
-    let item = &state.items[index];
     if row.state == "rejected" && !replan {
         return Err(format!(
             "Queue item \"{}\" has {} rejected attempt(s) and no active plan. Re-run with --replan to create a new attempt.",
             row.slug, row.rejections
         ));
     }
-    Ok((item, row))
+    Ok((&state.items[index], row))
+}
+
+/// Finds the named item's index, refusing its three named refusals in order.
+///
+/// Implements: rust-plan/named-next-item
+fn named(state: &QueueState, slug: &str, failures: &[Failure]) -> Result<usize, String> {
+    let Some(index) = state.rows.iter().position(|row| row.slug == slug) else {
+        return Err(format!("Queue item \"{slug}\" is not in the queue."));
+    };
+    let row = &state.rows[index];
+    if row.state != "unplanned" && row.state != "rejected" {
+        return Err(format!(
+            "Queue item \"{slug}\" already has change {} ({}).",
+            row.change.as_deref().unwrap_or(""),
+            row.state
+        ));
+    }
+    if row.unmet.is_empty() {
+        return Ok(index);
+    }
+    let blockers = blocking::blockers(failures, &state.rows, &[slug]);
+    if !blockers.is_empty() {
+        return Err(failure::message(ACTIVE_FAILURES, &blockers));
+    }
+    Err(format!(
+        "Queue item \"{slug}\" is waiting on {}.",
+        row.unmet.join(", ")
+    ))
+}
+
+/// Finds the first eligible item, refusing for blockers or with the summary.
+///
+/// Implements: rust-plan/next-queue-item
+fn first(state: &QueueState, failures: &[Failure]) -> Result<usize, String> {
+    if let Some(index) = state
+        .rows
+        .iter()
+        .position(|row| matches!(row.state, "unplanned" | "rejected") && row.unmet.is_empty())
+    {
+        return Ok(index);
+    }
+    let candidates = state
+        .rows
+        .iter()
+        .filter(|row| matches!(row.state, "unplanned" | "rejected"))
+        .map(|row| row.slug.as_str())
+        .collect::<Vec<_>>();
+    let blockers = blocking::blockers(failures, &state.rows, &candidates);
+    if !blockers.is_empty() {
+        return Err(failure::message(ACTIVE_FAILURES, &blockers));
+    }
+    Err(format!(
+        "No queue item is eligible to plan.\n{}",
+        summary(&state.rows)
+    ))
 }
 
 /// Formats one line per queue row for the no-eligible-item refusal.
@@ -58,99 +104,6 @@ fn summary(rows: &[QueueRow]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-/// Reads every active failure from the given readable change snapshots.
-///
-/// Implements: rust-plan/next-queue-item
-pub(super) fn failures(changes: &[(String, ChangeSnapshot)]) -> Vec<Failure> {
-    let mut failures = Vec::new();
-    for (folder, snapshot) in changes {
-        let id = change_id(folder);
-        if snapshot.change_regressed.is_some() {
-            failures.push(Failure {
-                change_id: id.clone(),
-                target: "change".to_owned(),
-                reason: "regressed".to_owned(),
-            });
-        }
-        for task in &snapshot.tasks {
-            let target = task.id.to_string();
-            if task.markers.regressed.is_some() {
-                failures.push(Failure {
-                    change_id: id.clone(),
-                    target,
-                    reason: "regressed".to_owned(),
-                });
-            } else if !task.done
-                && let Some(dead) = &task.markers.dead
-            {
-                let reason = if dead.reason.is_empty() {
-                    "dead"
-                } else {
-                    dead.reason.as_str()
-                };
-                failures.push(Failure {
-                    change_id: id.clone(),
-                    target,
-                    reason: reason.to_owned(),
-                });
-            }
-        }
-    }
-    failures.sort_by(compare);
-    failures
-}
-
-/// Formats the active-failure refusal.
-///
-/// Implements: rust-plan/next-queue-item
-pub(super) fn failure_message(failures: &[Failure]) -> String {
-    let lines = failures
-        .iter()
-        .map(|failure| {
-            format!(
-                "  - {} {} ({}): osq retry {} {}",
-                failure.change_id,
-                failure.target,
-                failure.reason,
-                failure.change_id,
-                failure.target
-            )
-        })
-        .collect::<Vec<_>>()
-        .join("\n");
-    format!("Queue planning is blocked by active failures:\n{lines}")
-}
-
-/// Orders failures by change id, then by target.
-///
-/// Implements: rust-plan/next-queue-item
-fn compare(left: &Failure, right: &Failure) -> Ordering {
-    compare_numeric(&left.change_id, &right.change_id)
-        .then_with(|| compare_numeric(&left.target, &right.target))
-}
-
-/// Compares all-digit text by value and puts it before other text.
-///
-/// Implements: rust-plan/next-queue-item
-fn compare_numeric(left: &str, right: &str) -> Ordering {
-    match (number(left), number(right)) {
-        (Some(left), Some(right)) => left.cmp(&right),
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => left.cmp(right),
-    }
-}
-
-/// Reads text that is all digits into its value.
-///
-/// Implements: rust-plan/next-queue-item
-fn number(text: &str) -> Option<u128> {
-    if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    text.parse().ok()
 }
 
 /// Reads the archived change ids of the given slugs, in their order.

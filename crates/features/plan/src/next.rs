@@ -1,10 +1,13 @@
 //! The `plan --next` command: choose an item, write its change folder and hand off.
 
+mod blocking;
 pub(crate) mod date;
+mod failure;
 pub(crate) mod files;
 pub(crate) mod handoff;
 pub(crate) mod number;
 mod prompt;
+mod red;
 mod report;
 mod select;
 
@@ -12,11 +15,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_kernel_config::load_config;
-use osq_kernel_storage::ChangeSnapshot;
-use osq_kernel_vcs::project_git_root;
 
 use crate::queue::{self, Groups};
+
+/// The refusal header for a failure that shows a red default branch.
+const RED_BRANCH: &str = "Queue planning is blocked by a red default branch:";
 
 /// Runs `plan --next` on `root` at `now_ms`, returning the handoff text.
 ///
@@ -29,24 +32,27 @@ use crate::queue::{self, Groups};
 pub(crate) fn run_next(
     root: &Path,
     now_ms: i64,
+    slug: Option<&str>,
     replan: bool,
     print: bool,
 ) -> Result<String, FeatureError> {
-    let config =
-        load_config(root).map_err(|error| FeatureError::failed("plan", error.to_string()))?;
-    let git_root = project_git_root(root, &config)
-        .map_err(|error| FeatureError::failed("plan", error.to_string()))?;
-    let failures = select::failures(&active_changes(root));
-    if !failures.is_empty() {
+    let scan = queue::scan(root, "plan")?;
+    let changes = failure::changes(&queue::scan_folders(&scan));
+    let failures = failure::read(root, &changes);
+    let red = failures
+        .iter()
+        .filter(|failure| failure.red)
+        .collect::<Vec<_>>();
+    if !red.is_empty() {
         return Err(FeatureError::failed(
             "plan",
-            select::failure_message(&failures),
+            failure::message(RED_BRANCH, &red),
         ));
     }
-    let state = queue::read_state(root, "plan")?;
-    let (item, _) =
-        select::choose(&state, replan).map_err(|message| FeatureError::failed("plan", message))?;
-    let number = number::next(root, &config, git_root.as_deref())
+    let state = queue::read_state_with(root, "plan", &scan)?;
+    let (item, _) = select::choose(&state, slug, replan, &failures)
+        .map_err(|message| FeatureError::failed("plan", message))?;
+    let number = number::next(root, &scan.config, scan.git_root.as_deref())
         .map_err(|message| FeatureError::failed("plan", message))?;
     let folder = format!("{number}-{}", item.slug);
     let dependencies = select::landed_ids(&item.dependencies, &state.groups);
@@ -56,7 +62,16 @@ pub(crate) fn run_next(
     let brief = files::brief(item, &date::utc_date(now_ms));
     let sections = report::sections(root)?;
     let title = osq_kernel_storage::frontmatter_string(&proposal, "title");
-    let prompt = opening_prompt(root, &number, title.as_deref(), &folder, &paths, &brief);
+    let active_failures = failure::prompt_body(&failures);
+    let prompt = opening_prompt_with(
+        root,
+        &number,
+        title.as_deref(),
+        &folder,
+        &paths,
+        &brief,
+        active_failures.as_deref(),
+    );
     let change = root.join("openspec").join("changes").join(&folder);
     write_folder(&change, &proposal, &brief)?;
     let text = format!("{prompt}\n\n{sections}");
@@ -70,25 +85,6 @@ pub(crate) fn run_next(
         .join("osq-plan.md")
         .is_file();
     Ok(handoff::format(&change, &number, "unplanned", command))
-}
-
-/// Reads each active change folder that has a proposal or a spec.
-///
-/// Implements: rust-plan/next-queue-item
-fn active_changes(root: &Path) -> Vec<(String, ChangeSnapshot)> {
-    let mut changes = Vec::new();
-    let groups = queue::scan_folders(root);
-    for folder in groups.values().flat_map(|groups| &groups.active) {
-        if !folder.entry.path.join("proposal.md").is_file()
-            && !folder.entry.path.join("spec.md").is_file()
-        {
-            continue;
-        }
-        if let Ok(snapshot) = osq_kernel_storage::read_change(&folder.entry) {
-            changes.push((folder.entry.folder.clone(), snapshot));
-        }
-    }
-    changes
 }
 
 /// Writes a new change folder's proposal, tasks, first task and brief.
@@ -122,6 +118,21 @@ pub(crate) fn opening_prompt(
     dependencies: &[String],
     brief: &str,
 ) -> String {
+    opening_prompt_with(root, id, title, folder, dependencies, brief, None)
+}
+
+/// Builds the first prompt sections, with the optional active-failures body.
+///
+/// Implements: rust-plan/plan-prompt
+fn opening_prompt_with(
+    root: &Path,
+    id: &str,
+    title: Option<&str>,
+    folder: &str,
+    dependencies: &[String],
+    brief: &str,
+    active_failures: Option<&str>,
+) -> String {
     let planner = planner(root);
     let capabilities = capabilities(root);
     let decisions =
@@ -135,6 +146,7 @@ pub(crate) fn opening_prompt(
         capabilities: &capabilities,
         decisions: &decisions,
         brief,
+        active_failures,
     };
     prompt::build(&input)
 }

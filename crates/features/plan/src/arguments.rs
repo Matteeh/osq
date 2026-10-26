@@ -7,6 +7,8 @@ use osq_core::FeatureError;
 pub(crate) enum Arguments {
     /// Plan the next queue item, optionally replanning a rejected one.
     Next {
+        /// The queue item's slug, or `None` for the first eligible item.
+        slug: Option<String>,
         /// Whether a rejected item may be planned again.
         replan: bool,
         /// Whether to print the prompt instead of writing and handing it off.
@@ -28,6 +30,8 @@ pub(crate) enum Arguments {
 struct Flags {
     /// Whether `--next` was given.
     next: bool,
+    /// The value after `--next` when it does not start with `-`.
+    slug: Option<String>,
     /// Whether `--replan` was given.
     replan: bool,
     /// Whether `--print` or `-p` was given.
@@ -50,7 +54,11 @@ pub(crate) fn parse(args: &[String]) -> Result<Arguments, FeatureError> {
     while index < args.len() {
         let argument = args[index].as_str();
         match argument {
-            "--next" => once(&mut flags.next)?,
+            "--next" => {
+                once(&mut flags.next)?;
+                flags.slug = take_slug(args, &mut index);
+                continue;
+            }
             "--replan" => once(&mut flags.replan)?,
             "--print" | "-p" => once(&mut flags.print)?,
             "--brief" => {
@@ -86,6 +94,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Arguments, FeatureError> {
     refuse_combinations(&flags, name.as_deref())?;
     if flags.next {
         Ok(Arguments::Next {
+            slug: flags.slug,
             replan: flags.replan,
             print: flags.print,
         })
@@ -116,6 +125,18 @@ fn take_value(args: &[String], index: &mut usize) -> Result<String, FeatureError
     let value = args.get(*index + 1).ok_or_else(usage)?.clone();
     *index += 2;
     Ok(value)
+}
+
+/// Takes the argument after `--next` as its slug when it does not start with `-`.
+///
+/// Implements: rust-plan/plan-arguments
+fn take_slug(args: &[String], index: &mut usize) -> Option<String> {
+    let Some(value) = args.get(*index + 1).filter(|value| !value.starts_with('-')) else {
+        *index += 1;
+        return None;
+    };
+    *index += 2;
+    Some(value.clone())
 }
 
 /// Refuses the combinations TypeScript refuses, in TypeScript's order.
@@ -155,6 +176,6 @@ fn refusal(message: &str) -> FeatureError {
 fn usage() -> FeatureError {
     FeatureError::usage(
         "plan",
-        "expected --next [--replan] [--print], <id> [--print] or <name> --brief <file> [--print]",
+        "expected --next [<slug>] [--replan] [--print], <id> [--print] or <name> --brief <file> [--print]",
     )
 }

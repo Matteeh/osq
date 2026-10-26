@@ -5,14 +5,51 @@ mod parse;
 mod text;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
-use osq_kernel_storage::frontmatter_string;
+use osq_kernel_config::{Config, load_config};
+use osq_kernel_storage::{ChangeEntry, frontmatter_string, list_changes, list_tree_changes};
+use osq_kernel_vcs::{GitVcs, Vcs, project_git_root};
+
+use crate::trees;
 
 pub(crate) use links::{Folder, Groups, change_id};
 pub(crate) use parse::QueueItem;
 pub(crate) use text::QueueRow;
+
+/// The default branch a landed check falls back to.
+const DEFAULT_BRANCH: &str = "main";
+
+/// The git and default branch that tell whether an archived change landed.
+struct Landing {
+    /// The git the archive is read from.
+    vcs: GitVcs,
+    /// The branch a landed change's archive sits on.
+    branch: String,
+}
+
+impl Landing {
+    /// Whether the archive holds `folder` at the default branch.
+    fn holds(&self, folder: &str) -> Result<bool, String> {
+        let path = format!("openspec/changes/archive/{folder}");
+        self.vcs
+            .path_exists(&self.branch, &path)
+            .map_err(|error| error.to_string())
+    }
+}
+
+/// The root's config, its change folders and the git that settles an archive.
+pub(crate) struct Scan {
+    /// The root's config.
+    pub(crate) config: Config,
+    /// The repository's top level, when git is on.
+    pub(crate) git_root: Option<PathBuf>,
+    /// The change folders, in listing order.
+    entries: Vec<ChangeEntry>,
+    /// The landing check, present only when vcs is enabled.
+    landing: Option<Landing>,
+}
 
 /// One queue file's items, associations and rows.
 #[derive(Clone, Debug)]
@@ -37,6 +74,51 @@ pub(crate) fn run_queue(root: &Path) -> Result<String, FeatureError> {
     Ok(text::format(&state.rows))
 }
 
+/// Reads the root's config, its change folders and, with vcs enabled, the git
+/// that tells whether an archived change landed.
+///
+/// # Errors
+///
+/// Returns the display of a config or git error.
+///
+/// Implements: rust-plan/queue-associations
+/// Implements: rust-plan/queue-states
+pub(crate) fn scan(root: &Path, command: &str) -> Result<Scan, FeatureError> {
+    let config =
+        load_config(root).map_err(|error| FeatureError::failed(command, error.to_string()))?;
+    let git_root = project_git_root(root, &config)
+        .map_err(|error| FeatureError::failed(command, error.to_string()))?;
+    if !config.vcs.enabled {
+        return Ok(Scan {
+            config,
+            git_root,
+            entries: list_changes(root),
+            landing: None,
+        });
+    }
+    let repo = git_root.as_deref().unwrap_or(root);
+    let tree_set = trees::list(repo, &config, true)
+        .map_err(|message| FeatureError::failed(command, message))?;
+    let fallback = config
+        .vcs
+        .default_branch
+        .as_deref()
+        .unwrap_or(DEFAULT_BRANCH);
+    let branch = tree_set
+        .vcs
+        .default_branch(fallback)
+        .map_err(|error| FeatureError::failed(command, error.to_string()))?;
+    Ok(Scan {
+        config,
+        git_root,
+        entries: list_tree_changes(&tree_set.trees),
+        landing: Some(Landing {
+            vcs: tree_set.vcs,
+            branch,
+        }),
+    })
+}
+
 /// Reads the queue file and every folder naming one of its items.
 ///
 /// Implements: rust-plan/queue-items
@@ -44,6 +126,21 @@ pub(crate) fn run_queue(root: &Path) -> Result<String, FeatureError> {
 /// Implements: rust-plan/queue-associations
 /// Implements: rust-plan/queue-states
 pub(crate) fn read_state(root: &Path, command: &str) -> Result<QueueState, FeatureError> {
+    let scan = scan(root, command)?;
+    read_state_with(root, command, &scan)
+}
+
+/// Reads the queue file and every folder a scan read naming one of its items.
+///
+/// Implements: rust-plan/queue-items
+/// Implements: rust-plan/queue-refusals
+/// Implements: rust-plan/queue-associations
+/// Implements: rust-plan/queue-states
+pub(crate) fn read_state_with(
+    root: &Path,
+    command: &str,
+    scan: &Scan,
+) -> Result<QueueState, FeatureError> {
     let path = root.join("openspec").join("queue.md");
     let Ok(content) = std::fs::read_to_string(&path) else {
         return Err(FeatureError::failed(
@@ -53,7 +150,7 @@ pub(crate) fn read_state(root: &Path, command: &str) -> Result<QueueState, Featu
     };
     let items = parse::parse_queue(&content)
         .map_err(|detail| FeatureError::failed(command, format!("{}: {detail}", path.display())))?;
-    let mut groups = scan_folders(root);
+    let mut groups = scan_folders(scan);
     let mut choices = BTreeMap::new();
     for item in &items {
         if let Some(group) = groups.get(&item.slug)
@@ -67,10 +164,9 @@ pub(crate) fn read_state(root: &Path, command: &str) -> Result<QueueState, Featu
         {
             fill_status(folder);
         }
-        choices.insert(
-            item.slug.clone(),
-            links::select(item, groups.get(&item.slug)),
-        );
+        let choice = links::select(item, groups.get(&item.slug), scan.landing.as_ref())
+            .map_err(|message| FeatureError::failed(command, message))?;
+        choices.insert(item.slug.clone(), choice);
     }
     let rows = text::rows(&items, &choices);
     Ok(QueueState {
@@ -80,19 +176,19 @@ pub(crate) fn read_state(root: &Path, command: &str) -> Result<QueueState, Featu
     })
 }
 
-/// Reads every change folder whose brief names a queue item.
+/// Reads every change folder a scan read whose brief names a queue item.
 ///
 /// Implements: rust-plan/queue-associations
-pub(crate) fn scan_folders(root: &Path) -> BTreeMap<String, Groups> {
-    links::group(read_folders(root))
+pub(crate) fn scan_folders(scan: &Scan) -> BTreeMap<String, Groups> {
+    links::group(read_folders(&scan.entries))
 }
 
 /// Reads each change folder whose brief names a queue item.
 ///
 /// Implements: rust-plan/queue-associations
-fn read_folders(root: &Path) -> Vec<Folder> {
+fn read_folders(entries: &[ChangeEntry]) -> Vec<Folder> {
     let mut folders = Vec::new();
-    for entry in osq_kernel_storage::list_changes(root) {
+    for entry in entries {
         let Ok(text) = std::fs::read_to_string(entry.path.join("brief.md")) else {
             continue;
         };
@@ -106,7 +202,7 @@ fn read_folders(root: &Path) -> Vec<Folder> {
         }
         folders.push(Folder {
             item,
-            entry,
+            entry: entry.clone(),
             queue_hash: frontmatter_string(&text, "queue_hash"),
             status: None,
         });

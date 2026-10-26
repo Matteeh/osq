@@ -89,7 +89,7 @@ fn run_plan(root: &Path, args: &[&str]) -> Result<Output, FeatureError> {
 /// Covers: rust-plan/plan-argument-errors
 #[test]
 fn plan_argument_errors() {
-    let cases: [(&str, &[&str]); 8] = [
+    let cases: [(&str, &[&str]); 9] = [
         ("next twice", &["--next", "--next"]),
         ("replan twice", &["--next", "--replan", "--replan"]),
         ("two names", &["a", "b"]),
@@ -98,6 +98,7 @@ fn plan_argument_errors() {
         ("brief without value", &["x", "--brief"]),
         ("notes without value", &["x", "--notes"]),
         ("brief twice", &["x", "--brief", "a.md", "--brief", "b.md"]),
+        ("next with a slug twice", &["--next", "a", "--next", "b"]),
     ];
     for (name, args) in cases {
         let root = scratch(&format!("plan_argument_errors/{}", name.replace(' ', "_")));
@@ -109,7 +110,7 @@ fn plan_argument_errors() {
                     (command.as_str(), message.as_str()),
                     (
                         "plan",
-                        "expected --next [--replan] [--print], <id> [--print] or <name> --brief <file> [--print]",
+                        "expected --next [<slug>] [--replan] [--print], <id> [--print] or <name> --brief <file> [--print]",
                     ),
                     "row {name}"
                 );
@@ -126,6 +127,16 @@ fn none(_root: &Path) {}
 fn regressed_change(root: &Path) {
     let folder = active(root, "003-a", "a");
     write(&folder, ".run/regressed/change.md", "---\n---\n");
+}
+
+/// Builds one active change whose dead marker shows a red default branch.
+fn baseline_red_change(root: &Path) {
+    let folder = active(root, "003-a", "a");
+    write(
+        &folder,
+        ".run/dead/1.md",
+        "---\nreason: baseline_red\n---\n",
+    );
 }
 
 /// Builds two active changes with task failures in a mixed order.
@@ -160,19 +171,25 @@ fn rejected(root: &Path) {
 #[test]
 fn refused_next_items() {
     type Setup = fn(&Path);
-    let rows: [(&str, Option<&str>, Setup, &str); 8] = [
+    let rows: [(&str, Option<&str>, Setup, &str); 9] = [
         ("no queue file", None, none, "Queue file not found: {queue}"),
         (
-            "regressed change",
+            "red branch without a queue file",
             None,
+            baseline_red_change,
+            "Queue planning is blocked by a red default branch:\n  - 003 1 (baseline_red): osq retry 003 1",
+        ),
+        (
+            "regressed change",
+            Some(QUEUE),
             regressed_change,
             "Queue planning is blocked by active failures:\n  - 003 change (regressed): osq retry 003 change",
         ),
         (
             "mixed failures",
-            None,
+            Some(QUEUE),
             mixed_failures,
-            "Queue planning is blocked by active failures:\n  - 9 1 (dead): osq retry 9 1\n  - 010 1 (regressed): osq retry 010 1\n  - 010 2 (verify_red): osq retry 010 2",
+            "Queue planning is blocked by active failures:\n  - 010 1 (regressed): osq retry 010 1\n  - 010 2 (verify_red): osq retry 010 2",
         ),
         (
             "malformed heading",
@@ -258,6 +275,10 @@ fn failure_order() {
     write(&empty, ".run/dead/1.md", "---\nreason: empty_fail\n---\n");
     let text = active(&root, "abc", "other");
     write(&text, ".run/dead/1.md", "---\nreason: y\n---\n");
+    write_queue(
+        &root,
+        "## [a] A\n\nDepends on: nothing\n\nA.\n\n## [old] Old\n\nDepends on: a\n\nOld.\n\n## [spec] Spec\n\nDepends on: old\n\nSpec.\n\n## [plus] Plus\n\nDepends on: spec\n\nPlus.\n\n## [other] Other\n\nDepends on: plus\n\nOther.\n\n## [last] Last\n\nDepends on: other\n\nLast.\n",
+    );
     let expected = "Queue planning is blocked by active failures:\n  - 9 1 (x): osq retry 9 1\n  - 010 1 (regressed): osq retry 010 1\n  - 010 3 (dead): osq retry 010 3\n  - 010 change (regressed): osq retry 010 change\n  - 020 1 (spec_fail): osq retry 020 1\n  - +5 1 (z): osq retry +5 1\n  - abc 1 (y): osq retry abc 1";
     match run_plan(&root, &["--next"]) {
         Err(FeatureError::Failed {
@@ -327,5 +348,77 @@ fn chosen_next_items() {
             Some(expected_item),
             "row {name} queue_item"
         );
+    }
+}
+
+/// The four-item queue the blocking rows share.
+const BLOCKING_QUEUE: &str = "## [a] A\n\nDepends on: nothing\n\nA.\n\n## [b] B\n\nDepends on: a\n\nB.\n\n## [c] C\n\nDepends on: b\n\nC.\n\n## [d] D\n\nDepends on: nothing\n\nD.\n";
+
+/// Adds the failing change `a` with a plain, non-red death.
+fn failing_a(root: &Path) {
+    let folder = active(root, "001-a", "a");
+    write(&folder, ".run/dead/1.md", "---\nreason: verify_red\n---\n");
+}
+
+/// Adds no other change.
+fn no_other(_root: &Path) {}
+
+/// Adds the planned change `d`.
+fn planned_d(root: &Path) {
+    let _ = active(root, "002-d", "d");
+}
+
+/// Proves every row of "Failures that block only the items that need them".
+///
+/// Covers: rust-plan/failures-that-block-only-the-items-that-need-them
+#[test]
+fn failures_block_only_the_items_that_need_them() {
+    const BLOCKED: &str =
+        "Queue planning is blocked by active failures:\n  - 001 1 (verify_red): osq retry 001 1";
+    type Setup = fn(&Path);
+    let rows: [(&str, &[&str], Setup, Option<&str>); 5] = [
+        (
+            "first eligible skips it",
+            &["--next"],
+            no_other,
+            Some("002-d"),
+        ),
+        ("no eligible item needs it", &["--next"], planned_d, None),
+        ("named b needs it", &["--next", "b"], no_other, None),
+        ("named c needs it", &["--next", "c"], no_other, None),
+        (
+            "named d does not need it",
+            &["--next", "d"],
+            no_other,
+            Some("002-d"),
+        ),
+    ];
+    for (name, args, setup, expected_folder) in rows {
+        let root = scratch(&format!("failures_block_only/{}", name.replace(' ', "_")));
+        write_queue(&root, BLOCKING_QUEUE);
+        failing_a(&root);
+        setup(&root);
+        let before = entries(&root);
+        if let Some(folder) = expected_folder {
+            let output =
+                run_plan(&root, args).unwrap_or_else(|error| panic!("row {name}: {error}"));
+            assert!(!output.text.is_empty(), "row {name} gives output");
+            assert!(
+                root.join("openspec").join("changes").join(folder).is_dir(),
+                "row {name} creates {folder}"
+            );
+        } else {
+            match run_plan(&root, args) {
+                Err(FeatureError::Failed {
+                    command, message, ..
+                }) => assert_eq!(
+                    (command.as_str(), message.as_str()),
+                    ("plan", BLOCKED),
+                    "row {name}"
+                ),
+                other => panic!("row {name} expects a Failed error, got {other:?}"),
+            }
+            assert_eq!(entries(&root), before, "row {name} writes no change folder");
+        }
     }
 }

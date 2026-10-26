@@ -29,6 +29,8 @@ pub(super) struct Prompt<'a> {
     pub(super) decisions: &'a [Adr],
     /// The new `brief.md`.
     pub(super) brief: &'a str,
+    /// The `## Active failures` body, or none when no failure is active.
+    pub(super) active_failures: Option<&'a str>,
 }
 
 /// Builds the prompt from its plain values: trimmed sections joined by an empty line.
@@ -44,6 +46,9 @@ pub(super) fn build(input: &Prompt<'_>) -> String {
         sections.push(decisions);
     }
     sections.push(format!("## Brief\n\n{}", input.brief.trim()));
+    if let Some(failures) = input.active_failures {
+        sections.push(format!("## Active failures\n\n{failures}"));
+    }
     sections.join("\n\n")
 }
 

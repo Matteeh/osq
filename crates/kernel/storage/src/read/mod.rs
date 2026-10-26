@@ -31,6 +31,7 @@
 //! Implements: rust-storage/after-land-failure-record
 //! Implements: rust-storage/queue-item-titles
 //! Implements: rust-storage/retry-context
+//! Implements: rust-storage/dead-marker-output
 //! Implements: rust-storage/change-folder-files
 //! Implements: rust-storage/now-facts
 //! Implements: rust-storage/watch-state-records
@@ -87,7 +88,7 @@ pub use planning_models::planning_token_models;
 pub use queue::{QueueTitle, read_queue_titles};
 pub use rejection::read_rejection_planner;
 pub use results::{TaskDisclosure, read_result_disclosures};
-pub use retry::{RetryContext, read_retry_context};
+pub use retry::{RetryContext, read_dead_output, read_retry_context};
 pub use seal::change_folder_seal;
 pub use sections::{ResultSections, parse_result_sections};
 pub use snapshot::{

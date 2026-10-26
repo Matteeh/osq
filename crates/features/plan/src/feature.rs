@@ -53,7 +53,7 @@ impl Feature for PlanFeature {
             Command::new(
                 "plan",
                 "prepare a change and hand off its opening prompt to your planning tool",
-                "--next [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
+                "--next [<slug>] [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
             ),
         ]
     }
@@ -81,9 +81,12 @@ impl Feature for PlanFeature {
         }
         let now_ms = self.now_ms.unwrap_or_else(system_now_ms);
         match parse(&invocation.args)? {
-            Arguments::Next { replan, print } => {
-                next::run_next(&invocation.root, now_ms, replan, print).map(Output::text)
-            }
+            Arguments::Next {
+                slug,
+                replan,
+                print,
+            } => next::run_next(&invocation.root, now_ms, slug.as_deref(), replan, print)
+                .map(Output::text),
             Arguments::Steer { name, brief, print } => match brief {
                 Some(brief) => {
                     new::run_new(&invocation.root, &name, &brief, now_ms, print).map(Output::text)
