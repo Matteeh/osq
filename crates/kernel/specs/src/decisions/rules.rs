@@ -24,8 +24,7 @@ pub fn project_rules_errors(
     agents: &str,
     max_project_rules: u64,
 ) -> Vec<String> {
-    let system_wide = system_wide_adrs(records);
-    let expected = expected_rules_block(&system_wide);
+    let expected = render_rules_block(records);
     let current = current_rules_block(agents);
     let mut errors = Vec::new();
     if current != expected {
@@ -36,7 +35,7 @@ pub fn project_rules_errors(
         };
         errors.push(message.to_owned());
     }
-    let count = u64::try_from(system_wide.len()).unwrap_or(u64::MAX);
+    let count = u64::try_from(system_wide_adrs(records).len()).unwrap_or(u64::MAX);
     if count > max_project_rules {
         errors.push(format!(
             "AGENTS.md holds {count} project rules, more than limits.maxProjectRules \
@@ -56,7 +55,11 @@ fn system_wide_adrs(records: &DecisionRecords) -> Vec<&Adr> {
 }
 
 /// The project rules block the system-wide ADRs expect, or none without one.
-fn expected_rules_block(system_wide: &[&Adr]) -> Option<String> {
+///
+/// Implements: rust-specs/rendered-project-rules-block
+#[must_use]
+pub fn render_rules_block(records: &DecisionRecords) -> Option<String> {
+    let system_wide = system_wide_adrs(records);
     if system_wide.is_empty() {
         return None;
     }

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::blocks::{
     self, AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, Limits, OpencodeConfig,
-    PiConfig, Planning, Timeouts, VcsConfig,
+    PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
 };
 use crate::error::ConfigError;
 use crate::roles::{self, ExecutorConfig, PlannerConfig, ValidatorConfig};
@@ -31,6 +31,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "gates",
     "planning",
     "bannedWords",
+    "traceability",
 ];
 
 /// The settings `osq.toml` holds.
@@ -66,6 +67,8 @@ pub struct Config {
     pub planning: Planning,
     /// The words the project bans from its code.
     pub banned_words: Vec<BannedWord>,
+    /// The scenario traceability settings.
+    pub traceability: TraceabilityConfig,
 }
 
 impl Default for Config {
@@ -87,6 +90,7 @@ impl Default for Config {
             gates: Gates::default(),
             planning: Planning::default(),
             banned_words: Vec::new(),
+            traceability: TraceabilityConfig::default(),
         }
     }
 }
@@ -120,11 +124,7 @@ pub fn load_config(root: &Path) -> Result<Config, ConfigError> {
 ///
 /// Implements: rust-config/config-file
 pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
-    let table: toml::Table =
-        text.parse()
-            .map_err(|error: toml::de::Error| ConfigError::Syntax {
-                message: error.to_string(),
-            })?;
+    let table = parse_table(text)?;
     blocks::value::check_keys(&table, TOP_LEVEL_KEYS, "")?;
     let max_concurrency = blocks::value::positive_integer(&table, "maxConcurrency")?
         .unwrap_or(DEFAULT_MAX_CONCURRENCY);
@@ -181,6 +181,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         None => Planning::default(),
     };
     let banned_words = blocks::banned_words::read_banned_words(table.get("bannedWords"))?;
+    let traceability = blocks::traceability::read_traceability(table.get("traceability"))?;
     Ok(Config {
         max_concurrency,
         timeouts,
@@ -197,5 +198,18 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         gates,
         planning,
         banned_words,
+        traceability,
     })
+}
+
+/// Parses `osq.toml` text as a TOML table.
+///
+/// # Errors
+///
+/// Returns `ConfigError::Syntax` when the text is not valid TOML.
+fn parse_table(text: &str) -> Result<toml::Table, ConfigError> {
+    text.parse()
+        .map_err(|error: toml::de::Error| ConfigError::Syntax {
+            message: error.to_string(),
+        })
 }

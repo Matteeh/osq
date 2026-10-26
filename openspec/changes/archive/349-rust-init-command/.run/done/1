@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:dd3f4bb9d16e949af1e5d6f0fb90edb46e3912cf7c9d0c8ed433208acb9a7e9d"
+build_stamp: "7015dd2f"
+project_commit: "58d2fa58"
+exit_code: 0
+scope_files: {"crates/core/src/lib.rs":"sha256:055129c0677be46cabfa0c8c609b7e1f59c9dd979cb3a6b6767e59df285ae93c","crates/core/src/managed.rs":"sha256:c59faf41d75e159ac3b3b49845b979949c15cc92a8252be6b3e965e680d811ea","crates/core/src/managed/agents-block.txt":"sha256:d73303a5a737871fdd2c20aed1a89b696050776e719555cd9659bf5cc4915d92","crates/core/src/managed/claude-plan-command.txt":"sha256:3294bcaf4156049b2543eb50d56a861e1a749983e931029f0b6b4d3cf0f54347","crates/core/src/managed/planner-block.txt":"sha256:e9218ed7589ee894f1400b34c174a14da9884b4c000de5d0075fb60be42897b6","crates/core/tests/managed_blocks.rs":"sha256:eb584a17599e7879e62e9db3474be63129f49bad17cb5c309c0326e4cf07f6a3","crates/features/doctor/src/doctor/managed.rs":"sha256:e5b92095c0e0fd2ef575012ccd0ec98bbd5fc36db90c256bca1f72bb67e10222"}
+---
+2026-10-26T16:33:38.326Z

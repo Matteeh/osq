@@ -1,0 +1,137 @@
+# Spec Delta: rust-init
+
+## Purpose
+The init feature scaffolds a project for osq: its OpenSpec folders, its config, its decisions folder and the managed blocks of its agent files, as TypeScript's `osq init` does, writing `osq.toml` in place of `osq.config.ts` (ADR 025, ADR 029). It holds the feature's logic and its command, as ADR 022 says.
+
+## ADDED Requirements
+
+### Requirement: Code ownership
+<!-- source: crates/features/init/** -->
+The rust-init capability SHALL own the `osq-feature-init` crate: its
+manifest, its source, its tests and their fixtures.
+
+#### Scenario: Init crate ownership
+- **WHEN** file ownership is resolved for the init feature
+- **THEN** system maps `crates/features/init/**` to rust-init
+
+### Requirement: Init command
+`InitFeature` in `osq-feature-init` SHALL implement core's `Feature` with
+the name `init` and one command, `init`, whose summary is
+`scaffold osq folders and configuration` and whose usage is
+`[--refresh-schema]`. `InitFeature::new()` SHALL equal
+`InitFeature::default()`. `run` SHALL take no argument, or `--refresh-schema`
+once; with any other argument list it SHALL fail with
+`FeatureError::usage("init", "expected [--refresh-schema]")` before it
+reads or writes anything, and for another command with
+`FeatureError::unknown_command`. It SHALL scaffold the invocation's root,
+reading `osq.toml` there through the config kernel's `load_config`; a
+config error SHALL fail with `FeatureError::failed("init", <the error's
+text>)` and write nothing. Any write that fails SHALL fail with
+`FeatureError::failed("init", "Cannot write <path>: <error>")`.
+
+#### Scenario: Init feature commands
+- **WHEN** a test reads `InitFeature::new()`'s name and commands
+- **THEN** the name is `init` and the commands are one `Command` named `init` with the summary `scaffold osq folders and configuration` and the usage `[--refresh-schema]`
+
+#### Scenario: Init argument errors
+- **WHEN** `InitFeature::new()` runs `init` with the row's arguments on a new empty scratch folder
+- **THEN** it fails with a `Usage` error displayed `usage of init: expected [--refresh-schema]`, and the folder is still empty:
+
+| Arguments |
+|---|
+| `--force` |
+| `--refresh-schema`, `--refresh-schema` |
+| `x` |
+
+#### Scenario: Init with a bad config
+- **WHEN** `InitFeature::new()` runs `init` on a scratch folder holding only `osq.toml` with `maxConcurrency = 0`
+- **THEN** it fails with a `Failed` error for the command `init` whose message is `maxConcurrency must be a positive integer`, and the folder holds only `osq.toml`
+
+### Requirement: Init scaffold
+`init` SHALL do what TypeScript's `scaffoldProject` in
+`src/core/foundation/init.ts` does under the loaded config, in its order,
+with these differences only: the config file is `osq.toml`, written from
+the text "Init config file" gives, where TypeScript writes `osq.config.ts`;
+the decisions folder is `decisions`; and the traceability scope comes from
+rust-config's `TraceabilityConfig::scope()`.
+
+1. Each of `openspec`, `openspec/schemas`, `openspec/schemas/osq`,
+   `openspec/schemas/osq/templates`, `openspec/specs`, `openspec/changes`
+   and `openspec/changes/archive` that does not exist is made and listed as
+   created.
+2. `osq.toml` and `.env.example` are written when missing, and listed as
+   created, or else listed as existing. `.env.example` holds TypeScript's
+   `DEFAULT_ENV_EXAMPLE` byte for byte.
+3. `openspec/config.yaml`, `openspec/schemas/osq/schema.yaml`,
+   `openspec/schemas/osq/README.md` and the three files under
+   `openspec/schemas/osq/templates/` (`proposal.md`, `spec.md`, `tasks.md`)
+   are written from the repository's `templates/` folder, the one copy
+   cli-foundation owns, embedded in the binary at build time. A missing file
+   is created; an existing one is listed as existing, or, with
+   `--refresh-schema`, as current when its bytes equal the template's, and
+   otherwise overwritten and listed as refreshed.
+4. `decisions/README.md` is written as in step 3 without refresh. Then
+   `decisions/000-how-this-project-is-built.md` is written the same way,
+   unless it is missing and `decisions/` holds another file ending in `.md`
+   that is neither `README.md` nor that starter.
+5. The managed blocks, through rust-core "Managed blocks": `AGENTS.md`
+   gets `AGENTS_BLOCK` through `replace_managed_block`, or `managed_file`
+   with the title `AGENTS` when missing; then its project rules block
+   through `apply_rules_block` with rust-specs `render_rules_block` of
+   rust-specs `read_decisions` with the folders `decisions` and `openspec`,
+   written only when the text changes, and not created when the file is
+   missing and no block is due; then `.gitattributes` through
+   `apply_gitattributes_block`, written only when it gives a text; then
+   `PLANNER.md` with `PLANNER_BLOCK` and the title
+   `Planning a change for osq`, and `.claude/commands/osq-plan.md` with
+   `CLAUDE_PLAN_COMMAND` and the title `Plan a change with osq`, both as
+   `AGENTS.md` is; then the traceability block of `AGENTS.md` and of
+   `PLANNER.md` through `traceability_block` and
+   `apply_traceability_block`, with no block when the scope is `None`,
+   each written only when the text changes and not created when missing
+   with no block due. `.claude/commands/osq-plan.md` is listed as existing
+   when it existed before this step, and as created otherwise.
+
+The output SHALL be TypeScript's `initCommand` text: `  created  <dir>/`
+per created folder, `  created  <file>` per created file,
+`  exists   <file>` per existing file, `  refreshed <file>` per refreshed
+file and `  current   <file>` per current file, each list in the order the
+steps above give it and each line followed by a newline; then
+`  updated  AGENTS.md (refreshed managed block)\n`, always; then
+`  updated  AGENTS.md (project rules)\n` when the rules block changed
+`AGENTS.md`; then `  updated  .gitattributes (line endings)\n` when
+`.gitattributes` was written; then `\nosq initialized successfully.\n`.
+Paths are relative to the root and written with `/`.
+
+#### Scenario: Init equals TypeScript's
+- **WHEN** a test runs each case of `crates/features/init/tests/fixtures/golden/cases.json`, a copy of `openspec/changes/349-rust-init-command/golden/`, on a new empty scratch folder: it writes the case's `files`, and its `toml` to `osq.toml` when it has one, then for each run writes the run's `before` files and runs `InitFeature::new()` with `init` and the run's arguments
+- **THEN** each run gives an `Output` whose text is the case's golden `run <n>:` section followed by `\n`, and the folder's tree equals the golden's `tree:` section, where the file `osq.toml` holds the case's `toml`, or, without one, the text "Init config file" gives; the goldens were printed by `print-goldens.mjs.txt` from TypeScript's `dist`
+
+### Requirement: Init config file
+The `osq.toml` that `init` writes SHALL be the committed text
+`crates/features/init/src/osq.toml`. Each of its lines is one of:
+
+- a setting: TOML, active as written. The settings are `maxConcurrency = 1`
+  at the top, and `harness = "pi"` under `[executor]`, the values
+  TypeScript's `osq.config.ts` template sets;
+- a commented setting: `# ` followed by a TOML line, a table header such as
+  `# [timeouts]` or a key with its default value, such as
+  `# gitSeconds = 10`;
+- a note: empty, or starting with `## `.
+
+The commented settings SHALL list, under their table headers, every key
+rust-config reads whose default value TOML can write, each with that
+default, and the keys whose default is none or that a table requires, such
+as `validator.harness`, only in notes. A note before each table says in one
+line what it sets, and the notes before `[validator]` carry TypeScript's
+hint that a validator judges each change at archive with a model other than
+the executor's.
+
+`parse_config` of the text as written, and of the text with the leading
+`# ` removed from every commented setting, SHALL each equal
+`Config::default()` with `max_concurrency` 1 and `executor.harness`
+`Harness::Pi`.
+
+#### Scenario: Config template parses to the defaults
+- **WHEN** a test reads `crates/features/init/src/osq.toml`, once as written and once with the leading `# ` removed from each line that starts with `# `
+- **THEN** rust-config `parse_config` of each text equals `Config::default()` with `max_concurrency` 1 and `executor.harness` `Harness::Pi`, and every line of the file is a setting, a commented setting or a note

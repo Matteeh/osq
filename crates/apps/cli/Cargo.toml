@@ -25,6 +25,7 @@ osq-feature-lint.workspace = true
 osq-feature-doctor.workspace = true
 osq-feature-retry.workspace = true
 osq-feature-manual.workspace = true
+osq-feature-init.workspace = true
 osq-feature-metaloop.workspace = true
 
 [[bin]]

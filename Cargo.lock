@@ -300,6 +300,7 @@ dependencies = [
  "osq-feature-archive",
  "osq-feature-doctor",
  "osq-feature-inbox",
+ "osq-feature-init",
  "osq-feature-land",
  "osq-feature-lint",
  "osq-feature-manual",
@@ -369,6 +370,16 @@ dependencies = [
  "osq-kernel-config",
  "osq-kernel-storage",
  "osq-kernel-vcs",
+ "serde_json",
+]
+
+[[package]]
+name = "osq-feature-init"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-config",
+ "osq-kernel-specs",
  "serde_json",
 ]
 

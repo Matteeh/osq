@@ -1,0 +1,59 @@
+[
+  {
+    "name": "empty",
+    "runs": [[]]
+  },
+  {
+    "name": "again",
+    "runs": [[], []]
+  },
+  {
+    "name": "existing",
+    "files": {
+      "AGENTS.md": "# Mine\n\nKeep this.\n\n<!-- OSQ:START -->\nold\n<!-- OSQ:END -->\n\nAfter.\n",
+      "PLANNER.md": "# Plans\n\nNo block yet.",
+      ".gitattributes": "*.png binary\n",
+      "decisions/001-tabs.md": "---\nstatus: accepted\napplies_to: all\nrule: Indent with tabs.\n---\n# 1. Tabs\n"
+    },
+    "runs": [[]]
+  },
+  {
+    "name": "stray-markers",
+    "files": {
+      "AGENTS.md": "<!-- OSQ:END -->\nTop.\n<!-- OSQ:START -->\na\n<!-- OSQ:START -->\nb\n<!-- OSQ:END -->\nTail",
+      ".gitattributes": "# OSQ:GITATTRIBUTES:START\n* text eol=lf\n# OSQ:GITATTRIBUTES:END\n*.png binary\n",
+      "decisions/000-how-this-project-is-built.md": "Mine.\n"
+    },
+    "runs": [[]]
+  },
+  {
+    "name": "refresh",
+    "runs": [
+      [],
+      { "args": ["--refresh-schema"], "before": { "openspec/config.yaml": "changed: true\n" } }
+    ]
+  },
+  {
+    "name": "traceability-list",
+    "config": { "traceability": { "capabilities": ["alpha", "beta"] } },
+    "toml": "[traceability]\ncapabilities = [\"alpha\", \"beta\"]\n",
+    "runs": [[]]
+  },
+  {
+    "name": "traceability-all",
+    "config": { "traceability": { "capabilities": "all" } },
+    "toml": "[traceability]\ncapabilities = \"all\"\n",
+    "files": {
+      "AGENTS.md": "# AGENTS\n\n<!-- OSQ:START -->\nold\n<!-- OSQ:END -->\n<!-- OSQ:TRACEABILITY:START -->\nstale\n<!-- OSQ:TRACEABILITY:END -->\n",
+      "decisions/002-only.md": "---\nstatus: accepted\napplies_to: [alpha]\nrule: Scoped.\n---\n# 2. Only\n"
+    },
+    "runs": [[]]
+  },
+  {
+    "name": "rules-removed",
+    "files": {
+      "AGENTS.md": "# AGENTS\n\n<!-- OSQ:RULES:START -->\n## Project rules\n\n- Old. ADR 9\n<!-- OSQ:RULES:END -->\n\n<!-- OSQ:START -->\nold\n<!-- OSQ:END -->\n<!-- OSQ:TRACEABILITY:START -->\nstale\n<!-- OSQ:TRACEABILITY:END -->\n"
+    },
+    "runs": [[]]
+  }
+]

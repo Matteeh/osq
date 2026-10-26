@@ -28,6 +28,7 @@ members = [
     "crates/features/doctor",
     "crates/features/retry",
     "crates/features/manual",
+    "crates/features/init",
     "crates/apps/cli",
 ]
 
@@ -65,6 +66,7 @@ osq-feature-lint = { path = "crates/features/lint" }
 osq-feature-doctor = { path = "crates/features/doctor" }
 osq-feature-retry = { path = "crates/features/retry" }
 osq-feature-manual = { path = "crates/features/manual" }
+osq-feature-init = { path = "crates/features/init" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"

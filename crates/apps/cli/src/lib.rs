@@ -11,6 +11,7 @@ use osq_feature_approve::ApproveFeature;
 use osq_feature_archive::ArchiveFeature;
 use osq_feature_doctor::DoctorFeature;
 use osq_feature_inbox::InboxFeature;
+use osq_feature_init::InitFeature;
 use osq_feature_land::LandFeature;
 use osq_feature_lint::LintFeature;
 use osq_feature_manual::ManualFeature;
@@ -54,6 +55,7 @@ pub fn features() -> Vec<Box<dyn Feature>> {
         Box::new(DoctorFeature),
         Box::new(RetryFeature),
         Box::new(ManualFeature::new()),
+        Box::new(InitFeature::new()),
     ]
 }
 

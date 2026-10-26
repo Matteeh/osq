@@ -1,0 +1,104 @@
+// Prints TypeScript's `osq init` goldens for rust-init "Init equals
+// TypeScript's". Run from the repository root after `pnpm build`:
+//   node print-goldens.mjs <golden folder>
+// <golden folder> holds `cases.json`; the script writes `<case>.txt` beside it.
+//
+// Each case starts from a new empty scratch folder, the project root. It
+// writes the case's `files`, each path relative to the root with its folders.
+// A case with `config` also writes `osq.config.ts` holding
+// `// case config\n`, so `init` finds a config file as Rust finds the case's
+// `toml` written to `osq.toml`. Then each run, in order: a run is a list of
+// arguments, or an object with `args` and `before`, whose files are written
+// first. A run calls `initCommand` from `dist/cli/init.js` with the root as
+// `cwd`, `refreshSchema` set when its arguments hold `--refresh-schema`, a
+// stdout that collects the text, and the config `defineConfig` makes of the
+// case's `config`, or of `{}`.
+//
+// `<case>.txt` holds, one section after another:
+//   run <n>:  the run's stdout, with every `osq.config.ts` written `osq.toml`
+//   tree:     every folder and file under the root, sorted by path with `/`,
+//             a folder as `--- <path>/` and a file as `--- <path>` followed
+//             by one line holding its text as a JSON string; the config file
+//             is written `--- osq.toml` followed by the line `<config>`
+// The file ends with a newline.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const dist = (file) => pathToFileURL(path.resolve('dist', file)).href;
+const { defineConfig } = await import(dist('core/foundation/config.js'));
+const { initCommand } = await import(dist('cli/init.js'));
+
+const [golden] = process.argv.slice(2);
+const cases = JSON.parse(fs.readFileSync(path.join(golden, 'cases.json'), 'utf8'));
+
+function writeFiles(root, files) {
+  for (const [relative, text] of Object.entries(files ?? {})) {
+    const target = path.join(root, relative);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, text);
+  }
+}
+
+function walk(root, folder, entries) {
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const full = path.join(folder, entry.name);
+    const relative = path.relative(root, full).split(path.sep).join('/');
+    if (entry.isDirectory()) {
+      entries.push({ path: relative, folder: true });
+      walk(root, full, entries);
+    } else {
+      entries.push({ path: relative, folder: false, text: fs.readFileSync(full, 'utf8') });
+    }
+  }
+}
+
+function tree(root) {
+  const entries = [];
+  walk(root, root, entries);
+  const lines = [];
+  const named = entries.map((entry) =>
+    entry.path === 'osq.config.ts' ? { ...entry, path: 'osq.toml', config: true } : entry,
+  );
+  named.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  for (const entry of named) {
+    if (entry.folder) {
+      lines.push(`--- ${entry.path}/`);
+    } else {
+      lines.push(`--- ${entry.path}`);
+      lines.push(entry.config ? '<config>' : JSON.stringify(entry.text));
+    }
+  }
+  return lines;
+}
+
+for (const testCase of cases) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'osq-init-golden-'));
+  writeFiles(root, testCase.files);
+  if (testCase.config !== undefined) {
+    fs.writeFileSync(path.join(root, 'osq.config.ts'), '// case config\n');
+  }
+  const config = defineConfig(testCase.config ?? {});
+  const lines = [];
+  for (const [index, run] of testCase.runs.entries()) {
+    const args = Array.isArray(run) ? run : run.args;
+    if (!Array.isArray(run)) writeFiles(root, run.before);
+    let out = '';
+    await initCommand({
+      cwd: root,
+      refreshSchema: args.includes('--refresh-schema'),
+      stdout: (text) => {
+        out += text;
+      },
+      config,
+    });
+    const text = out.replaceAll('osq.config.ts', 'osq.toml');
+    lines.push(`run ${index + 1}:`);
+    lines.push(text.endsWith('\n') ? text.slice(0, -1) : text);
+  }
+  lines.push('tree:');
+  lines.push(...tree(root));
+  fs.writeFileSync(path.join(golden, `${testCase.name}.txt`), `${lines.join('\n')}\n`);
+  fs.rmSync(root, { recursive: true, force: true });
+}

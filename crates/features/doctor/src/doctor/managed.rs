@@ -6,6 +6,7 @@
 use std::fs;
 use std::path::Path;
 
+use osq_core::{AGENTS_BLOCK, CLAUDE_PLAN_COMMAND, PLANNER_BLOCK};
 use osq_kernel_config::{Config, Harness};
 
 /// The marker every managed block opens with.
@@ -14,13 +15,6 @@ const START_MARKER: &str = "<!-- OSQ:START -->";
 const END_MARKER: &str = "<!-- OSQ:END -->";
 /// TypeScript's default opencode agent, held in code as it holds it (ADR 029).
 const OPENCODE_AGENT: &str = "osq-coder";
-/// The canonical `AGENTS.md` block.
-const AGENTS_BLOCK: &str = include_str!("managed/agents-block.txt");
-/// The canonical `PLANNER.md` block.
-const PLANNER_BLOCK: &str = include_str!("managed/planner-block.txt");
-/// The canonical Claude plan command.
-const CLAUDE_PLAN_COMMAND: &str = include_str!("managed/claude-plan-command.txt");
-
 /// The managed files `osq init` writes, paired with their canonical blocks.
 const MANAGED_FILES: [(&str, &str); 3] = [
     ("AGENTS.md", AGENTS_BLOCK),

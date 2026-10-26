@@ -7,6 +7,7 @@ pub(crate) mod limits;
 pub(crate) mod pi;
 pub(crate) mod planning;
 pub(crate) mod timeouts;
+pub(crate) mod traceability;
 pub(crate) mod value;
 pub(crate) mod vcs;
 
@@ -17,4 +18,7 @@ pub use limits::Limits;
 pub use pi::PiConfig;
 pub use planning::{Planning, PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord};
 pub use timeouts::Timeouts;
+pub use traceability::{
+    MutationConfig, TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode,
+};
 pub use vcs::{ManualEdits, VcsConfig};

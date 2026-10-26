@@ -1,0 +1,19 @@
+[package]
+name = "osq-feature-init"
+description = "The init feature: scaffolds osq folders, configuration and managed blocks, as TypeScript's `osq init` does."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+osq-core.workspace = true
+osq-kernel-config.workspace = true
+osq-kernel-specs.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

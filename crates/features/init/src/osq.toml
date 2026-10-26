@@ -1,0 +1,104 @@
+## osq.toml: the settings osq reads for this project.
+maxConcurrency = 1
+
+## [timeouts] bounds every wait osq applies, in seconds unless the key says
+## milliseconds.
+# [timeouts]
+# staleLockSeconds = 2700
+# taskTimeoutSeconds = 1800
+# verifyTimeoutSeconds = 600
+# harnessPreflightSeconds = 10
+# harnessKillGracePeriodMs = 5000
+# gitSeconds = 10
+# gitCommitSeconds = 120
+# gitRemoteSeconds = 120
+
+## [vcs] controls the git writes osq makes.
+# [vcs]
+# enabled = false
+# worktreeRoot = "~/.osq/worktrees"
+# manualEdits = "keep"
+## vcs.author is required when vcs.enabled is true. vcs.defaultBranch,
+## vcs.prepare and vcs.afterLand have no default and are only set when needed.
+
+## [executor] names the harness and model that run a task.
+[executor]
+harness = "pi"
+## executor.model follows the harness when it is unset.
+
+## [planner] names the harness, model and agent that plan a change. Its
+## harness and model are required when the table is present, so none is set
+## here; planner.agent follows the harness when it is unset.
+
+## [validator] judges each change at archive. validator.enabled defaults to
+## true and validator.timeoutSeconds to 900. validator.harness and
+## validator.model are required when it is enabled, so the table is omitted
+## until both are chosen.
+## A validator judges each change against its delta specs at archive and
+## records what it finds without stopping the change. Pick a model other than
+## the executor's.
+
+## [pi] names the pi program, provider, model and thinking level. Each key is
+## unset by default.
+
+## [agy] controls agy's tool approval.
+# [agy]
+# dangerouslySkipPermissions = false
+
+## [opencode] names the opencode program and agent.
+# [opencode]
+# agent = "osq-coder"
+## opencode.bin is unset by default.
+
+## [codex] names the codex program. codex.bin is unset by default.
+
+## [claude] names the claude program and its sandbox.
+# [claude]
+# sandbox = false
+## claude.bin is unset by default.
+
+## [limits] bounds what lint accepts and how much output a card shows.
+# [limits]
+# maxScopeFiles = 8
+# maxFeatureWrites = 2
+# maxContractTables = 1
+# maxAcceptanceLines = 7
+# importGraphDepth = 2
+# maxListedImporters = 8
+# maxRuleLength = 160
+# maxProjectRules = 10
+# cardOutputLines = 20
+# markerOutputLines = 40
+# markerLineChars = 400
+# maxListedLineEndings = 5
+
+## [gates] controls the retries a run applies after a commit failure.
+# [gates]
+# commitRetries = 2
+
+## [planning] bounds the plan report's disclosures, history and record.
+# [planning]
+# [planning.disclosures]
+# recentChanges = 3
+# maxCharacters = 4000
+# [planning.history]
+# minimumTasks = 30
+# recentTasks = 100
+# maxCharacters = 1500
+# [planning.record]
+# minimumTasks = 5
+# recentChanges = 20
+# deadOutcomes = 10
+## planning.prices is empty by default; each model entry sets input, output,
+## cacheRead and cacheWrite per million tokens.
+
+## [traceability] names the capabilities the traceability rules cover and
+## whether a finding warns or fails.
+# [traceability]
+# capabilities = []
+# mode = "warn"
+## traceability.focusedTests has no default and needs a {files} placeholder.
+## traceability.mutation has no default and needs a command and budgetSeconds.
+
+## [bannedWords] is empty by default; each entry names a word and the paths it
+## covers.

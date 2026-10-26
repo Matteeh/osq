@@ -17,6 +17,7 @@ const EXPORTS: &[(&str, &[&str])] = &[
             "DecisionRecords",
             "project_rules_errors",
             "read_decisions",
+            "render_rules_block",
             "validate_decisions",
         ],
     ),

@@ -96,7 +96,7 @@ fn registered_features() {
         names,
         [
             "plan", "approve", "run", "archive", "land", "inbox", "report", "show", "lint",
-            "doctor", "retry", "manual",
+            "doctor", "retry", "manual", "init",
         ]
     );
 }
@@ -109,7 +109,7 @@ fn run_through_the_registry() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dispatch-run-through-the-registry");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("the scratch root is created");
-    let cases: [(&[&str], String); 2] = [
+    let cases: [(&[&str], String); 3] = [
         (
             &["run", "1"],
             "usage of run: expected <id> <task>\n".to_owned(),
@@ -120,6 +120,10 @@ fn run_through_the_registry() {
                 "run failed: Spec \"1\" not found in {}/openspec/changes\n",
                 root.display()
             ),
+        ),
+        (
+            &["init", "--force"],
+            "usage of init: expected [--refresh-schema]\n".to_owned(),
         ),
     ];
     let registry = features();

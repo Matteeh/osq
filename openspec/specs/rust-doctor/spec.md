@@ -192,8 +192,9 @@ Rejected folders are never checked.
 `checkManagedBlocks` builds it. It compares bytes, not just whether the
 markers are present. The canonical blocks are TypeScript's
 `MANAGED_AGENTS_MD_BODY`, `MANAGED_PLANNER_BLOCK` and
-`MANAGED_CLAUDE_PLAN_COMMAND`. The crate's source holds them as committed
-text files copied byte for byte. The doctor tests hold their own committed
+`MANAGED_CLAUDE_PLAN_COMMAND`. The crate reads them from rust-core's
+`AGENTS_BLOCK`, `PLANNER_BLOCK` and `CLAUDE_PLAN_COMMAND` (rust-core
+"Managed blocks") and holds no copy of its own in its source. The doctor tests hold their own committed
 copies, `agents-block.txt`, `planner-block.txt` and
 `claude-plan-command.txt`, in `crates/features/doctor/tests/fixtures/managed/`.
 In the scenarios, "the managed files" means a root holding `AGENTS.md`,
