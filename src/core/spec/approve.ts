@@ -91,12 +91,10 @@ export interface ApproveResult {
   overlaps?: { folder: string; capabilities: string[] }[];
   /** The first task still not done after steering triggers were retired. */
   continuesFrom?: string;
-  /** After a restart, the default branch it was cut from and the kept branch. */
-  restarted?: { defaultBranch: string; keptBranch: string };
   /** After a merge, the default branch merged into the change's branch. */
   merged?: { defaultBranch: string };
+  reopened?: { tasks: string[]; kept: string[]; paths: string[] };
 }
-
 export interface ApproveOptions extends ApprovalReviewOptions {
   /** Independent local session readers supplied by the CLI. */
   planningReaders?: readonly PlanningSessionReader[];

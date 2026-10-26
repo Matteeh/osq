@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:d6a9120e084b01e4523d788c7cffb3248f80085988db84e1d9636525fbe2e5f3"
+build_stamp: "7015dd2f"
+project_commit: "f2b50568"
+exit_code: 0
+scope_files: {"src/core/vcs/sync-main.ts":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","src/core/vcs/sync-stop.ts":"sha256:2f03fa80487133a46a925545f6c8ede8ab502eb3841c202dd64ce2e2cdd77196","src/core/vcs/sync-take-default.ts":"sha256:2d60b382ab88bd70ceb53e2c3df7ce886a8209fae08d4d930a3ec3dcf9c04825","tests/inbox-overlap-reapproved.test.ts":"sha256:1c88423876bfc68d7b8007b06b38d188c2e03e4ba956642f92cb2a899ae22636","tests/recovery-restart-remove-fails.test.ts":null,"tests/stack-overlap-reapproved.test.ts":"sha256:03db2e775d4ed14c109e70a9eeb502e873a666e558a42ed97ccbbf8ce219ea11","tests/vcs-sync-take-default.test.ts":"sha256:936a3bdcf00061a837a985853460e750f31b26a75eb226301f66050052c6eb82"}
+---
+2026-10-26T18:16:21.602Z

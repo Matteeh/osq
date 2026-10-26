@@ -20,8 +20,8 @@ afterEach(async () => {
   }
 });
 
-describe('Sync conflict restarted from the default branch', () => {
-  it('restarts the change from main, reruns the task, archives, and lands it', async () => {
+describe('Sync conflict reopens the owning task', () => {
+  it('merges the default branch, reopens the task, archives, and lands it', async () => {
     const project = await createRecoveryProject(tmpDirs, {
       tasks: [{ title: 'First task', scope: 'src/one.txt' }],
       autoRetries: 0,
@@ -31,7 +31,7 @@ describe('Sync conflict restarted from the default branch', () => {
 
     // The first spawn moves the default branch onto the same file the task
     // writes, so the sync before archive conflicts. Later spawns run after the
-    // restart, on a branch cut from the default branch's tip.
+    // merge, on top of the default branch's version of that file.
     const adapter = new ScriptedAdapter(async (_options, call) => {
       if (call === 1) {
         await commitMain(project.repo, { 'src/one.txt': 'main\n' });
@@ -57,21 +57,19 @@ describe('Sync conflict restarted from the default branch', () => {
     await reviseTask(project.changeFolder, 1, { title: 'First task', scope: 'src/one.txt' });
     const approval = await project.approve();
     assertOk(approval, 'approve');
-    // THEN `osq approve` prints the restart and continuation lines.
-    assert.match(
-      approval.stdout,
-      /Restarted from main; kept the old branch as osq\/001-order-flow-restarted-1/,
-    );
+    // THEN `osq approve` prints the merge, reopen, and continuation lines.
+    assert.match(approval.stdout, /Merged main into osq\/001-order-flow/);
+    assert.match(approval.stdout, /Reopened task 1 \(src\/one\.txt conflicted\)/);
     assert.match(approval.stdout, /Continues from task 1/);
 
-    // The next watch spawns once more and archives the restarted change.
+    // The next watch spawns once more and archives the reopened change.
     await project.watchOnce(adapter);
     // THEN the executor spawned once more.
     assert.equal(adapter.calls.length, 2);
     // THEN `.run/done/1` is in the archived folder.
     assert.equal(await exists(path.join(project.archivedFolder, '.run', 'done', '1')), true);
 
-    // THEN `osq land` exits 0 with the restarted attempt's `src/one.txt`.
+    // THEN `osq land` exits 0 with the reopened attempt's `src/one.txt`.
     assertOk(await project.land(), 'land');
     assert.equal(
       await fs.readFile(path.join(project.repo, 'src', 'one.txt'), 'utf8'),

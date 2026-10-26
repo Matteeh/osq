@@ -9,6 +9,7 @@ import {
   parseDelta,
 } from '../spec/delta.js';
 import { isActiveChangeFolderName } from '../status/layout.js';
+import { withoutAppliedDelta } from './applied-delta.js';
 import {
   type SpecLocation,
   clearLookupRootCache,
@@ -93,7 +94,7 @@ function loadEffectivePlaces(
   if (changeFolder === null) return livingPlaces(openspecRoot, capability, living);
   const deltaRaw = readSpec(deltaFilePath(changeFolder, capability));
   if (deltaRaw === null) return livingPlaces(openspecRoot, capability, living);
-  const merged = mergeDelta(living, capability, parseDelta(deltaRaw));
+  const merged = mergeDelta(living, capability, withoutAppliedDelta(living, parseDelta(deltaRaw)));
   return livingPlaces(openspecRoot, capability, merged);
 }
 

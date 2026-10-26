@@ -12,15 +12,28 @@ import { rebuildLivingSpecs } from '../vcs/sync-specs.js';
 import { SyncStop } from '../vcs/sync-stop.js';
 import { worktreeBranch } from '../vcs/worktree.js';
 import {
-  defaultBranchResult,
-  restartDefaultBranchBranch,
-} from './approve-default-branch-restart.js';
+  type ReopenOutcome,
+  reopenDefaultBranchConflicts,
+} from './approve-default-branch-reopen.js';
 import type { DefaultBranchContext } from './approve-default-branch.js';
 import { retireSteering } from './approve-steer.js';
 import { readBriefHash, writeApprovalSeal } from './approve-worktree-shared.js';
 import type { ApproveResult } from './approve.js';
 import { hashChangeFolder } from './hasher.js';
 import { parseTaskMd } from './parser.js';
+
+/** The result fields every default-branch approval shares. */
+function defaultBranchResult(context: DefaultBranchContext, folderPath: string, hash: string) {
+  return {
+    specId: context.specId,
+    folderName: context.change.folderName,
+    folderPath,
+    hash,
+    warnings: [...context.warnings],
+    planningMatches: context.observations.length,
+    digest: context.digest,
+  };
+}
 
 /** Move an archived folder into the worktree's changes directory. */
 async function moveToChanges(
@@ -55,7 +68,11 @@ async function refreshMergedDoneMarkers(worktreeRoot: string, folderPath: string
 /**
  * Merge the default branch into the change's branch through the sync's own
  * code with verify off, keep done tasks, and retire the triggers. A merge
- * that conflicts restarts the change instead.
+ * that conflicts reopens the done tasks from the first owner on.
+ *
+ * @scenario spec-lint-and-approve: Conflict reopens the owning tasks
+ * @scenario spec-lint-and-approve: Conflict no task owns stops for planning
+ * @scenario spec-lint-and-approve: Merge that conflicts reopens
  */
 export async function mergeDefaultBranch(context: DefaultBranchContext): Promise<ApproveResult> {
   const { projectRoot, config, change, specId, digest, mode, observations, triggers } = context;
@@ -96,13 +113,19 @@ export async function mergeDefaultBranch(context: DefaultBranchContext): Promise
   await vcs.stage(staged);
   await vcs.commit([], `osq: ${specId} approved`, author);
 
+  let reopened: ReopenOutcome | undefined;
   try {
     await syncWithDefaultBranch(projectRoot, config, activeChange, undefined, { skipVerify: true });
   } catch (error) {
-    if (error instanceof SyncStop && error.reason === 'sync_conflict') {
-      return restartDefaultBranchBranch({ ...context, change: activeChange });
-    }
-    throw error;
+    if (!(error instanceof SyncStop) || error.reason !== 'sync_conflict') throw error;
+    reopened = await reopenDefaultBranchConflicts({
+      projectRoot,
+      config,
+      change: activeChange,
+      folderPath,
+      defaultBranch,
+      conflicts: error.conflicts,
+    });
   }
 
   await refreshMergedDoneMarkers(worktreeRoot, folderPath);
@@ -114,5 +137,6 @@ export async function mergeDefaultBranch(context: DefaultBranchContext): Promise
     branch,
     merged: { defaultBranch },
     ...(continuesFrom !== null ? { continuesFrom } : {}),
+    ...(reopened !== undefined ? { reopened } : {}),
   };
 }

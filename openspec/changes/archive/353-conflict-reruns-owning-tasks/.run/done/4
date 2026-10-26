@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:3ce912b0c759f62f31ef542399194d25c0d65dd48d70d9d923b7d8611303d6dd"
+build_stamp: "03989dcc"
+project_commit: "0bee6cf0"
+exit_code: 0
+scope_files: {"src/core/trace/applied-delta.ts":"sha256:86f0a9a63e358caa373519b94975371e754c5d661900a26ef240483d0aafb33e","src/core/trace/scenario-lookup.ts":"sha256:26dc7ff3fc6f7a169bc48c59470d2d501be3e245cd77fda879509a8fab957997","tests/trace-lookup-applied-delta.test.ts":"sha256:71fbe82ed5c7ba12cd9d16a85034da62ea2679128f65e7881b0de78fb0c49baf"}
+---
+2026-10-26T20:15:34.965Z

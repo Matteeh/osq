@@ -62,6 +62,14 @@ async function defaultAsk(question: string): Promise<string | null> {
   }
 }
 
+/** Name task numbers as `task 1`, `tasks 1 and 2`, or `tasks 1, 2 and 3`. */
+function formatTasks(tasks: readonly string[]): string {
+  if (tasks.length === 0) return 'no task';
+  if (tasks.length === 1) return `task ${tasks[0]}`;
+  const listed = tasks.slice(0, -1).join(', ');
+  return `tasks ${listed} and ${tasks[tasks.length - 1]}`;
+}
+
 /** Print the approval lines for one approved change. */
 function printApprovalResult(result: ApproveResult, stdout: Writer, stderr: Writer): void {
   const summary = summarizeApprovalFlags(result.digest.flags);
@@ -81,13 +89,14 @@ function printApprovalResult(result: ApproveResult, stdout: Writer, stderr: Writ
   } else if (result.worktreePath !== undefined && result.branch !== undefined) {
     stdout(`  Worktree: ${result.worktreePath}\n`);
     stdout(`  Branch: ${result.branch}\n`);
-    if (result.restarted !== undefined) {
-      stdout(
-        `  Restarted from ${result.restarted.defaultBranch}; kept the old branch as ${result.restarted.keptBranch}\n`,
-      );
-    } else if (result.merged !== undefined) {
+    if (result.merged !== undefined) {
       stdout(`  Merged ${result.merged.defaultBranch} into ${result.branch}\n`);
     }
+  }
+  if (result.reopened !== undefined) {
+    const { tasks, kept, paths } = result.reopened;
+    const keptLine = kept.length > 0 ? `; kept ${formatTasks(kept)}` : '';
+    stdout(`  Reopened ${formatTasks(tasks)} (${paths.join(', ')} conflicted)${keptLine}\n`);
   }
   if (result.continuesFrom !== undefined) {
     stdout(`  Continues from task ${result.continuesFrom}\n`);

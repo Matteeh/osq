@@ -1,0 +1,74 @@
+{
+  "hashes": {
+    "AGENTS.md": "sha256:c97471d05da13dd891300e2e0b07ed62006f22e6344cb0286a76de3ede13083f",
+    "PLANNER.md": "sha256:e78b9fe10ef7967681f886db370ae4e5e7f426211e7d40125825fbc39a2f417c",
+    "config": "sha256:bc943577dee42d2128a86991604f86de2b45d2b8007878cde5f8323244f43015",
+    "spec-lint-and-approve": "sha256:abbc730dc52d8c00dd8882476ab874ac11e3e8152cb70fd00369fc8fd2673fa4",
+    "spec-lint-and-approve/osq.yml": "sha256:a275cd20890b4cf264e187c9b563425c98b5f5c4a9f7d3ac5edc5e91c1a45cab",
+    "version-control": "sha256:e831cffe73be6ca4625b634e4bb50da9d4c8fe85195cde9b9bbee80f6991acb9",
+    "version-control/osq.yml": "sha256:d09692258aa26d12677eaf783de4c5ba2345d558f6131c539aedf4b4eda1451d",
+    "watcher-and-harness": "sha256:d5a672d1b26c6b6fe7e3db6dbe4ed83f7d7bbd3677a38121562922b05eaacc9c",
+    "watcher-and-harness/osq.yml": "sha256:d09692258aa26d12677eaf783de4c5ba2345d558f6131c539aedf4b4eda1451d",
+    "cli-foundation": "sha256:0cc51d368c5e946db80d5abcd8146486d9896e91bf3847b70ca977f52a3363ae",
+    "cli-foundation/osq.yml": "sha256:1b0b8ca1b05c237157315e0c8197b60ab4f0b256264e667ed98e71e33583de2b",
+    "metrics-and-reporting": "sha256:a15b61b22aa2eb859f09d03a8e9c13e92bf6136eefd9d7b7f185fe60e54bb978",
+    "metrics-and-reporting/osq.yml": "sha256:faedbf0a24f9159525d85a32c88db564c04db3b9e478434c7e46f86bd10a83ef",
+    "status-inspection": "sha256:caaae770a39c08ab30c43da7b8c2a7e2577722ddb9626b4c93b463bcaf6ee38d",
+    "status-inspection/osq.yml": "sha256:faedbf0a24f9159525d85a32c88db564c04db3b9e478434c7e46f86bd10a83ef",
+    "traceability": "sha256:c0c43a2a452e358c020598b2bdec00dcdf3c2de49486d7cf7638aac8104f5757",
+    "traceability/osq.yml": "sha256:a275cd20890b4cf264e187c9b563425c98b5f5c4a9f7d3ac5edc5e91c1a45cab"
+  },
+  "osqVersion": "0.3.0",
+  "harness": "pi",
+  "model": "deepseek-flash",
+  "planner": "claude-opus-5-5",
+  "effort": "high",
+  "createdAt": "2026-10-26T16:35:35.324Z",
+  "planningSessions": 2,
+  "createdAtSource": "created",
+  "approvedAt": "2026-10-26T20:06:04.976Z",
+  "approvalFlags": {
+    "ids": [
+      "removed_requirement",
+      "shared_file"
+    ],
+    "mode": "shown"
+  },
+  "notices": {
+    "items": [
+      {
+        "id": "removed_requirement",
+        "severity": "red",
+        "folded": false
+      },
+      {
+        "id": "assumptions",
+        "severity": "amber",
+        "folded": false
+      },
+      {
+        "id": "tests_modify",
+        "severity": "grey",
+        "folded": false
+      },
+      {
+        "id": "plan_revised",
+        "severity": "grey",
+        "folded": false
+      }
+    ],
+    "opened": null
+  },
+  "decisions": {
+    "003": "sha256:cacef39eea8412531cec5008ba35bdc30d74dc535a261222fb5d3e6541767a0b",
+    "004": "sha256:c18e829f99fe2d2a5f62203091034b98ef816c7847fed6aad017eef129391fb1",
+    "005": "sha256:f6df675055be6f5dc534e324d077095bd0086fd059cb41b619c74c87ed6824e2",
+    "006": "sha256:a55c26adebdaaa019c5d997a7e7a01cf08d50e95e38cc1e7fdbf868f0875e06f",
+    "007": "sha256:d2fba8a64b17280b889e9946db28a762a89b61f2bde5d6df2c7f9f7f1e92fc14",
+    "011": "sha256:7b7d08d211eef9b47c74a528e06aaa2a4b9f6431ed69d435a047082e8649d095",
+    "014": "sha256:ab56982584a83e7d442f1f2fde3f7e7ec9e8f3d64fb7f63023ed1995220c8a1b",
+    "016": "sha256:435b33b9417b2112cc981604bcf830fffbc418fffba1bcc1f2bb2e528f2575dc",
+    "017": "sha256:0585ef11f18f35b3411503083a204c4b51670a65c0ae9dbdc71e4e82785e742a",
+    "021": "sha256:8b137bf59cf7427ef6653b30990c2a03d8c3c4937e8c3298ec674b4b6cc6ee23"
+  }
+}

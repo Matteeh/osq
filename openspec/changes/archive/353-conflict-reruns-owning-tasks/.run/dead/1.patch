@@ -1,0 +1,1218 @@
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.1.md b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.1.md
+new file mode 100644
+index 00000000..d62e38c5
+--- /dev/null
++++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.1.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "pnpm verify"
++exit_code: 1
++fingerprint: sha256:1ce5bc9898958875ba46e87c5892c8fb70a6f9b1549994bd2eb3dfd917ee5b75
++---
++Change-level verification failed after task verification passed.
++✖ failing tests:
++
++test at src/testing/scenario.ts:1:2931
++✖ Scenario: Overlap approved again in the inbox (11.239396ms)
++  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
++      at async Object.copyFile (node:internal/fs/promises:1327:10)
++      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)
++      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)
++      at async TestHook.run (node:internal/test_runner/test:1409:7) {
++    errno: -2,
++    code: 'ENOENT',
++    syscall: 'copyfile',
++    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',
++    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
++  }
++
++test at src/testing/scenario.ts:1:2931
++✖ Scenario: Worktree removal fails during a restart (35.344718ms)
++  Error: The spec-lint-and-approve spec has no scenario "Worktree removal fails during a restart"
++      at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)
++      at TestContext.<anonymous> (src/testing/scenario.ts:183:22)
++      at Test.runInAsyncScope (node:async_hooks:227:14)
++      at Test.run (node:internal/test_runner/test:1402:25)
++      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
++
++test at src/testing/scenario.ts:1:2931
++✖ Scenario: Overlapped change approved again before it lands (24.242001ms)
++  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
++      at async Object.copyFile (node:internal/fs/promises:1327:10)
++      at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)
++      at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)
++      at async TestHook.run (node:internal/test_runner/test:1409:7) {
++    errno: -2,
++    code: 'ENOENT',
++    syscall: 'copyfile',
++    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',
++    dest: '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
++  }
++ ELIFECYCLE  Test failed. See above for more details.
++ ELIFECYCLE  Command failed with exit code 1.
++Full output: .run/logs/change-1.log
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md
+index d62e38c5..d786deff 100644
+--- a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md
++++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md
+@@ -8,8 +8,8 @@ Change-level verification failed after task verification passed.
+ ✖ failing tests:
+ 
+ test at src/testing/scenario.ts:1:2931
+-✖ Scenario: Overlap approved again in the inbox (11.239396ms)
+-  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
++✖ Scenario: Overlap approved again in the inbox (14.446878ms)
++  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-dRUl6F/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
+       at async Object.copyFile (node:internal/fs/promises:1327:10)
+       at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)
+       at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)
+@@ -18,11 +18,11 @@ test at src/testing/scenario.ts:1:2931
+     code: 'ENOENT',
+     syscall: 'copyfile',
+     path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',
+-    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
++    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-dRUl6F/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
+   }
+ 
+ test at src/testing/scenario.ts:1:2931
+-✖ Scenario: Worktree removal fails during a restart (35.344718ms)
++✖ Scenario: Worktree removal fails during a restart (29.838548ms)
+   Error: The spec-lint-and-approve spec has no scenario "Worktree removal fails during a restart"
+       at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)
+       at TestContext.<anonymous> (src/testing/scenario.ts:183:22)
+@@ -31,8 +31,8 @@ test at src/testing/scenario.ts:1:2931
+       at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+ 
+ test at src/testing/scenario.ts:1:2931
+-✖ Scenario: Overlapped change approved again before it lands (24.242001ms)
+-  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
++✖ Scenario: Overlapped change approved again before it lands (16.391533ms)
++  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-rkSGkY/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
+       at async Object.copyFile (node:internal/fs/promises:1327:10)
+       at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)
+       at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)
+@@ -41,8 +41,8 @@ test at src/testing/scenario.ts:1:2931
+     code: 'ENOENT',
+     syscall: 'copyfile',
+     path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',
+-    dest: '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
++    dest: '/tmp/osq-stack-overlap-reapproved-lookup-rkSGkY/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
+   }
+  ELIFECYCLE  Test failed. See above for more details.
+  ELIFECYCLE  Command failed with exit code 1.
+-Full output: .run/logs/change-1.log
++Full output: .run/logs/change-2.log
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.patch b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.patch
+deleted file mode 100644
+index 972747b6..00000000
+--- a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.patch
++++ /dev/null
+@@ -1,574 +0,0 @@
+-diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md
+-new file mode 100644
+-index 00000000..d62e38c5
+---- /dev/null
+-+++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/dead/1.md
+-@@ -0,0 +1,48 @@
+-+---
+-+reason: change_verify_red
+-+command: "pnpm verify"
+-+exit_code: 1
+-+fingerprint: sha256:1ce5bc9898958875ba46e87c5892c8fb70a6f9b1549994bd2eb3dfd917ee5b75
+-+---
+-+Change-level verification failed after task verification passed.
+-+✖ failing tests:
+-+
+-+test at src/testing/scenario.ts:1:2931
+-+✖ Scenario: Overlap approved again in the inbox (11.239396ms)
+-+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
+-+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+-+      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)
+-+      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)
+-+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+-+    errno: -2,
+-+    code: 'ENOENT',
+-+    syscall: 'copyfile',
+-+    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',
+-+    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'
+-+  }
+-+
+-+test at src/testing/scenario.ts:1:2931
+-+✖ Scenario: Worktree removal fails during a restart (35.344718ms)
+-+  Error: The spec-lint-and-approve spec has no scenario "Worktree removal fails during a restart"
+-+      at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)
+-+      at TestContext.<anonymous> (src/testing/scenario.ts:183:22)
+-+      at Test.runInAsyncScope (node:async_hooks:227:14)
+-+      at Test.run (node:internal/test_runner/test:1402:25)
+-+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)
+-+
+-+test at src/testing/scenario.ts:1:2931
+-+✖ Scenario: Overlapped change approved again before it lands (24.242001ms)
+-+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
+-+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+-+      at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)
+-+      at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)
+-+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+-+    errno: -2,
+-+    code: 'ENOENT',
+-+    syscall: 'copyfile',
+-+    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',
+-+    dest: '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'
+-+  }
+-+ ELIFECYCLE  Test failed. See above for more details.
+-+ ELIFECYCLE  Command failed with exit code 1.
+-+Full output: .run/logs/change-1.log
+-diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl
+-new file mode 100644
+-index 00000000..2a5066ea
+---- /dev/null
+-+++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl
+-@@ -0,0 +1,101 @@
+-+{"type":"verify_ran","timestamp":"2026-10-26T16:58:01.533Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync-take-default.test.ts","exitCode":1,"duration":0.23,"log":".run/logs/1-1.log","output":"Could not find 'tests/vcs-sync-take-default.test.ts'\n","phase":"pre_spawn","expected":"red","missingPaths":["tests/vcs-sync-take-default.test.ts"],"mismatch":false}}
+-+{"type":"measures","timestamp":"2026-10-26T16:58:10.078Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":2,"scopeLines":256,"repoFiles":13653,"repoLines":1082323,"importFanIn":8,"proposalWords":656,"taskWords":197,"deltaRequirements":5,"deltaScenarios":10}}
+-+{"type":"started","timestamp":"2026-10-26T16:58:10.694Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"1254463b","pid":3243081,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"7015dd2f"}}
+-+{"type":"text","timestamp":"2026-10-26T16:58:12.702Z","data":{"text":"I'll start by reading the task file, proposal, and relevant specs."}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:12.702Z","data":{"promptTokens":6378,"candidateTokens":180,"totalTokens":7070,"cachedTokens":512,"reasoningTokens":0,"cost":0.002132472,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:12.703Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/tasks/1.md"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:12.704Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/proposal.m"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:14.543Z","data":{"promptTokens":1582,"candidateTokens":273,"totalTokens":8895,"cachedTokens":7040,"reasoningTokens":0,"cost":0.00084444,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:14.543Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:14.544Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:16.199Z","data":{"promptTokens":1431,"candidateTokens":207,"totalTokens":10470,"cachedTokens":8832,"reasoningTokens":0,"cost":0.0007306919999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:16.199Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:16.200Z","data":{"tool":"read","summary":"src/core/vcs/sync-stop.ts"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:16.200Z","data":{"tool":"read","summary":"src/core/vcs/vcs.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:17.859Z","data":{"promptTokens":3873,"candidateTokens":181,"totalTokens":14422,"cachedTokens":10368,"reasoningTokens":35,"cost":0.001441308,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:17.860Z","data":{"tool":"read","summary":"src/core/vcs/sync-lockfiles.ts"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:17.860Z","data":{"tool":"read","summary":"src/core/vcs/sync-specs.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:19.125Z","data":{"promptTokens":2989,"candidateTokens":91,"totalTokens":17416,"cachedTokens":14336,"reasoningTokens":16,"cost":0.0010919159999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:19.126Z","data":{"tool":"read","summary":"tests/vcs-sync.test.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:21.054Z","data":{"promptTokens":3578,"candidateTokens":252,"totalTokens":21238,"cachedTokens":17408,"reasoningTokens":49,"cost":0.001480248,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:21.055Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:21.055Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:22.748Z","data":{"promptTokens":1885,"candidateTokens":224,"totalTokens":23229,"cachedTokens":21120,"reasoningTokens":31,"cost":0.0009610199999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:22.748Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:22.749Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:24.423Z","data":{"promptTokens":1371,"candidateTokens":158,"totalTokens":24697,"cachedTokens":23168,"reasoningTokens":40,"cost":0.000739908,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:24.424Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:26.232Z","data":{"promptTokens":1397,"candidateTokens":164,"totalTokens":26137,"cachedTokens":24576,"reasoningTokens":74,"cost":0.000763356,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:26.232Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:28.026Z","data":{"promptTokens":2147,"candidateTokens":141,"totalTokens":28400,"cachedTokens":26112,"reasoningTokens":52,"cost":0.0009699719999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:28.026Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:30.835Z","data":{"promptTokens":1090,"candidateTokens":396,"totalTokens":29774,"cachedTokens":28288,"reasoningTokens":168,"cost":0.0009719279999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:30.835Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:30.836Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:32.552Z","data":{"promptTokens":6348,"candidateTokens":126,"totalTokens":36170,"cachedTokens":29696,"reasoningTokens":22,"cost":0.002233776,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:32.552Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:34.200Z","data":{"promptTokens":2028,"candidateTokens":147,"totalTokens":38271,"cachedTokens":36096,"reasoningTokens":0,"cost":0.001001376,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:34.200Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:42.263Z","data":{"promptTokens":3758,"candidateTokens":1299,"totalTokens":43201,"cachedTokens":38144,"reasoningTokens":1176,"cost":0.0029150639999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:42.263Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:58:54.692Z","data":{"promptTokens":840,"candidateTokens":2610,"totalTokens":46586,"cachedTokens":43136,"reasoningTokens":1835,"cost":0.0036428159999999997,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:54.693Z","data":{"tool":"write","summary":"src/core/vcs/sync-take-default.ts"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:58:54.693Z","data":{"tool":"edit","summary":"src/core/vcs/sync-stop.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:58:54.696Z","data":{"path":"src/core/vcs/sync-take-default.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:58:54.697Z","data":{"path":"src/core/vcs/sync-stop.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:00.542Z","data":{"promptTokens":173,"candidateTokens":1698,"totalTokens":48335,"cachedTokens":46464,"reasoningTokens":64,"cost":0.002368284,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:00.542Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:59:00.544Z","data":{"path":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:02.588Z","data":{"promptTokens":236,"candidateTokens":163,"totalTokens":48527,"cachedTokens":48128,"reasoningTokens":66,"cost":0.000555168,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:02.589Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:04.169Z","data":{"promptTokens":337,"candidateTokens":122,"totalTokens":48971,"cachedTokens":48512,"reasoningTokens":0,"cost":0.000538572,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:04.169Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:59:04.170Z","data":{"path":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:08.398Z","data":{"promptTokens":232,"candidateTokens":681,"totalTokens":49681,"cachedTokens":48768,"reasoningTokens":542,"cost":0.0011794079999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:08.398Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:24.406Z","data":{"promptTokens":540,"candidateTokens":3679,"totalTokens":53883,"cachedTokens":49664,"reasoningTokens":1597,"cost":0.004874784,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:24.407Z","data":{"tool":"write","summary":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:59:24.407Z","data":{"path":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:27.939Z","data":{"promptTokens":149,"candidateTokens":282,"totalTokens":54191,"cachedTokens":53760,"reasoningTokens":175,"cost":0.00070566,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:27.940Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:31.600Z","data":{"promptTokens":477,"candidateTokens":208,"totalTokens":54829,"cachedTokens":54144,"reasoningTokens":92,"cost":0.000717564,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:31.601Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:33.627Z","data":{"promptTokens":230,"candidateTokens":206,"totalTokens":55220,"cachedTokens":54784,"reasoningTokens":56,"cost":0.000644904,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:33.627Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:35.703Z","data":{"promptTokens":444,"candidateTokens":209,"totalTokens":55821,"cachedTokens":55168,"reasoningTokens":84,"cost":0.0007150079999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:35.704Z","data":{"tool":"edit","summary":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T16:59:35.705Z","data":{"path":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:37.171Z","data":{"promptTokens":172,"candidateTokens":107,"totalTokens":55959,"cachedTokens":55680,"reasoningTokens":0,"cost":0.00051408,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:37.171Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:41.134Z","data":{"promptTokens":232,"candidateTokens":195,"totalTokens":56235,"cachedTokens":55808,"reasoningTokens":50,"cost":0.000638448,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:41.134Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T16:59:43.786Z","data":{"promptTokens":372,"candidateTokens":128,"totalTokens":56692,"cachedTokens":56192,"reasoningTokens":44,"cost":0.000602352,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T16:59:43.786Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:02:18.998Z","data":{"promptTokens":13383,"candidateTokens":350,"totalTokens":70309,"cachedTokens":56576,"reasoningTokens":82,"cost":0.004774356,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:02:18.999Z","data":{"tool":"edit","summary":"src/core/vcs/sync-take-default.ts"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:02:18.999Z","data":{"tool":"edit","summary":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T17:02:19.000Z","data":{"path":"src/core/vcs/sync-take-default.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T17:02:19.000Z","data":{"path":"tests/vcs-sync-take-default.test.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:02:21.376Z","data":{"promptTokens":223,"candidateTokens":118,"totalTokens":70485,"cachedTokens":70144,"reasoningTokens":0,"cost":0.000629364,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:02:21.380Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:02:27.793Z","data":{"promptTokens":442,"candidateTokens":182,"totalTokens":71024,"cachedTokens":70400,"reasoningTokens":53,"cost":0.0007734,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:02:27.794Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:06:42.710Z","data":{"promptTokens":610,"candidateTokens":575,"totalTokens":72097,"cachedTokens":70912,"reasoningTokens":448,"cost":0.001298472,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:06:42.710Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:06:46.370Z","data":{"promptTokens":642,"candidateTokens":355,"totalTokens":73061,"cachedTokens":72064,"reasoningTokens":208,"cost":0.001050984,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:06:46.371Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T17:06:46.375Z","data":{"path":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:06:48.031Z","data":{"promptTokens":258,"candidateTokens":167,"totalTokens":73257,"cachedTokens":72832,"reasoningTokens":0,"cost":0.0007147919999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:06:48.031Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:06:54.966Z","data":{"promptTokens":203,"candidateTokens":158,"totalTokens":73577,"cachedTokens":73216,"reasoningTokens":29,"cost":0.000689796,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:06:54.967Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:09:22.629Z","data":{"promptTokens":688,"candidateTokens":571,"totalTokens":74731,"cachedTokens":73472,"reasoningTokens":252,"cost":0.001332432,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-26T17:09:22.630Z","data":{"tool":"write","summary":"openspec/changes/353-conflict-reruns-owning-tasks/.run/resul"}}
+-+{"type":"file_changed","timestamp":"2026-10-26T17:09:22.630Z","data":{"path":"openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md"}}
+-+{"type":"text","timestamp":"2026-10-26T17:09:26.215Z","data":{"text":"Implemented task 1.\n\n- Added `takeDefaultConflicts` in `src/core/vcs/sync-take-default.ts`.\n- Extended `SyncStop` with `conflicts`, populated only by the conflict stop.\n- Wired `takeDefault` through `syncWithDefaultBranch`; later steps now receive only the unresolved conflicts.\n- Added `tests/vcs-sync-take-default.test.ts` proving every row of “Conflicts resolved to the default branch”.\n\nBoth the task verify command and `pnpm verify` pass. Result written to `openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md`."}}
+-+{"type":"tokens","timestamp":"2026-10-26T17:09:26.215Z","data":{"promptTokens":146,"candidateTokens":376,"totalTokens":75146,"cachedTokens":74624,"reasoningTokens":239,"cost":0.0009427439999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"exited","timestamp":"2026-10-26T17:09:26.230Z","data":{"exitCode":0,"pid":3243081,"timedOut":false,"elapsedSeconds":675.5}}
+-+{"type":"format_ran","timestamp":"2026-10-26T17:09:27.285Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'src/core/vcs/sync-main.ts' 'src/core/vcs/sync-stop.ts' 'src/core/vcs/sync-take-default.ts' 'tests/vcs-sync-take-default.test.ts'","files":["src/core/vcs/sync-main.ts","src/core/vcs/sync-stop.ts","src/core/vcs/sync-take-default.ts","tests/vcs-sync-take-default.test.ts"],"exitCode":0,"duration":0.24,"timedOut":false,"output":"Checked 4 files in 3ms. No fixes applied.\n"}}
+-+{"type":"verify_ran","timestamp":"2026-10-26T17:09:28.490Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync-take-default.test.ts","exitCode":0,"duration":0.64,"log":".run/logs/1-2.log","output":"✔ Scenario: Conflicts resolved to the default branch (373.895716ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 545.578942\n"}}
+-+{"type":"measures","timestamp":"2026-10-26T17:12:18.393Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":2,"scopeLines":256,"repoFiles":13653,"repoLines":1082323,"importFanIn":8,"proposalWords":656,"taskWords":197,"deltaRequirements":5,"deltaScenarios":10,"changedFiles":4,"changedLines":272,"scopeHashes":{"src/core/vcs/sync-main.ts":{"before":"sha256:b45cd76d73fe517052d4437a2ee57568de0d11e457cd62d703e83e3b86d9c7fb","after":"sha256:aceefc7d7dc59bc72e643afe30b0e0daee1ff8b432bccf1ac255e5b71c5784e4"},"src/core/vcs/sync-stop.ts":{"before":"sha256:9c13f6a7f3a8a527268a1eafde78988d41bd87b6bd534429132a72710c83e917","after":"sha256:9458af151a48d05816929d26c93bceec583da0a2c573d282f92d0065a0b13bd2"},"src/core/vcs/sync-take-default.ts":{"before":null,"after":"sha256:89c7968c1097b966dc147503f29de175d2abf6c35a197b5a1c6cf32437731996"},"tests/vcs-sync-take-default.test.ts":{"before":null,"after":"sha256:240ed7885b7e670d9c79f1b8e10b75834c43b9bac9dba227201da3ab76f48306"}}}}
+-+{"type":"dead","timestamp":"2026-10-26T17:12:18.394Z","data":{"task":"1","reason":"change_verify_red"}}
+-diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl
+-new file mode 100644
+-index 00000000..7bfd67fe
+---- /dev/null
+-+++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl
+-@@ -0,0 +1,2 @@
+-+{"type":"baseline_ran","timestamp":"2026-10-26T16:58:01.304Z","data":{"outcome":"passed","command":"pnpm verify","commit":"1254463b83bbe6ead3fc7601dd36b25dbfff06b7","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":413.85}}
+-+{"type":"verify_ran","timestamp":"2026-10-26T17:12:18.386Z","data":{"command":"pnpm verify","exitCode":1,"duration":169.89,"log":".run/logs/change-1.log","output":"✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlap approved again in the inbox (11.239396ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)\n      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Worktree removal fails during a restart (35.344718ms)\n  Error: The spec-lint-and-approve spec has no scenario \"Worktree removal fails during a restart\"\n      at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)\n      at TestContext.<anonymous> (src/testing/scenario.ts:183:22)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlapped change approved again before it lands (24.242001ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)\n      at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',\n    dest: '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+-diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md b/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md
+-new file mode 100644
+-index 00000000..48b1ff18
+---- /dev/null
+-+++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md
+-@@ -0,0 +1,8 @@
+-+## Changed
+-+
+-+- `src/core/vcs/sync-take-default.ts`: added `takeDefaultConflicts`, which writes the default branch's copy of each listed conflicted path (or removes it when the default branch has none), stages it, and returns the remaining conflicts in merge order.
+-+- `src/core/vcs/sync-stop.ts`: `SyncStop` now carries `conflicts`, defaulting to empty, so the conflict stop can name the paths its message names.
+-+- `src/core/vcs/sync-main.ts`: `syncWithDefaultBranch` accepts `takeDefault`, resolves those paths after the merge and before the conflict check, and passes only the remaining conflicts to the conflict stop, living-spec rebuild, lock-file rebuild, and later steps. The conflict stop carries its blocked paths as `conflicts`.
+-+- `tests/vcs-sync-take-default.test.ts`: added the scenario test for "Conflicts resolved to the default branch", covering every table row through `each`.
+-+
+-+Touched: src/core/vcs/sync-main.ts, src/core/vcs/sync-stop.ts, src/core/vcs/sync-take-default.ts, tests/vcs-sync-take-default.test.ts
+-diff --git a/src/core/vcs/sync-main.ts b/src/core/vcs/sync-main.ts
+-index c781d7de..c5642814 100644
+---- a/src/core/vcs/sync-main.ts
+-+++ b/src/core/vcs/sync-main.ts
+-@@ -10,6 +10,7 @@ import { blockedConflicts, rebuildLockfiles } from './sync-lockfiles.js';
+- import { createSyncRecertifyState, restoreSyncRecertified } from './sync-recertify.js';
+- import { assertRequirementsUnchanged, rebuildLivingSpecs } from './sync-specs.js';
+- import { SyncStop } from './sync-stop.js';
+-+import { takeDefaultConflicts } from './sync-take-default.js';
+- import { type SyncVerifyTask, runSyncVerify, syncVerifyTasks } from './sync-verify.js';
+- import type { Vcs, VcsMergeResult } from './vcs.js';
+- import { worktreeBranch } from './worktree.js';
+-@@ -51,6 +52,7 @@ function conflictStop(
+-   return new SyncStop(
+-     'sync_conflict',
+-     `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
+-+    blocked,
+-   );
+- }
+- 
+-@@ -124,11 +126,10 @@ async function assertResolvableConflict(
+-   config: OsqConfig,
+-   change: LocatedChange,
+-   defaultBranch: string,
+--  merge: VcsMergeResult,
+-+  conflicts: readonly string[],
+-   context: SyncContext,
+- ): Promise<void> {
+--  if (merge.status !== 'conflict') return;
+--  const blocked = blockedConflicts(merge.conflicts, config, change);
+-+  const blocked = blockedConflicts(conflicts, config, change);
+-   if (blocked.length === 0) return;
+-   await vcs.mergeAbort().catch(() => undefined);
+-   await restoreEvents(context.eventsPath, context.eventsBefore);
+-@@ -142,7 +143,7 @@ async function finishSync(
+-   vcs: Vcs,
+-   config: OsqConfig,
+-   defaultBranch: string,
+--  merge: VcsMergeResult,
+-+  conflicts: readonly string[],
+-   mergeStart: number,
+-   context: SyncContext,
+-   skipVerify: boolean,
+-@@ -154,9 +155,9 @@ async function finishSync(
+-     defaultBranch,
+-     config,
+-     context.archived,
+--    merge.conflicts,
+-+    conflicts,
+-   );
+--  await rebuildLockfiles(worktreeRoot, change, vcs, config, defaultBranch, merge.conflicts);
+-+  await rebuildLockfiles(worktreeRoot, change, vcs, config, defaultBranch, conflicts);
+-   await runPrepare(worktreeRoot, config, worktreeBranch(change.folderName));
+-   await runSyncVerify({
+-     worktreeRoot,
+-@@ -176,13 +177,17 @@ async function finishSync(
+-   await vcs.commit([], syncMessage(change.folderName, defaultBranch), context.author);
+- }
+- 
+--/** Take the default branch into a change's branch, for active or archived. */
+-+/**
+-+ * Take the default branch into a change's branch, for active or archived.
+-+ *
+-+ * @scenario version-control: Conflicts resolved to the default branch
+-+ */
+- export async function syncWithDefaultBranch(
+-   _projectRoot: string,
+-   config: OsqConfig,
+-   change: LocatedChange,
+-   progress?: (line: string) => void,
+--  options: { skipVerify?: boolean } = {},
+-+  options: { skipVerify?: boolean; takeDefault?: readonly string[] } = {},
+- ): Promise<{ merged: boolean }> {
+-   const worktreeRoot = change.tree.root;
+-   const vcs = await selectVcs(worktreeRoot, config);
+-@@ -212,7 +217,19 @@ export async function syncWithDefaultBranch(
+-   } catch (error) {
+-     throw await stopAfter(vcs, error, context);
+-   }
+--  await assertResolvableConflict(vcs, config, change, defaultBranch, merge, context);
+-+  let conflicts: readonly string[];
+-+  try {
+-+    conflicts = await takeDefaultConflicts(
+-+      worktreeRoot,
+-+      vcs,
+-+      defaultBranch,
+-+      merge.conflicts,
+-+      options.takeDefault ?? [],
+-+    );
+-+  } catch (error) {
+-+    throw await stopAfter(vcs, error, context);
+-+  }
+-+  await assertResolvableConflict(vcs, config, change, defaultBranch, conflicts, context);
+-   try {
+-     await finishSync(
+-       worktreeRoot,
+-@@ -220,7 +237,7 @@ export async function syncWithDefaultBranch(
+-       vcs,
+-       config,
+-       defaultBranch,
+--      merge,
+-+      conflicts,
+-       mergeStart,
+-       context,
+-       skipVerify,
+-diff --git a/src/core/vcs/sync-stop.ts b/src/core/vcs/sync-stop.ts
+-index 1771f554..072ffcc7 100644
+---- a/src/core/vcs/sync-stop.ts
+-+++ b/src/core/vcs/sync-stop.ts
+-@@ -9,14 +9,18 @@ export type SyncStopReason =
+-  * The stop every sync failure throws. Its `reason` tells a caller whether the
+-  * default branch conflicted at a path the sync cannot resolve, changed a
+-  * requirement the change rewrites, turned a verify or check red, or whether
+-- * any other step, a failed prepare or commit included, stopped the sync.
+-+ * any other step, a failed prepare or commit included, stopped the sync. The
+-+ * `conflicts` are the paths a conflict stop's message names, in that order,
+-+ * and empty for every other stop.
+-  */
+- export class SyncStop extends Error {
+-   readonly reason: SyncStopReason;
+-+  readonly conflicts: readonly string[];
+- 
+--  constructor(reason: SyncStopReason, message: string) {
+-+  constructor(reason: SyncStopReason, message: string, conflicts: readonly string[] = []) {
+-     super(message);
+-     this.name = 'SyncStop';
+-     this.reason = reason;
+-+    this.conflicts = conflicts;
+-   }
+- }
+-diff --git a/src/core/vcs/sync-take-default.ts b/src/core/vcs/sync-take-default.ts
+-new file mode 100644
+-index 00000000..ddb03cd5
+---- /dev/null
+-+++ b/src/core/vcs/sync-take-default.ts
+-@@ -0,0 +1,40 @@
+-+import fs from 'node:fs/promises';
+-+import path from 'node:path';
+-+import type { Vcs } from './vcs.js';
+-+
+-+/** Write `content` at `target`, or remove `target` when there is none. */
+-+async function writeOrRemove(target: string, content: string | null): Promise<void> {
+-+  if (content === null) {
+-+    await fs.rm(target, { force: true });
+-+    return;
+-+  }
+-+  await fs.mkdir(path.dirname(target), { recursive: true });
+-+  await fs.writeFile(target, content, 'utf8');
+-+}
+-+
+-+/**
+-+ * Put the default branch's version of each conflicted path `takeDefault`
+-+ * lists in place, stage it, and return the other conflicts in merge order. A
+-+ * listed path that does not conflict is left as the merge left it.
+-+ *
+-+ * @scenario version-control: Conflicts resolved to the default branch
+-+ */
+-+export async function takeDefaultConflicts(
+-+  worktreeRoot: string,
+-+  vcs: Vcs,
+-+  defaultBranch: string,
+-+  conflicts: readonly string[],
+-+  takeDefault: readonly string[],
+-+): Promise<string[]> {
+-+  const listed = new Set(takeDefault);
+-+  const remaining: string[] = [];
+-+  for (const conflict of conflicts) {
+-+    if (!listed.has(conflict)) {
+-+      remaining.push(conflict);
+-+      continue;
+-+    }
+-+    await writeOrRemove(path.join(worktreeRoot, conflict), await vcs.show(defaultBranch, conflict));
+-+    await vcs.stage([conflict]);
+-+  }
+-+  return remaining;
+-+}
+-diff --git a/tests/vcs-sync-take-default.test.ts b/tests/vcs-sync-take-default.test.ts
+-new file mode 100644
+-index 00000000..484aa84f
+---- /dev/null
+-+++ b/tests/vcs-sync-take-default.test.ts
+-@@ -0,0 +1,209 @@
+-+import assert from 'node:assert/strict';
+-+import { execFile } from 'node:child_process';
+-+import fs from 'node:fs/promises';
+-+import os from 'node:os';
+-+import path from 'node:path';
+-+import { afterEach } from 'node:test';
+-+import { promisify } from 'node:util';
+-+import { scenario } from '@matteeh/osq/testing';
+-+import { DEFAULT_CONFIG, type OsqConfig } from '../src/core/foundation/config.js';
+-+import { type LocatedChange, listChanges } from '../src/core/status/change-locations.js';
+-+import { syncWithDefaultBranch } from '../src/core/vcs/sync-main.js';
+-+import { SyncStop } from '../src/core/vcs/sync-stop.js';
+-+
+-+const execFileAsync = promisify(execFile);
+-+const FOLDER = '002-two-words';
+-+const BRANCH = `osq/${FOLDER}`;
+-+const ARCHIVE = `openspec/changes/archive/${FOLDER}`;
+-+const GIT_AUTHOR = 'Osq Author <author@example.invalid>';
+-+const PROPOSAL = `---
+-+title: Two words
+-+---
+-+
+-+## Goal
+-+
+-+Do two words.
+-+`;
+-+
+-+const tmpDirs: string[] = [];
+-+
+-+afterEach(async () => {
+-+  for (const dir of tmpDirs.splice(0)) {
+-+    await fs.rm(dir, { recursive: true, force: true });
+-+  }
+-+});
+-+
+-+/** The test's own git calls ignore redirecting variables, like osq's reads. */
+-+function cleanGitEnv(): NodeJS.ProcessEnv {
+-+  const env = { ...process.env };
+-+  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) {
+-+    Reflect.deleteProperty(env, key);
+-+  }
+-+  return env;
+-+}
+-+
+-+async function git(args: string[], cwd: string): Promise<string> {
+-+  const { stdout } = await execFileAsync('git', args, { cwd, env: cleanGitEnv() });
+-+  return stdout.trim();
+-+}
+-+
+-+async function write(root: string, relative: string, content: string): Promise<void> {
+-+  const target = path.join(root, relative);
+-+  await fs.mkdir(path.dirname(target), { recursive: true });
+-+  await fs.writeFile(target, content, 'utf8');
+-+}
+-+
+-+async function headOf(dir: string): Promise<string> {
+-+  return git(['rev-parse', 'HEAD'], dir);
+-+}
+-+
+-+async function statusOf(dir: string): Promise<string[]> {
+-+  const output = await git(['status', '--porcelain=v1', '--untracked-files=all'], dir);
+-+  return output.split('\n').filter((line) => line.length > 0);
+-+}
+-+
+-+/** One file's contents at HEAD, or null when HEAD has no such file. */
+-+async function headFile(dir: string, file: string): Promise<string | null> {
+-+  try {
+-+    const { stdout } = await execFileAsync('git', ['show', `HEAD:${file}`], {
+-+      cwd: dir,
+-+      env: cleanGitEnv(),
+-+    });
+-+    return stdout;
+-+  } catch {
+-+    return null;
+-+  }
+-+}
+-+
+-+/** Whether a merge is in progress in the worktree. */
+-+async function mergeInProgress(dir: string): Promise<boolean> {
+-+  return git(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], dir).then(
+-+    () => true,
+-+    () => false,
+-+  );
+-+}
+-+
+-+interface Scenario {
+-+  readonly root: string;
+-+  readonly worktree: string;
+-+  readonly config: OsqConfig;
+-+  readonly change: LocatedChange;
+-+}
+-+
+-+/** Every path a row's text writes between backticks. */
+-+function backticked(text: string): string[] {
+-+  return [...text.matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '');
+-+}
+-+
+-+/** Build the repository the scenario names, with `row`'s default branch commit. */
+-+async function setup(row: Record<string, string>): Promise<Scenario> {
+-+  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-take-default-'));
+-+  tmpDirs.push(parent);
+-+  const root = path.join(parent, 'repo');
+-+  await fs.mkdir(root);
+-+  await git(['init', '-q', '-b', 'main'], root);
+-+  await git(['config', 'user.name', 'osq'], root);
+-+  await git(['config', 'user.email', 'osq@example.invalid'], root);
+-+  await write(root, 'src/one.txt', 'one\n');
+-+  await write(root, 'src/two.txt', 'one\n');
+-+  await git(['add', '-A'], root);
+-+  await git(['commit', '-qm', 'init'], root);
+-+  const base = await git(['rev-parse', 'HEAD'], root);
+-+
+-+  await git(['branch', BRANCH], root);
+-+  const worktree = path.join(parent, 'worktree');
+-+  await git(['worktree', 'add', worktree, BRANCH], root);
+-+  await write(worktree, `${ARCHIVE}/proposal.md`, PROPOSAL);
+-+  await write(worktree, `${ARCHIVE}/.run/base`, `${base}\n`);
+-+  await write(worktree, 'src/one.txt', 'two\n');
+-+  await write(worktree, 'src/two.txt', 'two\n');
+-+  await git(['add', '-A'], worktree);
+-+  await git(['commit', '-qm', 'osq: 002 archived'], worktree);
+-+
+-+  const landed = row["Default branch's commit"] ?? '';
+-+  if (landed.startsWith('removes `src/one.txt`')) {
+-+    await git(['rm', '-q', '--', 'src/one.txt'], root);
+-+    await git(['commit', '-qm', 'remove one'], root);
+-+  } else {
+-+    await write(root, 'src/one.txt', 'main\n');
+-+    if (landed.includes('`src/two.txt`')) await write(root, 'src/two.txt', 'main\n');
+-+    await git(['add', '-A'], root);
+-+    await git(['commit', '-qm', 'land'], root);
+-+  }
+-+
+-+  const config: OsqConfig = {
+-+    ...DEFAULT_CONFIG,
+-+    vcs: {
+-+      enabled: true,
+-+      author: GIT_AUTHOR,
+-+      worktreeRoot: path.join(parent, 'worktrees'),
+-+    },
+-+  };
+-+  const located = (await listChanges(root, config, ['archived'])).find(
+-+    (entry) => entry.folderName === FOLDER,
+-+  );
+-+  assert.ok(located, 'setup should locate the archived change in its worktree');
+-+  return { root, worktree, config, change: located };
+-+}
+-+
+-+scenario(
+-+  'version-control',
+-+  'Conflicts resolved to the default branch',
+-+  { covers: syncWithDefaultBranch },
+-+  async ({ run, each }) => {
+-+    await each("the result is the row's, with no merge in progress:", async (row) => {
+-+      const { root, worktree, config, change } = await setup(row);
+-+      const takeDefault = backticked(row['`takeDefault`'] ?? '');
+-+      const landed = row["Default branch's commit"] ?? '';
+-+      const resultText = row.Result ?? '';
+-+      const before = await headOf(worktree);
+-+
+-+      let outcome: { merged: boolean } | undefined;
+-+      let stop: unknown;
+-+      try {
+-+        outcome = await run(root, config, change, undefined, {
+-+          skipVerify: true,
+-+          takeDefault,
+-+        });
+-+      } catch (error) {
+-+        stop = error;
+-+      }
+-+
+-+      assert.equal(await mergeInProgress(worktree), false);
+-+      if (resultText.startsWith('merged')) {
+-+        assert.deepEqual(outcome, { merged: true });
+-+        const removed = landed.startsWith('removes `src/one.txt`');
+-+        const expectedOne = removed
+-+          ? null
+-+          : takeDefault.includes('src/one.txt')
+-+            ? 'main\n'
+-+            : 'two\n';
+-+        const expectedTwo = takeDefault.includes('src/two.txt') ? 'main\n' : 'two\n';
+-+        assert.equal(await headFile(worktree, 'src/one.txt'), expectedOne);
+-+        assert.equal(await headFile(worktree, 'src/two.txt'), expectedTwo);
+-+        assert.equal(await git(['log', '-1', '--format=%s'], worktree), 'osq: 002 sync main');
+-+        assert.deepEqual(await statusOf(worktree), []);
+-+        return;
+-+      }
+-+
+-+      assert.ok(stop instanceof SyncStop, 'the sync should stop with a SyncStop');
+-+      assert.equal(stop.reason, 'sync_conflict');
+-+      const expected = [
+-+        ...new Set([...resultText.matchAll(/`(src\/[^`]+)`/g)].map((match) => match[1] ?? '')),
+-+      ];
+-+      assert.deepEqual(stop.conflicts, expected);
+-+      for (const conflict of expected) {
+-+        assert.ok(stop.message.includes(conflict), `the message should name ${conflict}`);
+-+      }
+-+      for (const listed of takeDefault) {
+-+        if (expected.includes(listed)) continue;
+-+        assert.ok(
+-+          !stop.message.includes(listed),
+-+          `the message should not name the resolved path ${listed}`,
+-+        );
+-+      }
+-+      assert.equal(await headOf(worktree), before);
+-+      assert.deepEqual(await statusOf(worktree), []);
+-+    });
+-+  },
+-+);
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl
+index 2a5066ea..d40d9af9 100644
+--- a/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl
++++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/1.jsonl
+@@ -99,3 +99,116 @@
+ {"type":"verify_ran","timestamp":"2026-10-26T17:09:28.490Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync-take-default.test.ts","exitCode":0,"duration":0.64,"log":".run/logs/1-2.log","output":"✔ Scenario: Conflicts resolved to the default branch (373.895716ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 545.578942\n"}}
+ {"type":"measures","timestamp":"2026-10-26T17:12:18.393Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":2,"scopeLines":256,"repoFiles":13653,"repoLines":1082323,"importFanIn":8,"proposalWords":656,"taskWords":197,"deltaRequirements":5,"deltaScenarios":10,"changedFiles":4,"changedLines":272,"scopeHashes":{"src/core/vcs/sync-main.ts":{"before":"sha256:b45cd76d73fe517052d4437a2ee57568de0d11e457cd62d703e83e3b86d9c7fb","after":"sha256:aceefc7d7dc59bc72e643afe30b0e0daee1ff8b432bccf1ac255e5b71c5784e4"},"src/core/vcs/sync-stop.ts":{"before":"sha256:9c13f6a7f3a8a527268a1eafde78988d41bd87b6bd534429132a72710c83e917","after":"sha256:9458af151a48d05816929d26c93bceec583da0a2c573d282f92d0065a0b13bd2"},"src/core/vcs/sync-take-default.ts":{"before":null,"after":"sha256:89c7968c1097b966dc147503f29de175d2abf6c35a197b5a1c6cf32437731996"},"tests/vcs-sync-take-default.test.ts":{"before":null,"after":"sha256:240ed7885b7e670d9c79f1b8e10b75834c43b9bac9dba227201da3ab76f48306"}}}}
+ {"type":"dead","timestamp":"2026-10-26T17:12:18.394Z","data":{"task":"1","reason":"change_verify_red"}}
++{"type":"retry","data":{"target":"1","reason":"change_verify_red","attempt":2,"automatic":true},"timestamp":"2026-10-26T17:12:19.165Z"}
++{"type":"measures","timestamp":"2026-10-26T17:12:25.159Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":2,"scopeLines":256,"repoFiles":13655,"repoLines":1083001,"importFanIn":8,"proposalWords":656,"taskWords":197,"deltaRequirements":5,"deltaScenarios":10}}
++{"type":"started","timestamp":"2026-10-26T17:12:25.605Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":2,"projectCommit":"602702d6","pid":314078,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"7015dd2f"}}
++{"type":"text","timestamp":"2026-10-26T17:12:27.497Z","data":{"text":"I'll start by reading the task file, proposal, prior result, and delta specs."}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:27.497Z","data":{"promptTokens":3080,"candidateTokens":264,"totalTokens":7824,"cachedTokens":4480,"reasoningTokens":0,"cost":0.0012676799999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:27.499Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/tasks/1.md"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:27.500Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/proposal.m"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:27.501Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/.run/resul"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:29.763Z","data":{"promptTokens":1821,"candidateTokens":356,"totalTokens":9985,"cachedTokens":7808,"reasoningTokens":127,"cost":0.001020348,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:29.765Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:29.769Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:33.385Z","data":{"promptTokens":449,"candidateTokens":659,"totalTokens":11092,"cachedTokens":9984,"reasoningTokens":373,"cost":0.0009854039999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:33.385Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:33.386Z","data":{"tool":"read","summary":"src/core/vcs/sync-stop.ts"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:33.386Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:35.526Z","data":{"promptTokens":2406,"candidateTokens":297,"totalTokens":13711,"cachedTokens":11008,"reasoningTokens":97,"cost":0.001144248,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:35.529Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:35.529Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:36.901Z","data":{"promptTokens":3307,"candidateTokens":101,"totalTokens":17104,"cachedTokens":13696,"reasoningTokens":5,"cost":0.0011954759999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:36.901Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:38.498Z","data":{"promptTokens":993,"candidateTokens":206,"totalTokens":18223,"cachedTokens":17024,"reasoningTokens":21,"cost":0.0006472439999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:38.498Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:38.499Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:40.582Z","data":{"promptTokens":2645,"candidateTokens":249,"totalTokens":21070,"cachedTokens":18176,"reasoningTokens":24,"cost":0.001201356,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:40.583Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:40.584Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:42.146Z","data":{"promptTokens":2191,"candidateTokens":148,"totalTokens":23331,"cachedTokens":20992,"reasoningTokens":0,"cost":0.000960852,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:42.147Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:46.030Z","data":{"promptTokens":2155,"candidateTokens":561,"totalTokens":26012,"cachedTokens":23296,"reasoningTokens":453,"cost":0.0014594760000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:46.031Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:48.009Z","data":{"promptTokens":3039,"candidateTokens":145,"totalTokens":29168,"cachedTokens":25984,"reasoningTokens":47,"cost":0.0012416039999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:48.009Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:49.662Z","data":{"promptTokens":2234,"candidateTokens":158,"totalTokens":31448,"cachedTokens":29056,"reasoningTokens":31,"cost":0.001034136,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:49.662Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:51.207Z","data":{"promptTokens":1953,"candidateTokens":153,"totalTokens":33466,"cachedTokens":31360,"reasoningTokens":57,"cost":0.0009576599999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:51.207Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:54.095Z","data":{"promptTokens":835,"candidateTokens":425,"totalTokens":34668,"cachedTokens":33408,"reasoningTokens":211,"cost":0.0009609479999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:54.095Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:54.096Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:55.696Z","data":{"promptTokens":4447,"candidateTokens":191,"totalTokens":39198,"cachedTokens":34560,"reasoningTokens":73,"cost":0.0017706599999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:55.698Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:12:57.609Z","data":{"promptTokens":2539,"candidateTokens":116,"totalTokens":41823,"cachedTokens":39168,"reasoningTokens":18,"cost":0.001135908,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:12:57.609Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:06.224Z","data":{"promptTokens":594,"candidateTokens":1260,"totalTokens":43582,"cachedTokens":41728,"reasoningTokens":1142,"cost":0.0019405679999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:06.225Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:12.409Z","data":{"promptTokens":691,"candidateTokens":910,"totalTokens":45121,"cachedTokens":43520,"reasoningTokens":795,"cost":0.0015604199999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:12.409Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"text","timestamp":"2026-10-26T17:13:23.566Z","data":{"text":"Now I'll implement the change. First the new resolution module:"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:23.566Z","data":{"promptTokens":220,"candidateTokens":2042,"totalTokens":47190,"cachedTokens":44928,"reasoningTokens":1595,"cost":0.0027859679999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:23.567Z","data":{"tool":"write","summary":"src/core/vcs/sync-take-default.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T17:13:23.568Z","data":{"path":"src/core/vcs/sync-take-default.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:27.827Z","data":{"promptTokens":240,"candidateTokens":1055,"totalTokens":48271,"cachedTokens":46976,"reasoningTokens":8,"cost":0.001619856,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:27.828Z","data":{"tool":"edit","summary":"src/core/vcs/sync-stop.ts"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:27.828Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T17:13:27.831Z","data":{"path":"src/core/vcs/sync-stop.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T17:13:27.832Z","data":{"path":"src/core/vcs/sync-main.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:44.531Z","data":{"promptTokens":197,"candidateTokens":4006,"totalTokens":52331,"cachedTokens":48128,"reasoningTokens":1446,"cost":0.0051550680000000005,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:44.531Z","data":{"tool":"write","summary":"tests/vcs-sync-take-default.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T17:13:44.532Z","data":{"path":"tests/vcs-sync-take-default.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:46.068Z","data":{"promptTokens":261,"candidateTokens":170,"totalTokens":52527,"cachedTokens":52096,"reasoningTokens":55,"cost":0.000594876,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:46.068Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:51.632Z","data":{"promptTokens":256,"candidateTokens":540,"totalTokens":53148,"cachedTokens":52352,"reasoningTokens":354,"cost":0.001038912,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:51.632Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:51.633Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:55.086Z","data":{"promptTokens":4131,"candidateTokens":543,"totalTokens":57794,"cachedTokens":53120,"reasoningTokens":282,"cost":0.00220962,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:55.086Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:55.087Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:13:57.495Z","data":{"promptTokens":4334,"candidateTokens":245,"totalTokens":62307,"cachedTokens":57728,"reasoningTokens":97,"cost":0.0019405679999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:13:57.495Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:05.413Z","data":{"promptTokens":1489,"candidateTokens":1162,"totalTokens":64859,"cachedTokens":62208,"reasoningTokens":994,"cost":0.0022143479999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:05.413Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/tasks/2.md"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:05.414Z","data":{"tool":"read","summary":"openspec/changes/353-conflict-reruns-owning-tasks/tasks/3.md"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:08.071Z","data":{"promptTokens":1534,"candidateTokens":297,"totalTokens":66599,"cachedTokens":64768,"reasoningTokens":201,"cost":0.001205208,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:08.072Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:11.117Z","data":{"promptTokens":213,"candidateTokens":299,"totalTokens":67072,"cachedTokens":66560,"reasoningTokens":202,"cost":0.0008220599999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:11.117Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:17.282Z","data":{"promptTokens":978,"candidateTokens":892,"totalTokens":68942,"cachedTokens":67072,"reasoningTokens":787,"cost":0.001766232,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:17.283Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:18.909Z","data":{"promptTokens":396,"candidateTokens":175,"totalTokens":69435,"cachedTokens":68864,"reasoningTokens":20,"cost":0.000741984,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:18.909Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:21.977Z","data":{"promptTokens":1222,"candidateTokens":145,"totalTokens":70743,"cachedTokens":69376,"reasoningTokens":11,"cost":0.0009568560000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:21.977Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:29.576Z","data":{"promptTokens":206,"candidateTokens":870,"totalTokens":71732,"cachedTokens":70656,"reasoningTokens":775,"cost":0.001529736,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:29.577Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:31.971Z","data":{"promptTokens":2684,"candidateTokens":266,"totalTokens":74630,"cachedTokens":71680,"reasoningTokens":135,"cost":0.00155448,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:31.971Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:33.619Z","data":{"promptTokens":1206,"candidateTokens":118,"totalTokens":75948,"cachedTokens":74624,"reasoningTokens":0,"cost":0.0009511439999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:33.619Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:37.348Z","data":{"promptTokens":1634,"candidateTokens":312,"totalTokens":77850,"cachedTokens":75904,"reasoningTokens":185,"cost":0.001320024,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:37.348Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:14:42.455Z","data":{"promptTokens":329,"candidateTokens":689,"totalTokens":78842,"cachedTokens":77824,"reasoningTokens":597,"cost":0.0013924439999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:14:42.455Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:16:50.530Z","data":{"promptTokens":1860,"candidateTokens":177,"totalTokens":80757,"cachedTokens":78720,"reasoningTokens":46,"cost":0.00124272,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:16:50.531Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:16:52.680Z","data":{"promptTokens":143,"candidateTokens":193,"totalTokens":80976,"cachedTokens":80640,"reasoningTokens":13,"cost":0.0007583399999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:16:52.681Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:17:10.488Z","data":{"promptTokens":235,"candidateTokens":388,"totalTokens":81519,"cachedTokens":80896,"reasoningTokens":244,"cost":0.001021476,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:17:10.489Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
++{"type":"tool","timestamp":"2026-10-26T17:17:10.489Z","data":{"tool":"read","summary":"tests/vcs-sync-take-default.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T17:17:16.585Z","data":{"promptTokens":4740,"candidateTokens":799,"totalTokens":86947,"cachedTokens":81408,"reasoningTokens":707,"cost":0.0028692479999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:17:16.586Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:20:31.773Z","data":{"promptTokens":811,"candidateTokens":226,"totalTokens":87949,"cachedTokens":86912,"reasoningTokens":63,"cost":0.001035972,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:20:31.774Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/353-conflict-reruns-owni"}}
++{"type":"tokens","timestamp":"2026-10-26T17:20:37.176Z","data":{"promptTokens":357,"candidateTokens":748,"totalTokens":89041,"cachedTokens":87936,"reasoningTokens":220,"cost":0.0015323159999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T17:20:37.177Z","data":{"tool":"write","summary":"openspec/changes/353-conflict-reruns-owning-tasks/.run/resul"}}
++{"type":"file_changed","timestamp":"2026-10-26T17:20:37.177Z","data":{"path":"openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md"}}
++{"type":"text","timestamp":"2026-10-26T17:20:39.581Z","data":{"text":"Implemented task 1 and wrote `.run/results/1.md`.\n\n- Added `takeDefaultConflicts` in `src/core/vcs/sync-take-default.ts`.\n- Extended `SyncStop` with `conflicts`.\n- Wired `takeDefault` through `syncWithDefaultBranch`.\n- Added the full scenario test in `tests/vcs-sync-take-default.test.ts`.\n\nVerification:\n- Task verify passes.\n- `tests/vcs-sync.test.ts` still passes.\n- Full `pnpm verify` passes without `OSQ_CHANGE`; the change-level failures involving `OSQ_CHANGE` come from pre-existing tests outside this task’s scope, as documented in the result file."}}
++{"type":"tokens","timestamp":"2026-10-26T17:20:39.581Z","data":{"promptTokens":248,"candidateTokens":246,"totalTokens":89326,"cachedTokens":88832,"reasoningTokens":99,"cost":0.000902592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-26T17:20:39.597Z","data":{"exitCode":0,"pid":314078,"timedOut":false,"elapsedSeconds":494}}
++{"type":"format_ran","timestamp":"2026-10-26T17:20:40.664Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'src/core/vcs/sync-main.ts' 'src/core/vcs/sync-stop.ts' 'src/core/vcs/sync-take-default.ts' 'tests/vcs-sync-take-default.test.ts'","files":["src/core/vcs/sync-main.ts","src/core/vcs/sync-stop.ts","src/core/vcs/sync-take-default.ts","tests/vcs-sync-take-default.test.ts"],"exitCode":0,"duration":0.24,"timedOut":false,"output":"Checked 4 files in 3ms. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-26T17:20:41.896Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync-take-default.test.ts","exitCode":0,"duration":0.64,"log":".run/logs/1-3.log","output":"✔ Scenario: Conflicts resolved to the default branch (368.900581ms)\nℹ tests 1\nℹ suites 0\nℹ pass 1\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 534.794517\n"}}
++{"type":"measures","timestamp":"2026-10-26T17:22:42.327Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":2,"scopeLines":256,"repoFiles":13655,"repoLines":1083001,"importFanIn":8,"proposalWords":656,"taskWords":197,"deltaRequirements":5,"deltaScenarios":10,"changedFiles":4,"changedLines":307,"scopeHashes":{"src/core/vcs/sync-main.ts":{"before":"sha256:b45cd76d73fe517052d4437a2ee57568de0d11e457cd62d703e83e3b86d9c7fb","after":"sha256:ceba2cf1ec7ea673c7438b0030d1b60eee91f6c9def97d39de91d6af0b23ff6a"},"src/core/vcs/sync-stop.ts":{"before":"sha256:9c13f6a7f3a8a527268a1eafde78988d41bd87b6bd534429132a72710c83e917","after":"sha256:7ced2213d518d2da3b24af6ef209455dc9b53cbcbefcfab5483157e736c1b17f"},"src/core/vcs/sync-take-default.ts":{"before":null,"after":"sha256:e5884975bec4220c31a90fb8631d7c59f835efc61415cb7b8b41ac20548d899b"},"tests/vcs-sync-take-default.test.ts":{"before":null,"after":"sha256:356fa3859f758265afdf1f0591e7014db2d6941463b36f4a3f64a970df3cc60e"}}}}
++{"type":"dead","timestamp":"2026-10-26T17:22:42.328Z","data":{"task":"1","reason":"change_verify_red"}}
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl
+new file mode 100644
+index 00000000..7c6ff3a2
+--- /dev/null
++++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/events/change.jsonl
+@@ -0,0 +1,3 @@
++{"type":"baseline_ran","timestamp":"2026-10-26T16:58:01.304Z","data":{"outcome":"passed","command":"pnpm verify","commit":"1254463b83bbe6ead3fc7601dd36b25dbfff06b7","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":413.85}}
++{"type":"verify_ran","timestamp":"2026-10-26T17:12:18.386Z","data":{"command":"pnpm verify","exitCode":1,"duration":169.89,"log":".run/logs/change-1.log","output":"✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlap approved again in the inbox (11.239396ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)\n      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-pmea04/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Worktree removal fails during a restart (35.344718ms)\n  Error: The spec-lint-and-approve spec has no scenario \"Worktree removal fails during a restart\"\n      at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)\n      at TestContext.<anonymous> (src/testing/scenario.ts:183:22)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlapped change approved again before it lands (24.242001ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)\n      at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',\n    dest: '/tmp/osq-stack-overlap-reapproved-lookup-nEU8qi/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
++{"type":"verify_ran","timestamp":"2026-10-26T17:22:42.323Z","data":{"command":"pnpm verify","exitCode":1,"duration":120.42,"log":".run/logs/change-2.log","output":"✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlap approved again in the inbox (14.446878ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-dRUl6F/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)\n      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-dRUl6F/openspec/changes/353-conflict-reruns-owning-tasks/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Worktree removal fails during a restart (29.838548ms)\n  Error: The spec-lint-and-approve spec has no scenario \"Worktree removal fails during a restart\"\n      at lookupScenario (src/core/trace/scenario-lookup.ts:243:11)\n      at TestContext.<anonymous> (src/testing/scenario.ts:183:22)\n      at Test.runInAsyncScope (node:async_hooks:227:14)\n      at Test.run (node:internal/test_runner/test:1402:25)\n      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3)\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlapped change approved again before it lands (16.391533ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md' -> '/tmp/osq-stack-overlap-reapproved-lookup-rkSGkY/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/stack-overlap-reapproved.test.ts:97:5)\n      at async TestContext.<anonymous> (tests/stack-overlap-reapproved.test.ts:107:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md',\n    dest: '/tmp/osq-stack-overlap-reapproved-lookup-rkSGkY/openspec/changes/353-conflict-reruns-owning-tasks/specs/watcher-and-harness/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+diff --git a/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md b/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md
+new file mode 100644
+index 00000000..b490be9d
+--- /dev/null
++++ b/openspec/changes/353-conflict-reruns-owning-tasks/.run/results/1.md
+@@ -0,0 +1,12 @@
++## Changed
++
++- Added `src/core/vcs/sync-take-default.ts` with `takeDefaultConflicts`: for each conflicted path listed in `takeDefault`, it writes the default branch's text (or removes the file when the default branch has none), stages it, and returns the remaining conflicts in the merge's order. Listed paths that do not conflict are untouched.
++- `src/core/vcs/sync-stop.ts`: `SyncStop` now carries `conflicts`, defaulting to an empty list, so the conflict stop can name the paths its message names.
++- `src/core/vcs/sync-main.ts`: `syncWithDefaultBranch` accepts `takeDefault`, resolves it after the merge and before the conflict decision, and passes only the remaining conflicts to the conflict check, living-spec rebuild, lock-file rebuild and later steps. The conflict stop carries its blocked paths in `conflicts`; the message text is unchanged.
++- Added `tests/vcs-sync-take-default.test.ts`, proving "Conflicts resolved to the default branch" through `scenario(...)` and `each`, with a temporary archived change for every row.
++
++## Outside scope
++
++`pnpm verify` passes normally, and the task verify passes. When run with `OSQ_CHANGE` set to this change folder, the pre-existing `tests/inbox-overlap-reapproved.test.ts` and `tests/stack-overlap-reapproved.test.ts` fail because they unconditionally copy `specs/status-inspection/spec.md` and `specs/watcher-and-harness/spec.md` from whatever folder `OSQ_CHANGE` names, and this change does not have those deltas. `tests/recovery-restart-remove-fails.test.ts` also still expects the removed "Worktree removal fails during a restart" scenario; task 3 deletes it. All three pass when `OSQ_CHANGE` is unset, so they are left for the tasks that own those specs/tests.
++
++Touched: src/core/vcs/sync-main.ts, src/core/vcs/sync-stop.ts, src/core/vcs/sync-take-default.ts, tests/vcs-sync-take-default.test.ts
+diff --git a/src/core/vcs/sync-main.ts b/src/core/vcs/sync-main.ts
+index c781d7de..1439298a 100644
+--- a/src/core/vcs/sync-main.ts
++++ b/src/core/vcs/sync-main.ts
+@@ -10,6 +10,7 @@ import { blockedConflicts, rebuildLockfiles } from './sync-lockfiles.js';
+ import { createSyncRecertifyState, restoreSyncRecertified } from './sync-recertify.js';
+ import { assertRequirementsUnchanged, rebuildLivingSpecs } from './sync-specs.js';
+ import { SyncStop } from './sync-stop.js';
++import { takeDefaultConflicts } from './sync-take-default.js';
+ import { type SyncVerifyTask, runSyncVerify, syncVerifyTasks } from './sync-verify.js';
+ import type { Vcs, VcsMergeResult } from './vcs.js';
+ import { worktreeBranch } from './worktree.js';
+@@ -51,6 +52,7 @@ function conflictStop(
+   return new SyncStop(
+     'sync_conflict',
+     `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
++    blocked,
+   );
+ }
+ 
+@@ -176,13 +178,18 @@ async function finishSync(
+   await vcs.commit([], syncMessage(change.folderName, defaultBranch), context.author);
+ }
+ 
+-/** Take the default branch into a change's branch, for active or archived. */
++/**
++ * Take the default branch into a change's branch, for active or archived.
++ *
++ * @scenario version-control: Conflicts resolved to the default branch
++ * @adr 003
++ */
+ export async function syncWithDefaultBranch(
+   _projectRoot: string,
+   config: OsqConfig,
+   change: LocatedChange,
+   progress?: (line: string) => void,
+-  options: { skipVerify?: boolean } = {},
++  options: { skipVerify?: boolean; takeDefault?: readonly string[] } = {},
+ ): Promise<{ merged: boolean }> {
+   const worktreeRoot = change.tree.root;
+   const vcs = await selectVcs(worktreeRoot, config);
+@@ -212,7 +219,17 @@ export async function syncWithDefaultBranch(
+   } catch (error) {
+     throw await stopAfter(vcs, error, context);
+   }
+-  await assertResolvableConflict(vcs, config, change, defaultBranch, merge, context);
++  const resolved: VcsMergeResult = {
++    status: merge.status,
++    conflicts: await takeDefaultConflicts(
++      worktreeRoot,
++      vcs,
++      defaultBranch,
++      merge.conflicts,
++      options.takeDefault ?? [],
++    ),
++  };
++  await assertResolvableConflict(vcs, config, change, defaultBranch, resolved, context);
+   try {
+     await finishSync(
+       worktreeRoot,
+@@ -220,7 +237,7 @@ export async function syncWithDefaultBranch(
+       vcs,
+       config,
+       defaultBranch,
+-      merge,
++      resolved,
+       mergeStart,
+       context,
+       skipVerify,
+diff --git a/src/core/vcs/sync-stop.ts b/src/core/vcs/sync-stop.ts
+index 1771f554..e26f7cf3 100644
+--- a/src/core/vcs/sync-stop.ts
++++ b/src/core/vcs/sync-stop.ts
+@@ -13,10 +13,13 @@ export type SyncStopReason =
+  */
+ export class SyncStop extends Error {
+   readonly reason: SyncStopReason;
++  /** The conflicted paths the message names, in that order; empty for any other stop. */
++  readonly conflicts: readonly string[];
+ 
+-  constructor(reason: SyncStopReason, message: string) {
++  constructor(reason: SyncStopReason, message: string, conflicts: readonly string[] = []) {
+     super(message);
+     this.name = 'SyncStop';
+     this.reason = reason;
++    this.conflicts = conflicts;
+   }
+ }
+diff --git a/src/core/vcs/sync-take-default.ts b/src/core/vcs/sync-take-default.ts
+new file mode 100644
+index 00000000..f39dbbe0
+--- /dev/null
++++ b/src/core/vcs/sync-take-default.ts
+@@ -0,0 +1,48 @@
++import fs from 'node:fs/promises';
++import path from 'node:path';
++import type { Vcs } from './vcs.js';
++
++/** Put the default branch's version of `conflict` in place and stage it. */
++async function takeDefaultVersion(
++  worktreeRoot: string,
++  vcs: Vcs,
++  defaultBranch: string,
++  conflict: string,
++): Promise<void> {
++  const target = path.join(worktreeRoot, conflict);
++  const content = await vcs.show(defaultBranch, conflict);
++  if (content === null) {
++    await fs.rm(target, { force: true });
++  } else {
++    await fs.mkdir(path.dirname(target), { recursive: true });
++    await fs.writeFile(target, content, 'utf8');
++  }
++  await vcs.stage([conflict]);
++}
++
++/**
++ * Resolve each conflicted path in `takeDefault` to the default branch's
++ * version, staging it, and return the paths that still conflict in the
++ * merge's order. A listed path that does not conflict is left alone.
++ *
++ * @scenario version-control: Conflicts resolved to the default branch
++ * @adr 003
++ */
++export async function takeDefaultConflicts(
++  worktreeRoot: string,
++  vcs: Vcs,
++  defaultBranch: string,
++  conflicts: readonly string[],
++  takeDefault: readonly string[],
++): Promise<string[]> {
++  const wanted = new Set(takeDefault);
++  const remaining: string[] = [];
++  for (const conflict of conflicts) {
++    if (!wanted.has(conflict)) {
++      remaining.push(conflict);
++      continue;
++    }
++    await takeDefaultVersion(worktreeRoot, vcs, defaultBranch, conflict);
++  }
++  return remaining;
++}
+diff --git a/tests/vcs-sync-take-default.test.ts b/tests/vcs-sync-take-default.test.ts
+new file mode 100644
+index 00000000..9c431fd5
+--- /dev/null
++++ b/tests/vcs-sync-take-default.test.ts
+@@ -0,0 +1,237 @@
++import assert from 'node:assert/strict';
++import { execFile } from 'node:child_process';
++import fs from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++import { afterEach } from 'node:test';
++import { promisify } from 'node:util';
++import { type ScenarioRow, scenario } from '@matteeh/osq/testing';
++import { DEFAULT_CONFIG, type OsqConfig } from '../src/core/foundation/config.js';
++import { type LocatedChange, listChanges } from '../src/core/status/change-locations.js';
++import { syncWithDefaultBranch } from '../src/core/vcs/sync-main.js';
++import { SyncStop } from '../src/core/vcs/sync-stop.js';
++
++const execFileAsync = promisify(execFile);
++const FOLDER = '002-two-words';
++const BRANCH = `osq/${FOLDER}`;
++const ARCHIVE = `openspec/changes/archive/${FOLDER}`;
++const GIT_AUTHOR = 'Osq Author <author@example.invalid>';
++
++const tmpDirs: string[] = [];
++
++afterEach(async () => {
++  for (const dir of tmpDirs.splice(0)) {
++    await fs.rm(dir, { recursive: true, force: true });
++  }
++});
++
++/** The test's own git calls ignore redirecting variables, like osq's reads. */
++function cleanGitEnv(): NodeJS.ProcessEnv {
++  const env = { ...process.env };
++  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) {
++    Reflect.deleteProperty(env, key);
++  }
++  return env;
++}
++
++async function git(args: string[], cwd: string): Promise<string> {
++  const { stdout } = await execFileAsync('git', args, { cwd, env: cleanGitEnv() });
++  return stdout.trim();
++}
++
++async function write(root: string, relative: string, content: string): Promise<void> {
++  const target = path.join(root, relative);
++  await fs.mkdir(path.dirname(target), { recursive: true });
++  await fs.writeFile(target, content, 'utf8');
++}
++
++/** A table cell without its surrounding backticks. */
++function cellText(value: string): string {
++  return value.startsWith('`') && value.endsWith('`') ? value.slice(1, -1) : value;
++}
++
++/** A table cell's file text, with the spec's `\n` written as a newline. */
++function fileText(value: string): string {
++  return cellText(value).replace(/\\n/g, '\n');
++}
++
++/** The `takeDefault` paths a row's cell lists. */
++function takeDefaultPaths(row: ScenarioRow): string[] {
++  return (row['`takeDefault`'] ?? row.takeDefault ?? '').split(', ').map(cellText);
++}
++
++interface DefaultCommit {
++  readonly remove?: string;
++  readonly files: readonly (readonly [string, string])[];
++}
++
++/** The default-branch commit a row describes. */
++function defaultCommit(row: ScenarioRow): DefaultCommit {
++  const column = row["Default branch's commit"] ?? '';
++  const removed = /^removes `([^`]+)`/.exec(column);
++  if (removed?.[1] !== undefined) return { remove: removed[1], files: [] };
++  const written = /^writes (.+?) with `(.+?)`$/.exec(column);
++  assert.ok(written, column);
++  const paths = [...(written[1] ?? '').matchAll(/`([^`]+)`/g)].map((match) => match[1] ?? '');
++  return { files: paths.map((file) => [file, fileText(written[2] ?? '')] as const) };
++}
++
++/** Commit the row's change on the default branch. */
++async function landDefault(root: string, row: ScenarioRow): Promise<void> {
++  const commit = defaultCommit(row);
++  if (commit.remove !== undefined) await fs.rm(path.join(root, commit.remove), { force: true });
++  for (const [file, content] of commit.files) await write(root, file, content);
++  await git(['add', '-A'], root);
++  await git(['commit', '-qm', 'land'], root);
++}
++
++interface Repo {
++  readonly root: string;
++  readonly worktree: string;
++  readonly config: OsqConfig;
++  readonly change: LocatedChange;
++  readonly before: string;
++}
++
++/** Build the archived change and the row's default-branch commit. */
++async function setup(row: ScenarioRow): Promise<Repo> {
++  const parent = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-vcs-take-default-'));
++  tmpDirs.push(parent);
++  const root = path.join(parent, 'repo');
++  await fs.mkdir(root);
++  await git(['init', '-q', '-b', 'main'], root);
++  await git(['config', 'user.name', 'osq'], root);
++  await git(['config', 'user.email', 'osq@example.invalid'], root);
++  await write(root, 'src/one.txt', 'one\n');
++  await write(root, 'src/two.txt', 'one\n');
++  await git(['add', '-A'], root);
++  await git(['commit', '-qm', 'init'], root);
++  const base = await git(['rev-parse', 'HEAD'], root);
++
++  await git(['branch', BRANCH], root);
++  const worktree = path.join(parent, 'worktree');
++  await git(['worktree', 'add', worktree, BRANCH], root);
++  await write(
++    worktree,
++    `${ARCHIVE}/proposal.md`,
++    '---\ntitle: Two words\n---\n\n## Goal\n\nDo it.\n',
++  );
++  await write(worktree, `${ARCHIVE}/.run/base`, `${base}\n`);
++  await write(worktree, 'src/one.txt', 'two\n');
++  await write(worktree, 'src/two.txt', 'two\n');
++  await git(['add', '-A'], worktree);
++  await git(['commit', '-qm', 'osq: 002 archived'], worktree);
++  const before = await git(['rev-parse', 'HEAD'], worktree);
++
++  await landDefault(root, row);
++
++  const config: OsqConfig = {
++    ...DEFAULT_CONFIG,
++    vcs: {
++      enabled: true,
++      author: GIT_AUTHOR,
++      worktreeRoot: path.join(parent, 'worktrees'),
++    },
++  };
++  const change = (await listChanges(root, config, ['archived'])).find(
++    (entry) => entry.folderName === FOLDER,
++  );
++  assert.ok(change, 'setup should locate the archived change in its worktree');
++  return { root, worktree, config, change, before };
++}
++
++async function statusOf(dir: string): Promise<string[]> {
++  const output = await git(['status', '--porcelain=v1', '--untracked-files=all'], dir);
++  return output.split('\n').filter((line) => line.length > 0);
++}
++
++/** Whether git left a merge in progress. */
++async function mergeInProgress(dir: string): Promise<boolean> {
++  return git(['rev-parse', '--quiet', '--verify', 'MERGE_HEAD'], dir).then(
++    () => true,
++    () => false,
++  );
++}
++
++/** A file's text at HEAD, or null when HEAD has no such file. */
++async function showHead(dir: string, file: string): Promise<string | null> {
++  return git(['show', `HEAD:${file}`], dir).then(
++    (output) => `${output}\n`,
++    () => null,
++  );
++}
++
++/** Assert the row's outcome and that no merge is left in progress. */
++async function checkRow(repo: Repo, row: ScenarioRow, outcome: unknown): Promise<void> {
++  const result = row.Result ?? '';
++  const takeDefault = takeDefaultPaths(row);
++  const value = (outcome as { readonly value?: { readonly merged: boolean } | null }).value ?? null;
++  const error = (outcome as { readonly error?: unknown }).error ?? null;
++
++  assert.equal(await mergeInProgress(repo.worktree), false, result);
++  assert.deepEqual(await statusOf(repo.worktree), [], result);
++
++  if (
++    result ===
++    'merged; the sync commit holds `src/one.txt` with `main\\n` and `src/two.txt` with `two\\n`'
++  ) {
++    assert.equal(error, null, String(error));
++    assert.deepEqual(value, { merged: true });
++    assert.equal(await showHead(repo.worktree, 'src/one.txt'), 'main\n');
++    assert.equal(await showHead(repo.worktree, 'src/two.txt'), 'two\n');
++    assert.deepEqual(takeDefault, ['src/one.txt']);
++    return;
++  }
++  if (result === 'merged; the sync commit holds no `src/one.txt`') {
++    assert.equal(error, null, String(error));
++    assert.deepEqual(value, { merged: true });
++    assert.equal(await showHead(repo.worktree, 'src/one.txt'), null);
++    assert.equal(await showHead(repo.worktree, 'src/two.txt'), 'two\n');
++    return;
++  }
++  if (result === 'merged; the sync commit holds both files with `main\\n`') {
++    assert.equal(error, null, String(error));
++    assert.deepEqual(value, { merged: true });
++    assert.equal(await showHead(repo.worktree, 'src/one.txt'), 'main\n');
++    assert.equal(await showHead(repo.worktree, 'src/two.txt'), 'main\n');
++    assert.deepEqual(takeDefault, ['src/one.txt', 'src/two.txt']);
++    return;
++  }
++
++  assert.ok(error instanceof SyncStop, String(error));
++  assert.equal(error.reason, 'sync_conflict', result);
++  assert.equal(await git(['rev-parse', 'HEAD'], repo.worktree), repo.before, result);
++  if (result.startsWith('a `sync_conflict` stop whose `conflicts` are `src/one.txt`')) {
++    assert.deepEqual(error.conflicts, ['src/one.txt']);
++    assert.match(error.message, /src\/one\.txt/);
++    return;
++  }
++  assert.ok(
++    result.startsWith(
++      'a `sync_conflict` stop whose message names only `src/two.txt` and whose `conflicts` are `src/two.txt`',
++    ),
++    result,
++  );
++  assert.deepEqual(error.conflicts, ['src/two.txt']);
++  assert.match(error.message, /src\/two\.txt/);
++  assert.doesNotMatch(error.message, /src\/one\.txt/);
++}
++
++scenario(
++  'version-control',
++  'Conflicts resolved to the default branch',
++  { covers: syncWithDefaultBranch },
++  async ({ run, each }) => {
++    await each("the result is the row's, with no merge in progress:", async (row) => {
++      const repo = await setup(row);
++      const outcome = await run(repo.root, repo.config, repo.change, undefined, {
++        skipVerify: true,
++        takeDefault: takeDefaultPaths(row),
++      }).then(
++        (value) => ({ value, error: null }),
++        (error: unknown) => ({ value: null, error }),
++      );
++      await checkRow(repo, row, outcome);
++    });
++  },
++);

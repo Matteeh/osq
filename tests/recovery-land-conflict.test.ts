@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 describe('Conflict at land steered', () => {
-  it('restarts the archived change from main, reruns the task, archives, and lands it', async () => {
+  it('merges the archived change with main, reopens the task, archives, and lands it', async () => {
     const project = await createRecoveryProject(tmpDirs, {
       tasks: [{ title: 'First task', scope: 'src/one.txt' }],
       autoRetries: 0,
@@ -28,8 +28,8 @@ describe('Conflict at land steered', () => {
 
     assertOk(await project.approve(), 'approve');
 
-    // The first spawn writes `task\n`; after the restart the branch is cut from
-    // main, which already holds `main\n`, so the rerun writes `main\ntask\n`.
+    // The first spawn writes `task\n`; after the merge the branch holds main's
+    // `main\n`, so the rerun writes `main\ntask\n`.
     const adapter = new ScriptedAdapter((_options, call) =>
       call === 1 ? 'task\n' : 'main\ntask\n',
     );
@@ -63,16 +63,17 @@ describe('Conflict at land steered', () => {
     await reviseTask(project.archivedFolder, 1, { title: 'First task', scope: 'src/one.txt' });
     const approval = await project.approve();
     assertOk(approval, 'approve');
-    // THEN `osq approve` prints the restart line.
-    assert.match(approval.stdout, /Restarted from main/);
+    // THEN `osq approve` prints the merge and reopen lines.
+    assert.match(approval.stdout, /Merged main into osq\/001-order-flow/);
+    assert.match(approval.stdout, /Reopened task 1 \(src\/one\.txt conflicted\)/);
 
-    // The next watch spawns once more and archives the restarted change.
+    // The next watch spawns once more and archives the reopened change.
     await project.watchOnce(adapter);
     // THEN the executor spawned once more.
     assert.equal(adapter.calls.length, 2);
     assert.equal(await exists(path.join(project.archivedFolder, '.run', 'done', '1')), true);
 
-    // THEN the last land exits 0 with the restarted attempt's `src/one.txt`.
+    // THEN the last land exits 0 with the reopened attempt's `src/one.txt`.
     assertOk(await project.land(), 'land');
     assert.equal(
       await fs.readFile(path.join(project.repo, 'src', 'one.txt'), 'utf8'),

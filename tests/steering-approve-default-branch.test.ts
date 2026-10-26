@@ -176,6 +176,7 @@ interface TaskSpec {
 
 const FIRST: TaskSpec = { title: 'First task', scope: [IN_SCOPE] };
 const SECOND: TaskSpec = { title: 'Second task', scope: [SECOND_SCOPE] };
+const THIRD: TaskSpec = { title: 'Third task', scope: [THIRD_SCOPE] };
 
 function proposalMarkdown(title: string): string {
   return [
@@ -370,83 +371,69 @@ async function commitSubjects(cwd: string): Promise<string[]> {
   return output.split('\n').filter((line) => line.trim().length > 0);
 }
 
-async function commitFiles(cwd: string, sha: string): Promise<string[]> {
-  const output = await git(['show', '--pretty=format:', '--name-only', sha], cwd);
-  return output
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .sort();
-}
-
 // ---------------------------------------------------------------------------
-// Conflict: restart
+// Conflict: reopen
 // ---------------------------------------------------------------------------
 
-interface RestartScenario extends Project {
+interface ReopenLandingScenario extends Project {
   readonly stdout: string;
 }
 
-/** Archive a one-task change, land it into a conflicting default branch, then
+/** Archive a three-task change, land it into a conflict on task 2's file, then
  * edit its plan and approve. */
-async function setupRestart(): Promise<RestartScenario> {
-  const project = await setupProject({ tasks: [FIRST], delta: ADD_001 });
+async function setupConflictReopen(): Promise<ReopenLandingScenario> {
+  const project = await setupProject({ tasks: [FIRST, SECOND, THIRD], delta: ADD_001 });
   await runUntilArchived(project, new ActingAdapter());
-  await commitMain(project, [[IN_SCOPE, 'main\n']]);
+  await commitMain(project, [[SECOND_SCOPE, 'main\n']]);
   await assert.rejects(() => landChange(project.repo, project.config, '001'), /conflict with main/);
   assert.equal(
     await git(['log', '-1', '--format=%s', worktreeBranch(CHANGE_ID)], project.repo),
     'osq: 001 land stopped',
   );
-  const taskPath = path.join(project.archivedFolder, 'tasks', '1.md');
+  const taskPath = path.join(project.archivedFolder, 'tasks', '2.md');
   const revised = (await fs.readFile(taskPath, 'utf8')).replace('does the thing', 'does it now');
   await fs.writeFile(taskPath, revised, 'utf8');
   const stdout = await captureApprove(project, '001');
   return { ...project, stdout };
 }
 
-describe('Approval after a default-branch trigger', () => {
-  it('restarts the change from the default branch and keeps the old branch', async () => {
-    const project = await setupRestart();
+describe('Reopened change lands', () => {
+  it('merges the default branch, reopens the owning tasks, and keeps the ones before', async () => {
+    const project = await setupConflictReopen();
     const branch = worktreeBranch(CHANGE_ID);
-    const kept = `${branch}-restarted-1`;
-    const mainTip = await git(['rev-parse', 'main'], project.repo);
 
-    assert.equal(await git(['log', '-1', '--format=%s', kept], project.repo), 'osq: 001 replanned');
-    assert.equal(
-      await git(['log', '-1', '--format=%s', branch], project.repo),
-      'osq: 001 approved',
-    );
-    assert.equal(await git(['rev-parse', `${branch}^`], project.repo), mainTip);
-    assert.ok(
-      (await commitFiles(project.repo, await git(['rev-parse', branch], project.repo))).includes(
-        `${CHANGE_REL}/tasks/1.md`,
-      ),
-    );
-    assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', '1')), false);
-    assert.equal(
-      (await fs.readFile(path.join(project.worktreeFolder, '.run', 'base'), 'utf8')).trim(),
-      mainTip,
-    );
+    assert.equal(await git(['log', '-1', '--format=%s'], project.worktree), 'osq: 001 sync main');
+    assert.ok((await commitSubjects(project.worktree)).includes('osq: 001 approved'));
+    assert.equal(await git(['show', `${branch}:${SECOND_SCOPE}`], project.repo), 'main');
+    assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', '1')), true);
+    for (const task of ['2', '3']) {
+      assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', task)), false);
+      assert.equal(
+        await exists(path.join(project.worktreeFolder, '.run', 'done', `${task}.1`)),
+        true,
+      );
+    }
     assert.equal(await exists(project.archivedFolder), false);
     assert.ok(
-      project.stdout.includes(
-        '  Restarted from main; kept the old branch as osq/001-order-flow-restarted-1',
-      ),
+      project.stdout.includes('  Reopened tasks 2 and 3 (src/two.txt conflicted); kept task 1'),
+      project.stdout,
     );
-    assert.ok(project.stdout.includes('  Continues from task 1'));
+    assert.ok(project.stdout.includes('  Continues from task 2'));
+    await assert.rejects(() =>
+      git(['rev-parse', '--verify', `${branch}-restarted-1`], project.repo),
+    );
   });
 
-  it('runs every task again after a restart and lands', async () => {
-    const project = await setupRestart();
+  it('runs only the reopened tasks and lands', async () => {
+    const project = await setupConflictReopen();
     const adapter = new ActingAdapter();
 
     await runUntilArchived(project, adapter);
 
     assert.deepEqual(
       adapter.calls.map((call) => call.taskNumber),
-      ['1'],
-      'the restarted task runs again',
+      ['2', '3'],
+      'only the reopened tasks run again',
     );
     assert.ok((await commitSubjects(project.worktree)).includes('osq: 001 archived'));
 
@@ -553,7 +540,7 @@ describe('A changed requirement on the default branch', () => {
     assert.deepEqual(result, { merged: true });
   });
 
-  it('restarts the change when the merge itself conflicts', async () => {
+  it('merges and reopens the task that owns the conflicted file', async () => {
     const project = await setupProject({ tasks: [FIRST, SECOND], delta: MODIFY_TOTALS });
 
     const first = new ActingAdapter();
@@ -576,18 +563,32 @@ describe('A changed requirement on the default branch', () => {
       MODIFY_TOTALS_ROUNDED,
     );
     const stdout = await captureApprove(project, '001');
+    const branch = worktreeBranch(CHANGE_ID);
 
-    assert.ok(
-      stdout.includes(
-        '  Restarted from main; kept the old branch as osq/001-order-flow-restarted-1',
-      ),
-    );
-    assert.equal(
-      await git(
-        ['log', '-1', '--format=%s', `${worktreeBranch(CHANGE_ID)}-restarted-1`],
-        project.repo,
-      ),
-      'osq: 001 approved',
+    assert.equal(await git(['log', '-1', '--format=%s'], project.worktree), 'osq: 001 sync main');
+    assert.equal(await git(['show', `${branch}:${IN_SCOPE}`], project.repo), 'main');
+    for (const task of ['1', '2']) {
+      assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', task)), false);
+      assert.equal(
+        await exists(path.join(project.worktreeFolder, '.run', 'done', `${task}.1`)),
+        true,
+      );
+      const events = await fs.readFile(
+        path.join(project.worktreeFolder, '.run', 'events', `${task}.jsonl`),
+        'utf8',
+      );
+      const last = JSON.parse(events.trim().split('\n').at(-1) ?? '{}') as {
+        type?: string;
+        data?: unknown;
+      };
+      assert.equal(last.type, 'retry');
+      assert.deepEqual(last.data, { target: task, reason: 'sync_conflict', attempt: 2 });
+    }
+    assert.ok(stdout.includes('  Merged main into osq/001-order-flow'));
+    assert.ok(stdout.includes('  Reopened tasks 1 and 2 (src/one.txt conflicted)'), stdout);
+    assert.ok(stdout.includes('  Continues from task 1'));
+    await assert.rejects(() =>
+      git(['rev-parse', '--verify', `${branch}-restarted-1`], project.repo),
     );
   });
 });

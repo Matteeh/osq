@@ -10,6 +10,7 @@ import { blockedConflicts, rebuildLockfiles } from './sync-lockfiles.js';
 import { createSyncRecertifyState, restoreSyncRecertified } from './sync-recertify.js';
 import { assertRequirementsUnchanged, rebuildLivingSpecs } from './sync-specs.js';
 import { SyncStop } from './sync-stop.js';
+import { takeDefaultConflicts } from './sync-take-default.js';
 import { type SyncVerifyTask, runSyncVerify, syncVerifyTasks } from './sync-verify.js';
 import type { Vcs, VcsMergeResult } from './vcs.js';
 import { worktreeBranch } from './worktree.js';
@@ -51,6 +52,7 @@ function conflictStop(
   return new SyncStop(
     'sync_conflict',
     `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
+    blocked,
   );
 }
 
@@ -118,20 +120,17 @@ async function prepareSync(
   return { archived, eventsPath, eventsBefore, author, verifyCommand, tasks, commits, recertify };
 }
 
-/** Abort and stop on a conflict the sync cannot resolve, else return. */
-async function assertResolvableConflict(
-  vcs: Vcs,
+/** Stop on a conflict none of the sync's steps can resolve, else return. */
+function assertResolvableConflict(
   config: OsqConfig,
   change: LocatedChange,
   defaultBranch: string,
   merge: VcsMergeResult,
-  context: SyncContext,
-): Promise<void> {
+  conflicts: readonly string[],
+): void {
   if (merge.status !== 'conflict') return;
-  const blocked = blockedConflicts(merge.conflicts, config, change);
+  const blocked = blockedConflicts(conflicts, config, change);
   if (blocked.length === 0) return;
-  await vcs.mergeAbort().catch(() => undefined);
-  await restoreEvents(context.eventsPath, context.eventsBefore);
   throw conflictStop(change, defaultBranch, blocked);
 }
 
@@ -142,7 +141,7 @@ async function finishSync(
   vcs: Vcs,
   config: OsqConfig,
   defaultBranch: string,
-  merge: VcsMergeResult,
+  conflicts: readonly string[],
   mergeStart: number,
   context: SyncContext,
   skipVerify: boolean,
@@ -154,9 +153,9 @@ async function finishSync(
     defaultBranch,
     config,
     context.archived,
-    merge.conflicts,
+    conflicts,
   );
-  await rebuildLockfiles(worktreeRoot, change, vcs, config, defaultBranch, merge.conflicts);
+  await rebuildLockfiles(worktreeRoot, change, vcs, config, defaultBranch, conflicts);
   await runPrepare(worktreeRoot, config, worktreeBranch(change.folderName));
   await runSyncVerify({
     worktreeRoot,
@@ -176,13 +175,17 @@ async function finishSync(
   await vcs.commit([], syncMessage(change.folderName, defaultBranch), context.author);
 }
 
-/** Take the default branch into a change's branch, for active or archived. */
+/**
+ * Take the default branch into a change's branch, for active or archived.
+ *
+ * @scenario version-control: Conflicts resolved to the default branch
+ */
 export async function syncWithDefaultBranch(
   _projectRoot: string,
   config: OsqConfig,
   change: LocatedChange,
   progress?: (line: string) => void,
-  options: { skipVerify?: boolean } = {},
+  options: { skipVerify?: boolean; takeDefault?: readonly string[] } = {},
 ): Promise<{ merged: boolean }> {
   const worktreeRoot = change.tree.root;
   const vcs = await selectVcs(worktreeRoot, config);
@@ -212,15 +215,22 @@ export async function syncWithDefaultBranch(
   } catch (error) {
     throw await stopAfter(vcs, error, context);
   }
-  await assertResolvableConflict(vcs, config, change, defaultBranch, merge, context);
   try {
+    const conflicts = await takeDefaultConflicts(
+      worktreeRoot,
+      vcs,
+      defaultBranch,
+      merge.conflicts,
+      options.takeDefault ?? [],
+    );
+    assertResolvableConflict(config, change, defaultBranch, merge, conflicts);
     await finishSync(
       worktreeRoot,
       change,
       vcs,
       config,
       defaultBranch,
-      merge,
+      conflicts,
       mergeStart,
       context,
       skipVerify,

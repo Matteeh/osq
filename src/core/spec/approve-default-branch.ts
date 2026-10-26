@@ -10,13 +10,12 @@ import { deriveSpecState, readChangeFolder } from '../status/state.js';
 import type { SteeringTrigger } from '../status/steering.js';
 import { selectVcs } from '../vcs/select.js';
 import { mergeDefaultBranch } from './approve-default-branch-merge.js';
-import { restartDefaultBranchBranch } from './approve-default-branch-restart.js';
 import { confirmApproval, toIso } from './approve-worktree-shared.js';
 import type { ApproveOptions, ApproveResult } from './approve.js';
 import type { ApprovalDigest } from './digest.js';
 import { lintChangeFolder } from './linter.js';
 
-/** Everything the restart and merge paths need after the shared prelude. */
+/** Everything the merge path needs after the shared prelude. */
 export interface DefaultBranchContext {
   readonly projectRoot: string;
   readonly config: OsqConfig;
@@ -32,11 +31,11 @@ export interface DefaultBranchContext {
 /**
  * Approve a change whose triggers include a default-branch trigger. The
  * shared prelude lints, reviews the digest, and commits the revised plan as
- * `osq: <id> replanned` when the worktree has changes under the folder; a
- * conflict restarts the branch from the default branch and any other trigger
- * merges it in.
+ * `osq: <id> replanned` when the worktree has changes under the folder; every
+ * trigger, `conflict` included, then merges the default branch in.
  *
- * @scenario spec-lint-and-approve: Worktree removal fails during a restart
+ * @scenario spec-lint-and-approve: Reopened change lands
+ * @scenario spec-lint-and-approve: Sync conflict reopens the owning task
  */
 export async function approveDefaultBranchSteering(
   projectRoot: string,
@@ -88,8 +87,5 @@ export async function approveDefaultBranchSteering(
     warnings: [...lintResult.warnings],
     triggers,
   };
-  if (triggers.some((trigger) => trigger.trigger === 'conflict')) {
-    return restartDefaultBranchBranch(context);
-  }
   return mergeDefaultBranch(context);
 }

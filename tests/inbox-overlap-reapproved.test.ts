@@ -75,6 +75,14 @@ function dedupeScenarioNames(content: string): string {
     .join('\n');
 }
 
+/** Whether `target` exists. */
+async function exists(target: string): Promise<boolean> {
+  return fs.access(target).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The change folder whose status delta defines this test's scenario. */
 async function deltaFolder(): Promise<string | undefined> {
   const fromEnv = process.env.OSQ_CHANGE?.trim();
@@ -117,13 +125,12 @@ async function makeLookupRoot(): Promise<string> {
 
   const active = await deltaFolder();
   const name = active === undefined ? 'lookup' : path.basename(active);
-  if (active !== undefined) {
+  const delta =
+    active === undefined ? undefined : path.join(active, 'specs', 'status-inspection', 'spec.md');
+  if (delta !== undefined && (await exists(delta))) {
     const deltaDir = path.join(openspec, 'changes', name, 'specs', 'status-inspection');
     await fs.mkdir(deltaDir, { recursive: true });
-    await fs.copyFile(
-      path.join(active, 'specs', 'status-inspection', 'spec.md'),
-      path.join(deltaDir, 'spec.md'),
-    );
+    await fs.copyFile(delta, path.join(deltaDir, 'spec.md'));
   }
   return path.join(openspec, 'changes', name);
 }

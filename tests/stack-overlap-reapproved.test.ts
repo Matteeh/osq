@@ -91,13 +91,12 @@ async function makeLookupRoot(): Promise<string> {
 
   const active = await deltaFolder();
   const name = active === undefined ? 'lookup' : path.basename(active);
-  if (active !== undefined) {
+  const delta =
+    active === undefined ? undefined : path.join(active, 'specs', 'watcher-and-harness', 'spec.md');
+  if (delta !== undefined && (await exists(delta))) {
     const deltaDir = path.join(openspec, 'changes', name, 'specs', 'watcher-and-harness');
     await fs.mkdir(deltaDir, { recursive: true });
-    await fs.copyFile(
-      path.join(active, 'specs', 'watcher-and-harness', 'spec.md'),
-      path.join(deltaDir, 'spec.md'),
-    );
+    await fs.copyFile(delta, path.join(deltaDir, 'spec.md'));
   }
   return path.join(openspec, 'changes', name);
 }

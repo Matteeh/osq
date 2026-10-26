@@ -13,10 +13,13 @@ export type SyncStopReason =
  */
 export class SyncStop extends Error {
   readonly reason: SyncStopReason;
+  /** The paths a conflict stop names, in its message's order; empty otherwise. */
+  readonly conflicts: readonly string[];
 
-  constructor(reason: SyncStopReason, message: string) {
+  constructor(reason: SyncStopReason, message: string, conflicts: readonly string[] = []) {
     super(message);
     this.name = 'SyncStop';
     this.reason = reason;
+    this.conflicts = conflicts;
   }
 }

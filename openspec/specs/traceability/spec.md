@@ -27,6 +27,13 @@ SHALL be `<root>`. The effective spec SHALL be the living spec
 `specs/<capability>/spec.md` when that delta exists. A scenario the change
 removes is not found.
 
+The living spec may already hold the change's delta, as it does while the
+archive runs the change-level verify after applying the deltas. The lookup
+SHALL then leave out of the delta, before the merge, each REMOVED requirement
+the living spec does not hold, and each RENAMED pair whose old name the living
+spec does not hold and whose new name it does. The archive's own merge SHALL
+stay as strict as before.
+
 Without `OSQ_CHANGE`, the openspec root SHALL be `openspec/` in the nearest
 ancestor of the working directory, the working directory included, that holds
 `openspec/specs`. When the folder that holds that openspec root is an osq
@@ -97,6 +104,17 @@ directory and environment as arguments, so a caller never reads
 #### Scenario: Branch read once
 - **WHEN** a process makes two lookups in the same worktree and the `HEAD` file is rewritten between them to name another branch
 - **THEN** both lookups use the change the first read named
+
+#### Scenario: Delta already in the living spec
+- **WHEN** `OSQ_CHANGE` names a change whose pricing delta is the row's, and the living pricing spec is the row's, already holding that delta
+- **THEN** looking up the row's scenario gives the row's result, never a merge refusal:
+
+| Delta | Living pricing spec | Scenario | Result |
+|---|---|---|---|
+| REMOVED "Percentage codes" | only "Bulk pricing", whose "Bulk tier" has THEN `the unit price is 8.00` | "Bulk tier" | the outcome `the unit price is 8.00` |
+| REMOVED "Percentage codes" | only "Bulk pricing", whose "Bulk tier" has THEN `the unit price is 8.00` | "A percentage code comes off the tiered subtotal" | fails with `The pricing spec has no scenario "A percentage code comes off the tiered subtotal"` |
+| RENAMED FROM "Percentage codes" TO "Discount codes" | only "Discount codes", whose "A percentage code comes off the tiered subtotal" has THEN `the total is 1620.00` | "A percentage code comes off the tiered subtotal" | the outcome `the total is 1620.00` |
+| RENAMED FROM "Percentage codes" TO "Discount codes", and MODIFIED "Discount codes" with THEN `the total is 1600.00` | only "Discount codes", whose "A percentage code comes off the tiered subtotal" has THEN `the total is 1600.00` | "A percentage code comes off the tiered subtotal" | the outcome `the total is 1600.00` |
 
 ### Requirement: Scenario helper
 `scenario(capability, name, { covers }, body)` SHALL register one `node:test`

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:245ea8e76835b3d4ba38aca29640fa4d1231900851f947c50858bbb7c8255186"
+build_stamp: "7015dd2f"
+project_commit: "545f87c3"
+exit_code: 0
+scope_files: {"src/cli/approve.ts":"sha256:288d69934042b2848cb3a86fad3e00d05fc22b6ed1000d81e5eb09909be55655","src/core/spec/approve-default-branch-merge.ts":"sha256:1277f038d115af1e478613eef527375f7b5dc30fd9c74cd84fa183df638af071","src/core/spec/approve-default-branch-reopen.ts":"sha256:28b02c2ba8b5ee4ade544d82a053d34e0b38d43c45920c5ffe3b4a6fe7a6bf93","src/core/spec/approve-default-branch.ts":"sha256:825024aafd510090c07402fb004488205ebef25e4d34faaa202696c986d206a8","src/core/spec/approve.ts":"sha256:130b3ef9f5805340d68adabfbf4d56684f146948c82e86fc302b856e6eb16ee4","tests/approve-conflict-reopen.test.ts":"sha256:d3324586d37903194dada7e11650ba912d61f9ae712eec0bb1cf535367c63f87","tests/recovery-land-conflict.test.ts":"sha256:ff1327283f3272f2941cd42b5e152c3f6046290d1d58c61a7cac8879d30af0c4","tests/recovery-sync-conflict.test.ts":"sha256:7de38136073c7fe097b70ff1a673befd8c1328262e6ccc1852761a0450cb2b9f","tests/steering-approve-default-branch.test.ts":"sha256:308b71fae9c72e167ddd357b19ec6cca2aba6744a3937fcd459a11d920772a16"}
+---
+2026-10-26T18:51:02.198Z
