@@ -31,6 +31,18 @@ pub(crate) fn inbox(
 
 /// One needs-you item's JSON object.
 fn needs_item(item: &Item) -> Json {
+    if let Kind::StrayProcesses { count } = &item.kind {
+        return Json::Object(vec![
+            ("kind", Json::String(item.kind.name().to_owned())),
+            ("change", Json::Null),
+            ("task", Json::Null),
+            ("command", Json::String(item.command.clone())),
+            (
+                "strayProcesses",
+                Json::Object(vec![("count", Json::Number(count.to_string()))]),
+            ),
+        ]);
+    }
     let mut members = vec![
         ("kind", Json::String(item.kind.name().to_owned())),
         ("change", change(&item.id, &item.title)),

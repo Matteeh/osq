@@ -34,7 +34,14 @@ pub(crate) fn render(item: &Item) -> String {
                 facts.reason, item.command
             )
         }
+        Kind::StrayProcesses { count } => stray(*count),
     }
+}
+
+/// A stray-processes item's line.
+fn stray(count: usize) -> String {
+    let noun = if count == 1 { "process" } else { "processes" };
+    format!("  strays: {count} stray {noun} — osq doctor")
 }
 
 /// A change-regressed item's line, with its steering trigger when it has one.

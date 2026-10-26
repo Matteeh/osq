@@ -21,6 +21,10 @@ pub(crate) struct Changes {
     pub(crate) root: Vec<ChangeSnapshot>,
     /// The archived worktree changes and their git facts.
     pub(crate) archived: Vec<ArchivedChange>,
+    /// Every listed change folder's path, for the recorded pids.
+    pub(crate) paths: Vec<PathBuf>,
+    /// The loaded config, for the stray rules.
+    pub(crate) config: Config,
 }
 
 /// One archived change of a worktree tree with the facts its item needs.
@@ -44,7 +48,7 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
     let Some(repo_root) =
         project_git_root(root, &config).map_err(|error| failed(error.to_string()))?
     else {
-        return root_only(root);
+        return root_only(root, config);
     };
     let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
     let worktrees = vcs
@@ -54,6 +58,7 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
     let stacked = stacked_folders(&repo_root, &config.vcs);
     let trees = change_trees(root, &candidates, &stacked);
     let entries = list_tree_changes(&trees);
+    let paths = entries.iter().map(|entry| entry.path.clone()).collect();
     let (snapshots, pauses) = read_entries(&entries)?;
     let archived = archived_changes(&vcs, &config, &trees, &entries, &snapshots, &worktrees)?;
     Ok(Changes {
@@ -61,17 +66,23 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
         pauses,
         root: read_root(root)?.0,
         archived,
+        paths,
+        config,
     })
 }
 
 /// Reads the project root alone, as a project without git does.
-fn root_only(root: &Path) -> Result<Changes, FeatureError> {
-    let (snapshots, pauses) = read_root(root)?;
+fn root_only(root: &Path, config: Config) -> Result<Changes, FeatureError> {
+    let entries = list_changes(root);
+    let paths = entries.iter().map(|entry| entry.path.clone()).collect();
+    let (snapshots, pauses) = read_entries(&entries)?;
     Ok(Changes {
         all: snapshots.clone(),
         pauses,
         root: snapshots,
         archived: Vec::new(),
+        paths,
+        config,
     })
 }
 

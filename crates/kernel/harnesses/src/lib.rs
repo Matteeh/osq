@@ -4,6 +4,7 @@
 
 mod pi;
 mod process;
+mod strays;
 mod verify;
 
 pub use pi::{
@@ -12,4 +13,8 @@ pub use pi::{
     resolve_pi_binary,
 };
 pub use process::{ProcessError, ProcessOutcome, ProcessSpec, run_process, run_process_until};
+pub use strays::{
+    ProcessEntry, ProcessTable, Stray, StrayCheck, StrayRules, find_strays, read_processes,
+    stray_check,
+};
 pub use verify::{VerifyOutcome, VerifyRequest, run_verify};

@@ -7,6 +7,7 @@ mod groups;
 mod json;
 mod needs;
 mod read;
+mod strays;
 mod text;
 
 use std::path::PathBuf;
@@ -24,6 +25,8 @@ pub struct InboxFeature {
     now_ms: Option<i64>,
     /// The home folder, or `None` to read `HOME` at each run.
     home: Option<PathBuf>,
+    /// The process table's folder, or `None` to read `/proc` at each run.
+    proc_root: Option<PathBuf>,
 }
 
 impl InboxFeature {
@@ -43,6 +46,7 @@ impl InboxFeature {
         Self {
             now_ms: Some(now_ms),
             home: None,
+            proc_root: None,
         }
     }
 
@@ -54,6 +58,18 @@ impl InboxFeature {
         Self {
             now_ms: self.now_ms,
             home: Some(home.into()),
+            proc_root: self.proc_root,
+        }
+    }
+
+    /// The same feature reading a process table from `proc_root` in place of `/proc`.
+    ///
+    /// Implements: rust-inbox/stray-processes-item
+    #[must_use]
+    pub fn with_proc_root(self, proc_root: impl Into<PathBuf>) -> Self {
+        Self {
+            proc_root: Some(proc_root.into()),
+            ..self
         }
     }
 }
@@ -100,6 +116,7 @@ impl Feature for InboxFeature {
     /// Implements: rust-inbox/autopilot-stopped-item
     /// Implements: rust-inbox/needs-you-order
     /// Implements: rust-inbox/typescript-inbox-parity
+    /// Implements: rust-inbox/stray-processes-item
     fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
         if invocation.command != "inbox" {
             return Err(FeatureError::unknown_command(invocation.command.as_str()));
@@ -130,7 +147,16 @@ impl Feature for InboxFeature {
         if let Some(stop) = stop.as_ref() {
             items.push(needs::autopilot_stopped(&changes.all, &queue, stop));
         }
-        let needs_you = needs::sort(items);
+        let mut needs_you = needs::sort(items);
+        if let Some(item) = strays::item(
+            &invocation.root,
+            &changes.config,
+            &changes.paths,
+            home.as_deref(),
+            self.proc_root.as_deref(),
+        ) {
+            needs_you.push(item);
+        }
         let running = groups::running::items(&changes.all, &changes.pauses, now_ms);
         let landed = groups::landed::items(&changes.root, last_look);
         if let Some(home) = home.as_deref() {

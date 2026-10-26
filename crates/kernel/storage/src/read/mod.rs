@@ -45,6 +45,7 @@
 //! Implements: rust-storage/latest-validation
 //! Implements: rust-storage/task-event-files
 //! Implements: rust-storage/capability-sidecars
+//! Implements: rust-storage/recorded-osq-pids
 
 mod change_files;
 mod coverage;
@@ -57,6 +58,7 @@ mod now;
 mod pending;
 mod planning_models;
 mod queue;
+mod recorded_pids;
 mod rejection;
 mod results;
 mod retry;
@@ -86,6 +88,7 @@ pub use pending::{
 };
 pub use planning_models::planning_token_models;
 pub use queue::{QueueTitle, read_queue_titles};
+pub use recorded_pids::read_recorded_pids;
 pub use rejection::read_rejection_planner;
 pub use results::{TaskDisclosure, read_result_disclosures};
 pub use retry::{RetryContext, read_dead_output, read_retry_context};

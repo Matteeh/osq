@@ -11,6 +11,7 @@ mod languages;
 mod managed;
 mod prices;
 mod probe;
+mod strays;
 mod validator;
 
 use std::collections::BTreeMap;
@@ -36,6 +37,7 @@ use validator::validator_lines;
 /// line starts with `[fail]`.
 ///
 /// Implements: rust-doctor/doctor-pi-checks
+/// Implements: rust-doctor/doctor-stray-processes
 pub(crate) fn run_doctor(root: &Path) -> Result<String, FeatureError> {
     let env: BTreeMap<String, String> = std::env::vars().collect();
     let (mut lines, config) = collect_lines(root, &env)?;
@@ -53,6 +55,9 @@ pub(crate) fn run_doctor(root: &Path) -> Result<String, FeatureError> {
         lines.push(line);
     }
     lines.extend(validator_lines(root, &env, &config));
+    if let Some(line) = strays::stray_line(root, &config, &env) {
+        lines.push(line);
+    }
     if lines.iter().any(|line| line.starts_with("[fail]")) {
         return Err(FeatureError::failed("doctor", lines.join("\n")));
     }

@@ -121,6 +121,11 @@ pub(crate) enum Kind {
     ValidatorFailing(ValidatorFacts),
     /// The one recorded autopilot stop.
     AutopilotStopped(AutopilotFacts),
+    /// Processes osq started that outlived their run.
+    StrayProcesses {
+        /// How many strays the check found.
+        count: usize,
+    },
 }
 
 impl Kind {
@@ -136,6 +141,7 @@ impl Kind {
             Self::AfterLandFailed => "after-land-failed",
             Self::ValidatorFailing(_) => "validator-failing",
             Self::AutopilotStopped(_) => "autopilot-stopped",
+            Self::StrayProcesses { .. } => "stray-processes",
         }
     }
 
