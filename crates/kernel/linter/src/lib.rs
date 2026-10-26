@@ -5,6 +5,7 @@
 pub mod gates;
 pub mod graph;
 pub mod scan;
+pub mod skips;
 pub mod tags;
 pub mod workspace;
 
@@ -14,5 +15,6 @@ pub use gates::{
 };
 pub use graph::{GraphError, build_link_graph};
 pub use scan::{NodeSpawn, ScanError, node_spawns};
+pub use skips::{MutantSkip, mutant_skips};
 pub use tags::{CodeItem, CodeTags, Tag, TagKind, code_tags};
-pub use workspace::workspace_node_spawns;
+pub use workspace::{workspace_mutant_skips, workspace_node_spawns};

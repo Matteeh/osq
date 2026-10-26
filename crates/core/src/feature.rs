@@ -38,8 +38,8 @@ pub trait Feature {
     /// The event kinds the feature reacts to, empty by default.
     ///
     /// Implements: rust-core/feature-trait
-    // Returning no kinds is also what cargo-mutants' replacement would return,
-    // so the two are equivalent and only docs.rs marks the default skipped.
+    // Only docs.rs sets `docsrs`, so the default skip needs no crate in any build.
+    // equivalent mutant: cargo-mutants' replacement also returns no kinds, so the two are equivalent.
     #[cfg_attr(docsrs, mutants::skip)]
     fn reacts_to(&self) -> Vec<EventKind> {
         Vec::new()

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:5221754068c3560633a633ac6ee0b74654fd5f7564c88c75d5a021296d425cad"
+build_stamp: "7015dd2f"
+project_commit: "082250b4"
+exit_code: 0
+scope_files: {"AGENTS.md":"sha256:c97471d05da13dd891300e2e0b07ed62006f22e6344cb0286a76de3ede13083f","crates/core/src/feature.rs":"sha256:e5fa16d46007c11ccd3a2e45a03460f9b4e4f0ef09898890844b6f3a8f9ff99e","crates/features/lint/src/lint/tasks.rs":"sha256:e8652d681ec87e7e7f9199e5a2dca66fbd0ae7fd8f16bf947bdab10360bb1ab2","crates/features/lint/src/lint/verify.rs":"sha256:f5bda862ff288c9fc763c25c2bfefea13f90434ab212fe61e8c60371cfdcb048","crates/features/show/src/archived/section/land/read.rs":"sha256:52838f6bb48586785784766cf701627a78d7d8fc39e718b699fc3e040941375f","crates/features/show/src/events/model.rs":"sha256:335fcb703a2f24a888da2f127357026612e2d90c8befa7bfcee27ec7cd86e698","crates/features/show/src/status/snapshot.rs":"sha256:3b4ff3ae5c3b25e39517ed102088e070895105d533c616944ed47a8a334e0798","crates/kernel/linter/tests/mutant_skips_corpus.rs":"sha256:339f8e008a22e58880e4f3bed8a4bb85ca84961af6e63af1ae6869525f14bca3"}
+---
+2026-10-26T16:43:20.593Z

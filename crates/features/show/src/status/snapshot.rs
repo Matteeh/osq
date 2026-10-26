@@ -17,7 +17,6 @@ pub(crate) fn read(entry: &ChangeEntry) -> ChangeSnapshot {
 }
 
 /// A snapshot holding only the change stream's readable validator runs.
-#[cfg_attr(docsrs, mutants::skip)]
 fn fallback(entry: &ChangeEntry, table_events: Vec<TableEvent>) -> ChangeSnapshot {
     ChangeSnapshot {
         id: id(&entry.folder),

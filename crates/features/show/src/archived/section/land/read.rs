@@ -234,6 +234,7 @@ fn sync_event(event: &serde_json::Map<String, Value>) -> Option<LastSync> {
 }
 
 /// Whether a stop comes after the last completed sync, or there is none.
+// equivalent mutant: no event line is both a sync and a stop, so > and >= agree.
 #[cfg_attr(docsrs, mutants::skip)]
 fn stop_after(sync_index: Option<usize>, stop_index: usize) -> bool {
     sync_index.is_none_or(|sync| stop_index > sync)

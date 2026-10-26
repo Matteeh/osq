@@ -1,6 +1,7 @@
-//! Scanning a Cargo workspace's runtime code for calls that spawn Node.
+//! Scanning a Cargo workspace's runtime code for calls and mutating attributes.
 
 use crate::scan::{NodeSpawn, ScanError, node_spawns};
+use crate::skips::{MutantSkip, mutant_skips};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -20,35 +21,48 @@ const MEMBERS_KEY: &str = "members";
 ///
 /// Implements: rust-linter/workspace-node-spawns
 pub fn workspace_node_spawns(root: &Path) -> Result<Vec<NodeSpawn>, ScanError> {
+    scan_workspace(root, node_spawns)
+}
+
+/// Returns every mutant skip in the runtime code of the workspace at `root`.
+///
+/// # Errors
+///
+/// Returns `ScanError::Manifest` for an unusable members array, and
+/// `ScanError::Read` or `ScanError::Parse` for a file it cannot scan.
+///
+/// Implements: rust-linter/workspace-mutant-skips
+pub fn workspace_mutant_skips(root: &Path) -> Result<Vec<MutantSkip>, ScanError> {
+    scan_workspace(root, mutant_skips)
+}
+
+/// Returns what `scan` finds in every member's `src/` folder, in file order.
+fn scan_workspace<T, F>(root: &Path, scan: F) -> Result<Vec<T>, ScanError>
+where
+    F: Fn(&str, &str) -> Result<Vec<T>, ScanError>,
+{
     let manifest_path = root.join(MANIFEST);
     let manifest = read_text(&manifest_path)?;
     let members = parse_members(&manifest).map_err(|message| ScanError::Manifest {
         path: manifest_path,
         message,
     })?;
-    let mut spawns = Vec::new();
+    let mut items = Vec::new();
     for member in members {
-        spawns.extend(member_spawns(root, &member)?);
+        let mut files = Vec::new();
+        collect_rust_files(&root.join(&member).join("src"), &mut files);
+        files.sort_by(|left, right| {
+            left.as_os_str()
+                .as_encoded_bytes()
+                .cmp(right.as_os_str().as_encoded_bytes())
+        });
+        for file in files {
+            let source = read_text(&file)?;
+            let name = relative_slash_path(root, &file);
+            items.extend(scan(&name, &source)?);
+        }
     }
-    Ok(spawns)
-}
-
-/// Returns every Node spawn in one member's `src/` folder.
-fn member_spawns(root: &Path, member: &str) -> Result<Vec<NodeSpawn>, ScanError> {
-    let mut files = Vec::new();
-    collect_rust_files(&root.join(member).join("src"), &mut files);
-    files.sort_by(|left, right| {
-        left.as_os_str()
-            .as_encoded_bytes()
-            .cmp(right.as_os_str().as_encoded_bytes())
-    });
-    let mut spawns = Vec::new();
-    for file in files {
-        let source = read_text(&file)?;
-        let name = relative_slash_path(root, &file);
-        spawns.extend(node_spawns(&name, &source)?);
-    }
-    Ok(spawns)
+    Ok(items)
 }
 
 /// Reads one file as UTF-8 text, naming its path when it cannot.

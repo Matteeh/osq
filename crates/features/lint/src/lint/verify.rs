@@ -205,9 +205,9 @@ fn project_paths(root: &Path) -> Vec<String> {
 }
 
 /// True when two roots name the same folder once both resolve.
-// The tracked paths cannot change the Rust language a lint run sees, because the
-// link gates refuse a root without `Cargo.toml`; both outcomes are equivalent.
-// Only docs.rs sets `docsrs`, so the marker needs no crate in any build here.
+// The tracked paths cannot change the Rust language a lint run sees. Only docs.rs
+// sets `docsrs`, so the marker needs no crate in any build here.
+// equivalent mutant: the link gates refuse a root without `Cargo.toml`, so both outcomes are equivalent.
 #[cfg_attr(docsrs, mutants::skip)]
 fn same_root(root: &Path, found: &Path) -> bool {
     match (fs::canonicalize(root), fs::canonicalize(found)) {

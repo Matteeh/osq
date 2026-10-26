@@ -20,9 +20,9 @@ impl<'de> Deserialize<'de> for Entries {
         impl<'de> Visitor<'de> for EntriesVisitor {
             type Value = Entries;
 
-            /// Names the expected JSON value. The message is never observable:
-            /// `Data`'s untagged deserializer accepts every JSON value, so an
-            /// equivalent "return `Ok(Default::default())`" mutant is skipped.
+            /// Names the expected JSON value. The message is never observable because
+            /// `Data`'s untagged deserializer accepts every JSON value.
+            /// equivalent mutant: every JSON value is accepted, so the replacement gives the same result.
             #[cfg_attr(docsrs, mutants::skip)]
             fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 formatter.write_str("a JSON object")
