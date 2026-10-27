@@ -29,11 +29,12 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 `ConfigError::Syntax` with the parser's display text as `message`. It then
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
-`limits`, `gates`, `planning`, `bannedWords` and `traceability` into
+`limits`, `gates`, `planning`, `bannedWords`, `traceability` and `land`
+into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
-`gates`, `planning`, `banned_words` and `traceability`, as the
+`gates`, `planning`, `banned_words`, `traceability` and `land`, as the
 requirements of each key
 say. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
@@ -672,3 +673,25 @@ for a `Named` list with names, and `None` for one without.
 | `[traceability.mutation]\ncommand = "s"\nbudgetSeconds = 0` | `InvalidValue { key: "traceability.mutation.budgetSeconds", reason: "must be a positive integer" }` |
 | `traceability = 1` | `WrongType { key: "traceability", expected: "a table" }` |
 | `[traceability]\ncoverage = true` | `UnknownKey { key: "traceability.coverage" }` |
+
+### Requirement: Land settings
+`parse_config` SHALL read the `[land]` table, whose one key `default` is the
+land mode a change takes when its proposal names none: the string `auto` or
+`manual`, read as rust-core's `LandMode`, `LandMode::Auto` when absent.
+`Config.land` SHALL be a `LandConfig` with the field `default`, exported
+from the crate root and deriving `Debug`, `Clone`, `Copy`, `PartialEq` and
+`Eq`. Another string SHALL be `InvalidValue` with the key `land.default` and
+the reason `must be "auto" or "manual"`, and the table's other errors are
+those every table gives.
+
+#### Scenario: Land default
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table
+
+| Text | Result |
+|---|---|
+| empty | `land.default` is `LandMode::Auto` |
+| `[land]\ndefault = "manual"` | `land.default` is `LandMode::Manual` |
+| `[land]\ndefault = "later"` | `InvalidValue { key: "land.default", reason: "must be \"auto\" or \"manual\"" }` |
+| `[land]\ndefault = 1` | `WrongType { key: "land.default", expected: "a string" }` |
+| `[land]\nmode = "auto"` | `UnknownKey { key: "land.mode" }` |

@@ -1030,8 +1030,8 @@ a change that edits this table.
 
 | Module | Items |
 |---|---|
-| `decisions` | `Adr`, `AppliesTo`, `DecisionCode`, `DecisionFinding`, `DecisionProblems`, `DecisionRecords`, `project_rules_errors`, `read_decisions`, `validate_decisions` |
-| `document` | `ChecklistItem`, `Frontmatter`, `Proposal`, `Sidecar`, `SidecarError`, `SyntaxError`, `TaskFile`, `VerifyStarts`, `parse_frontmatter`, `parse_proposal`, `parse_sidecar`, `parse_task_file`, `parse_task_list` |
+| `decisions` | `Adr`, `AppliesTo`, `DecisionCode`, `DecisionFinding`, `DecisionProblems`, `DecisionRecords`, `project_rules_errors`, `read_decisions`, `render_rules_block`, `validate_decisions` |
+| `document` | `ChecklistItem`, `Frontmatter`, `LandField`, `Proposal`, `ProposalLand`, `Sidecar`, `SidecarError`, `SyntaxError`, `TaskFile`, `VerifyStarts`, `parse_frontmatter`, `parse_proposal`, `parse_sidecar`, `parse_task_file`, `parse_task_list`, `read_proposal_land` |
 | `markdown` | `Delta`, `LivingSpec`, `Outcome`, `Rename`, `RenameSide`, `Requirement`, `Scenario`, `UnpairedRename`, `code_ownership`, `js_trim`, `normalize_requirement_name`, `parse_delta`, `parse_living_spec`, `parse_requirement`, `parse_scenario`, `section` |
 | `merge` | `MergeChangeError`, `MergeError`, `MergedSpec`, `merge_change`, `merge_delta`, `merge_living_spec` |
 | `owners` | `CapabilityOwnership`, `owner_capabilities`, `read_capability_ownership`, `scope_covers_path` |
@@ -1303,3 +1303,36 @@ reads no file.
 | `001-a.md` with `status: proposed`, `applies_to: all`, `rule: A.` | none |
 | `002-b.md` with `status: accepted`, `applies_to: [alpha]`, `rule: B.` | none |
 | `001-a.md` with `status: accepted`, `applies_to: all`, `rule: A.`, and `003-c.md` with `status: accepted`, `applies_to: all`, `rule: C.` | `<!-- OSQ:RULES:START -->\n## Project rules\n\n- A. ADR 001\n- C. ADR 003\n<!-- OSQ:RULES:END -->` |
+
+### Requirement: Proposal land
+`read_proposal_land(text: &str) -> ProposalLand` in `osq-kernel-specs`,
+exported from the crate root, SHALL read a proposal's `land` and `try`
+frontmatter keys with `parse_frontmatter`, and SHALL never fail.
+`ProposalLand` holds `land: LandField` and `try_text: Option<String>`;
+`LandField` is `Absent`, `Mode(LandMode)` with rust-core's `LandMode`, or
+`Invalid`. Both derive `Debug`, `Clone`, `PartialEq` and `Eq`.
+
+`land` is `Absent` when the key is missing, the frontmatter does not parse,
+or there is none; `Mode` when its value is a string that
+`LandMode::parse` reads once trimmed; and `Invalid` for any other value.
+`try_text` is the trimmed `try` string when it is a string that is not
+empty once trimmed, and `None` otherwise.
+
+#### Scenario: Land keys read
+- **WHEN** `read_proposal_land` reads a proposal whose frontmatter holds `title: A` and the row's lines
+- **THEN** it gives the row's `land` and `try_text`
+
+| Lines | `land` | `try_text` |
+|---|---|---|
+| none | `Absent` | `None` |
+| `land: auto` | `Mode(LandMode::Auto)` | `None` |
+| `land: " manual "` | `Mode(LandMode::Manual)` | `None` |
+| `land: manual` and `try: pnpm preview` | `Mode(LandMode::Manual)` | `Some("pnpm preview")` |
+| `land: later` | `Invalid` | `None` |
+| `land: true` | `Invalid` | `None` |
+| `try: "  "` | `Absent` | `None` |
+| `try: 3` | `Absent` | `None` |
+
+#### Scenario: Land keys without frontmatter
+- **WHEN** `read_proposal_land` reads `## Goal\n`, and then `---\nland: [\n---\n`
+- **THEN** each gives `land` `Absent` and `try_text` `None`

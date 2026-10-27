@@ -29,6 +29,12 @@ pub(crate) fn lines(change: &Change) -> Vec<String> {
     }
     lines.push(format!("Location: {location}"));
     lines.push(format!("Approval: {approval}"));
+    if let Some(land) = &change.land {
+        lines.push(format!("Land: {}", land.mode.as_str()));
+        if let Some(try_text) = &land.try_text {
+            lines.push(format!("Try: {try_text}"));
+        }
+    }
     lines.push(format!("Depends on: {}", list(&change.depends_on)));
     lines.push("Features:".to_owned());
     lines.push(format!("  Reads: {}", list(&change.reads)));

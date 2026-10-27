@@ -15,9 +15,9 @@ pub use decisions::{
     project_rules_errors, read_decisions, render_rules_block, validate_decisions,
 };
 pub use document::{
-    ChecklistItem, Frontmatter, Proposal, Sidecar, SidecarError, SyntaxError, TaskFile,
-    VerifyStarts, parse_frontmatter, parse_proposal, parse_sidecar, parse_task_file,
-    parse_task_list,
+    ChecklistItem, Frontmatter, LandField, Proposal, ProposalLand, Sidecar, SidecarError,
+    SyntaxError, TaskFile, VerifyStarts, parse_frontmatter, parse_proposal, parse_sidecar,
+    parse_task_file, parse_task_list, read_proposal_land,
 };
 pub use markdown::{
     Delta, LivingSpec, Outcome, Rename, RenameSide, Requirement, Scenario, UnpairedRename,

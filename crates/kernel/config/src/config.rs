@@ -5,8 +5,8 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::blocks::{
-    self, AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, Limits, OpencodeConfig,
-    PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
+    self, AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig, Limits,
+    OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
 };
 use crate::error::ConfigError;
 use crate::roles::{self, ExecutorConfig, PlannerConfig, ValidatorConfig};
@@ -32,6 +32,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "planning",
     "bannedWords",
     "traceability",
+    "land",
 ];
 
 /// The settings `osq.toml` holds.
@@ -69,6 +70,8 @@ pub struct Config {
     pub banned_words: Vec<BannedWord>,
     /// The scenario traceability settings.
     pub traceability: TraceabilityConfig,
+    /// The land settings.
+    pub land: LandConfig,
 }
 
 impl Default for Config {
@@ -91,6 +94,7 @@ impl Default for Config {
             planning: Planning::default(),
             banned_words: Vec::new(),
             traceability: TraceabilityConfig::default(),
+            land: LandConfig::default(),
         }
     }
 }
@@ -182,6 +186,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
     };
     let banned_words = blocks::banned_words::read_banned_words(table.get("bannedWords"))?;
     let traceability = blocks::traceability::read_traceability(table.get("traceability"))?;
+    let land = blocks::land::read_land(table.get("land"))?;
     Ok(Config {
         max_concurrency,
         timeouts,
@@ -199,6 +204,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         planning,
         banned_words,
         traceability,
+        land,
     })
 }
 

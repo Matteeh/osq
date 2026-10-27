@@ -26,7 +26,9 @@ const EXPORTS: &[(&str, &[&str])] = &[
         &[
             "ChecklistItem",
             "Frontmatter",
+            "LandField",
             "Proposal",
+            "ProposalLand",
             "Sidecar",
             "SidecarError",
             "SyntaxError",
@@ -37,6 +39,7 @@ const EXPORTS: &[(&str, &[&str])] = &[
             "parse_sidecar",
             "parse_task_file",
             "parse_task_list",
+            "read_proposal_land",
         ],
     ),
     (

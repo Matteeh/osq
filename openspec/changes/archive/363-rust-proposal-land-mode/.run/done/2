@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:b3f442c7b024539308bc2ee4d8184f539ada00b0033696b4873550216a8fdaec"
+build_stamp: "3be9cefc"
+project_commit: "5a8f4f14"
+exit_code: 0
+scope_files: {"crates/features/init/src/osq.toml":"sha256:2c0ce763f3fbc293d5364439bd34c230fd3487a65226d69eb26b94cd552cee7b","crates/kernel/config/Cargo.toml":"sha256:e145899626b59a0278f3c1fa863b5f4c46c8e92cb994140cb6a61c5280f6a0c1","crates/kernel/config/src/blocks/land.rs":"sha256:d76e4a5045b570548719a13595064f8d2b9cfa2392c39606c7cc406d39ec54e5","crates/kernel/config/src/blocks/mod.rs":"sha256:a31fd944f38ecf2746b494751f5a744fc2258f0bdc0f9ea96d07ce0b7a5a1345","crates/kernel/config/src/config.rs":"sha256:b32a92199394ce1b159e1fc9169eae011208da6798d80f3773af6ec9eb511a80","crates/kernel/config/src/lib.rs":"sha256:42048a59ddcf8309050e9533133f2a40f08d49116e1c7fabd57427e3f9554b78","crates/kernel/config/tests/config_land.rs":"sha256:5fbc447ec70f8cfd259e52a6e2dabec34d707d42318f390008276bd3dde15a8d"}
+---
+2026-10-27T14:50:43.972Z

@@ -3,6 +3,7 @@
 pub(crate) mod banned_words;
 pub(crate) mod gates;
 pub(crate) mod harnesses;
+pub(crate) mod land;
 pub(crate) mod limits;
 pub(crate) mod pi;
 pub(crate) mod planning;
@@ -14,6 +15,7 @@ pub(crate) mod vcs;
 pub use banned_words::BannedWord;
 pub use gates::Gates;
 pub use harnesses::{AgyConfig, ClaudeConfig, CodexConfig, OpencodeConfig};
+pub use land::LandConfig;
 pub use limits::Limits;
 pub use pi::PiConfig;
 pub use planning::{Planning, PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord};

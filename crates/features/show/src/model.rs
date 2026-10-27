@@ -9,8 +9,10 @@ mod steering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::TaskStatus;
-use osq_kernel_specs::{parse_frontmatter, read_proposal, read_task_file};
+use osq_core::{LandMode, TaskStatus};
+use osq_kernel_specs::{
+    LandField, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
+};
 use osq_kernel_storage::{Location, parse_result_sections};
 use yaml_rust2::Yaml;
 
@@ -118,6 +120,15 @@ impl Task {
     }
 }
 
+/// The land mode and try text the header prints.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LandHeader {
+    /// The mode a change lands in.
+    pub(crate) mode: LandMode,
+    /// The trimmed `try` command, when the proposal sets one.
+    pub(crate) try_text: Option<String>,
+}
+
 /// One change folder with everything the task's text sections need.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Change {
@@ -135,6 +146,8 @@ pub(crate) struct Change {
     pub(crate) status: SpecStatus,
     /// The trimmed approval seal, when there is one.
     pub(crate) approved_hash: Option<String>,
+    /// The land lines the proposal sets, when it sets either key.
+    pub(crate) land: Option<LandHeader>,
     /// The proposal's dependencies.
     pub(crate) depends_on: Vec<String>,
     /// The proposal's `features.reads`.
@@ -181,7 +194,7 @@ pub(crate) fn read(
             folder.display()
         ));
     }
-    let proposal = proposal(&proposal_path)?;
+    let proposal = proposal(&proposal_path, facts.land_default())?;
     let (before_approval, after_landing) = human::read(&proposal_path)?;
     let approved_hash = approved_hash(folder);
     let writes = written_capabilities(folder);
@@ -223,6 +236,7 @@ pub(crate) fn read(
         title: proposal.title,
         status,
         approved_hash,
+        land: proposal.land,
         depends_on: proposal.depends_on,
         reads: proposal.reads,
         writes,
@@ -242,6 +256,8 @@ pub(crate) fn read(
 struct ProposalFields {
     /// The trimmed title.
     title: String,
+    /// The land lines, when the proposal sets a land key or a try text.
+    land: Option<LandHeader>,
     /// The dependency ids.
     depends_on: Vec<String>,
     /// The read capabilities.
@@ -259,10 +275,11 @@ struct ProposalFields {
 }
 
 /// Reads a proposal, falling back to the folder when it has no proposal.
-fn proposal(path: &Path) -> Result<ProposalFields, String> {
+fn proposal(path: &Path, default: LandMode) -> Result<ProposalFields, String> {
     if !path.is_file() {
         return Ok(ProposalFields {
             title: String::new(),
+            land: None,
             depends_on: Vec::new(),
             reads: Vec::new(),
             verify: String::new(),
@@ -275,6 +292,7 @@ fn proposal(path: &Path) -> Result<ProposalFields, String> {
     let parsed = read_proposal(path).map_err(|error| error.to_string())?;
     Ok(ProposalFields {
         title: parsed.title,
+        land: land_header(path, default),
         depends_on: parsed.depends_on,
         reads: parsed.reads,
         verify: parsed.verify,
@@ -282,6 +300,23 @@ fn proposal(path: &Path) -> Result<ProposalFields, String> {
         contract: parsed.contract,
         non_goals: parsed.non_goals,
         delta: parsed.delta,
+    })
+}
+
+/// The header land lines a proposal sets, or `None` when it sets neither key.
+fn land_header(path: &Path, default: LandMode) -> Option<LandHeader> {
+    let text = fs::read_to_string(path).ok()?;
+    let land = read_proposal_land(&text);
+    if land.land == LandField::Absent && land.try_text.is_none() {
+        return None;
+    }
+    let mode = match land.land {
+        LandField::Mode(mode) => mode,
+        LandField::Absent | LandField::Invalid => default,
+    };
+    Some(LandHeader {
+        mode,
+        try_text: land.try_text,
     })
 }
 

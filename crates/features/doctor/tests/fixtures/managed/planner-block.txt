@@ -97,6 +97,10 @@ your complete prompt; read it and follow it exactly.
 - `## Assumptions` follows `## Decisions`. Give one line per assumption the
   plan rests on that the human should check before approving, or write
   `None`. osq shows them as a notice on the approve view.
+- Set `land: manual` in the proposal frontmatter when a human must try the
+  change before it lands, with `try:` saying how, such as a command that
+  starts a preview; leave `land` out when the checks are enough, and put
+  every check a machine can run in `check:`.
 - The delta is the exact text the capability spec will contain after the change,
   never an instruction to update something.
 - Anything a task must not do itself goes under `## Human steps`, which never

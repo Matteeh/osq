@@ -1,0 +1,479 @@
+diff --git a/crates/features/show/src/facts.rs b/crates/features/show/src/facts.rs
+index d5aecf33b..5ee55e0c9 100644
+--- a/crates/features/show/src/facts.rs
++++ b/crates/features/show/src/facts.rs
+@@ -2,7 +2,7 @@
+ 
+ use std::path::{Path, PathBuf};
+ 
+-use osq_core::FeatureError;
++use osq_core::{FeatureError, LandMode};
+ use osq_kernel_config::{Config, VcsConfig, load_config};
+ use osq_kernel_storage::{
+     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+@@ -161,6 +161,13 @@ impl Facts {
+         self.config.vcs.enabled
+     }
+ 
++    /// The mode a change takes when its proposal names none.
++    ///
++    /// Implements: rust-show/show-land-mode
++    pub(crate) fn land_default(&self) -> LandMode {
++        self.config.land.default
++    }
++
+     /// The worktree root an active change lives in, or none in the checkout.
+     ///
+     /// Implements: rust-show/status-command
+diff --git a/crates/features/show/src/header.rs b/crates/features/show/src/header.rs
+index 1b86ece47..6f3556820 100644
+--- a/crates/features/show/src/header.rs
++++ b/crates/features/show/src/header.rs
+@@ -29,6 +29,12 @@ pub(crate) fn lines(change: &Change) -> Vec<String> {
+     }
+     lines.push(format!("Location: {location}"));
+     lines.push(format!("Approval: {approval}"));
++    if let Some(land) = &change.land {
++        lines.push(format!("Land: {}", land.mode.as_str()));
++        if let Some(try_text) = &land.try_text {
++            lines.push(format!("Try: {try_text}"));
++        }
++    }
+     lines.push(format!("Depends on: {}", list(&change.depends_on)));
+     lines.push("Features:".to_owned());
+     lines.push(format!("  Reads: {}", list(&change.reads)));
+diff --git a/crates/features/show/src/model.rs b/crates/features/show/src/model.rs
+index 6b9c9d67d..47466dc22 100644
+--- a/crates/features/show/src/model.rs
++++ b/crates/features/show/src/model.rs
+@@ -9,8 +9,10 @@ mod steering;
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+-use osq_core::TaskStatus;
+-use osq_kernel_specs::{parse_frontmatter, read_proposal, read_task_file};
++use osq_core::{LandMode, TaskStatus};
++use osq_kernel_specs::{
++    LandField, ProposalLand, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
++};
+ use osq_kernel_storage::{Location, parse_result_sections};
+ use yaml_rust2::Yaml;
+ 
+@@ -118,6 +120,15 @@ impl Task {
+     }
+ }
+ 
++/// The land lines the header prints for a proposal that sets `land` or `try`.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub(crate) struct LandHeader {
++    /// The mode to print: the proposal's, or the config's default.
++    pub(crate) mode: LandMode,
++    /// The trimmed `try` text, when the proposal sets one.
++    pub(crate) try_text: Option<String>,
++}
++
+ /// One change folder with everything the task's text sections need.
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub(crate) struct Change {
+@@ -135,6 +146,8 @@ pub(crate) struct Change {
+     pub(crate) status: SpecStatus,
+     /// The trimmed approval seal, when there is one.
+     pub(crate) approved_hash: Option<String>,
++    /// The land lines to print, when the proposal sets `land` or `try`.
++    pub(crate) land: Option<LandHeader>,
+     /// The proposal's dependencies.
+     pub(crate) depends_on: Vec<String>,
+     /// The proposal's `features.reads`.
+@@ -182,6 +195,7 @@ pub(crate) fn read(
+         ));
+     }
+     let proposal = proposal(&proposal_path)?;
++    let land_header = land_header(&proposal_path, facts.land_default());
+     let (before_approval, after_landing) = human::read(&proposal_path)?;
+     let approved_hash = approved_hash(folder);
+     let writes = written_capabilities(folder);
+@@ -223,6 +237,7 @@ pub(crate) fn read(
+         title: proposal.title,
+         status,
+         approved_hash,
++        land: land_header,
+         depends_on: proposal.depends_on,
+         reads: proposal.reads,
+         writes,
+@@ -285,6 +300,27 @@ fn proposal(path: &Path) -> Result<ProposalFields, String> {
+     })
+ }
+ 
++/// The land lines a proposal's `land` and `try` keys call for, if any.
++fn land_header(path: &Path, default: LandMode) -> Option<LandHeader> {
++    let text = fs::read_to_string(path).ok()?;
++    resolved_land(read_proposal_land(&text), default)
++}
++
++/// Resolves a proposal land field against the config default.
++fn resolved_land(land: ProposalLand, default: LandMode) -> Option<LandHeader> {
++    if land.land == LandField::Absent && land.try_text.is_none() {
++        return None;
++    }
++    let mode = match land.land {
++        LandField::Mode(mode) => mode,
++        LandField::Absent | LandField::Invalid => default,
++    };
++    Some(LandHeader {
++        mode,
++        try_text: land.try_text,
++    })
++}
++
+ /// The change id: its leading digits, else its folder name.
+ fn id(folder: &str) -> String {
+     let digits: String = folder.chars().take_while(char::is_ascii_digit).collect();
+diff --git a/crates/features/show/tests/show_land_mode.rs b/crates/features/show/tests/show_land_mode.rs
+new file mode 100644
+index 000000000..234594fde
+--- /dev/null
++++ b/crates/features/show/tests/show_land_mode.rs
+@@ -0,0 +1,163 @@
++//! Proves that show prints a proposal's land mode and try line after approval.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::{Feature, Invocation};
++use osq_feature_show::ShowFeature;
++
++/// The fixture project every land-mode test copies.
++fn fixture() -> PathBuf {
++    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/show-project")
++}
++
++/// The golden text every land-mode test starts from.
++const GOLDEN: &str = include_str!("fixtures/golden/active-001.txt");
++
++/// One row of the "Land lines" scenario table.
++struct Row {
++    /// The frontmatter lines the row adds to the proposal.
++    lines: &'static str,
++    /// The lines the row inserts after `Approval:`.
++    inserted: &'static [&'static str],
++}
++
++/// The three rows of the "Land lines" scenario table.
++const ROWS: [Row; 3] = [
++    Row {
++        lines: "land: manual\ntry: pnpm preview\n",
++        inserted: &["Land: manual", "Try: pnpm preview"],
++    },
++    Row {
++        lines: "land: auto\n",
++        inserted: &["Land: auto"],
++    },
++    Row {
++        lines: "try: pnpm preview\n",
++        inserted: &["Land: auto", "Try: pnpm preview"],
++    },
++];
++
++/// Creates a scratch copy of the fixture with the running marker git ignores.
++fn copy_fixture(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
++    let _ = fs::remove_dir_all(&root);
++    copy_dir(&fixture(), &root);
++    write(
++        &root.join("openspec/changes/003-running/.run/running/1.pid"),
++        "{\"pid\":4242,\"startedAt\":1759395600000}\n",
++    );
++    root
++}
++
++/// Copies a directory tree recursively.
++fn copy_dir(from: &Path, to: &Path) {
++    fs::create_dir_all(to).expect("the destination folder is created");
++    for entry in fs::read_dir(from)
++        .expect("the source folder reads")
++        .flatten()
++    {
++        let target = to.join(entry.file_name());
++        if entry.file_type().expect("the entry type reads").is_dir() {
++            copy_dir(&entry.path(), &target);
++        } else {
++            fs::copy(entry.path(), target).expect("the file is copied");
++        }
++    }
++}
++
++/// Writes a file, creating its parent folders.
++fn write(path: &Path, text: &str) {
++    fs::create_dir_all(path.parent().expect("the file has a parent"))
++        .expect("the parent folders are created");
++    fs::write(path, text).expect("the file is written");
++}
++
++/// Runs show with one literal argument on a root.
++fn run(root: &Path, argument: &str) -> String {
++    ShowFeature
++        .run(&Invocation::new(root, "show", vec![argument.to_owned()]))
++        .expect("the change is shown")
++        .text
++}
++
++/// Adds frontmatter lines to a proposal's first frontmatter block.
++fn with_frontmatter(text: &str, lines: &str) -> String {
++    let opening = "---\n";
++    let start = text.find(opening).expect("the proposal opens") + opening.len();
++    let closing = text[start..]
++        .find("\n---\n")
++        .map(|index| start + index + 1)
++        .expect("the proposal closes");
++    format!("{}{lines}{}", &text[..closing], &text[closing..])
++}
++
++/// The golden with the given lines inserted after its `Approval:` line.
++fn with_land(golden: &str, inserted: &[&str]) -> String {
++    let mut expected = String::new();
++    for line in golden.split_inclusive('\n') {
++        expected.push_str(line);
++        if line.starts_with("Approval: ") {
++            for extra in inserted {
++                expected.push_str(extra);
++                expected.push('\n');
++            }
++        }
++    }
++    expected
++}
++
++/// Writes one row's frontmatter into a fresh fixture copy and returns the root.
++fn row_root(index: usize, lines: &str) -> PathBuf {
++    let root = copy_fixture(&format!("show-land-mode-{index}"));
++    let path = root.join("openspec/changes/001-active/proposal.md");
++    let text = fs::read_to_string(&path).expect("the proposal reads");
++    write(&path, &with_frontmatter(&text, lines));
++    root
++}
++
++/// Proves every row of the "Land lines" scenario table.
++///
++/// Covers: rust-show/land-lines
++#[test]
++fn show_land_lines() {
++    for (index, row) in ROWS.iter().enumerate() {
++        let root = row_root(index, row.lines);
++        assert_eq!(
++            run(&root, "1"),
++            with_land(GOLDEN, row.inserted),
++            "row {index} differs"
++        );
++    }
++}
++
++/// Proves a proposal that sets neither key prints no land line.
++///
++/// Covers: rust-show/land-lines
++#[test]
++fn show_without_land_keys_prints_no_land_line() {
++    let root = copy_fixture("show-land-mode-none");
++    assert_eq!(run(&root, "1"), GOLDEN);
++}
++
++/// Proves an absent land mode uses the config's `manual` default.
++///
++/// Covers: rust-show/land-lines
++#[test]
++fn show_absent_land_uses_config_default() {
++    let root = row_root(3, "try: pnpm preview\n");
++    write(&root.join("osq.toml"), "[land]\ndefault = \"manual\"\n");
++    assert_eq!(
++        run(&root, "1"),
++        with_land(GOLDEN, &["Land: manual", "Try: pnpm preview"])
++    );
++}
++
++/// Proves an invalid land mode prints the config's `auto` default.
++///
++/// Covers: rust-show/land-lines
++#[test]
++fn show_invalid_land_uses_config_default() {
++    let root = row_root(4, "land: later\n");
++    assert_eq!(run(&root, "1"), with_land(GOLDEN, &["Land: auto"]));
++}
+diff --git a/openspec/changes/363-rust-proposal-land-mode/.run/dead/1.md b/openspec/changes/363-rust-proposal-land-mode/.run/dead/1.2.md
+similarity index 100%
+rename from openspec/changes/363-rust-proposal-land-mode/.run/dead/1.md
+rename to openspec/changes/363-rust-proposal-land-mode/.run/dead/1.2.md
+diff --git a/openspec/changes/363-rust-proposal-land-mode/.run/dead/4.md b/openspec/changes/363-rust-proposal-land-mode/.run/dead/4.md
+new file mode 100644
+index 000000000..a964bd55b
+--- /dev/null
++++ b/openspec/changes/363-rust-proposal-land-mode/.run/dead/4.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
++exit_code: 1
++fingerprint: sha256:df0d2fb546216818947d40a3dc3ab74cd7c7285b25b1c39d01f8c2f61344d750
++---
++Change-level verification failed after task verification passed.
++
++running 5 tests
++test emptied_capability_with_an_unremovable_sidecar ... ok
++test living_spec_write_failure ... ok
++test emptied_capability_without_a_sidecar ... ok
++test living_specs_after_an_archive ... ok
++test created_sidecars ... ok
++
++test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
++
++     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-da55ff3df41835f0)
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-d274b6038a2b42bd)
++
++running 3 tests
++test doctor_change_lines ... FAILED
++test doctor_reads_stacked_changes ... ok
++test doctor_reads_every_worktree ... ok
++
++failures:
++
++---- doctor_change_lines stdout ----
++
++thread 'doctor_change_lines' (2876202) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:
++assertion `left == right` failed: row empty
++  left: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n"
++ right: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n[warn] stray-processes: 4 stray processes: pid 975027, 45m, target/tmp/land_fe… (512 more characters)
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    doctor_change_lines
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
++
++error: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`
++Full output: .run/logs/change-5.log
+diff --git a/openspec/changes/363-rust-proposal-land-mode/.run/events/4.jsonl b/openspec/changes/363-rust-proposal-land-mode/.run/events/4.jsonl
+new file mode 100644
+index 000000000..18ba49885
+--- /dev/null
++++ b/openspec/changes/363-rust-proposal-land-mode/.run/events/4.jsonl
+@@ -0,0 +1,77 @@
++{"type":"verify_ran","timestamp":"2026-10-27T15:03:25.403Z","data":{"command":"cargo test -p osq-feature-show --test show_land_mode --test show_text --test show_outline --test show_json","exitCode":101,"duration":0.16,"log":".run/logs/4-1.log","output":"error: no test target named `show_land_mode` in `osq-feature-show` package\nhelp: available test targets:\n    feature\n    show_archived\n    show_change_ids\n    show_digest\n    show_flags\n    show_json\n    show_json_git\n    show_land\n    show_lookup\n    show_nested_root\n    show_outline\n    show_runs\n    show_spec\n    show_status\n    show_text\n    status_command\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-10-27T15:03:25.570Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":67,"scopeLines":7100,"repoFiles":14123,"repoLines":1122135,"importFanIn":0,"proposalWords":785,"taskWords":152,"deltaRequirements":7,"deltaScenarios":13}}
++{"type":"started","timestamp":"2026-10-27T15:03:25.863Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"9afb4e76","pid":2189222,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"3be9cefc"}}
++{"type":"text","timestamp":"2026-10-27T15:03:27.841Z","data":{"text":"I'll start by reading the task file, proposal, and relevant specs."}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:27.841Z","data":{"promptTokens":2425,"candidateTokens":318,"totalTokens":7223,"cachedTokens":4480,"reasoningTokens":0,"cost":0.00113598,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:27.844Z","data":{"tool":"read","summary":"openspec/changes/363-rust-proposal-land-mode/tasks/4.md"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:27.846Z","data":{"tool":"read","summary":"openspec/changes/363-rust-proposal-land-mode/proposal.md"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:27.847Z","data":{"tool":"read","summary":"openspec/changes/363-rust-proposal-land-mode/specs/rust-show"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:27.849Z","data":{"tool":"read","summary":"crates/features/show/src/header.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:29.760Z","data":{"promptTokens":2458,"candidateTokens":220,"totalTokens":9846,"cachedTokens":7168,"reasoningTokens":25,"cost":0.001044408,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:29.761Z","data":{"tool":"bash","summary":"find crates/features/show -type f | sort && echo \"---KERNEL "}}
++{"type":"tool","timestamp":"2026-10-27T15:03:29.762Z","data":{"tool":"bash","summary":"rg -n \"read_proposal_land|ProposalLand|LandField|LandMode|la"}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:31.602Z","data":{"promptTokens":7010,"candidateTokens":320,"totalTokens":17058,"cachedTokens":9728,"reasoningTokens":29,"cost":0.0025453679999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:31.605Z","data":{"tool":"bash","summary":"rg -n \"read_proposal_land|ProposalLand|LandField\" crates/ker"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:31.607Z","data":{"tool":"read","summary":"crates/features/show/src/model.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:31.607Z","data":{"tool":"read","summary":"crates/features/show/src/text.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:31.609Z","data":{"tool":"read","summary":"crates/features/show/src/facts.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:33.931Z","data":{"promptTokens":8855,"candidateTokens":364,"totalTokens":26243,"cachedTokens":17024,"reasoningTokens":73,"cost":0.0031954440000000004,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:33.933Z","data":{"tool":"read","summary":"crates/features/show/src/feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:33.935Z","data":{"tool":"read","summary":"crates/kernel/specs/src/document/land.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:33.935Z","data":{"tool":"read","summary":"crates/features/show/tests/show_text.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:33.937Z","data":{"tool":"read","summary":"crates/features/show/tests/fixtures/golden/active-001.txt"}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:40.850Z","data":{"promptTokens":3147,"candidateTokens":986,"totalTokens":30373,"cachedTokens":26240,"reasoningTokens":647,"cost":0.00228474,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:40.852Z","data":{"tool":"read","summary":"crates/features/show/src/json.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:40.854Z","data":{"tool":"read","summary":"crates/features/show/tests/show_outline.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:40.856Z","data":{"tool":"read","summary":"crates/features/show/tests/show_json.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:40.857Z","data":{"tool":"bash","summary":"cat crates/features/show/Cargo.toml && echo --- && sed -n '1"}}
++{"type":"tokens","timestamp":"2026-10-27T15:03:46.566Z","data":{"promptTokens":3660,"candidateTokens":972,"totalTokens":34968,"cachedTokens":30336,"reasoningTokens":752,"cost":0.002446416,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:46.569Z","data":{"tool":"bash","summary":"sed -n '1,180p' crates/features/show/src/json/document.rs &&"}}
++{"type":"tool","timestamp":"2026-10-27T15:03:46.571Z","data":{"tool":"bash","summary":"tail -c 100 crates/features/show/tests/fixtures/golden/activ"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:01.075Z","data":{"promptTokens":1699,"candidateTokens":2964,"totalTokens":39607,"cachedTokens":34944,"reasoningTokens":1622,"cost":0.004276164,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:01.077Z","data":{"tool":"edit","summary":"crates/features/show/src/facts.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:01.078Z","data":{"tool":"edit","summary":"crates/features/show/src/model.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:01.080Z","data":{"tool":"edit","summary":"crates/features/show/src/header.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T15:04:01.081Z","data":{"path":"crates/features/show/src/facts.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T15:04:01.083Z","data":{"path":"crates/features/show/src/model.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T15:04:01.085Z","data":{"path":"crates/features/show/src/header.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:13.267Z","data":{"promptTokens":136,"candidateTokens":1759,"totalTokens":41447,"cachedTokens":39552,"reasoningTokens":1681,"cost":0.002388912,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:13.270Z","data":{"tool":"read","summary":"crates/features/show/tests/show_json.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:21.662Z","data":{"promptTokens":2048,"candidateTokens":1802,"totalTokens":45194,"cachedTokens":41344,"reasoningTokens":323,"cost":0.0030248640000000004,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:21.665Z","data":{"tool":"write","summary":"crates/features/show/tests/show_land_mode.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T15:04:21.666Z","data":{"path":"crates/features/show/tests/show_land_mode.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:24.571Z","data":{"promptTokens":166,"candidateTokens":365,"totalTokens":45587,"cachedTokens":45056,"reasoningTokens":278,"cost":0.000758136,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:24.574Z","data":{"tool":"bash","summary":"cargo fmt --all && cargo test -p osq-feature-show --test sho"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:29.796Z","data":{"promptTokens":807,"candidateTokens":202,"totalTokens":46577,"cachedTokens":45568,"reasoningTokens":44,"cost":0.000757908,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:29.796Z","data":{"tool":"bash","summary":"sed -n '1,240p' scripts/verify-rust.sh"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:29.797Z","data":{"tool":"bash","summary":"git diff --stat 2>/dev/null || true; sed -n '110,180p' crate"}}
++{"type":"tokens","timestamp":"2026-10-27T15:04:31.962Z","data":{"promptTokens":1765,"candidateTokens":263,"totalTokens":48492,"cachedTokens":46464,"reasoningTokens":138,"cost":0.001123884,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:04:31.964Z","data":{"tool":"bash","summary":"node -e \"const c=require('child_process');for(const a of [['"}}
++{"type":"tokens","timestamp":"2026-10-27T15:07:48.056Z","data":{"promptTokens":16221,"candidateTokens":662,"totalTokens":65267,"cachedTokens":48384,"reasoningTokens":496,"cost":0.005951003999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:48.058Z","data":{"tool":"read","summary":"crates/kernel/linter/tests/link_gates_corpus.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:48.060Z","data":{"tool":"bash","summary":"rg -n \"does not exist|link_gates|repository_passes_the_link_"}}
++{"type":"tokens","timestamp":"2026-10-27T15:07:50.482Z","data":{"promptTokens":2000,"candidateTokens":287,"totalTokens":67439,"cachedTokens":65152,"reasoningTokens":137,"cost":0.001335312,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:50.485Z","data":{"tool":"read","summary":"crates/kernel/linter/src/gates/change.rs"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:50.487Z","data":{"tool":"bash","summary":"rg -n \"OSQ_CHANGE|verify-rust|OSQ_DIFF\" scripts src crates |"}}
++{"type":"tokens","timestamp":"2026-10-27T15:07:52.410Z","data":{"promptTokens":1484,"candidateTokens":141,"totalTokens":68953,"cachedTokens":67328,"reasoningTokens":49,"cost":0.001018368,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:52.412Z","data":{"tool":"bash","summary":"rg -n \"OSQ_CHANGE\" --glob '!crates/kernel/specs/tests/fixtur"}}
++{"type":"tokens","timestamp":"2026-10-27T15:07:57.190Z","data":{"promptTokens":2834,"candidateTokens":605,"totalTokens":72303,"cachedTokens":68864,"reasoningTokens":459,"cost":0.001989384,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:07:57.192Z","data":{"tool":"bash","summary":"OSQ_CHANGE=openspec/changes/363-rust-proposal-land-mode node"}}
++{"type":"tokens","timestamp":"2026-10-27T15:11:44.151Z","data":{"promptTokens":16302,"candidateTokens":111,"totalTokens":88605,"cachedTokens":72192,"reasoningTokens":42,"cost":0.005456952,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:11:44.154Z","data":{"tool":"bash","summary":"sed -n '1,260p' scripts/mutants-rust.sh"}}
++{"type":"tokens","timestamp":"2026-10-27T15:11:47.030Z","data":{"promptTokens":311,"candidateTokens":309,"totalTokens":89196,"cachedTokens":88576,"reasoningTokens":197,"cost":0.0009955559999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:11:47.033Z","data":{"tool":"bash","summary":"cargo mutants --list -p osq-feature-show -f crates/features/"}}
++{"type":"tokens","timestamp":"2026-10-27T15:11:50.612Z","data":{"promptTokens":250,"candidateTokens":387,"totalTokens":89597,"cachedTokens":88960,"reasoningTokens":277,"cost":0.00107316,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:11:50.615Z","data":{"tool":"bash","summary":"cargo mutants -p osq-feature-show -f crates/features/show/sr"}}
++{"type":"tokens","timestamp":"2026-10-27T15:13:45.211Z","data":{"promptTokens":189,"candidateTokens":342,"totalTokens":90003,"cachedTokens":89472,"reasoningTokens":260,"cost":0.001003932,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:13:45.213Z","data":{"tool":"bash","summary":"cargo test -p osq-feature-show --test show_land_mode --test "}}
++{"type":"tokens","timestamp":"2026-10-27T15:13:50.430Z","data":{"promptTokens":638,"candidateTokens":641,"totalTokens":91263,"cachedTokens":89984,"reasoningTokens":222,"cost":0.001500504,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T15:13:50.433Z","data":{"tool":"write","summary":"openspec/changes/363-rust-proposal-land-mode/.run/results/4."}}
++{"type":"file_changed","timestamp":"2026-10-27T15:13:50.435Z","data":{"path":"openspec/changes/363-rust-proposal-land-mode/.run/results/4.md"}}
++{"type":"text","timestamp":"2026-10-27T15:13:52.727Z","data":{"text":"Implemented task 4.\n\n- Added `Land: <mode>` and optional `Try: <text>` after `Approval:` in the show header.\n- Reads proposal land keys via `read_proposal_land`, falling back to `config.land.default`.\n- Added `show_land_mode.rs` covering every scenario row plus no-key, config-default, and invalid-land cases.\n- Task verify passes.\n- Proposal verify passes with `OSQ_CHANGE` set, as the watcher runs it.\n- Mutation check on touched source files: 126 mutants, 102 caught, 24 unviable, none missed.\n\nResult written to `openspec/changes/363-rust-proposal-land-mode/.run/results/4.md`."}}
++{"type":"tokens","timestamp":"2026-10-27T15:13:52.727Z","data":{"promptTokens":162,"candidateTokens":168,"totalTokens":91466,"cachedTokens":91136,"reasoningTokens":15,"cost":0.000797016,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-27T15:13:52.748Z","data":{"exitCode":0,"pid":2189222,"timedOut":false,"elapsedSeconds":626.9}}
++{"type":"format_ran","timestamp":"2026-10-27T15:13:56.319Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/features/show/src/facts.rs' 'crates/features/show/src/header.rs' 'crates/features/show/src/model.rs' 'crates/features/show/tests/show_land_mode.rs'","files":["crates/features/show/src/facts.rs","crates/features/show/src/header.rs","crates/features/show/src/model.rs","crates/features/show/tests/show_land_mode.rs"],"exitCode":0,"duration":1.06,"timedOut":false,"output":"Checked 0 files in 248µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-27T15:14:03.883Z","data":{"command":"cargo test -p osq-feature-show --test show_land_mode --test show_text --test show_outline --test show_json","exitCode":0,"duration":0.97,"log":".run/logs/4-2.log","output":"ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.01s\n\ntest show_json_event_data_key_order ... ok\ntest show_json_arguments ... ok\ntest show_json_head_of_an_archived_change ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.02s\n\ntest show_json_head_of_an_archived_change ... ok\ntest show_json_of_a_change_that_is_not_archived ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 3 filtered out; finished in 0.06s\n\ntest show_json_of_a_change_that_is_not_archived ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n     Running tests/show_land_mode.rs (target/debug/deps/show_land_mode-47340338d27657f8)\n\nrunning 4 tests\ntest show_absent_land_uses_config_default ... ok\ntest show_without_land_keys_prints_no_land_line ... ok\ntest show_invalid_land_uses_config_default ... ok\ntest show_land_lines ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n     Running tests/show_outline.rs (target/debug/deps/show_outline-b62a0f8e132ab0ca)\n\nrunning 1 test\ntest show_outline ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/show_text.rs (target/debug/deps/show_text-4757c279df76d27d)\n\nrunning 1 test\ntest show_text_equals_typescript ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s"}}
++{"type":"measures","timestamp":"2026-10-27T15:16:18.615Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":67,"scopeLines":7100,"repoFiles":14123,"repoLines":1122135,"importFanIn":0,"proposalWords":785,"taskWords":152,"deltaRequirements":7,"deltaScenarios":13,"changedFiles":4,"changedLines":213,"scopeHashes":{"crates/features/show/src/archived.rs":{"before":"sha256:999b5f9f953cec3f58d793a5601c9dd5fc09f034ae09ed4d042aaad7df1ee76d","after":"sha256:999b5f9f953cec3f58d793a5601c9dd5fc09f034ae09ed4d042aaad7df1ee76d"},"crates/features/show/src/archived/section.rs":{"before":"sha256:40cab2ad79623a26a7075988c53cf4f8d56dce33b004e359d427ff45188fa888","after":"sha256:40cab2ad79623a26a7075988c53cf4f8d56dce33b004e359d427ff45188fa888"},"crates/features/show/src/archived/section/land.rs":{"before":"sha256:1651f848761148469e4e10e49617b39fbb786f0aaf36ce2423e86f7b26e68e13","after":"sha256:1651f848761148469e4e10e49617b39fbb786f0aaf36ce2423e86f7b26e68e13"},"crates/features/show/src/archived/section/land/gates.rs":{"before":"sha256:ec02226e3404bc1bd87b4b0509e93e855959c42cedd3ab866b906f35954461db","after":"sha256:ec02226e3404bc1bd87b4b0509e93e855959c42cedd3ab866b906f35954461db"},"crates/features/show/src/archived/section/land/read.rs":{"before":"sha256:52838f6bb48586785784766cf701627a78d7d8fc39e718b699fc3e040941375f","after":"sha256:52838f6bb48586785784766cf701627a78d7d8fc39e718b699fc3e040941375f"},"crates/features/show/src/archived/section/recertifications.rs":{"before":"sha256:c17319838133eeefecaaa3d9eab7e67ecfcd17b88e25ffe3cb5b2502356a8fda","after":"sha256:c17319838133eeefecaaa3d9eab7e67ecfcd17b88e25ffe3cb5b2502356a8fda"},"crates/features/show/src/archived/section/validation.rs":{"before":"sha256:844a48c3cf61fdf51e5d47b286ce944275a1db3b4baf3357f81019f7c694823a","after":"sha256:844a48c3cf61fdf51e5d47b286ce944275a1db3b4baf3357f81019f7c694823a"},"crates/features/show/src/archived/section/values.rs":{"before":"sha256:ec23652d22cc860f3e5d4b767c564fbd3ecfe5d27f3ccaf399f9bea02baf31f0","after":"sha256:ec23652d22cc860f3e5d4b767c564fbd3ecfe5d27f3ccaf399f9bea02baf31f0"},"crates/features/show/src/archived/section/verification.rs":{"before":"sha256:5f50add4583b30ff82d299940b8951bcdff660af02998699f05b2b8f6154db6a","after":"sha256:5f50add4583b30ff82d299940b8951bcdff660af02998699f05b2b8f6154db6a"},"crates/features/show/src/digest.rs":{"before":"sha256:b96d5f1f8c45a80ad122af5b7bc9509141283ff5cb3607832774b89a78b911a0","after":"sha256:b96d5f1f8c45a80ad122af5b7bc9509141283ff5cb3607832774b89a78b911a0"},"crates/features/show/src/digest/section.rs":{"before":"sha256:b149d986fd521c1cc4cca7778312e806a7c7a788d1b74df103528ebd6fbe8fd0","after":"sha256:b149d986fd521c1cc4cca7778312e806a7c7a788d1b74df103528ebd6fbe8fd0"},"crates/features/show/src/digest/section/capability.rs":{"before":"sha256:a25f21b7e85617dd751ff17d6c5706365012d6b01fa4788773014166136391da","after":"sha256:a25f21b7e85617dd751ff17d6c5706365012d6b01fa4788773014166136391da"},"crates/features/show/src/digest/section/flags.rs":{"before":"sha256:d53a9af697021c9fb65d61b65afc4f2251752644705ec29dcf79bec9208d694f","after":"sha256:d53a9af697021c9fb65d61b65afc4f2251752644705ec29dcf79bec9208d694f"},"crates/features/show/src/digest/section/flags/capabilities.rs":{"before":"sha256:4554849978fde32b8d72988b3137d593a6cd5d3c36df73a4a15ea5b069ab8d9c","after":"sha256:4554849978fde32b8d72988b3137d593a6cd5d3c36df73a4a15ea5b069ab8d9c"},"crates/features/show/src/digest/section/flags/decisions.rs":{"before":"sha256:edc538d24aca07a1049a565c67850be3dfc439a5949617a922ab825cb7d6dbba","after":"sha256:edc538d24aca07a1049a565c67850be3dfc439a5949617a922ab825cb7d6dbba"},"crates/features/show/src/digest/section/flags/paths.rs":{"before":"sha256:5c94c0c7bbe05bfd45d5c8b07b048f3b6d01193dffeef83543df04b2fcb0ec32","after":"sha256:5c94c0c7bbe05bfd45d5c8b07b048f3b6d01193dffeef83543df04b2fcb0ec32"},"crates/features/show/src/digest/section/flags/sensitive.rs":{"before":"sha256:cc03120e5c37fdd0e1f1d433eeba473753a18e87d9f7712e8a613adce7d51c85","after":"sha256:cc03120e5c37fdd0e1f1d433eeba473753a18e87d9f7712e8a613adce7d51c85"},"crates/features/show/src/digest/section/flags/tasks.rs":{"before":"sha256:b236b3acafbb0414417b0fc9bf1a8bb481f915e56a0345bfc10bd453dc2a1030","after":"sha256:b236b3acafbb0414417b0fc9bf1a8bb481f915e56a0345bfc10bd453dc2a1030"},"crates/features/show/src/digest/section/flags/verify.rs":{"before":"sha256:b6f34880130e6c25c59989f5ae4a963ab19db3373a05edbc3bfda48684c646c7","after":"sha256:b6f34880130e6c25c59989f5ae4a963ab19db3373a05edbc3bfda48684c646c7"},"crates/features/show/src/digest/section/format.rs":{"before":"sha256:b92dd57743d01403937d03287dc23b39803e4c4c075e42a7b53b699d398babd0","after":"sha256:b92dd57743d01403937d03287dc23b39803e4c4c075e42a7b53b699d398babd0"},"crates/features/show/src/digest/section/model.rs":{"before":"sha256:b5065fea78e23a07d7748ee3cb28fafd225232cc05672f209b113388ef1563c2","after":"sha256:b5065fea78e23a07d7748ee3cb28fafd225232cc05672f209b113388ef1563c2"},"crates/features/show/src/digest/section/read.rs":{"before":"sha256:90c69bb154f66a28804a2124d82347ab2ec889b32a8eca5e204b99821f9e3616","after":"sha256:90c69bb154f66a28804a2124d82347ab2ec889b32a8eca5e204b99821f9e3616"},"crates/features/show/src/events.rs":{"before":"sha256:d0034f8604561106e546053c7e1c298b1f05f72b70141882cffd22c62c552567","after":"sha256:d0034f8604561106e546053c7e1c298b1f05f72b70141882cffd22c62c552567"},"crates/features/show/src/events/model.rs":{"before":"sha256:335fcb703a2f24a888da2f127357026612e2d90c8befa7bfcee27ec7cd86e698","after":"sha256:335fcb703a2f24a888da2f127357026612e2d90c8befa7bfcee27ec7cd86e698"},"crates/features/show/src/events/read.rs":{"before":"sha256:7f2a15d06077fb273a5469dc02fcd00cf9dd0abd42703c9ecf188267d9fa4b93","after":"sha256:7f2a15d06077fb273a5469dc02fcd00cf9dd0abd42703c9ecf188267d9fa4b93"},"crates/features/show/src/events/timeline.rs":{"before":"sha256:2e472d568d2e6204f5e9fcb3f8e862c408db91c40e921214340b1e40058e1997","after":"sha256:2e472d568d2e6204f5e9fcb3f8e862c408db91c40e921214340b1e40058e1997"},"crates/features/show/src/facts.rs":{"before":"sha256:7e9f9da217f1f9d2bb80465e744f0afdfaa85c5901632540dd98193b1d9eb0e9","after":"sha256:5230aba268b20f1bc67bd2584ae69ba2c4139ee870b11661166c915a8334fa24"},"crates/features/show/src/feature.rs":{"before":"sha256:31a24382e0fb9d98e44b6b5e3890e3d3b62a7a9a1f7bbcee563be64cf8a7d3cb","after":"sha256:31a24382e0fb9d98e44b6b5e3890e3d3b62a7a9a1f7bbcee563be64cf8a7d3cb"},"crates/features/show/src/header.rs":{"before":"sha256:45e616e6f0d8ec97012cf56c0bf12fc1e0888fff1abc18b2c8590ca897e5ef73","after":"sha256:d31d69026cb35ab74b39030f9e74d4bd8b890da6993c992a351c7bef8ac6f33c"},"crates/features/show/src/json.rs":{"before":"sha256:a5c59511caaba4035c0cd7aa1350007194a917d573b018a64514c8814a2eb9c4","after":"sha256:a5c59511caaba4035c0cd7aa1350007194a917d573b018a64514c8814a2eb9c4"},"crates/features/show/src/json/digest.rs":{"before":"sha256:739e18595d36008dc20ecf5f20ba4cbd838c86aebab6e4c2c6767ff130901592","after":"sha256:739e18595d36008dc20ecf5f20ba4cbd838c86aebab6e4c2c6767ff130901592"},"crates/features/show/src/json/document.rs":{"before":"sha256:8f2a902cacb399909dce5bead9243028faeaf73a1514ec7997db269820ae7c04","after":"sha256:8f2a902cacb399909dce5bead9243028faeaf73a1514ec7997db269820ae7c04"},"crates/features/show/src/json/event.rs":{"before":"sha256:8cc0b07fa0983269dffd5557ddf7824e72c81f3f2287ae587bb589094ea43937","after":"sha256:8cc0b07fa0983269dffd5557ddf7824e72c81f3f2287ae587bb589094ea43937"},"crates/features/show/src/json/land.rs":{"before":"sha256:4fd6f74319451be7ea89ff7e6aa8118e69a95d33c1b1f7d0242f22fd83c51fc3","after":"sha256:4fd6f74319451be7ea89ff7e6aa8118e69a95d33c1b1f7d0242f22fd83c51fc3"},"crates/features/show/src/json/planning.rs":{"before":"sha256:ea802e4f67de3040f37c28ac2a72dc60388e239c63a0a2dfe69fb5860019676b","after":"sha256:ea802e4f67de3040f37c28ac2a72dc60388e239c63a0a2dfe69fb5860019676b"},"crates/features/show/src/json/tasks.rs":{"before":"sha256:ab37a20bd14c6b8d0f1bb6ac6c5a9b864df5d62da8facc24a6be592d66e7f9f1","after":"sha256:ab37a20bd14c6b8d0f1bb6ac6c5a9b864df5d62da8facc24a6be592d66e7f9f1"},"crates/features/show/src/json/value.rs":{"before":"sha256:26b1c4ebf61939ff2b4307795e1485b3aefb6115c45b32b6526940de966e4a52","after":"sha256:26b1c4ebf61939ff2b4307795e1485b3aefb6115c45b32b6526940de966e4a52"},"crates/features/show/src/json/verification.rs":{"before":"sha256:dc938d7a148502c82381b7ff63856f11ae7d240fb0686622d52ef4eadf539424","after":"sha256:dc938d7a148502c82381b7ff63856f11ae7d240fb0686622d52ef4eadf539424"},"crates/features/show/src/lib.rs":{"before":"sha256:74f8a1edc575e10c46afed812d9c10a8e251767ae99c69e9d4f83f8035edd64b","after":"sha256:74f8a1edc575e10c46afed812d9c10a8e251767ae99c69e9d4f83f8035edd64b"},"crates/features/show/src/lookup.rs":{"before":"sha256:377fc5a330be29578107fa067869bc0fd7851ef6c382b15b262fe10d6fd185df","after":"sha256:377fc5a330be29578107fa067869bc0fd7851ef6c382b15b262fe10d6fd185df"},"crates/features/show/src/model.rs":{"before":"sha256:4ccb95ce1802859be715923cd53370b7abc03eb966e7833cf509d3b62642963f","after":"sha256:35a2390f373c2114979f99d25b76f2fa3168c4e6231f45c4d36f6df37b9f204f"},"crates/features/show/src/model/dependency.rs":{"before":"sha256:e6520880a178cc4f1c29a165fba47510e069788e2050173e43b9ce2ea77ed9ea","after":"sha256:e6520880a178cc4f1c29a165fba47510e069788e2050173e43b9ce2ea77ed9ea"},"crates/features/show/src/model/human.rs":{"before":"sha256:ebae9fa7d05cc4642598bebafe4eb0e7251a060642fc5666d7e8af0c747c64aa","after":"sha256:ebae9fa7d05cc4642598bebafe4eb0e7251a060642fc5666d7e8af0c747c64aa"},"crates/features/show/src/model/next.rs":{"before":"sha256:8e18e667a95c18f0589112a751a628133033dc89b49234dcdcc3487a731bd9cd","after":"sha256:8e18e667a95c18f0589112a751a628133033dc89b49234dcdcc3487a731bd9cd"},"crates/features/show/src/model/placeholder.rs":{"before":"sha256:7ddbc6d34889259bda6103096f024760b0d338e7d91b2a1a44d87dbc56f2f130","after":"sha256:7ddbc6d34889259bda6103096f024760b0d338e7d91b2a1a44d87dbc56f2f130"},"crates/features/show/src/model/steering.rs":{"before":"sha256:4e5fdca7787326f795018d1fe28a3b728723e834e28a32b01119bbc641d725fb","after":"sha256:4e5fdca7787326f795018d1fe28a3b728723e834e28a32b01119bbc641d725fb"},"crates/features/show/src/planning.rs":{"before":"sha256:b13ab63f7e797b6debde336118ded16c263f0d2292631089bc0d9a031f5564c4","after":"sha256:b13ab63f7e797b6debde336118ded16c263f0d2292631089bc0d9a031f5564c4"},"crates/features/show/src/runs.rs":{"before":"sha256:04ad8e557015b771baa4c552d7dd5ac5e7ef4d4cfdfa612df9aed9bcabf96f95","after":"sha256:04ad8e557015b771baa4c552d7dd5ac5e7ef4d4cfdfa612df9aed9bcabf96f95"},"crates/features/show/src/runs/section.rs":{"before":"sha256:698c0cb2562eae0ec379b203bbe6fbcb125a184d7bf7a69ad8f3c13aecaa15b4","after":"sha256:698c0cb2562eae0ec379b203bbe6fbcb125a184d7bf7a69ad8f3c13aecaa15b4"},"crates/features/show/src/runs/section/dependencies.rs":{"before":"sha256:47744274d976f46afb72a74e2353dc3637212703a024be9048da00def73550ad","after":"sha256:47744274d976f46afb72a74e2353dc3637212703a024be9048da00def73550ad"},"crates/features/show/src/runs/section/focused.rs":{"before":"sha256:957a25c59ae72d564870bf52122884197771b42473ad750c6399fbc2bcbd1f34","after":"sha256:957a25c59ae72d564870bf52122884197771b42473ad750c6399fbc2bcbd1f34"},"crates/features/show/src/runs/section/instructions.rs":{"before":"sha256:c6eafc347a8fbdc14b3bf703a3faddb5cad07baa63c45eb7cda029d060afcbbe","after":"sha256:c6eafc347a8fbdc14b3bf703a3faddb5cad07baa63c45eb7cda029d060afcbbe"},"crates/features/show/src/runs/section/mutation.rs":{"before":"sha256:c8890dde7b19444569c56236ec5a7378501d4be7b6787eaf1ddbe9c4d53815a2","after":"sha256:c8890dde7b19444569c56236ec5a7378501d4be7b6787eaf1ddbe9c4d53815a2"},"crates/features/show/src/runs/section/pre_spawn.rs":{"before":"sha256:28ec833f75071596b4a01648dbac0a8b4d3d5b594a9ecc0fa15fddc508551749","after":"sha256:28ec833f75071596b4a01648dbac0a8b4d3d5b594a9ecc0fa15fddc508551749"},"crates/features/show/src/runs/section/retries.rs":{"before":"sha256:42b089098d4e373c3fb3a0561266d7c057f8b054ccc1c9aac37c8e74d163c2b5","after":"sha256:42b089098d4e373c3fb3a0561266d7c057f8b054ccc1c9aac37c8e74d163c2b5"},"crates/features/show/src/runs/section/stuck.rs":{"before":"sha256:04e0d27068d7e15e5534fc5855352b3692a3ca82251561a8a54d5a1f929c1baf","after":"sha256:04e0d27068d7e15e5534fc5855352b3692a3ca82251561a8a54d5a1f929c1baf"},"crates/features/show/src/runs/section/values.rs":{"before":"sha256:32e9bef3355b4db60b72872c6c514247d54595e85183454fbefc1e2262684b39","after":"sha256:32e9bef3355b4db60b72872c6c514247d54595e85183454fbefc1e2262684b39"},"crates/features/show/src/spec.rs":{"before":"sha256:315fbe4e06c9ad7b751f17b353c107edafa996057e01c366e950d480efb26ede","after":"sha256:315fbe4e06c9ad7b751f17b353c107edafa996057e01c366e950d480efb26ede"},"crates/features/show/src/status.rs":{"before":"sha256:d2e3fe4b8c1426119b383fb32bb63fe13943692a8607238e450912193af79fc0","after":"sha256:d2e3fe4b8c1426119b383fb32bb63fe13943692a8607238e450912193af79fc0"},"crates/features/show/src/status/active.rs":{"before":"sha256:ba51d849045191bc39d3ee04e6bcd126a07e51c6fbcef1cfe33ef0c51e096e11","after":"sha256:ba51d849045191bc39d3ee04e6bcd126a07e51c6fbcef1cfe33ef0c51e096e11"},"crates/features/show/src/status/archived.rs":{"before":"sha256:a98a7e5bcdb252ebb3e22f09833c5890e46675b1fdf2acad029b84a62f5830aa","after":"sha256:a98a7e5bcdb252ebb3e22f09833c5890e46675b1fdf2acad029b84a62f5830aa"},"crates/features/show/src/status/rejected.rs":{"before":"sha256:3b679f75b4b2466cd41cf49cd046ef3d03694e4fc0c165c303650faaa0572146","after":"sha256:3b679f75b4b2466cd41cf49cd046ef3d03694e4fc0c165c303650faaa0572146"},"crates/features/show/src/status/snapshot.rs":{"before":"sha256:3b4ff3ae5c3b25e39517ed102088e070895105d533c616944ed47a8a334e0798","after":"sha256:3b4ff3ae5c3b25e39517ed102088e070895105d533c616944ed47a8a334e0798"},"crates/features/show/src/status/sync.rs":{"before":"sha256:78cd2c5ad9b30428e2d0d5411f16a7d6739c20d2265649aab3264253e954944d","after":"sha256:78cd2c5ad9b30428e2d0d5411f16a7d6739c20d2265649aab3264253e954944d"},"crates/features/show/src/status/watcher.rs":{"before":"sha256:0918b85cfe9e475577112124b34924444d3cdc6d99b04799dfd526e1a79b6b0e","after":"sha256:0918b85cfe9e475577112124b34924444d3cdc6d99b04799dfd526e1a79b6b0e"},"crates/features/show/src/tasks.rs":{"before":"sha256:81c90dc730102dd56a8e2719abbe92a7c3bf070469e5ba80d76e593135e104fe","after":"sha256:81c90dc730102dd56a8e2719abbe92a7c3bf070469e5ba80d76e593135e104fe"},"crates/features/show/src/text.rs":{"before":"sha256:7ce77eb50d0f5fee951b104e0b554bc205e87f16b02ec9027444316d9d4a7a86","after":"sha256:7ce77eb50d0f5fee951b104e0b554bc205e87f16b02ec9027444316d9d4a7a86"},"crates/features/show/tests/show_land_mode.rs":{"before":null,"after":"sha256:3522bf47d109cb8ffe23a3c707931b992b44b690f82917becd746f7600f93ed3"}}}}
++{"type":"dead","timestamp":"2026-10-27T15:16:18.617Z","data":{"task":"4","reason":"change_verify_red"}}
+diff --git a/openspec/changes/363-rust-proposal-land-mode/.run/events/change.jsonl b/openspec/changes/363-rust-proposal-land-mode/.run/events/change.jsonl
+index 0288c82d9..ed26c2b16 100644
+--- a/openspec/changes/363-rust-proposal-land-mode/.run/events/change.jsonl
++++ b/openspec/changes/363-rust-proposal-land-mode/.run/events/change.jsonl
+@@ -1,3 +1,7 @@
+ {"type":"baseline_ran","timestamp":"2026-10-27T13:47:50.577Z","data":{"outcome":"passed","command":"pnpm verify","commit":"19bc312c0ef98a34b8a5422f2e00d852045172aa","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":286.21}}
+ {"type":"verify_ran","timestamp":"2026-10-27T14:01:37.939Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":135.83,"log":".run/logs/change-1.log","output":"ℹ tests 4464\nℹ suites 1168\nℹ pass 4462\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 117811.535743\n\n✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Halted active change (22.476552ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-hWP2VQ/openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-hWP2VQ/openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: No halt line (5.647714ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-hWP2VQ/openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-hWP2VQ/openspec/changes/363-rust-proposal-land-mode/specs/status-inspection/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+ {"type":"synced","timestamp":"2026-10-27T14:26:24.234Z","data":{"defaultBranch":"main","commits":2,"duration":857}}
++{"type":"verify_ran","timestamp":"2026-10-27T14:38:16.619Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":0,"duration":316.95,"log":".run/logs/change-2.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 20 mutants to test\nok       Unmutated baseline in 11s build + 1s test\n INFO Auto-set test timeout to 20s\n20 mutants tested in 55s: 16 caught, 4 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-27T14:50:43.940Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":0,"duration":291.76,"log":".run/logs/change-3.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 23 mutants to test\nok       Unmutated baseline in 10s build + 1s test\n INFO Auto-set test timeout to 20s\n23 mutants tested in 45s: 18 caught, 5 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-27T15:03:09.225Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":0,"duration":285,"log":".run/logs/change-4.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 30 mutants to test\nok       Unmutated baseline in 11s build + 2s test\n INFO Auto-set test timeout to 20s\n30 mutants tested in 60s: 22 caught, 8 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-27T15:16:18.576Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":134.65,"log":".run/logs/change-5.log","output":"\nrunning 5 tests\ntest emptied_capability_with_an_unremovable_sidecar ... ok\ntest living_spec_write_failure ... ok\ntest emptied_capability_without_a_sidecar ... ok\ntest living_specs_after_an_archive ... ok\ntest created_sidecars ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-da55ff3df41835f0)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-d274b6038a2b42bd)\n\nrunning 3 tests\ntest doctor_change_lines ... FAILED\ntest doctor_reads_stacked_changes ... ok\ntest doctor_reads_every_worktree ... ok\n\nfailures:\n\n---- doctor_change_lines stdout ----\n\nthread 'doctor_change_lines' (2876202) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:\nassertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 4 stray processes: pid 975027, 45m, target/tmp/land_fe… (512 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`"}}
+diff --git a/openspec/changes/363-rust-proposal-land-mode/.run/results/4.md b/openspec/changes/363-rust-proposal-land-mode/.run/results/4.md
+new file mode 100644
+index 000000000..24ea7008e
+--- /dev/null
++++ b/openspec/changes/363-rust-proposal-land-mode/.run/results/4.md
+@@ -0,0 +1,21 @@
++## Changed
++
++- `crates/features/show/src/model.rs`: read the proposal's land keys with `osq_kernel_specs::read_proposal_land`, resolve `Absent` and `Invalid` to the config's `land.default`, and carry the resulting `LandHeader` on `Change`.
++- `crates/features/show/src/facts.rs`: added `Facts::land_default`, returning `config.land.default`.
++- `crates/features/show/src/header.rs`: print `Land: <mode>` directly after `Approval:`, followed by `Try: <text>` when the proposal sets it.
++- `crates/features/show/tests/show_land_mode.rs`: new test target proving all three "Land lines" rows, no lines without either key, and the config default for an absent or invalid land mode.
++
++## Deviated
++
++- Ran the proposal verify with `OSQ_CHANGE=openspec/changes/363-rust-proposal-land-mode`, as the watcher does. Without it, the link-gate corpus compares the change's new tags against the living specs, which do not hold them until archive, and fails.
++- Mutation-checked the whole touched source files with `cargo mutants -p osq-feature-show -f ...` (126 mutants: 102 caught, 24 unviable, none missed), since no diff file was available without git.
++
++## Missing context
++
++None.
++
++## Next
++
++None.
++
++Touched: crates/features/show/src/facts.rs, crates/features/show/src/header.rs, crates/features/show/src/model.rs, crates/features/show/tests/show_land_mode.rs

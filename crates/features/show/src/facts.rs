@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, LandMode};
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
@@ -159,6 +159,11 @@ impl Facts {
     /// Whether osq may write to git.
     pub(crate) fn vcs_enabled(&self) -> bool {
         self.config.vcs.enabled
+    }
+
+    /// The land mode a change takes when its proposal names none.
+    pub(crate) fn land_default(&self) -> LandMode {
+        self.config.land.default
     }
 
     /// The worktree root an active change lives in, or none in the checkout.

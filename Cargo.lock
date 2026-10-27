@@ -516,6 +516,7 @@ dependencies = [
 name = "osq-kernel-config"
 version = "0.0.0"
 dependencies = [
+ "osq-core",
  "toml",
 ]
 

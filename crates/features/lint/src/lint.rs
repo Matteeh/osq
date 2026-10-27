@@ -5,6 +5,7 @@ mod banned;
 mod entry;
 mod finding;
 mod json;
+mod land;
 mod proposal;
 mod tasks;
 mod text;
@@ -17,8 +18,8 @@ use osq_core::{FeatureError, Output};
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_linter::change_link_gates;
 use osq_kernel_specs::{
-    MergeChangeError, SyntaxError, parse_frontmatter, parse_proposal, read_decisions,
-    validate_change, validate_living_specs, validate_merged_change,
+    MergeChangeError, ProposalLand, SyntaxError, parse_frontmatter, parse_proposal, read_decisions,
+    read_proposal_land, validate_change, validate_living_specs, validate_merged_change,
 };
 use osq_kernel_storage::{ChangeEntry, Location, find_change, list_changes};
 use osq_kernel_vcs::project_git_root;
@@ -293,6 +294,7 @@ fn parsed_findings(
         written: &written,
         project: &project,
     });
+    findings.extend(land::findings(&proposal.land, config, file));
     findings.extend(task_and_entry_findings(
         root, change, folder, config, git_root,
     ));
@@ -337,6 +339,8 @@ struct ProposalDoc {
     body: String,
     /// The frontmatter's `verify`, as `parse_proposal` reads it.
     verify: String,
+    /// The frontmatter's `land` and `try` keys, as `read_proposal_land` reads them.
+    land: ProposalLand,
 }
 
 /// What reading a change's `proposal.md` found.
@@ -363,9 +367,11 @@ fn read_proposal(change: &Path) -> ProposalRead {
         Ok(frontmatter) => {
             let verify =
                 parse_proposal(&text).map_or_else(|_| String::new(), |parsed| parsed.verify);
+            let land = read_proposal_land(&text);
             ProposalRead::Parsed(ProposalDoc {
                 body: frontmatter.body,
                 verify,
+                land,
             })
         }
         Err(error) => ProposalRead::Invalid(error),

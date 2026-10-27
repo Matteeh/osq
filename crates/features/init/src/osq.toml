@@ -102,3 +102,7 @@ harness = "pi"
 
 ## [bannedWords] is empty by default; each entry names a word and the paths it
 ## covers.
+
+## [land] says how a change lands when its proposal names no land mode.
+# [land]
+# default = "auto"

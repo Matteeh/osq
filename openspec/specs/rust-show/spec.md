@@ -521,3 +521,23 @@ the script writes the same two keys in `osq.config.ts`.
 #### Scenario: Show JSON of a worktree change
 - **WHEN** a test builds the setup worktree `openspec/changes/002-approved`, 1 moves, in a fresh base folder with `vcs.enabled`, and runs `show 2 --json` on its `checkout`
 - **THEN** the output text, with the base folder's path replaced by `<base>`, equals `worktree-002.json`, byte for byte, whose `folderPath` is `<base>/worktree/openspec/changes/002-approved`
+
+### Requirement: Show land mode
+When rust-specs `read_proposal_land` of the change's `proposal.md` gives a
+`land` other than `Absent`, or a `try_text`, `show`'s text SHALL hold,
+directly after its `Approval:` line, `Land: <mode>`, the mode being the
+proposal's or, when it is `Absent` or `Invalid`, the config's
+`land.default`, and then, when `try_text` is set, `Try: <try_text>`. A
+proposal with neither key prints no land line, so "Show text" stays
+TypeScript's text for it; these lines are Rust's only addition to it.
+`show --json` does not change.
+
+#### Scenario: Land lines
+- **WHEN** a test adds the row's lines to the frontmatter of `001`'s proposal in a scratch copy of `tests/fixtures/show-project` and runs `show` with `1`
+- **THEN** the output is `active-001.txt` with the row's lines inserted after its `Approval:` line
+
+| Lines | Inserted |
+|---|---|
+| `land: manual` and `try: pnpm preview` | `Land: manual`, `Try: pnpm preview` |
+| `land: auto` | `Land: auto` |
+| `try: pnpm preview` | `Land: auto`, `Try: pnpm preview` |
