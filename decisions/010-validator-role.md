@@ -13,6 +13,8 @@ Date: 2026-10-04
 
 Accepted
 
+Amended 2026-10-27 (change 359): in group rust, ADR 031 lets config run the validator as a gate, by default at before_land; this ADR still governs the TypeScript validator.
+
 ## Context
 
 Every gate osq runs today is deterministic. The pre-spawn red check,

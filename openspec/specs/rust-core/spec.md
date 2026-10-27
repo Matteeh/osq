@@ -552,7 +552,7 @@ or archived change by hand, does not compile.
 - **THEN** each time `id` is `204-rust-core` and `tasks` is `1`, `2`
 
 ### Requirement: Rust rebuild decisions
-osq's decisions SHALL include the nine Rust rebuild ADRs 022 to 030, each
+osq's decisions SHALL include the ten Rust rebuild ADRs 022 to 031, each
 accepted, applying to the capability group `rust` through
 `applies_to: [group:rust]`, so they govern every capability whose sidecar
 names group `rust` and nothing under `src/`, naming `tests/rust-adrs.test.ts`
@@ -566,6 +566,7 @@ ADR 028, the Feature trait, SHALL also name core's feature test.
 ADR 029, config, SHALL also name the config kernel's file and role tests.
 ADR 030, feature events, SHALL also name core's reaction test, the loop
 kernel's delivery test and the storage kernel's durable write test.
+ADR 031, the loop pass, SHALL name only `tests/rust-adrs.test.ts`.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -584,13 +585,14 @@ not change, since none applies to all.
 | 028 | `028-rust-feature-trait.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature.rs` |
 | 029 | `029-rust-config.md` | `tests/rust-adrs.test.ts`, `crates/kernel/config/tests/config_file.rs`, `crates/kernel/config/tests/roles.rs` |
 | 030 | `030-rust-feature-events.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature_reactions.rs`, `crates/kernel/loop/tests/delivery.rs`, `crates/kernel/storage/tests/durable_write.rs` |
+| 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions
-- **THEN** no line ends in `ADR 022`, `ADR 023`, `ADR 024`, `ADR 025`, `ADR 026`, `ADR 027`, `ADR 028`, `ADR 029` or `ADR 030`, and `checkProjectRules` reports nothing
+- **THEN** no line ends in `ADR 022`, `ADR 023`, `ADR 024`, `ADR 025`, `ADR 026`, `ADR 027`, `ADR 028`, `ADR 029`, `ADR 030` or `ADR 031`, and `checkProjectRules` reports nothing
 
 #### Scenario: Rust ADR check files exist
-- **WHEN** every check file named by ADRs 022 to 030 is looked up from the repository root
+- **WHEN** every check file named by ADRs 022 to 031 is looked up from the repository root
 - **THEN** each one exists
 
 ### Requirement: Mutation script
