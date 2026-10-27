@@ -216,7 +216,7 @@ describe('Runner outcome logging', () => {
   });
 
   it('logs timed_out detail when verification times out', async () => {
-    await writeTask(specFolder, 'node -e "setInterval(()=>{}, 1000)"');
+    await writeTask(specFolder, 'node -e "setTimeout(()=>{}, 10000)"');
     await approveSpec(tmpDir, '001', DEFAULT_CONFIG);
 
     const shortConfig = {

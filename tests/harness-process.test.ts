@@ -60,7 +60,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
   it('spawnWithTimeout terminates process with SIGTERM when execution exceeds timeoutSeconds', async () => {
     const result = await spawnWithTimeout({
       command: process.execPath,
-      args: ['-e', 'setInterval(() => {}, 1000);'],
+      args: ['-e', 'setTimeout(() => {}, 10000);'],
       timeoutSeconds: 1,
     });
 
@@ -78,7 +78,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
     const script = `
       process.on('SIGTERM', () => {});
       process.stdout.write('READY\\n');
-      setInterval(() => {}, 1000);
+      setTimeout(() => {}, 10000);
     `;
 
     const result = await spawnWithTimeout({
@@ -95,7 +95,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
   it('spawnWithTimeout marks timedOut true and returns non-zero exit code on timeout', async () => {
     const result = await spawnWithTimeout({
       command: process.execPath,
-      args: ['-e', 'setInterval(() => {}, 1000);'],
+      args: ['-e', 'setTimeout(() => {}, 10000);'],
       timeoutSeconds: 1,
     });
 

@@ -117,7 +117,7 @@ async function writeHangingExecutable(root: string, label: string): Promise<stri
   const bin = path.join(root, `fake-${label}.mjs`);
   await fs.writeFile(
     bin,
-    [`#!${process.execPath}`, 'setInterval(() => {}, 1000);', ''].join('\n'),
+    [`#!${process.execPath}`, 'setTimeout(() => {}, 10_000);', ''].join('\n'),
     { mode: 0o755 },
   );
   return bin;

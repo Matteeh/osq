@@ -290,7 +290,7 @@ describe('osq server command', () => {
     const config = defineConfig({ harness: 'mock', watch: { stopWaitSeconds: 1 } });
     const stubborn = spawn(
       process.execPath,
-      ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
+      ['-e', "process.on('SIGTERM', () => {}); setTimeout(() => {}, 10000)"],
       { stdio: 'ignore' },
     );
     startedPids.push(stubborn.pid as number);

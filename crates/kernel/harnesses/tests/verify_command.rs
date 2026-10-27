@@ -242,7 +242,7 @@ fn verify_stops_the_whole_group() {
     );
     let folder = temporary_folder("term");
     let outcome = run_verify(&request(
-        "trap 'echo term > term.txt; exit 0' TERM; echo started; while :; do :; done",
+        "trap 'echo term > term.txt; exit 0' TERM; echo started; sleep 5 & wait",
         &folder,
         Some(Duration::from_millis(300)),
     ))

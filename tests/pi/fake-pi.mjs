@@ -98,7 +98,7 @@ if (process.env.OSQ_FAKE_PI_RESULT_TEXT && taskNumber && specFolder) {
 }
 
 if (mode === 'hang' || mode === 'settle-hang') {
-  setInterval(() => {}, 1000);
+  setTimeout(() => {}, 10_000);
 } else {
   process.exit(Number(process.env.OSQ_FAKE_PI_EXIT || 0));
 }

@@ -490,7 +490,7 @@ process.exit(42);
     // 3. Fake binary that respects timeout termination
     const fakeHangingBin = path.join(tmpDir, 'fake-hanging-opencode.mjs');
     const hangingScript = `#!/usr/bin/env node
-setInterval(() => {}, 1000);
+setTimeout(() => {}, 10_000);
 `;
     await fs.writeFile(fakeHangingBin, hangingScript, { mode: 0o755 });
 

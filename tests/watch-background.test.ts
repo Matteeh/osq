@@ -199,7 +199,7 @@ describe('osq watch background service', () => {
     const home = await makeHome();
     const stubborn = spawn(
       process.execPath,
-      ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000)"],
+      ['-e', "process.on('SIGTERM', () => {}); setTimeout(() => {}, 10000)"],
       { stdio: 'ignore' },
     );
     startedPids.push(stubborn.pid as number);

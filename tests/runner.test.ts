@@ -133,7 +133,7 @@ describe('Task Runner and Verification Gate', () => {
     const hangingTaskContent = [
       '---',
       'title: When test hangs, verify_red with timed_out is triggered',
-      'verify: node -e "setInterval(()=>{}, 1000)"',
+      'verify: node -e "setTimeout(()=>{}, 10000)"',
       'scope: []',
       'entry: []',
       'skills: []',

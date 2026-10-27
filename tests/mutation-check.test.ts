@@ -86,7 +86,7 @@ const FAKE_MUTATE = [
   "fs.appendFileSync('mutation-ran.log', 'ran\\n');",
   "const mode = process.env.OSQ_FAKE_MODE || 'ok';",
   "if (mode === 'fail') { process.exit(2); }",
-  "if (mode === 'sleep') { setInterval(() => {}, 1000); }",
+  "if (mode === 'sleep') { setTimeout(() => {}, 10_000); }",
   "else if (mode !== 'no-report') {",
   "  const ranges = JSON.parse(process.env.OSQ_MUTATE || '[]');",
   "  const first = ranges[0] || 'src/x.ts:1-1';",

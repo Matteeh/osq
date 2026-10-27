@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:954f49939b1c721f5a6ad44af6b4190e206a38d3e88b6c6c94ffae688f0b421f"
+build_stamp: "03989dcc"
+project_commit: "b770556e"
+exit_code: 0
+scope_files: {"tests/bounded-children.test.ts":"sha256:df993eef0a61bda81a37b91c0b43a37715efac97c1a4662eb8de968a98a829de","tests/codex/fake-codex.mjs":"sha256:e242fd2bbfda5fab2e52d9e80c0199867ebf9958c3e354e4f2e32b85a4df0aac","tests/mutation-check.test.ts":"sha256:1eecbb495e31f860d82c8607ac65bb556fce4e65bd9dfc847a7e14d470c0c238","tests/mutation-run.test.ts":"sha256:4eb4e45c2014a036c4b53fa9367226fb54620da54fea28ad2d4847f13b5bece5","tests/pi/fake-pi.mjs":"sha256:84143551de85767399181fd8762c0ba704f32de28cf1d1d06fe05b9851ed0a81","tests/server-command.test.ts":"sha256:19d8ecd0a00e1f30d2d5c86422e78f4d78b5ae72a20c4bb1c790f7584548f90e","tests/watch-background.test.ts":"sha256:5f8a3413a436839a1aa06a8031320182b7b5369edd62f77eb6478c0220f936db"}
+---
+2026-10-26T22:19:31.699Z

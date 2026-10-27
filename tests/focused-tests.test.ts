@@ -196,7 +196,7 @@ describe('focused run classification', () => {
   });
 
   it('calls a timed-out run a problem', async () => {
-    const root = await projectWith('setInterval(() => {}, 1000);\n');
+    const root = await projectWith('setTimeout(() => {}, 10_000);\n');
     const config = configWith({ capabilities: 'all', mode: 'warn', focusedTests: COMMAND }, 0.5);
 
     const result = await collectAndRun(root, config);

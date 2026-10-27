@@ -1,0 +1,354 @@
+diff --git a/openspec/changes/351-bounded-test-children/.run/dead/1.1.md b/openspec/changes/351-bounded-test-children/.run/dead/1.1.md
+new file mode 100644
+index 000000000..f46fcb73a
+--- /dev/null
++++ b/openspec/changes/351-bounded-test-children/.run/dead/1.1.md
+@@ -0,0 +1,49 @@
++---
++reason: change_verify_red
++command: "node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\""
++exit_code: 1
++fingerprint: sha256:5b132cec3f045ab800dc18b81f99e4efe16d7460514a4f1b16612cbaaf13df90
++---
++Change-level verification failed after task verification passed.
++✖ failing tests:
++
++test at src/testing/scenario.ts:1:2931
++✖ Scenario: Overlap approved again in the inbox (43.649386ms)
++  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-swArqk/openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md'
++      at async Object.copyFile (node:internal/fs/promises:1327:10)
++      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)
++      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)
++      at async TestHook.run (node:internal/test_runner/test:1409:7) {
++    errno: -2,
++    code: 'ENOENT',
++    syscall: 'copyfile',
++    path: 'openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md',
++    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-swArqk/openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md'
++  }
++ ELIFECYCLE  Test failed. See above for more details.
++ ELIFECYCLE  Command failed with exit code 1.
++node:child_process:1017
++    throw err;
++    ^
++
++Error: Command failed: pnpm verify
++    at genericNodeError (node:internal/errors:986:15)
++    at wrappedFn (node:internal/errors:540:14)
++    at checkExecSyncError (node:child_process:942:11)
++    at execSync (node:child_process:1014:15)
++    at [eval]:1:109
++    at runScriptInThisContext (node:internal/vm:219:10)
++    at node:internal/process/execution:451:12
++    at [eval]-wrapper:6:24
++    at runScriptInContext (node:internal/process/execution:449:60)
++    at evalFunction (node:internal/process/execution:283:30) {
++  status: 1,
++  signal: null,
++  output: [ null, null, null ],
++  pid: 594468,
++  stdout: null,
++  stderr: null
++}
++
++Node.js v24.21.0
++Full output: .run/logs/change-1.log
+diff --git a/openspec/changes/351-bounded-test-children/.run/dead/1.2.md b/openspec/changes/351-bounded-test-children/.run/dead/1.2.md
+new file mode 100644
+index 000000000..2be2a0867
+--- /dev/null
++++ b/openspec/changes/351-bounded-test-children/.run/dead/1.2.md
+@@ -0,0 +1,15 @@
++---
++reason: blocked
++fingerprint: sha256:dd2a602e06f84467916b8a3d8c0e82823e77ae54f4a80eeac2232ae3b1aa9341
++---
++This task's implementation is known-good from the prior attempt (its full patch is in `.run/dead/1.patch`), but the proposal verify cannot pass from this task's scope.
++
++`pnpm verify` runs `tests/inbox-overlap-reapproved.test.ts` with `OSQ_CHANGE` set to this change folder. Whenever `OSQ_CHANGE` is non-empty, that test's `deltaFolder()` returns the folder without checking it, and `makeLookupRoot()` unconditionally copies `openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md`. This change has no `status-inspection` delta (its proposal's Delta lists only `rust-linter` and `watcher-and-harness`), so the copy raises `ENOENT` and the change verify is red. Run with `OSQ_CHANGE` unset, the same test passes.
++
++To finish this task, one of these outside-scope changes is needed:
++
++- add `tests/inbox-overlap-reapproved.test.ts` to the task's scope so `deltaFolder()`/`makeLookupRoot()` can skip a change without a `status-inspection` delta, or
++- change the proposal verify so `pnpm verify` runs without `OSQ_CHANGE`, or
++- add a genuine `status-inspection` delta to the plan.
++
++I wrote no code rather than leave a change that the watcher would kill at the change gate.
+diff --git a/openspec/changes/351-bounded-test-children/.run/dead/1.md b/openspec/changes/351-bounded-test-children/.run/dead/1.3.md
+similarity index 100%
+rename from openspec/changes/351-bounded-test-children/.run/dead/1.md
+rename to openspec/changes/351-bounded-test-children/.run/dead/1.3.md
+diff --git a/openspec/changes/351-bounded-test-children/.run/dead/4.md b/openspec/changes/351-bounded-test-children/.run/dead/4.md
+new file mode 100644
+index 000000000..9aac85757
+--- /dev/null
++++ b/openspec/changes/351-bounded-test-children/.run/dead/4.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\""
++exit_code: 1
++fingerprint: sha256:e665eb6eaf9bceb4da0095ceadd74e22aa71335330477d902aa303f973e687b4
++---
++Change-level verification failed after task verification passed.
++assertion `left == right` failed: row empty
++  left: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n"
++ right: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n[warn] stray-processes: 8 stray processes: pid 978035, 46m, target/tmp/land_fe… (1066 more characters)
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    doctor_change_lines
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
++
++error: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`
++
++*** result: Failure(101)
++
++ERROR cargo test failed in an unmutated tree, so no mutants were tested
++node:child_process:1017
++    throw err;
++    ^
++
++Error: Command failed: sh scripts/verify-rust.sh
++    at genericNodeError (node:internal/errors:986:15)
++    at wrappedFn (node:internal/errors:540:14)
++    at checkExecSyncError (node:child_process:942:11)
++    at execSync (node:child_process:1014:15)
++    at [eval]:1:109
++    at runScriptInThisContext (node:internal/vm:219:10)
++    at node:internal/process/execution:451:12
++    at [eval]-wrapper:6:24
++    at runScriptInContext (node:internal/process/execution:449:60)
++    at evalFunction (node:internal/process/execution:283:30) {
++  status: 4,
++  signal: null,
++  output: [ null, null, null ],
++  pid: 3147337,
++  stdout: null,
++  stderr: null
++}
++
++Node.js v24.21.0
++Full output: .run/logs/change-6.log
+diff --git a/openspec/changes/351-bounded-test-children/.run/events/4.jsonl b/openspec/changes/351-bounded-test-children/.run/events/4.jsonl
+new file mode 100644
+index 000000000..908d2b7cc
+--- /dev/null
++++ b/openspec/changes/351-bounded-test-children/.run/events/4.jsonl
+@@ -0,0 +1,71 @@
++{"type":"verify_ran","timestamp":"2026-10-26T21:27:33.491Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/harness-process.test.ts tests/opencode-spawn.test.ts tests/focused-tests.test.ts tests/recovery-killed-watcher.test.ts tests/runner.test.ts tests/runner-outcome-logging.test.ts tests/harness-generic-workflows.test.ts","exitCode":0,"duration":4.61,"log":".run/logs/4-1.log","output":"▶ Runner outcome logging\n  ✔ does not export the legacy formatTaskOutcomeSummary helper (116.454102ms)\n  ▶ formatTaskOutcomeLine\n    ✔ renders a verified line with elapsed time and no (passed) suffix (85.139219ms)\n    ✔ renders unicode symbols when enabled (89.194499ms)\n    ✔ renders a dead line for every failure reason (85.469402ms)\n    ✔ appends the detail string before the elapsed time (87.761337ms)\n    ✔ produces a single line for every outcome (88.002033ms)\n  ✔ formatTaskOutcomeLine (436.220526ms)\n  ✔ logs exactly one verified line upon successful verification (170.207382ms)\n  ✔ logs exactly one dead line and writes the marker upon verification failure (212.907801ms)\n  ✔ logs timed_out detail when verification times out (2181.130267ms)\n  ✔ logs a timeout dead line when the agent exceeds its timeout (115.708703ms)\n  ✔ logs a crashed dead line with the exit code when the agent crashes (113.518116ms)\n  ✔ logs a no_result dead line when the agent writes no result (109.74541ms)\n  ✔ logs a spec_conflict dead line when the folder changes after approval (76.802246ms)\n  ✔ logs an already_running dead line when the task lock is held (79.646674ms)\n  ✔ does not log an outcome line when no logger is supplied (145.710271ms)\n✔ Runner outcome logging (3759.615843ms)\n▶ Outcome module shape\n  ✔ exposes the outcome failure types and formatter (0.160434ms)\n  ✔ exposes the lifecycle, dead, done, and checkbox writers (0.118273ms)\n  ✔ keeps outcome.ts under 200 lines (1.060085ms)\n✔ Outcome module shape (1.501346ms)\n▶ Task Runner and Verification Gate\n  ✔ fails with reason: spec_conflict if folder is modified after approval (125.502479ms)\n  ✔ fails with reason: no_result if agent exits without writing .run/results/<n>.md (203.131008ms)\n  ✔ fails with reason: timeout if agent times out (195.991302ms)\n  ✔ fails with reason: verify_red if task verify fails (208.792873ms)\n  ✔ fails with reason: verify_red and timed_out: true if task verify hangs (2187.985314ms)\n  ✔ succeeds, creates .run/done/<n>, and ticks checkbox on valid task and passing verify (228.716538ms)\n✔ Task Runner and Verification Gate (3151.445345ms)\nℹ tests 63\nℹ suites 14\nℹ pass 63\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4414.966714","phase":"pre_spawn","expected":"green","mismatch":false}}
++{"type":"measures","timestamp":"2026-10-26T21:27:33.636Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":2116,"repoFiles":13856,"repoLines":1100431,"importFanIn":0,"proposalWords":683,"taskWords":186,"deltaRequirements":4,"deltaScenarios":5}}
++{"type":"instructions_changed","timestamp":"2026-10-26T21:27:33.729Z","data":{"changed":["AGENTS.md","ADR 002 added","ADR 003 added","ADR 006 added","ADR 007 added","ADR 010 added","ADR 012 added","ADR 014 added","ADR 016 added","ADR 017 added","ADR 018 added","ADR 019 added","ADR 021 added","ADR 022 added","ADR 023 added","ADR 024 added","ADR 025 added","ADR 026 added","ADR 027 added","ADR 028 added","ADR 029 added","ADR 030 added"]}}
++{"type":"started","timestamp":"2026-10-26T21:27:33.911Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"11d0654d","pid":2659730,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"03989dcc"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:35.264Z","data":{"promptTokens":1930,"candidateTokens":156,"totalTokens":6566,"cachedTokens":4480,"reasoningTokens":0,"cost":0.0007930799999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:35.266Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/tasks/4.md"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:35.269Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/proposal.md"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:36.628Z","data":{"promptTokens":1697,"candidateTokens":243,"totalTokens":8468,"cachedTokens":6528,"reasoningTokens":0,"cost":0.0008398679999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:36.629Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/specs/watcher-and"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:36.630Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:38.342Z","data":{"promptTokens":893,"candidateTokens":261,"totalTokens":9602,"cachedTokens":8448,"reasoningTokens":23,"cost":0.000631788,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:38.344Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/.run/results/1.md"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:38.345Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/.run/results/2.md"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:38.347Z","data":{"tool":"read","summary":"openspec/changes/351-bounded-test-children/.run/results/3.md"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:39.894Z","data":{"promptTokens":1269,"candidateTokens":158,"totalTokens":11027,"cachedTokens":9600,"reasoningTokens":17,"cost":0.0006278999999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:39.897Z","data":{"tool":"read","summary":"tests/harness-process.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:39.898Z","data":{"tool":"read","summary":"tests/opencode-spawn.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:43.444Z","data":{"promptTokens":1436,"candidateTokens":796,"totalTokens":13240,"cachedTokens":11008,"reasoningTokens":585,"cost":0.0014520479999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:43.447Z","data":{"tool":"read","summary":"tests/focused-tests.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:43.449Z","data":{"tool":"read","summary":"tests/harness-generic-workflows.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:43.451Z","data":{"tool":"read","summary":"tests/recovery-killed-watcher-child.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:45.376Z","data":{"promptTokens":1471,"candidateTokens":275,"totalTokens":14930,"cachedTokens":13184,"reasoningTokens":58,"cost":0.0008504039999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:45.379Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:45.381Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:50.265Z","data":{"promptTokens":2123,"candidateTokens":1222,"totalTokens":18193,"cachedTokens":14848,"reasoningTokens":372,"cost":0.002192388,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.268Z","data":{"tool":"edit","summary":"tests/harness-process.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.269Z","data":{"tool":"edit","summary":"tests/opencode-spawn.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.271Z","data":{"tool":"edit","summary":"tests/focused-tests.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.273Z","data":{"tool":"edit","summary":"tests/recovery-killed-watcher-child.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.275Z","data":{"tool":"edit","summary":"tests/runner.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.276Z","data":{"tool":"edit","summary":"tests/runner-outcome-logging.test.ts"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:50.278Z","data":{"tool":"edit","summary":"tests/harness-generic-workflows.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.279Z","data":{"path":"tests/opencode-spawn.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.279Z","data":{"path":"tests/focused-tests.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.281Z","data":{"path":"tests/recovery-killed-watcher-child.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.283Z","data":{"path":"tests/runner.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.285Z","data":{"path":"tests/runner-outcome-logging.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:50.285Z","data":{"path":"tests/harness-generic-workflows.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:52.017Z","data":{"promptTokens":213,"candidateTokens":168,"totalTokens":18557,"cachedTokens":18176,"reasoningTokens":76,"cost":0.000374556,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:52.019Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:54.202Z","data":{"promptTokens":189,"candidateTokens":430,"totalTokens":19051,"cachedTokens":18432,"reasoningTokens":48,"cost":0.000683292,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:54.205Z","data":{"tool":"edit","summary":"tests/harness-process.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:27:54.205Z","data":{"path":"tests/harness-process.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:55.772Z","data":{"promptTokens":135,"candidateTokens":226,"totalTokens":19305,"cachedTokens":18944,"reasoningTokens":20,"cost":0.000425364,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:55.774Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:27:57.365Z","data":{"promptTokens":370,"candidateTokens":244,"totalTokens":19814,"cachedTokens":19200,"reasoningTokens":96,"cost":0.0005189999999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:27:57.368Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:28:04.365Z","data":{"promptTokens":2037,"candidateTokens":267,"totalTokens":22016,"cachedTokens":19712,"reasoningTokens":154,"cost":0.001049772,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:28:04.368Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:28:07.097Z","data":{"promptTokens":248,"candidateTokens":338,"totalTokens":22474,"cachedTokens":21888,"reasoningTokens":217,"cost":0.000611328,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:28:07.099Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:30:23.841Z","data":{"promptTokens":14907,"candidateTokens":254,"totalTokens":37561,"cachedTokens":22400,"reasoningTokens":170,"cost":0.0049112999999999995,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:30:23.844Z","data":{"tool":"bash","summary":"ps -o pid,ppid,etime,args -p 415953,415954,415994,415995 2>/"}}
++{"type":"tokens","timestamp":"2026-10-26T21:30:25.974Z","data":{"promptTokens":199,"candidateTokens":206,"totalTokens":37909,"cachedTokens":37504,"reasoningTokens":77,"cost":0.000531924,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:30:25.977Z","data":{"tool":"bash","summary":"kill 415953 415954 415994 415995 2>/dev/null || true; sleep "}}
++{"type":"tokens","timestamp":"2026-10-26T21:30:33.851Z","data":{"promptTokens":24251,"candidateTokens":1021,"totalTokens":63160,"cachedTokens":37888,"reasoningTokens":857,"cost":0.008727828,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:30:33.853Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:33:46.394Z","data":{"promptTokens":380,"candidateTokens":124,"totalTokens":63608,"cachedTokens":63104,"reasoningTokens":35,"cost":0.000641424,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:33:46.397Z","data":{"tool":"bash","summary":"grep -n -B5 -A30 \"repository_passes_the_link_gates\" /tmp/osq"}}
++{"type":"tokens","timestamp":"2026-10-26T21:33:48.622Z","data":{"promptTokens":1419,"candidateTokens":310,"totalTokens":65217,"cachedTokens":63488,"reasoningTokens":168,"cost":0.001178628,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:33:48.625Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/351-bounded-test-childre"}}
++{"type":"tokens","timestamp":"2026-10-26T21:35:48.804Z","data":{"promptTokens":427,"candidateTokens":1011,"totalTokens":66590,"cachedTokens":65152,"reasoningTokens":520,"cost":0.001732212,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T21:35:48.806Z","data":{"tool":"write","summary":"openspec/changes/351-bounded-test-children/.run/results/4.md"}}
++{"type":"file_changed","timestamp":"2026-10-26T21:35:48.808Z","data":{"path":"openspec/changes/351-bounded-test-children/.run/results/4.md"}}
++{"type":"text","timestamp":"2026-10-26T21:35:50.502Z","data":{"text":"Task 4 complete.\n\n- Replaced all 9 `setInterval` keep-alives in the scoped files with 10-second `setTimeout` timers (`10000` for `-e`/shell text, `10_000` for JS/script files).\n- Task verify passes: 63 tests, 0 failures.\n- Proposal `pnpm verify` passes; `sh scripts/verify-rust.sh` passes with `OSQ_CHANGE` set as the watcher's change gate does. The only initial Rust failure was four stale `sleep 30` processes from an earlier run, which I killed.\n- Result written to `openspec/changes/351-bounded-test-children/.run/results/4.md`."}}
++{"type":"tokens","timestamp":"2026-10-26T21:35:50.502Z","data":{"promptTokens":192,"candidateTokens":160,"totalTokens":66784,"cachedTokens":66432,"reasoningTokens":6,"cost":0.000648192,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-26T21:35:50.515Z","data":{"exitCode":0,"pid":2659730,"timedOut":false,"elapsedSeconds":496.6}}
++{"type":"format_ran","timestamp":"2026-10-26T21:35:52.985Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'tests/focused-tests.test.ts' 'tests/harness-generic-workflows.test.ts' 'tests/harness-process.test.ts' 'tests/opencode-spawn.test.ts' 'tests/recovery-killed-watcher-child.ts' 'tests/runner-outcome-logging.test.ts' 'tests/runner.test.ts'","files":["tests/focused-tests.test.ts","tests/harness-generic-workflows.test.ts","tests/harness-process.test.ts","tests/opencode-spawn.test.ts","tests/recovery-killed-watcher-child.ts","tests/runner-outcome-logging.test.ts","tests/runner.test.ts"],"exitCode":0,"duration":1,"timedOut":false,"output":"Checked 7 files in 5ms. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-26T21:36:01.322Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/harness-process.test.ts tests/opencode-spawn.test.ts tests/focused-tests.test.ts tests/recovery-killed-watcher.test.ts tests/runner.test.ts tests/runner-outcome-logging.test.ts tests/harness-generic-workflows.test.ts","exitCode":0,"duration":5.18,"log":".run/logs/4-2.log","output":"▶ Runner outcome logging\n  ✔ does not export the legacy formatTaskOutcomeSummary helper (120.267013ms)\n  ▶ formatTaskOutcomeLine\n    ✔ renders a verified line with elapsed time and no (passed) suffix (85.313949ms)\n    ✔ renders unicode symbols when enabled (81.344427ms)\n    ✔ renders a dead line for every failure reason (81.157961ms)\n    ✔ appends the detail string before the elapsed time (93.936079ms)\n    ✔ produces a single line for every outcome (84.31237ms)\n  ✔ formatTaskOutcomeLine (426.667642ms)\n  ✔ logs exactly one verified line upon successful verification (158.365771ms)\n  ✔ logs exactly one dead line and writes the marker upon verification failure (197.286779ms)\n  ✔ logs timed_out detail when verification times out (2169.976858ms)\n  ✔ logs a timeout dead line when the agent exceeds its timeout (115.027615ms)\n  ✔ logs a crashed dead line with the exit code when the agent crashes (114.278984ms)\n  ✔ logs a no_result dead line when the agent writes no result (111.443674ms)\n  ✔ logs a spec_conflict dead line when the folder changes after approval (78.193911ms)\n  ✔ logs an already_running dead line when the task lock is held (80.429228ms)\n  ✔ does not log an outcome line when no logger is supplied (141.000374ms)\n✔ Runner outcome logging (3714.403733ms)\n▶ Outcome module shape\n  ✔ exposes the outcome failure types and formatter (0.157674ms)\n  ✔ exposes the lifecycle, dead, done, and checkbox writers (0.099922ms)\n  ✔ keeps outcome.ts under 200 lines (0.954598ms)\n✔ Outcome module shape (1.388398ms)\n▶ Task Runner and Verification Gate\n  ✔ fails with reason: spec_conflict if folder is modified after approval (122.550402ms)\n  ✔ fails with reason: no_result if agent exits without writing .run/results/<n>.md (191.501978ms)\n  ✔ fails with reason: timeout if agent times out (196.86759ms)\n  ✔ fails with reason: verify_red if task verify fails (195.075572ms)\n  ✔ fails with reason: verify_red and timed_out: true if task verify hangs (2176.602168ms)\n  ✔ succeeds, creates .run/done/<n>, and ticks checkbox on valid task and passing verify (213.905365ms)\n✔ Task Runner and Verification Gate (3097.806166ms)\nℹ tests 63\nℹ suites 14\nℹ pass 63\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 4345.416136"}}
++{"type":"measures","timestamp":"2026-10-26T21:40:11.593Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":2116,"repoFiles":13856,"repoLines":1100431,"importFanIn":0,"proposalWords":683,"taskWords":186,"deltaRequirements":4,"deltaScenarios":5,"changedFiles":7,"changedLines":0,"scopeHashes":{"tests/focused-tests.test.ts":{"before":"sha256:c7d71e5327bcbe2ef1123f5e20e21b0bb00d39dcef0e73b0677494e809f102d6","after":"sha256:ff9cba6ad03871fed70e7ecc681564e13cac31191dc75dc07fc9601725e833a2"},"tests/harness-generic-workflows.test.ts":{"before":"sha256:cfd826616c0196f6a02d0729fe484f5d93ff7278c3b8f50367762d64ec9f704c","after":"sha256:002a27f482a1b6223a4a7b970a975338af75300a0189af422276046709a43601"},"tests/harness-process.test.ts":{"before":"sha256:f38d95d9a1e26ace71a58e95b68983c626386c6af26ae61b00b165a942c1fd49","after":"sha256:4c7185a1136f9940781b25de25c56e4887d00e6c37f3c1bda00136201e1c4336"},"tests/opencode-spawn.test.ts":{"before":"sha256:037d375220153f291a1611f59f4d4031079adee358689707b4c65535d5de1a92","after":"sha256:0102b0a8dd81ed69d73972e78507090afc7450777a88037420dab188463aae0b"},"tests/recovery-killed-watcher-child.ts":{"before":"sha256:fc36d69fcdb6288dd53e7bd302cc15240522b851f9702bffd7b02f3a30c197ef","after":"sha256:0146896d61e11932367f080ee2c4a65b0bb970e0ace329f40be3865e6edcb69c"},"tests/runner-outcome-logging.test.ts":{"before":"sha256:79e343c88aa952bfdd90546260e5bfb39635d31cfff43507ace097bc9da74d1b","after":"sha256:d9342a03b52e0f9f6709e1e04ffe6d575e269803296da616a8b5e72b07968ce0"},"tests/runner.test.ts":{"before":"sha256:f77ba0fe9700c39aab1e03d2c232c61e719fa6c75a0b0bd81643a377f9d421e3","after":"sha256:3ec18475ca6422329285a64518722d6b3ed79650d6ce0b22f5311c9fa19c3cf4"}}}}
++{"type":"dead","timestamp":"2026-10-26T21:40:11.599Z","data":{"task":"4","reason":"change_verify_red"}}
+diff --git a/openspec/changes/351-bounded-test-children/.run/events/change.jsonl b/openspec/changes/351-bounded-test-children/.run/events/change.jsonl
+index 73a083a98..01823c900 100644
+--- a/openspec/changes/351-bounded-test-children/.run/events/change.jsonl
++++ b/openspec/changes/351-bounded-test-children/.run/events/change.jsonl
+@@ -1,3 +1,8 @@
+ {"type":"baseline_ran","timestamp":"2026-10-26T16:58:26.518Z","data":{"outcome":"passed","command":"pnpm verify","commit":"5137b81234c821c517fa3fa06b058f37c0b732a0","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":410.7}}
+ {"type":"verify_ran","timestamp":"2026-10-26T17:19:47.542Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":1,"duration":189.37,"log":".run/logs/change-1.log","output":"\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Overlap approved again in the inbox (43.649386ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md' -> '/tmp/osq-inbox-overlap-reapproved-lookup-swArqk/openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/inbox-overlap-reapproved.test.ts:123:5)\n      at async TestContext.<anonymous> (tests/inbox-overlap-reapproved.test.ts:133:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-inbox-overlap-reapproved-lookup-swArqk/openspec/changes/351-bounded-test-children/specs/status-inspection/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1.\nnode:child_process:1017\n    throw err;\n    ^\n\nError: Command failed: pnpm verify\n    at genericNodeError (node:internal/errors:986:15)\n    at wrappedFn (node:internal/errors:540:14)\n    at checkExecSyncError (node:child_process:942:11)\n    at execSync (node:child_process:1014:15)\n    at [eval]:1:109\n    at runScriptInThisContext (node:internal/vm:219:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30) {\n  status: 1,\n  signal: null,\n  output: [ null, null, null ],\n  pid: 594468,\n  stdout: null,\n  stderr: null\n}\n\nNode.js v24.21.0"}}
+ {"type":"synced","timestamp":"2026-10-26T20:22:00.399Z","data":{"defaultBranch":"main","commits":4,"duration":838}}
++{"type":"verify_ran","timestamp":"2026-10-26T20:30:52.251Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":1,"duration":133.78,"log":".run/logs/change-2.log","output":"\n---- doctor_change_lines stdout ----\n\nthread 'doctor_change_lines' (3989079) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:\nassertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 20 stray processes: pid 1388772, 1h 39m, /home/mathias… (3957 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`\nnode:child_process:1017\n    throw err;\n    ^\n\nError: Command failed: sh scripts/verify-rust.sh\n    at genericNodeError (node:internal/errors:986:15)\n    at wrappedFn (node:internal/errors:540:14)\n    at checkExecSyncError (node:child_process:942:11)\n    at execSync (node:child_process:1014:15)\n    at [eval]:1:109\n    at runScriptInThisContext (node:internal/vm:219:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30) {\n  status: 101,\n  signal: null,\n  output: [ null, null, null ],\n  pid: 3981791,\n  stdout: null,\n  stderr: null\n}\n\nNode.js v24.21.0"}}
++{"type":"verify_ran","timestamp":"2026-10-26T20:51:43.201Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":0,"duration":614.47,"log":".run/logs/change-3.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 316 mutants to test\nok       Unmutated baseline in 14s build + 32s test\n INFO Auto-set test timeout to 161s\n316 mutants tested in 6m: 291 caught, 25 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-26T21:08:59.804Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":0,"duration":616.48,"log":".run/logs/change-4.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 316 mutants to test\nok       Unmutated baseline in 14s build + 31s test\n INFO Auto-set test timeout to 160s\n316 mutants tested in 6m: 291 caught, 25 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-26T21:27:12.183Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":0,"duration":613.34,"log":".run/logs/change-5.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 316 mutants to test\nok       Unmutated baseline in 14s build + 32s test\n INFO Auto-set test timeout to 163s\n316 mutants tested in 6m: 291 caught, 25 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-26T21:40:11.576Z","data":{"command":"node -e \"const {execSync}=require('node:child_process');for (const c of ['pnpm verify','sh scripts/verify-rust.sh']) execSync(c,{stdio:'inherit'})\"","exitCode":1,"duration":250.22,"log":".run/logs/change-6.log","output":"assertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 8 stray processes: pid 978035, 46m, target/tmp/land_fe… (1066 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`\n\n*** result: Failure(101)\n\nERROR cargo test failed in an unmutated tree, so no mutants were tested\nnode:child_process:1017\n    throw err;\n    ^\n\nError: Command failed: sh scripts/verify-rust.sh\n    at genericNodeError (node:internal/errors:986:15)\n    at wrappedFn (node:internal/errors:540:14)\n    at checkExecSyncError (node:child_process:942:11)\n    at execSync (node:child_process:1014:15)\n    at [eval]:1:109\n    at runScriptInThisContext (node:internal/vm:219:10)\n    at node:internal/process/execution:451:12\n    at [eval]-wrapper:6:24\n    at runScriptInContext (node:internal/process/execution:449:60)\n    at evalFunction (node:internal/process/execution:283:30) {\n  status: 4,\n  signal: null,\n  output: [ null, null, null ],\n  pid: 3147337,\n  stdout: null,\n  stderr: null\n}\n\nNode.js v24.21.0"}}
+diff --git a/openspec/changes/351-bounded-test-children/.run/results/4.md b/openspec/changes/351-bounded-test-children/.run/results/4.md
+new file mode 100644
+index 000000000..cdc1bc777
+--- /dev/null
++++ b/openspec/changes/351-bounded-test-children/.run/results/4.md
+@@ -0,0 +1,16 @@
++## Changed
++
++- Replaced every `setInterval(() => {}, 1000)` / `setInterval(()=>{}, 1000)` in the scoped test files with a bounded timer that ends within ten seconds.
++- `tests/harness-process.test.ts`, `tests/runner.test.ts` and `tests/runner-outcome-logging.test.ts` use `setTimeout(() => {}, 10000)` because their timer text is a `-e` argument or a shell verify command; the other files use `setTimeout(() => {}, 10_000)`.
++- `tests/opencode-spawn.test.ts`, `tests/focused-tests.test.ts`, `tests/recovery-killed-watcher-child.ts` and `tests/harness-generic-workflows.test.ts` now hold JS/script-file timers of ten seconds instead of endless interval keep-alives.
++
++## Deviated
++
++- Killed four stale `sleep 30` processes left under this worktree's `target/tmp/land_feature` by an earlier Rust verify run. The Rust `doctor_changes` test otherwise reports them as stray processes and fails the proposal verify for a host condition unrelated to this task.
++- Ran the Rust half of the proposal verify with `OSQ_CHANGE=openspec/changes/351-bounded-test-children`, as the watcher's change gate does. Without it, the link-gate corpus checks the living specs and cannot yet see this change's new requirements and scenarios. The proposal's `pnpm verify` passed as written.
++
++## Outside scope
++
++No file outside this task's scope was changed. The host holds many older `sleep 30` strays under other worktrees; they were left alone.
++
++Touched: tests/focused-tests.test.ts, tests/harness-generic-workflows.test.ts, tests/harness-process.test.ts, tests/opencode-spawn.test.ts, tests/recovery-killed-watcher-child.ts, tests/runner-outcome-logging.test.ts, tests/runner.test.ts
+diff --git a/tests/focused-tests.test.ts b/tests/focused-tests.test.ts
+index 5d804ee21..763f07542 100644
+--- a/tests/focused-tests.test.ts
++++ b/tests/focused-tests.test.ts
+@@ -196,7 +196,7 @@ describe('focused run classification', () => {
+   });
+ 
+   it('calls a timed-out run a problem', async () => {
+-    const root = await projectWith('setInterval(() => {}, 1000);\n');
++    const root = await projectWith('setTimeout(() => {}, 10_000);\n');
+     const config = configWith({ capabilities: 'all', mode: 'warn', focusedTests: COMMAND }, 0.5);
+ 
+     const result = await collectAndRun(root, config);
+diff --git a/tests/harness-generic-workflows.test.ts b/tests/harness-generic-workflows.test.ts
+index dcd5ffeec..e6ac3e88b 100644
+--- a/tests/harness-generic-workflows.test.ts
++++ b/tests/harness-generic-workflows.test.ts
+@@ -117,7 +117,7 @@ async function writeHangingExecutable(root: string, label: string): Promise<stri
+   const bin = path.join(root, `fake-${label}.mjs`);
+   await fs.writeFile(
+     bin,
+-    [`#!${process.execPath}`, 'setInterval(() => {}, 1000);', ''].join('\n'),
++    [`#!${process.execPath}`, 'setTimeout(() => {}, 10_000);', ''].join('\n'),
+     { mode: 0o755 },
+   );
+   return bin;
+diff --git a/tests/harness-process.test.ts b/tests/harness-process.test.ts
+index 3cf196c0e..210753dbb 100644
+--- a/tests/harness-process.test.ts
++++ b/tests/harness-process.test.ts
+@@ -60,7 +60,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
+   it('spawnWithTimeout terminates process with SIGTERM when execution exceeds timeoutSeconds', async () => {
+     const result = await spawnWithTimeout({
+       command: process.execPath,
+-      args: ['-e', 'setInterval(() => {}, 1000);'],
++      args: ['-e', 'setTimeout(() => {}, 10000);'],
+       timeoutSeconds: 1,
+     });
+ 
+@@ -78,7 +78,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
+     const script = `
+       process.on('SIGTERM', () => {});
+       process.stdout.write('READY\\n');
+-      setInterval(() => {}, 1000);
++      setTimeout(() => {}, 10000);
+     `;
+ 
+     const result = await spawnWithTimeout({
+@@ -95,7 +95,7 @@ describe('Shared Process Execution and Timeout Helper', () => {
+   it('spawnWithTimeout marks timedOut true and returns non-zero exit code on timeout', async () => {
+     const result = await spawnWithTimeout({
+       command: process.execPath,
+-      args: ['-e', 'setInterval(() => {}, 1000);'],
++      args: ['-e', 'setTimeout(() => {}, 10000);'],
+       timeoutSeconds: 1,
+     });
+ 
+diff --git a/tests/opencode-spawn.test.ts b/tests/opencode-spawn.test.ts
+index 729aaed04..3a92ef5a0 100644
+--- a/tests/opencode-spawn.test.ts
++++ b/tests/opencode-spawn.test.ts
+@@ -490,7 +490,7 @@ process.exit(42);
+     // 3. Fake binary that respects timeout termination
+     const fakeHangingBin = path.join(tmpDir, 'fake-hanging-opencode.mjs');
+     const hangingScript = `#!/usr/bin/env node
+-setInterval(() => {}, 1000);
++setTimeout(() => {}, 10_000);
+ `;
+     await fs.writeFile(fakeHangingBin, hangingScript, { mode: 0o755 });
+ 
+diff --git a/tests/recovery-killed-watcher-child.ts b/tests/recovery-killed-watcher-child.ts
+index bf773ba81..49f71d31d 100644
+--- a/tests/recovery-killed-watcher-child.ts
++++ b/tests/recovery-killed-watcher-child.ts
+@@ -35,6 +35,6 @@ class HalfAdapter implements HarnessAdapter {
+ 
+ // A real spawned agent keeps the event loop alive; the never-resolving adapter
+ // promise alone does not, so hold one ref'd timer until the parent SIGKILLs us.
+-setInterval(() => {}, 1000);
++setTimeout(() => {}, 10_000);
+ 
+ await runWatcherOnce(repo, recoveryConfig(worktreeRoot, 1), new HalfAdapter());
+diff --git a/tests/runner-outcome-logging.test.ts b/tests/runner-outcome-logging.test.ts
+index 20fb38c6c..09570da3a 100644
+--- a/tests/runner-outcome-logging.test.ts
++++ b/tests/runner-outcome-logging.test.ts
+@@ -216,7 +216,7 @@ describe('Runner outcome logging', () => {
+   });
+ 
+   it('logs timed_out detail when verification times out', async () => {
+-    await writeTask(specFolder, 'node -e "setInterval(()=>{}, 1000)"');
++    await writeTask(specFolder, 'node -e "setTimeout(()=>{}, 10000)"');
+     await approveSpec(tmpDir, '001', DEFAULT_CONFIG);
+ 
+     const shortConfig = {
+diff --git a/tests/runner.test.ts b/tests/runner.test.ts
+index 707b955c2..696937c74 100644
+--- a/tests/runner.test.ts
++++ b/tests/runner.test.ts
+@@ -133,7 +133,7 @@ describe('Task Runner and Verification Gate', () => {
+     const hangingTaskContent = [
+       '---',
+       'title: When test hangs, verify_red with timed_out is triggered',
+-      'verify: node -e "setInterval(()=>{}, 1000)"',
++      'verify: node -e "setTimeout(()=>{}, 10000)"',
+       'scope: []',
+       'entry: []',
+       'skills: []',

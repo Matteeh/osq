@@ -62,7 +62,7 @@ pnpm verify
 
 That runs the CLI and UI typechecks, the build, every test, and lint.
 
-Tests run against `fixture/`. A test that needs a real model is an integration test, marked and skipped by default.
+Tests run against `fixture/`. A test that needs a real model is an integration test, marked and skipped by default. A test's child processes must end on their own within seconds, even when a test is killed or a mutant breaks the code that should stop them, so a child that ignores a signal uses `sleep` or a counted loop, never an endless one; `tests/bounded-children.test.ts` checks it.
 
 Tests that submit fixture changes to lint or approval use a local `node verify.cjs` verifier backed by files in their own execution root, never the planning sentinel, the network, a TTY, or this repository's full verification suite.
 
@@ -83,6 +83,7 @@ govern the crate's capability; ADRs 022 to 026 apply to its group, `rust`.
 - Before exiting, run `cargo fmt --all`, then `sh scripts/verify-rust.sh`: the format check, `cargo clippy` with `-D warnings` and pedantic lints, and every test.
 - The watcher's verify also runs cargo-mutants on every Rust line your change touched since its base, from the diff osq passes in `OSQ_DIFF`, and fails on a missed mutant. A miss means no test checks that line: add one that does, or prefer simplifying the code when that removes the mutant; when the code is already as simple as it gets and the mutant is equivalent, mark the function `#[cfg_attr(docsrs, mutants::skip)]` with a comment directly above it that starts `equivalent mutant:` and says why, which `sh scripts/verify-rust.sh` checks; never reshape code only to kill a mutant. To check a file by hand, run `cargo mutants -p <package> -f <file> -o "$(mktemp -d)"`.
 - A test that reads data outside its crate, such as the archive, is a corpus test: put it in `tests/<name>_corpus.rs` with `#[ignore = "corpus test: <reason>"]` on each test, and give each requirement it proves a fast test on the crate's own fixtures too. `sh scripts/verify-rust.sh` runs corpus tests; cargo-mutants does not.
+- A test's child processes must end on their own within seconds, even when a test is killed or a mutant breaks the code that should stop them, so a child that ignores a signal uses `sleep` or a counted loop, never an endless one; a corpus test checks it.
 
 <!-- OSQ:RULES:START -->
 ## Project rules

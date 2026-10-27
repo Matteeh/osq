@@ -24,7 +24,7 @@ const FAKE_COMMAND = [
   '}));',
   'const mode = process.env.OSQ_FAKE_MODE;',
   "if (mode === 'fail') process.exit(2);",
-  "if (mode === 'timeout') { setInterval(() => {}, 1000); }",
+  "if (mode === 'timeout') { setTimeout(() => {}, 10_000); }",
   "else if (mode !== 'no-report') {",
   '  fs.writeFileSync(process.env.OSQ_MUTATION_REPORT, process.env.OSQ_FAKE_REPORT ?? "{}");',
   '}',

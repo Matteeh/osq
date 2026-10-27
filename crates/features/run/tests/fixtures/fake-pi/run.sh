@@ -71,8 +71,10 @@ case "$mode" in
         write_result
         ;;
     hang)
-        while :; do
+        i=0
+        while [ "$i" -lt 100 ]; do
             sleep 0.1
+            i=$((i + 1))
         done
         ;;
 esac

@@ -47,7 +47,7 @@ if (mode === 'fail') {
   process.exit(Number(process.env.OSQ_FAKE_EXIT || 17));
 }
 if (mode === 'hang') {
-  setInterval(() => {}, 1000);
+  setTimeout(() => {}, 10_000);
 } else {
   const jsonlPath = process.env.OSQ_FAKE_JSONL;
   if (jsonlPath && fs.existsSync(jsonlPath)) {

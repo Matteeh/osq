@@ -35,6 +35,6 @@ class HalfAdapter implements HarnessAdapter {
 
 // A real spawned agent keeps the event loop alive; the never-resolving adapter
 // promise alone does not, so hold one ref'd timer until the parent SIGKILLs us.
-setInterval(() => {}, 1000);
+setTimeout(() => {}, 10_000);
 
 await runWatcherOnce(repo, recoveryConfig(worktreeRoot, 1), new HalfAdapter());

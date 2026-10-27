@@ -41,21 +41,12 @@ fn scan_workspace<T, F>(root: &Path, scan: F) -> Result<Vec<T>, ScanError>
 where
     F: Fn(&str, &str) -> Result<Vec<T>, ScanError>,
 {
-    let manifest_path = root.join(MANIFEST);
-    let manifest = read_text(&manifest_path)?;
-    let members = parse_members(&manifest).map_err(|message| ScanError::Manifest {
-        path: manifest_path,
-        message,
-    })?;
+    let members = workspace_members(root)?;
     let mut items = Vec::new();
     for member in members {
         let mut files = Vec::new();
         collect_rust_files(&root.join(&member).join("src"), &mut files);
-        files.sort_by(|left, right| {
-            left.as_os_str()
-                .as_encoded_bytes()
-                .cmp(right.as_os_str().as_encoded_bytes())
-        });
+        sort_paths(&mut files);
         for file in files {
             let source = read_text(&file)?;
             let name = relative_slash_path(root, &file);
@@ -63,6 +54,16 @@ where
         }
     }
     Ok(items)
+}
+
+/// Returns the member paths of the workspace at `root`, in manifest order.
+pub(crate) fn workspace_members(root: &Path) -> Result<Vec<String>, ScanError> {
+    let manifest_path = root.join(MANIFEST);
+    let manifest = read_text(&manifest_path)?;
+    parse_members(&manifest).map_err(|message| ScanError::Manifest {
+        path: manifest_path,
+        message,
+    })
 }
 
 /// Reads one file as UTF-8 text, naming its path when it cannot.
@@ -73,19 +74,48 @@ pub(crate) fn read_text(path: &Path) -> Result<String, ScanError> {
     })
 }
 
-/// Collects every `.rs` file under a directory, at any depth.
-pub(crate) fn collect_rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+/// Reads one file as UTF-8 text with invalid bytes replaced, naming its path when it cannot.
+pub(crate) fn read_text_lossy(path: &Path) -> Result<String, ScanError> {
+    fs::read(path)
+        .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
+        .map_err(|error| ScanError::Read {
+            path: path.to_path_buf(),
+            message: error.to_string(),
+        })
+}
+
+/// Sorts paths by the bytes of their OS strings.
+pub(crate) fn sort_paths(paths: &mut [PathBuf]) {
+    paths.sort_by(|left, right| {
+        left.as_os_str()
+            .as_encoded_bytes()
+            .cmp(right.as_os_str().as_encoded_bytes())
+    });
+}
+
+/// Collects every file under a directory that `keep` accepts, at any depth.
+pub(crate) fn collect_files(dir: &Path, out: &mut Vec<PathBuf>, keep: fn(&Path) -> bool) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
-            collect_rust_files(&path, out);
-        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            collect_files(&path, out, keep);
+        } else if keep(&path) {
             out.push(path);
         }
     }
+}
+
+/// Whether a path is a Rust source file.
+fn is_rust_file(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "rs")
+}
+
+/// Collects every `.rs` file under a directory, at any depth.
+pub(crate) fn collect_rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    collect_files(dir, out, is_rust_file);
 }
 
 /// Writes a path relative to `root` with `/` separators.
