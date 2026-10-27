@@ -34,6 +34,6 @@ Evidence: <root>/openspec/changes/004-conflict/.run/regressed/change.md
 ```
 
 The change runs in <root>; read its code there. Edit only <root>/openspec/changes/004-conflict.
-Approval restarts osq/004-conflict from main, and every task runs again.
-Every task runs again after the restart. Revise any task the conflict shows is wrong.
+Approval merges main into osq/004-conflict, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.
+Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.
 Run `osq lint 004` and fix every finding. A human runs `osq approve 004`, and the run continues from the first task that is not done.

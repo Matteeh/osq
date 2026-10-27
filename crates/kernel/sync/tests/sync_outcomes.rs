@@ -71,7 +71,7 @@ fn conflict_returns_its_paths_and_leaves_the_branch() {
         result,
         Err(SyncStop {
             reason: SyncStopReason::SyncConflict,
-            message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main".to_owned(),
+            message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them".to_owned(),
             conflicts: vec!["src/one.txt".to_owned()],
         })
     );

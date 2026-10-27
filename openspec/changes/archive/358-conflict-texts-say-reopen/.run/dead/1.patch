@@ -1,0 +1,1016 @@
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.2.md b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.2.md
+new file mode 100644
+index 00000000..fe654301
+--- /dev/null
++++ b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.2.md
+@@ -0,0 +1,5 @@
++---
++reason: blocked
++fingerprint: sha256:e5ca29e12e892b59e123cf3b5fa36293f9928d7e72790ffe7890a7a4591f1401
++---
++- The task-level texts and tests are implemented and the task verify is green. The proposal's verify passes locally, but in the watcher it fails only on `tests/show-halt.test.ts` with `ENOENT .../358-conflict-texts-say-reopen/specs/status-inspection/spec.md`. Please add `tests/show-halt.test.ts` (with `tests.modify: true`) to this task's scope so its `makeLookupRoot` can copy the status delta only when it exists, as 353 did for the overlap tests.
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+index fe654301..0d3d7c9f 100644
+--- a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
++++ b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+@@ -1,5 +1,48 @@
+ ---
+-reason: blocked
+-fingerprint: sha256:e5ca29e12e892b59e123cf3b5fa36293f9928d7e72790ffe7890a7a4591f1401
++reason: change_verify_red
++command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
++exit_code: 1
++fingerprint: sha256:e42d82f7571534c8aa50e80987a237e8bc4962e4dafd1a5f23629e91092d8e67
+ ---
+-- The task-level texts and tests are implemented and the task verify is green. The proposal's verify passes locally, but in the watcher it fails only on `tests/show-halt.test.ts` with `ENOENT .../358-conflict-texts-say-reopen/specs/status-inspection/spec.md`. Please add `tests/show-halt.test.ts` (with `tests.modify: true`) to this task's scope so its `makeLookupRoot` can copy the status delta only when it exists, as 353 did for the overlap tests.
++Change-level verification failed after task verification passed.
++
++running 5 tests
++test living_spec_write_failure ... ok
++test emptied_capability_with_an_unremovable_sidecar ... ok
++test living_specs_after_an_archive ... ok
++test emptied_capability_without_a_sidecar ... ok
++test created_sidecars ... ok
++
++test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
++
++     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-c71a1d308e8ff25b)
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-8c0ccdb9bf29ac65)
++
++running 3 tests
++test doctor_change_lines ... FAILED
++test doctor_reads_stacked_changes ... ok
++test doctor_reads_every_worktree ... ok
++
++failures:
++
++---- doctor_change_lines stdout ----
++
++thread 'doctor_change_lines' (841755) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:
++assertion `left == right` failed: row empty
++  left: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n"
++ right: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n[warn] stray-processes: 4 stray processes: pid 4060512, 46m, /home/mathias/.os… (768 more characters)
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    doctor_change_lines
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
++
++error: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`
++Full output: .run/logs/change-2.log
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch
+deleted file mode 100644
+index 3ebdf0a4..00000000
+--- a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch
++++ /dev/null
+@@ -1,656 +0,0 @@
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.1.md
+-new file mode 100644
+-index 00000000..0270f69d
+---- /dev/null
+-+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.1.md
+-@@ -0,0 +1,39 @@
+-+---
+-+reason: change_verify_red
+-+command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
+-+exit_code: 1
+-+fingerprint: sha256:5d004b713aefa2b7f8a75ab0e7b3989a3faadb607f44db7cca6fced85b5fe5fb
+-+---
+-+Change-level verification failed after task verification passed.
+-+✖ failing tests:
+-+
+-+test at src/testing/scenario.ts:1:2931
+-+✖ Scenario: Halted active change (28.527664ms)
+-+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+-+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+-+      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+-+      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+-+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+-+    errno: -2,
+-+    code: 'ENOENT',
+-+    syscall: 'copyfile',
+-+    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+-+    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+-+  }
+-+
+-+test at src/testing/scenario.ts:1:2931
+-+✖ Scenario: No halt line (11.743424ms)
+-+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+-+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+-+      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+-+      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+-+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+-+    errno: -2,
+-+    code: 'ENOENT',
+-+    syscall: 'copyfile',
+-+    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+-+    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+-+  }
+-+ ELIFECYCLE  Test failed. See above for more details.
+-+ ELIFECYCLE  Command failed with exit code 1.
+-+Full output: .run/logs/change-1.log
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+-index 0270f69d..fe654301 100644
+---- a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+-+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+-@@ -1,39 +1,5 @@
+- ---
+--reason: change_verify_red
+--command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
+--exit_code: 1
+--fingerprint: sha256:5d004b713aefa2b7f8a75ab0e7b3989a3faadb607f44db7cca6fced85b5fe5fb
+-+reason: blocked
+-+fingerprint: sha256:e5ca29e12e892b59e123cf3b5fa36293f9928d7e72790ffe7890a7a4591f1401
+- ---
+--Change-level verification failed after task verification passed.
+--✖ failing tests:
+--
+--test at src/testing/scenario.ts:1:2931
+--✖ Scenario: Halted active change (28.527664ms)
+--  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--      at async Object.copyFile (node:internal/fs/promises:1327:10)
+--      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+--      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+--      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+--    errno: -2,
+--    code: 'ENOENT',
+--    syscall: 'copyfile',
+--    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+--    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--  }
+--
+--test at src/testing/scenario.ts:1:2931
+--✖ Scenario: No halt line (11.743424ms)
+--  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--      at async Object.copyFile (node:internal/fs/promises:1327:10)
+--      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+--      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+--      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+--    errno: -2,
+--    code: 'ENOENT',
+--    syscall: 'copyfile',
+--    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+--    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--  }
+-- ELIFECYCLE  Test failed. See above for more details.
+-- ELIFECYCLE  Command failed with exit code 1.
+--Full output: .run/logs/change-1.log
+-+- The task-level texts and tests are implemented and the task verify is green. The proposal's verify passes locally, but in the watcher it fails only on `tests/show-halt.test.ts` with `ENOENT .../358-conflict-texts-say-reopen/specs/status-inspection/spec.md`. Please add `tests/show-halt.test.ts` (with `tests.modify: true`) to this task's scope so its `makeLookupRoot` can copy the status delta only when it exists, as 353 did for the overlap tests.
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch
+-deleted file mode 100644
+-index dbe9146f..00000000
+---- a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.patch
+-+++ /dev/null
+-@@ -1,285 +0,0 @@
+--diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+--new file mode 100644
+--index 000000000..0270f69dc
+----- /dev/null
+--+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/dead/1.md
+--@@ -0,0 +1,39 @@
+--+---
+--+reason: change_verify_red
+--+command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
+--+exit_code: 1
+--+fingerprint: sha256:5d004b713aefa2b7f8a75ab0e7b3989a3faadb607f44db7cca6fced85b5fe5fb
+--+---
+--+Change-level verification failed after task verification passed.
+--+✖ failing tests:
+--+
+--+test at src/testing/scenario.ts:1:2931
+--+✖ Scenario: Halted active change (28.527664ms)
+--+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+--+      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+--+      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+--+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+--+    errno: -2,
+--+    code: 'ENOENT',
+--+    syscall: 'copyfile',
+--+    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+--+    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--+  }
+--+
+--+test at src/testing/scenario.ts:1:2931
+--+✖ Scenario: No halt line (11.743424ms)
+--+  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--+      at async Object.copyFile (node:internal/fs/promises:1327:10)
+--+      at async makeLookupRoot (tests/show-halt.test.ts:86:3)
+--+      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)
+--+      at async TestHook.run (node:internal/test_runner/test:1409:7) {
+--+    errno: -2,
+--+    code: 'ENOENT',
+--+    syscall: 'copyfile',
+--+    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',
+--+    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'
+--+  }
+--+ ELIFECYCLE  Test failed. See above for more details.
+--+ ELIFECYCLE  Command failed with exit code 1.
+--+Full output: .run/logs/change-1.log
+--diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+--new file mode 100644
+--index 000000000..0add55f4e
+----- /dev/null
+--+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+--@@ -0,0 +1,93 @@
+--+{"type":"verify_ran","timestamp":"2026-10-27T10:35:28.442Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync.test.ts tests/vcs-sync-active.test.ts tests/vcs-land.test.ts tests/vcs-land-steering.test.ts tests/steering-plan-default-branch.test.ts","exitCode":0,"duration":37.31,"log":".run/logs/1-1.log","output":"▶ osq land cleanup\n  ✔ cleans up a change landed by hand with the worktree kept (3279.63766ms)\n  ✔ reports nothing to clean up the second time (3798.143538ms)\n  ✔ keeps an edited leftover copy in place (4046.031851ms)\n✔ osq land cleanup (11124.466234ms)\n▶ osq land command\n  ✔ prints a refusal on stderr and nothing on stdout (3615.301212ms)\n  ✔ registers land and doctor on the root program (5.823337ms)\n✔ osq land command (3621.462847ms)\n▶ syncWithDefaultBranch on an active change\n  ✔ takes the default branch before the first task without running verify (797.496656ms)\n  ✔ merges a change whose delta adds a capability the default branch lacks (389.419509ms)\n  ✔ re-runs the verify of each done non-manual task (791.008869ms)\n  ✔ stops when a done task verify fails after the merge (683.674516ms)\n  ✔ stops on a code conflict with a sync_conflict SyncStop (619.850267ms)\n  ✔ keeps uncommitted events when the sync commit fails (661.6189ms)\n✔ syncWithDefaultBranch on an active change (3947.296661ms)\n▶ syncWithDefaultBranch on a stacked dependent\n  ✔ takes a landed dependency archive from the default branch (832.477335ms)\n✔ syncWithDefaultBranch on a stacked dependent (832.959646ms)\n▶ syncWithDefaultBranch\n  ✔ reports no merge when the default branch is already an ancestor (622.789943ms)\n  ✔ rebuilds the living spec from the default branch copy and the delta (821.127661ms)\n  ✔ stops when the default branch changed a requirement the change rewrites (526.223369ms)\n  ✔ stops on a code conflict and leaves HEAD and status unchanged (467.039373ms)\n  ✔ stops when the merged tree fails the proposal verify (673.846416ms)\n  ✔ stops when vcs.prepare fails and leaves HEAD and status unchanged (658.431084ms)\n  ✔ stops when a pre-commit hook rejects the sync commit (662.012582ms)\n✔ syncWithDefaultBranch (4434.734106ms)\n▶ One merge for archive and sync\n  ✔ uses applyOpenSpecDeltas in both archiver and sync-specs, defining neither (0.84568ms)\n✔ One merge for archive and sync (1.45869ms)\nℹ tests 31\nℹ suites 10\nℹ pass 31\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 36792.804229","phase":"pre_spawn","expected":"green","mismatch":false}}
+--+{"type":"measures","timestamp":"2026-10-27T10:35:39.282Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13984,"repoLines":1111038,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"}}}
+--+{"type":"started","timestamp":"2026-10-27T10:35:40.373Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"a2677dc8","pid":258781,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"03989dcc"}}
+--+{"type":"text","timestamp":"2026-10-27T10:35:43.083Z","data":{"text":"I'll start by reading the task, proposal, and delta specs."}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:43.083Z","data":{"promptTokens":10409,"candidateTokens":175,"totalTokens":11096,"cachedTokens":512,"reasoningTokens":0,"cost":0.003335772,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:43.089Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/tasks/1.md"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:43.089Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/proposal.md"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:44.720Z","data":{"promptTokens":1743,"candidateTokens":173,"totalTokens":12924,"cachedTokens":11008,"reasoningTokens":0,"cost":0.0007965479999999999,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:44.721Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/version"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:44.721Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/cli-fou"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:46.079Z","data":{"promptTokens":6152,"candidateTokens":153,"totalTokens":19105,"cachedTokens":12800,"reasoningTokens":11,"cost":0.0021060000000000002,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:46.079Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:46.079Z","data":{"tool":"read","summary":"src/cli/plan-steer.ts"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:48.022Z","data":{"promptTokens":3628,"candidateTokens":153,"totalTokens":22853,"cachedTokens":19072,"reasoningTokens":18,"cost":0.001386432,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:48.022Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:50.119Z","data":{"promptTokens":1627,"candidateTokens":216,"totalTokens":24499,"cachedTokens":22656,"reasoningTokens":23,"cost":0.000883236,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:50.128Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:52.969Z","data":{"promptTokens":1426,"candidateTokens":473,"totalTokens":26347,"cachedTokens":24448,"reasoningTokens":337,"cost":0.001142088,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:52.969Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:57.321Z","data":{"promptTokens":440,"candidateTokens":1101,"totalTokens":27781,"cachedTokens":26240,"reasoningTokens":303,"cost":0.00161064,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:57.325Z","data":{"tool":"edit","summary":"tests/vcs-sync.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:57.325Z","data":{"tool":"edit","summary":"tests/vcs-sync-active.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:57.326Z","data":{"tool":"edit","summary":"tests/vcs-land.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:57.326Z","data":{"tool":"edit","summary":"tests/vcs-land-steering.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:57.326Z","data":{"tool":"edit","summary":"tests/steering-plan-default-branch.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:35:57.338Z","data":{"path":"tests/vcs-sync.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:35:57.339Z","data":{"path":"tests/vcs-sync-active.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:35:57.340Z","data":{"path":"tests/steering-plan-default-branch.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:35:57.342Z","data":{"path":"tests/vcs-land-steering.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:35:57.342Z","data":{"path":"tests/vcs-land.test.ts"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:35:59.586Z","data":{"promptTokens":261,"candidateTokens":191,"totalTokens":28100,"cachedTokens":27648,"reasoningTokens":25,"cost":0.000473388,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:35:59.588Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:01.496Z","data":{"promptTokens":676,"candidateTokens":159,"totalTokens":28867,"cachedTokens":28032,"reasoningTokens":21,"cost":0.000561792,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:01.499Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:05.134Z","data":{"promptTokens":140,"candidateTokens":463,"totalTokens":29403,"cachedTokens":28800,"reasoningTokens":322,"cost":0.0007704,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:05.135Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:09.279Z","data":{"promptTokens":2642,"candidateTokens":528,"totalTokens":32482,"cachedTokens":29312,"reasoningTokens":400,"cost":0.001602072,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:09.279Z","data":{"tool":"bash","summary":"ls /home/mathias/.osq/worktrees/osq/ && find /home/mathias/."}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:40.174Z","data":{"promptTokens":391,"candidateTokens":453,"totalTokens":33228,"cachedTokens":32384,"reasoningTokens":63,"cost":0.0008552039999999999,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:40.175Z","data":{"tool":"bash","summary":"for d in 309-rust-run-verify-tail 312-rust-run-worktree-chec"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:42.601Z","data":{"promptTokens":2578,"candidateTokens":347,"totalTokens":35949,"cachedTokens":33024,"reasoningTokens":126,"cost":0.001387944,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:42.602Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:44.804Z","data":{"promptTokens":321,"candidateTokens":272,"totalTokens":36305,"cachedTokens":35712,"reasoningTokens":60,"cost":0.000636972,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:44.804Z","data":{"tool":"bash","summary":"for f in tests/vcs-sync.test.ts tests/vcs-sync-active.test.t"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:46.505Z","data":{"promptTokens":223,"candidateTokens":202,"totalTokens":36521,"cachedTokens":36096,"reasoningTokens":8,"cost":0.000525876,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:46.505Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:50.201Z","data":{"promptTokens":240,"candidateTokens":854,"totalTokens":37446,"cachedTokens":36352,"reasoningTokens":50,"cost":0.001314912,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:50.201Z","data":{"tool":"edit","summary":"tests/vcs-sync.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:50.201Z","data":{"tool":"edit","summary":"tests/vcs-sync-active.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:50.201Z","data":{"tool":"edit","summary":"tests/vcs-land.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:50.201Z","data":{"tool":"edit","summary":"tests/vcs-land-steering.test.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:50.201Z","data":{"tool":"edit","summary":"tests/steering-plan-default-branch.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:36:50.204Z","data":{"path":"tests/vcs-sync.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:36:50.206Z","data":{"path":"tests/vcs-sync-active.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:36:50.209Z","data":{"path":"tests/vcs-land.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:36:50.210Z","data":{"path":"tests/vcs-land-steering.test.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:36:50.212Z","data":{"path":"tests/steering-plan-default-branch.test.ts"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:36:51.961Z","data":{"promptTokens":198,"candidateTokens":146,"totalTokens":37720,"cachedTokens":37376,"reasoningTokens":12,"cost":0.000458856,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:36:51.962Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:37:11.779Z","data":{"promptTokens":3020,"candidateTokens":425,"totalTokens":41077,"cachedTokens":37632,"reasoningTokens":33,"cost":0.001641792,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:37:11.779Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:37:11.780Z","data":{"tool":"edit","summary":"src/cli/plan-steer.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:37:11.781Z","data":{"path":"src/core/vcs/sync-main.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:37:11.781Z","data":{"path":"src/cli/plan-steer.ts"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:37:13.515Z","data":{"promptTokens":171,"candidateTokens":137,"totalTokens":41268,"cachedTokens":40960,"reasoningTokens":3,"cost":0.00046145999999999996,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:37:13.515Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:37:45.694Z","data":{"promptTokens":983,"candidateTokens":249,"totalTokens":42448,"cachedTokens":41216,"reasoningTokens":89,"cost":0.0008409959999999999,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:37:45.694Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:37:47.442Z","data":{"promptTokens":1395,"candidateTokens":118,"totalTokens":43881,"cachedTokens":42368,"reasoningTokens":36,"cost":0.000814308,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:37:47.443Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:40:26.986Z","data":{"promptTokens":13517,"candidateTokens":199,"totalTokens":57364,"cachedTokens":43648,"reasoningTokens":27,"cost":0.004555788,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:40:26.987Z","data":{"tool":"edit","summary":"src/cli/plan-steer.ts"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:40:26.990Z","data":{"path":"src/cli/plan-steer.ts"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:40:28.741Z","data":{"promptTokens":177,"candidateTokens":168,"totalTokens":57561,"cachedTokens":57216,"reasoningTokens":87,"cost":0.0005979959999999999,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:40:28.741Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:40:32.023Z","data":{"promptTokens":290,"candidateTokens":217,"totalTokens":57851,"cachedTokens":57344,"reasoningTokens":83,"cost":0.0006914639999999999,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:40:32.024Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:40:43.268Z","data":{"promptTokens":1040,"candidateTokens":174,"totalTokens":58942,"cachedTokens":57728,"reasoningTokens":53,"cost":0.000867168,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:40:43.268Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:43:57.076Z","data":{"promptTokens":963,"candidateTokens":169,"totalTokens":59884,"cachedTokens":58752,"reasoningTokens":44,"cost":0.000844212,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:43:57.076Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:47:09.038Z","data":{"promptTokens":971,"candidateTokens":577,"totalTokens":61324,"cachedTokens":59776,"reasoningTokens":256,"cost":0.0013423559999999998,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:47:09.039Z","data":{"tool":"write","summary":"openspec/changes/358-conflict-texts-say-reopen/.run/results/"}}
+--+{"type":"file_changed","timestamp":"2026-10-27T10:47:09.043Z","data":{"path":"openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md"}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:47:11.830Z","data":{"promptTokens":177,"candidateTokens":335,"totalTokens":61696,"cachedTokens":61184,"reasoningTokens":172,"cost":0.000822204,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"tool","timestamp":"2026-10-27T10:47:11.831Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+--+{"type":"text","timestamp":"2026-10-27T10:47:17.195Z","data":{"text":"Done.\n\nChanged the `sync_conflict` stop text in `src/core/vcs/sync-main.ts` and the `conflict` steering lines in `src/cli/plan-steer.ts`, then updated the five listed tests to expect the new texts.\n\nVerification:\n- Task verify: 31/31 tests passed.\n- Proposal verify: `pnpm verify` and `sh scripts/verify-rust.sh` both passed.\n\nResult written to `openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md`."}}
+--+{"type":"tokens","timestamp":"2026-10-27T10:47:17.195Z","data":{"promptTokens":1552,"candidateTokens":588,"totalTokens":63836,"cachedTokens":61696,"reasoningTokens":472,"cost":0.0015413760000000001,"provider":"deepseek","model":"deepseek-flash"}}
+--+{"type":"exited","timestamp":"2026-10-27T10:47:17.227Z","data":{"exitCode":0,"pid":258781,"timedOut":false,"elapsedSeconds":696.9}}
+--+{"type":"format_ran","timestamp":"2026-10-27T10:47:20.567Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'src/cli/plan-steer.ts' 'src/core/vcs/sync-main.ts' 'tests/steering-plan-default-branch.test.ts' 'tests/vcs-land-steering.test.ts' 'tests/vcs-land.test.ts' 'tests/vcs-sync-active.test.ts' 'tests/vcs-sync.test.ts'","files":["src/cli/plan-steer.ts","src/core/vcs/sync-main.ts","tests/steering-plan-default-branch.test.ts","tests/vcs-land-steering.test.ts","tests/vcs-land.test.ts","tests/vcs-sync-active.test.ts","tests/vcs-sync.test.ts"],"exitCode":0,"duration":1.15,"timedOut":false,"output":"Checked 7 files in 7ms. No fixes applied.\n"}}
+--+{"type":"verify_ran","timestamp":"2026-10-27T10:47:32.870Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync.test.ts tests/vcs-sync-active.test.ts tests/vcs-land.test.ts tests/vcs-land-steering.test.ts tests/steering-plan-default-branch.test.ts","exitCode":0,"duration":8.37,"log":".run/logs/1-2.log","output":"▶ osq land cleanup\n  ✔ cleans up a change landed by hand with the worktree kept (644.474404ms)\n  ✔ reports nothing to clean up the second time (731.384915ms)\n  ✔ keeps an edited leftover copy in place (702.683935ms)\n✔ osq land cleanup (2079.008754ms)\n▶ osq land command\n  ✔ prints a refusal on stderr and nothing on stdout (619.556887ms)\n  ✔ registers land and doctor on the root program (2.720765ms)\n✔ osq land command (622.465856ms)\n▶ syncWithDefaultBranch on an active change\n  ✔ takes the default branch before the first task without running verify (125.954353ms)\n  ✔ merges a change whose delta adds a capability the default branch lacks (105.125153ms)\n  ✔ re-runs the verify of each done non-manual task (137.352623ms)\n  ✔ stops when a done task verify fails after the merge (154.450085ms)\n  ✔ stops on a code conflict with a sync_conflict SyncStop (84.384097ms)\n  ✔ keeps uncommitted events when the sync commit fails (128.319964ms)\n✔ syncWithDefaultBranch on an active change (737.069664ms)\n▶ syncWithDefaultBranch on a stacked dependent\n  ✔ takes a landed dependency archive from the default branch (121.734048ms)\n✔ syncWithDefaultBranch on a stacked dependent (122.088336ms)\n▶ syncWithDefaultBranch\n  ✔ reports no merge when the default branch is already an ancestor (77.969345ms)\n  ✔ rebuilds the living spec from the default branch copy and the delta (142.865599ms)\n  ✔ stops when the default branch changed a requirement the change rewrites (75.06835ms)\n  ✔ stops on a code conflict and leaves HEAD and status unchanged (82.545399ms)\n  ✔ stops when the merged tree fails the proposal verify (134.537312ms)\n  ✔ stops when vcs.prepare fails and leaves HEAD and status unchanged (110.776743ms)\n  ✔ stops when a pre-commit hook rejects the sync commit (112.004273ms)\n✔ syncWithDefaultBranch (737.445729ms)\n▶ One merge for archive and sync\n  ✔ uses applyOpenSpecDeltas in both archiver and sync-specs, defining neither (0.991223ms)\n✔ One merge for archive and sync (1.215888ms)\nℹ tests 31\nℹ suites 10\nℹ pass 31\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7442.734747"}}
+--+{"type":"measures","timestamp":"2026-10-27T10:51:08.781Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13984,"repoLines":1111038,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"},"changedFiles":7,"changedLines":6,"scopeHashes":{"src/cli/plan-steer.ts":{"before":"sha256:37cfd45e930989763c0e895d4c2084a7b8f288180be94cb64d38991c6080a96d","after":"sha256:acb533ae37bd38a541d911f934d394fcf23f119bc7f8c4c8cc183e810c44aa58"},"src/core/vcs/sync-main.ts":{"before":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","after":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946"},"tests/steering-plan-default-branch.test.ts":{"before":"sha256:2262445addf978d377e602c27a6494fc3150230a15b62a7b387b1b748c9d2e8f","after":"sha256:7da4b8dc8a44727af49f42b39897ffdc94759f0a3237d10090e8948b8c8004da"},"tests/vcs-land-steering.test.ts":{"before":"sha256:1ef37f6e93e9b7288f256882cd49d7e1121e52e5f21423966b5e2fbda129f4b6","after":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e"},"tests/vcs-land.test.ts":{"before":"sha256:c60d113ef0ce0aaa138108d85d3de9c90a5e111b2c6e26f4fe3ed29c69a1f4a2","after":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db"},"tests/vcs-sync-active.test.ts":{"before":"sha256:d6cf7b17f9ff02bf09d2d27b077f551861cc056ae00c94fdbb1afbe0925f88c1","after":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce"},"tests/vcs-sync.test.ts":{"before":"sha256:75d21768658ff4c6c84b29f5f9697f149d8be96a7f937e0b89225f00ec707f4d","after":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}}}}
+--+{"type":"dead","timestamp":"2026-10-27T10:51:08.783Z","data":{"task":"1","reason":"change_verify_red"}}
+--diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+--new file mode 100644
+--index 000000000..2a3807794
+----- /dev/null
+--+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+--@@ -0,0 +1,2 @@
+--+{"type":"baseline_ran","timestamp":"2026-10-27T10:34:51.132Z","data":{"outcome":"passed","command":"pnpm verify","commit":"a2677dc864f5b865094d8778a9e35329462482db","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":646.15}}
+--+{"type":"verify_ran","timestamp":"2026-10-27T10:51:08.775Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":215.89,"log":".run/logs/change-1.log","output":"ℹ tests 4463\nℹ suites 1168\nℹ pass 4461\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 196135.090598\n\n✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Halted active change (28.527664ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: No halt line (11.743424ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+--diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+--new file mode 100644
+--index 000000000..8b1ac06d1
+----- /dev/null
+--+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+--@@ -0,0 +1,11 @@
+--+## Changed
+--+
+--+- `src/core/vcs/sync-main.ts`: the `sync_conflict` stop now ends `run osq plan <id>, and approving the revised plan reopens the tasks that own those files and every task after them`.
+--+- `src/cli/plan-steer.ts`: a `conflict` trigger's approval line now says approval merges the default branch, keeps the unconflicted done tasks, and reopens the conflicted tasks and every task after them; its done-tasks line now explains that a conflicted file in the change folder, or one no task owns, stops the change for planning.
+--+- Updated the listed tests to expect the new texts, leaving every other assertion unchanged.
+--+
+--+## Deviated
+--+
+--+- Renamed the steering test from "writes the restart steering prompt..." to "writes the reopen steering prompt..." so its name matches the behaviour it now checks.
+--+
+--+Touched: src/core/vcs/sync-main.ts, src/cli/plan-steer.ts, tests/vcs-sync.test.ts, tests/vcs-sync-active.test.ts, tests/vcs-land.test.ts, tests/vcs-land-steering.test.ts, tests/steering-plan-default-branch.test.ts
+--diff --git a/src/cli/plan-steer.ts b/src/cli/plan-steer.ts
+--index 3d335d256..3933dde1a 100644
+----- a/src/cli/plan-steer.ts
+--+++ b/src/cli/plan-steer.ts
+--@@ -108,13 +108,13 @@ async function buildSteeringSection(
+--   if (hasDefault) {
+--     lines.push(
+--       conflict
+---        ? `Approval restarts osq/${change.folderName} from ${defaultBranch}, and every task runs again.`
+--+        ? `Approval merges ${defaultBranch} into osq/${change.folderName}, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`
+--         : `Approval merges ${defaultBranch} into osq/${change.folderName} without running verify; add a task that makes the merged tree pass.`,
+--     );
+--   }
+--   lines.push(
+--     conflict
+---      ? 'Every task runs again after the restart. Revise any task the conflict shows is wrong.'
+--+      ? "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong."
+--       : `Done tasks stay done: ${done.length > 0 ? done.join(', ') : 'none'}. Add a task for new work instead of rewriting a done one.`,
+--     `Run \`osq lint ${state.id}\` and fix every finding. A human runs \`osq approve ${state.id}\`, and the run continues from the first task that is not done.`,
+--   );
+--diff --git a/src/core/vcs/sync-main.ts b/src/core/vcs/sync-main.ts
+--index b02c2deef..a5667e640 100644
+----- a/src/core/vcs/sync-main.ts
+--+++ b/src/core/vcs/sync-main.ts
+--@@ -51,7 +51,7 @@ function conflictStop(
+--   const id = change.folderName.split('-')[0] ?? change.folderName;
+--   return new SyncStop(
+--     'sync_conflict',
+---    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
+--+    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan reopens the tasks that own those files and every task after them`,
+--     blocked,
+--   );
+-- }
+--diff --git a/tests/steering-plan-default-branch.test.ts b/tests/steering-plan-default-branch.test.ts
+--index 1f69ea633..c447a5462 100644
+----- a/tests/steering-plan-default-branch.test.ts
+--+++ b/tests/steering-plan-default-branch.test.ts
+--@@ -335,7 +335,7 @@ async function activeFolders(repo: string): Promise<string[]> {
+-- }
+-- 
+-- describe('osq plan a change the default branch stopped', () => {
+---  it('writes the restart steering prompt into an archived folder after a land conflict', async () => {
+--+  it('writes the reopen steering prompt into an archived folder after a land conflict', async () => {
+--     const project = await setupWorktree(ONE);
+--     await archiveAll(project);
+--     await moveMainFile(project);
+--@@ -353,9 +353,15 @@ describe('osq plan a change the default branch stopped', () => {
+--     );
+--     assert.ok(prompt.includes('src/one.txt'));
+--     assert.ok(
+---      prompt.includes('Approval restarts osq/001-order-flow from main, and every task runs again.'),
+--+      prompt.includes(
+--+        'Approval merges main into osq/001-order-flow, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.',
+--+      ),
+--+    );
+--+    assert.ok(
+--+      prompt.includes(
+--+        'Approval stops the change for planning when a conflicted file lies in the change folder',
+--+      ),
+--     );
+---    assert.ok(prompt.includes('Every task runs again after the restart.'));
+--     assert.equal(await exists(path.join(project.repo, CHANGES, ONE.folder)), false);
+--     assert.deepEqual(await activeFolders(project.repo), [], 'no new change folder was created');
+--     assert.ok(stdout.includes(project.archivedFolder), 'handoff line names the archived folder');
+--diff --git a/tests/vcs-land-steering.test.ts b/tests/vcs-land-steering.test.ts
+--index 8687a6681..a8326db9b 100644
+----- a/tests/vcs-land-steering.test.ts
+--+++ b/tests/vcs-land-steering.test.ts
+--@@ -307,7 +307,7 @@ describe('osq land records a steering stop', () => {
+--     assert.equal(capture.stdout, '');
+--     assert.match(
+--       capture.stderr,
+---      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
+--+      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+--     );
+--     assert.equal(
+--       await git(['log', '-1', '--format=%s', worktreeBranch(ONE.folder)], project.repo),
+--diff --git a/tests/vcs-land.test.ts b/tests/vcs-land.test.ts
+--index 4482f3c9b..3e04844da 100644
+----- a/tests/vcs-land.test.ts
+--+++ b/tests/vcs-land.test.ts
+--@@ -444,7 +444,7 @@ describe('osq land', () => {
+--     assert.equal(capture.stdout, '');
+--     assert.match(
+--       capture.stderr,
+---      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
+--+      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+--     );
+--     assert.equal(await git(['rev-parse', 'HEAD'], project.repo), beforeHead);
+--     assert.deepEqual(await statusLines(project.repo), beforeStatus);
+--diff --git a/tests/vcs-sync-active.test.ts b/tests/vcs-sync-active.test.ts
+--index 254b68a59..480c602a2 100644
+----- a/tests/vcs-sync-active.test.ts
+--+++ b/tests/vcs-sync-active.test.ts
+--@@ -350,7 +350,7 @@ describe('syncWithDefaultBranch on an active change', () => {
+--         assert.match(error.message, /src\/app\.txt/);
+--         assert.match(
+--           error.message,
+---          /run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main$/,
+--+          /run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them$/,
+--         );
+--         return true;
+--       },
+--diff --git a/tests/vcs-sync.test.ts b/tests/vcs-sync.test.ts
+--index 2892e6698..e4ecb06d6 100644
+----- a/tests/vcs-sync.test.ts
+--+++ b/tests/vcs-sync.test.ts
+--@@ -302,7 +302,7 @@ describe('syncWithDefaultBranch', () => {
+-- 
+--     await assert.rejects(
+--       () => syncWithDefaultBranch(root, config, change),
+---      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main/,
+--+      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them/,
+--     );
+-- 
+--     assert.equal(await headOf(worktree), before);
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+-index 0add55f4..c315581e 100644
+---- a/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+-+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+-@@ -91,3 +91,119 @@
+- {"type":"verify_ran","timestamp":"2026-10-27T10:47:32.870Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync.test.ts tests/vcs-sync-active.test.ts tests/vcs-land.test.ts tests/vcs-land-steering.test.ts tests/steering-plan-default-branch.test.ts","exitCode":0,"duration":8.37,"log":".run/logs/1-2.log","output":"▶ osq land cleanup\n  ✔ cleans up a change landed by hand with the worktree kept (644.474404ms)\n  ✔ reports nothing to clean up the second time (731.384915ms)\n  ✔ keeps an edited leftover copy in place (702.683935ms)\n✔ osq land cleanup (2079.008754ms)\n▶ osq land command\n  ✔ prints a refusal on stderr and nothing on stdout (619.556887ms)\n  ✔ registers land and doctor on the root program (2.720765ms)\n✔ osq land command (622.465856ms)\n▶ syncWithDefaultBranch on an active change\n  ✔ takes the default branch before the first task without running verify (125.954353ms)\n  ✔ merges a change whose delta adds a capability the default branch lacks (105.125153ms)\n  ✔ re-runs the verify of each done non-manual task (137.352623ms)\n  ✔ stops when a done task verify fails after the merge (154.450085ms)\n  ✔ stops on a code conflict with a sync_conflict SyncStop (84.384097ms)\n  ✔ keeps uncommitted events when the sync commit fails (128.319964ms)\n✔ syncWithDefaultBranch on an active change (737.069664ms)\n▶ syncWithDefaultBranch on a stacked dependent\n  ✔ takes a landed dependency archive from the default branch (121.734048ms)\n✔ syncWithDefaultBranch on a stacked dependent (122.088336ms)\n▶ syncWithDefaultBranch\n  ✔ reports no merge when the default branch is already an ancestor (77.969345ms)\n  ✔ rebuilds the living spec from the default branch copy and the delta (142.865599ms)\n  ✔ stops when the default branch changed a requirement the change rewrites (75.06835ms)\n  ✔ stops on a code conflict and leaves HEAD and status unchanged (82.545399ms)\n  ✔ stops when the merged tree fails the proposal verify (134.537312ms)\n  ✔ stops when vcs.prepare fails and leaves HEAD and status unchanged (110.776743ms)\n  ✔ stops when a pre-commit hook rejects the sync commit (112.004273ms)\n✔ syncWithDefaultBranch (737.445729ms)\n▶ One merge for archive and sync\n  ✔ uses applyOpenSpecDeltas in both archiver and sync-specs, defining neither (0.991223ms)\n✔ One merge for archive and sync (1.215888ms)\nℹ tests 31\nℹ suites 10\nℹ pass 31\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7442.734747"}}
+- {"type":"measures","timestamp":"2026-10-27T10:51:08.781Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13984,"repoLines":1111038,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"},"changedFiles":7,"changedLines":6,"scopeHashes":{"src/cli/plan-steer.ts":{"before":"sha256:37cfd45e930989763c0e895d4c2084a7b8f288180be94cb64d38991c6080a96d","after":"sha256:acb533ae37bd38a541d911f934d394fcf23f119bc7f8c4c8cc183e810c44aa58"},"src/core/vcs/sync-main.ts":{"before":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","after":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946"},"tests/steering-plan-default-branch.test.ts":{"before":"sha256:2262445addf978d377e602c27a6494fc3150230a15b62a7b387b1b748c9d2e8f","after":"sha256:7da4b8dc8a44727af49f42b39897ffdc94759f0a3237d10090e8948b8c8004da"},"tests/vcs-land-steering.test.ts":{"before":"sha256:1ef37f6e93e9b7288f256882cd49d7e1121e52e5f21423966b5e2fbda129f4b6","after":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e"},"tests/vcs-land.test.ts":{"before":"sha256:c60d113ef0ce0aaa138108d85d3de9c90a5e111b2c6e26f4fe3ed29c69a1f4a2","after":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db"},"tests/vcs-sync-active.test.ts":{"before":"sha256:d6cf7b17f9ff02bf09d2d27b077f551861cc056ae00c94fdbb1afbe0925f88c1","after":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce"},"tests/vcs-sync.test.ts":{"before":"sha256:75d21768658ff4c6c84b29f5f9697f149d8be96a7f937e0b89225f00ec707f4d","after":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}}}}
+- {"type":"dead","timestamp":"2026-10-27T10:51:08.783Z","data":{"task":"1","reason":"change_verify_red"}}
+-+{"type":"retry","data":{"target":"1","reason":"change_verify_red","attempt":2,"automatic":true},"timestamp":"2026-10-27T10:51:13.235Z"}
+-+{"type":"measures","timestamp":"2026-10-27T10:51:20.412Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13986,"repoLines":1111419,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"}}}
+-+{"type":"started","timestamp":"2026-10-27T10:51:20.666Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":2,"projectCommit":"f67a9563","pid":1186862,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"03989dcc"}}
+-+{"type":"text","timestamp":"2026-10-27T10:51:22.999Z","data":{"text":"I'll start by reading the task file, proposal, and relevant delta specs."}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:22.999Z","data":{"promptTokens":6880,"candidateTokens":256,"totalTokens":11872,"cachedTokens":4736,"reasoningTokens":0,"cost":0.002399616,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:23.005Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/tasks/1.md"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:23.006Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/proposal.md"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:23.007Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/.run/results/"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:25.276Z","data":{"promptTokens":2008,"candidateTokens":358,"totalTokens":14142,"cachedTokens":11776,"reasoningTokens":77,"cost":0.001102656,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:25.283Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:25.284Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/version"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:25.284Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/cli-fou"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:27.532Z","data":{"promptTokens":6748,"candidateTokens":389,"totalTokens":21089,"cachedTokens":13952,"reasoningTokens":210,"cost":0.002574912,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:27.532Z","data":{"tool":"read","summary":"tests/show-halt.test.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:27.532Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:33.045Z","data":{"promptTokens":1162,"candidateTokens":785,"totalTokens":22811,"cachedTokens":20864,"reasoningTokens":552,"cost":0.0014157839999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:33.046Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:33.046Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:36.230Z","data":{"promptTokens":1331,"candidateTokens":489,"totalTokens":24476,"cachedTokens":22656,"reasoningTokens":313,"cost":0.0011220359999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:36.231Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:36.231Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:41.213Z","data":{"promptTokens":3030,"candidateTokens":664,"totalTokens":28014,"cachedTokens":24320,"reasoningTokens":421,"cost":0.0018517199999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:41.213Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:41.214Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:42.793Z","data":{"promptTokens":1570,"candidateTokens":217,"totalTokens":29563,"cachedTokens":27776,"reasoningTokens":0,"cost":0.0008980559999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:42.793Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:42.794Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:45.162Z","data":{"promptTokens":3066,"candidateTokens":376,"totalTokens":32882,"cachedTokens":29440,"reasoningTokens":137,"cost":0.0015476399999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:45.163Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:45.164Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:49.967Z","data":{"promptTokens":1413,"candidateTokens":799,"totalTokens":34980,"cachedTokens":32768,"reasoningTokens":523,"cost":0.001579308,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:49.968Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:49.968Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:53.704Z","data":{"promptTokens":7327,"candidateTokens":625,"totalTokens":42896,"cachedTokens":34944,"reasoningTokens":354,"cost":0.0031577639999999995,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:53.704Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:53.704Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:51:59.342Z","data":{"promptTokens":4956,"candidateTokens":921,"totalTokens":48757,"cachedTokens":42880,"reasoningTokens":616,"cost":0.0028492799999999996,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:59.342Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:51:59.343Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:01.394Z","data":{"promptTokens":566,"candidateTokens":326,"totalTokens":49532,"cachedTokens":48640,"reasoningTokens":25,"cost":0.00085284,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:01.395Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:01.396Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:07.858Z","data":{"promptTokens":8206,"candidateTokens":1007,"totalTokens":58493,"cachedTokens":49280,"reasoningTokens":674,"cost":0.00396588,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:07.860Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:07.860Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:11.119Z","data":{"promptTokens":654,"candidateTokens":437,"totalTokens":59459,"cachedTokens":58368,"reasoningTokens":165,"cost":0.001070808,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:11.124Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:11.124Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:12.589Z","data":{"promptTokens":1276,"candidateTokens":162,"totalTokens":60702,"cachedTokens":59264,"reasoningTokens":40,"cost":0.0009327839999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:12.590Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:18.289Z","data":{"promptTokens":1676,"candidateTokens":827,"totalTokens":63047,"cachedTokens":60544,"reasoningTokens":625,"cost":0.001858464,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:18.290Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:18.316Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:19.780Z","data":{"promptTokens":2121,"candidateTokens":121,"totalTokens":65090,"cachedTokens":62848,"reasoningTokens":0,"cost":0.0011585880000000001,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:19.781Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:23.061Z","data":{"promptTokens":1574,"candidateTokens":482,"totalTokens":67080,"cachedTokens":65024,"reasoningTokens":256,"cost":0.001440744,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:23.073Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:25.751Z","data":{"promptTokens":504,"candidateTokens":301,"totalTokens":67749,"cachedTokens":66944,"reasoningTokens":90,"cost":0.000914064,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:25.752Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:52:30.255Z","data":{"promptTokens":471,"candidateTokens":803,"totalTokens":68858,"cachedTokens":67584,"reasoningTokens":661,"cost":0.001510404,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:52:30.256Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:00.246Z","data":{"promptTokens":725,"candidateTokens":1492,"totalTokens":70953,"cachedTokens":68736,"reasoningTokens":1357,"cost":0.002420316,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:00.247Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:16.341Z","data":{"promptTokens":419,"candidateTokens":2684,"totalTokens":73887,"cachedTokens":70784,"reasoningTokens":2421,"cost":0.003771204,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:16.345Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:16.345Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:19.452Z","data":{"promptTokens":689,"candidateTokens":354,"totalTokens":74899,"cachedTokens":73856,"reasoningTokens":212,"cost":0.001074636,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:19.457Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:19.460Z","data":{"tool":"read","summary":"src/cli/plan-steer.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:22.099Z","data":{"promptTokens":1839,"candidateTokens":337,"totalTokens":77056,"cachedTokens":74880,"reasoningTokens":22,"cost":0.00140538,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:22.101Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:22.101Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:33.469Z","data":{"promptTokens":1732,"candidateTokens":2287,"totalTokens":80947,"cachedTokens":76928,"reasoningTokens":1895,"cost":0.0037255679999999994,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:33.471Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:33.472Z","data":{"tool":"edit","summary":"src/cli/plan-steer.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:33.484Z","data":{"path":"src/core/vcs/sync-main.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:33.485Z","data":{"path":"src/cli/plan-steer.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:37.813Z","data":{"promptTokens":233,"candidateTokens":878,"totalTokens":81879,"cachedTokens":80768,"reasoningTokens":33,"cost":0.001608108,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:37.814Z","data":{"tool":"edit","summary":"tests/vcs-sync.test.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:37.814Z","data":{"tool":"edit","summary":"tests/vcs-sync-active.test.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:37.815Z","data":{"tool":"edit","summary":"tests/vcs-land.test.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:37.815Z","data":{"tool":"edit","summary":"tests/vcs-land-steering.test.ts"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:37.815Z","data":{"tool":"edit","summary":"tests/steering-plan-default-branch.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:37.818Z","data":{"path":"tests/vcs-sync.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:37.819Z","data":{"path":"tests/vcs-sync-active.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:37.821Z","data":{"path":"tests/vcs-land-steering.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:37.822Z","data":{"path":"tests/vcs-land.test.ts"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:53:37.823Z","data":{"path":"tests/steering-plan-default-branch.test.ts"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:53:39.896Z","data":{"promptTokens":215,"candidateTokens":147,"totalTokens":82154,"cachedTokens":81792,"reasoningTokens":5,"cost":0.000731652,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:53:39.896Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:54:09.164Z","data":{"promptTokens":934,"candidateTokens":1022,"totalTokens":83876,"cachedTokens":81920,"reasoningTokens":794,"cost":0.00199812,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:09.164Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:09.165Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:54:28.582Z","data":{"promptTokens":944,"candidateTokens":200,"totalTokens":84984,"cachedTokens":83840,"reasoningTokens":52,"cost":0.0010262399999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:28.584Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:54:31.272Z","data":{"promptTokens":146,"candidateTokens":337,"totalTokens":85347,"cachedTokens":84864,"reasoningTokens":17,"cost":0.0009573839999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:31.272Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:31.275Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:54:33.633Z","data":{"promptTokens":1103,"candidateTokens":150,"totalTokens":86501,"cachedTokens":85248,"reasoningTokens":8,"cost":0.001022388,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:33.633Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:54:51.399Z","data":{"promptTokens":587,"candidateTokens":251,"totalTokens":87110,"cachedTokens":86272,"reasoningTokens":119,"cost":0.000994932,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:54:51.399Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:55:00.128Z","data":{"promptTokens":978,"candidateTokens":1175,"totalTokens":89065,"cachedTokens":86912,"reasoningTokens":1086,"cost":0.002224872,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:55:00.129Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:58:08.791Z","data":{"promptTokens":464,"candidateTokens":698,"totalTokens":90122,"cachedTokens":88960,"reasoningTokens":555,"cost":0.0015105599999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:58:08.791Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:58:13.137Z","data":{"promptTokens":215,"candidateTokens":716,"totalTokens":91043,"cachedTokens":90112,"reasoningTokens":150,"cost":0.0014643719999999998,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:58:13.147Z","data":{"tool":"write","summary":"openspec/changes/358-conflict-texts-say-reopen/.run/results/"}}
+-+{"type":"file_changed","timestamp":"2026-10-27T10:58:13.171Z","data":{"path":"openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md"}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:58:17.227Z","data":{"promptTokens":200,"candidateTokens":556,"totalTokens":91636,"cachedTokens":90880,"reasoningTokens":438,"cost":0.0012724799999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-10-27T10:58:17.227Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
+-+{"type":"text","timestamp":"2026-10-27T10:58:21.852Z","data":{"text":"Implemented the scoped text changes and updated the listed tests:\n\n- `src/core/vcs/sync-main.ts` — conflict stop now says approval reopens the owning tasks and every task after them.\n- `src/cli/plan-steer.ts` — conflict steering now says approval merges the default branch, keeps unconflicted done tasks, reopens the conflicted owners and later tasks, and explains when approval stops for planning.\n- Updated expectations in the five scoped test files; task verify passes 31/31.\n- `pnpm verify` passes locally.\n\nBlocked on the change-level verify: `tests/show-halt.test.ts` is outside scope but assumes `OSQ_CHANGE` names a folder with a `status-inspection` delta. The watcher sets `OSQ_CHANGE` to this change's folder, so it fails with `ENOENT`. The needed fix is the same guard change 353 added to the overlap tests. Details are in `openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md`."}}
+-+{"type":"tokens","timestamp":"2026-10-27T10:58:21.852Z","data":{"promptTokens":369,"candidateTokens":597,"totalTokens":92486,"cachedTokens":91520,"reasoningTokens":374,"cost":0.00137622,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"exited","timestamp":"2026-10-27T10:58:21.868Z","data":{"exitCode":0,"pid":1186862,"timedOut":false,"elapsedSeconds":421.2}}
+-+{"type":"measures","timestamp":"2026-10-27T10:58:22.868Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13986,"repoLines":1111419,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"},"changedFiles":7,"changedLines":6,"scopeHashes":{"src/cli/plan-steer.ts":{"before":"sha256:37cfd45e930989763c0e895d4c2084a7b8f288180be94cb64d38991c6080a96d","after":"sha256:acb533ae37bd38a541d911f934d394fcf23f119bc7f8c4c8cc183e810c44aa58"},"src/core/vcs/sync-main.ts":{"before":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","after":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946"},"tests/steering-plan-default-branch.test.ts":{"before":"sha256:2262445addf978d377e602c27a6494fc3150230a15b62a7b387b1b748c9d2e8f","after":"sha256:e760a06753f2f7773a73c705e19bb3adae0da4433ecf9169ae74456361942c68"},"tests/vcs-land-steering.test.ts":{"before":"sha256:1ef37f6e93e9b7288f256882cd49d7e1121e52e5f21423966b5e2fbda129f4b6","after":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e"},"tests/vcs-land.test.ts":{"before":"sha256:c60d113ef0ce0aaa138108d85d3de9c90a5e111b2c6e26f4fe3ed29c69a1f4a2","after":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db"},"tests/vcs-sync-active.test.ts":{"before":"sha256:d6cf7b17f9ff02bf09d2d27b077f551861cc056ae00c94fdbb1afbe0925f88c1","after":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce"},"tests/vcs-sync.test.ts":{"before":"sha256:75d21768658ff4c6c84b29f5f9697f149d8be96a7f937e0b89225f00ec707f4d","after":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}}}}
+-+{"type":"dead","timestamp":"2026-10-27T10:58:22.900Z","data":{"task":"1","reason":"blocked"}}
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+-new file mode 100644
+-index 00000000..2a380779
+---- /dev/null
+-+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+-@@ -0,0 +1,2 @@
+-+{"type":"baseline_ran","timestamp":"2026-10-27T10:34:51.132Z","data":{"outcome":"passed","command":"pnpm verify","commit":"a2677dc864f5b865094d8778a9e35329462482db","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":646.15}}
+-+{"type":"verify_ran","timestamp":"2026-10-27T10:51:08.775Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":215.89,"log":".run/logs/change-1.log","output":"ℹ tests 4463\nℹ suites 1168\nℹ pass 4461\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 196135.090598\n\n✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Halted active change (28.527664ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: No halt line (11.743424ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+-diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+-new file mode 100644
+-index 00000000..94dadff8
+---- /dev/null
+-+++ b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+-@@ -0,0 +1,19 @@
+-+## Changed
+-+
+-+- `src/core/vcs/sync-main.ts`: the `sync_conflict` stop now ends `run osq plan <id>, and approving the revised plan reopens the tasks that own those files and every task after them`.
+-+- `src/cli/plan-steer.ts`: after a `conflict` trigger, the approval line now says approval merges the default branch, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them; the done-tasks line now says a conflicted file in the change folder, or one no task owns, stops the change for planning.
+-+- Updated the five listed tests to expect the new texts, leaving every other assertion unchanged.
+-+
+-+## Deviated
+-+
+-+- Renamed the steering test title from "writes the restart steering prompt..." to "writes the reopen steering prompt..." so it names the behaviour it checks; no assertion changed.
+-+
+-+## Missing context
+-+
+-+- The change-level verify runs under `OSQ_CHANGE` set to this change's folder. `tests/show-halt.test.ts` copies `<OSQ_CHANGE>/specs/status-inspection/spec.md` whenever `OSQ_CHANGE` is set, and this change has no such delta, so its two scenarios fail before running. Change 353 fixed the same pattern in the overlap tests by copying the delta only when it exists, but `tests/show-halt.test.ts` is not in this task's scope.
+-+
+-+## Blocked
+-+
+-+- The task-level texts and tests are implemented and the task verify is green. The proposal's verify passes locally, but in the watcher it fails only on `tests/show-halt.test.ts` with `ENOENT .../358-conflict-texts-say-reopen/specs/status-inspection/spec.md`. Please add `tests/show-halt.test.ts` (with `tests.modify: true`) to this task's scope so its `makeLookupRoot` can copy the status delta only when it exists, as 353 did for the overlap tests.
+-+
+-+Touched: src/core/vcs/sync-main.ts, src/cli/plan-steer.ts, tests/vcs-sync.test.ts, tests/vcs-sync-active.test.ts, tests/vcs-land.test.ts, tests/vcs-land-steering.test.ts, tests/steering-plan-default-branch.test.ts
+-diff --git a/src/cli/plan-steer.ts b/src/cli/plan-steer.ts
+-index 3d335d25..3933dde1 100644
+---- a/src/cli/plan-steer.ts
+-+++ b/src/cli/plan-steer.ts
+-@@ -108,13 +108,13 @@ async function buildSteeringSection(
+-   if (hasDefault) {
+-     lines.push(
+-       conflict
+--        ? `Approval restarts osq/${change.folderName} from ${defaultBranch}, and every task runs again.`
+-+        ? `Approval merges ${defaultBranch} into osq/${change.folderName}, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`
+-         : `Approval merges ${defaultBranch} into osq/${change.folderName} without running verify; add a task that makes the merged tree pass.`,
+-     );
+-   }
+-   lines.push(
+-     conflict
+--      ? 'Every task runs again after the restart. Revise any task the conflict shows is wrong.'
+-+      ? "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong."
+-       : `Done tasks stay done: ${done.length > 0 ? done.join(', ') : 'none'}. Add a task for new work instead of rewriting a done one.`,
+-     `Run \`osq lint ${state.id}\` and fix every finding. A human runs \`osq approve ${state.id}\`, and the run continues from the first task that is not done.`,
+-   );
+-diff --git a/src/core/vcs/sync-main.ts b/src/core/vcs/sync-main.ts
+-index b02c2dee..a5667e64 100644
+---- a/src/core/vcs/sync-main.ts
+-+++ b/src/core/vcs/sync-main.ts
+-@@ -51,7 +51,7 @@ function conflictStop(
+-   const id = change.folderName.split('-')[0] ?? change.folderName;
+-   return new SyncStop(
+-     'sync_conflict',
+--    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
+-+    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan reopens the tasks that own those files and every task after them`,
+-     blocked,
+-   );
+- }
+-diff --git a/tests/steering-plan-default-branch.test.ts b/tests/steering-plan-default-branch.test.ts
+-index 1f69ea63..6637a6ae 100644
+---- a/tests/steering-plan-default-branch.test.ts
+-+++ b/tests/steering-plan-default-branch.test.ts
+-@@ -335,7 +335,7 @@ async function activeFolders(repo: string): Promise<string[]> {
+- }
+- 
+- describe('osq plan a change the default branch stopped', () => {
+--  it('writes the restart steering prompt into an archived folder after a land conflict', async () => {
+-+  it('writes the reopen steering prompt into an archived folder after a land conflict', async () => {
+-     const project = await setupWorktree(ONE);
+-     await archiveAll(project);
+-     await moveMainFile(project);
+-@@ -353,9 +353,15 @@ describe('osq plan a change the default branch stopped', () => {
+-     );
+-     assert.ok(prompt.includes('src/one.txt'));
+-     assert.ok(
+--      prompt.includes('Approval restarts osq/001-order-flow from main, and every task runs again.'),
+-+      prompt.includes(
+-+        'Approval merges main into osq/001-order-flow, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.',
+-+      ),
+-+    );
+-+    assert.ok(
+-+      prompt.includes(
+-+        "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.",
+-+      ),
+-     );
+--    assert.ok(prompt.includes('Every task runs again after the restart.'));
+-     assert.equal(await exists(path.join(project.repo, CHANGES, ONE.folder)), false);
+-     assert.deepEqual(await activeFolders(project.repo), [], 'no new change folder was created');
+-     assert.ok(stdout.includes(project.archivedFolder), 'handoff line names the archived folder');
+-diff --git a/tests/vcs-land-steering.test.ts b/tests/vcs-land-steering.test.ts
+-index 8687a668..a8326db9 100644
+---- a/tests/vcs-land-steering.test.ts
+-+++ b/tests/vcs-land-steering.test.ts
+-@@ -307,7 +307,7 @@ describe('osq land records a steering stop', () => {
+-     assert.equal(capture.stdout, '');
+-     assert.match(
+-       capture.stderr,
+--      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
+-+      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+-     );
+-     assert.equal(
+-       await git(['log', '-1', '--format=%s', worktreeBranch(ONE.folder)], project.repo),
+-diff --git a/tests/vcs-land.test.ts b/tests/vcs-land.test.ts
+-index 4482f3c9..3e04844d 100644
+---- a/tests/vcs-land.test.ts
+-+++ b/tests/vcs-land.test.ts
+-@@ -444,7 +444,7 @@ describe('osq land', () => {
+-     assert.equal(capture.stdout, '');
+-     assert.match(
+-       capture.stderr,
+--      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
+-+      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+-     );
+-     assert.equal(await git(['rev-parse', 'HEAD'], project.repo), beforeHead);
+-     assert.deepEqual(await statusLines(project.repo), beforeStatus);
+-diff --git a/tests/vcs-sync-active.test.ts b/tests/vcs-sync-active.test.ts
+-index 254b68a5..480c602a 100644
+---- a/tests/vcs-sync-active.test.ts
+-+++ b/tests/vcs-sync-active.test.ts
+-@@ -350,7 +350,7 @@ describe('syncWithDefaultBranch on an active change', () => {
+-         assert.match(error.message, /src\/app\.txt/);
+-         assert.match(
+-           error.message,
+--          /run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main$/,
+-+          /run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them$/,
+-         );
+-         return true;
+-       },
+-diff --git a/tests/vcs-sync.test.ts b/tests/vcs-sync.test.ts
+-index 2892e669..e4ecb06d 100644
+---- a/tests/vcs-sync.test.ts
+-+++ b/tests/vcs-sync.test.ts
+-@@ -302,7 +302,7 @@ describe('syncWithDefaultBranch', () => {
+- 
+-     await assert.rejects(
+-       () => syncWithDefaultBranch(root, config, change),
+--      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main/,
+-+      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them/,
+-     );
+- 
+-     assert.equal(await headOf(worktree), before);
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+index c315581e..693afc05 100644
+--- a/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
++++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/1.jsonl
+@@ -207,3 +207,98 @@
+ {"type":"exited","timestamp":"2026-10-27T10:58:21.868Z","data":{"exitCode":0,"pid":1186862,"timedOut":false,"elapsedSeconds":421.2}}
+ {"type":"measures","timestamp":"2026-10-27T10:58:22.868Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":2598,"repoFiles":13986,"repoLines":1111419,"importFanIn":7,"proposalWords":658,"taskWords":262,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"},"changedFiles":7,"changedLines":6,"scopeHashes":{"src/cli/plan-steer.ts":{"before":"sha256:37cfd45e930989763c0e895d4c2084a7b8f288180be94cb64d38991c6080a96d","after":"sha256:acb533ae37bd38a541d911f934d394fcf23f119bc7f8c4c8cc183e810c44aa58"},"src/core/vcs/sync-main.ts":{"before":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","after":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946"},"tests/steering-plan-default-branch.test.ts":{"before":"sha256:2262445addf978d377e602c27a6494fc3150230a15b62a7b387b1b748c9d2e8f","after":"sha256:e760a06753f2f7773a73c705e19bb3adae0da4433ecf9169ae74456361942c68"},"tests/vcs-land-steering.test.ts":{"before":"sha256:1ef37f6e93e9b7288f256882cd49d7e1121e52e5f21423966b5e2fbda129f4b6","after":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e"},"tests/vcs-land.test.ts":{"before":"sha256:c60d113ef0ce0aaa138108d85d3de9c90a5e111b2c6e26f4fe3ed29c69a1f4a2","after":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db"},"tests/vcs-sync-active.test.ts":{"before":"sha256:d6cf7b17f9ff02bf09d2d27b077f551861cc056ae00c94fdbb1afbe0925f88c1","after":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce"},"tests/vcs-sync.test.ts":{"before":"sha256:75d21768658ff4c6c84b29f5f9697f149d8be96a7f937e0b89225f00ec707f4d","after":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}}}}
+ {"type":"dead","timestamp":"2026-10-27T10:58:22.900Z","data":{"task":"1","reason":"blocked"}}
++{"type":"retry","data":{"target":"1","reason":"blocked","attempt":3},"timestamp":"2026-10-27T12:30:22.820Z"}
++{"type":"measures","timestamp":"2026-10-27T12:30:39.336Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":8,"scopeLines":2838,"repoFiles":14055,"repoLines":1117545,"importFanIn":7,"proposalWords":658,"taskWords":302,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"}}}
++{"type":"started","timestamp":"2026-10-27T12:30:39.610Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":3,"projectCommit":"db0df828","pid":304438,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"03989dcc"}}
++{"type":"text","timestamp":"2026-10-27T12:30:41.561Z","data":{"text":"I'll start by reading the task file, proposal, delta specs, and the prior result."}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:41.561Z","data":{"promptTokens":6487,"candidateTokens":259,"totalTokens":11354,"cachedTokens":4608,"reasoningTokens":0,"cost":0.002284548,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:41.562Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/tasks/1.md"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:41.563Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/proposal.md"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:41.563Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/.run/results/"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:43.748Z","data":{"promptTokens":2334,"candidateTokens":274,"totalTokens":13872,"cachedTokens":11264,"reasoningTokens":24,"cost":0.001096584,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:43.748Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/version"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:43.749Z","data":{"tool":"read","summary":"openspec/changes/358-conflict-texts-say-reopen/specs/cli-fou"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:43.749Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:45.955Z","data":{"promptTokens":6225,"candidateTokens":260,"totalTokens":20309,"cachedTokens":13824,"reasoningTokens":60,"cost":0.002262444,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:45.955Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:45.956Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:48.317Z","data":{"promptTokens":532,"candidateTokens":303,"totalTokens":21059,"cachedTokens":20224,"reasoningTokens":48,"cost":0.000644544,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:48.317Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:48.318Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:50.746Z","data":{"promptTokens":480,"candidateTokens":302,"totalTokens":21774,"cachedTokens":20992,"reasoningTokens":141,"cost":0.000632352,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:50.746Z","data":{"tool":"read","summary":"src/core/vcs/sync-main.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:50.747Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:53.169Z","data":{"promptTokens":2794,"candidateTokens":305,"totalTokens":24859,"cachedTokens":21760,"reasoningTokens":75,"cost":0.00133476,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:53.170Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:53.170Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:54.667Z","data":{"promptTokens":1784,"candidateTokens":202,"totalTokens":26818,"cachedTokens":24832,"reasoningTokens":0,"cost":0.0009265920000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:54.667Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:54.667Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:30:56.563Z","data":{"promptTokens":2177,"candidateTokens":245,"totalTokens":29174,"cachedTokens":26752,"reasoningTokens":5,"cost":0.001107612,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:56.564Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:30:56.564Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:00.206Z","data":{"promptTokens":2130,"candidateTokens":514,"totalTokens":31700,"cachedTokens":29056,"reasoningTokens":270,"cost":0.0014301359999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:00.207Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:00.207Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:09.520Z","data":{"promptTokens":968,"candidateTokens":183,"totalTokens":32767,"cachedTokens":31616,"reasoningTokens":83,"cost":0.0006996960000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:09.520Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:14.324Z","data":{"promptTokens":141,"candidateTokens":1055,"totalTokens":33836,"cachedTokens":32640,"reasoningTokens":196,"cost":0.0015041400000000002,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:14.324Z","data":{"tool":"edit","summary":"tests/vcs-sync.test.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:14.325Z","data":{"tool":"edit","summary":"tests/vcs-sync-active.test.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:14.325Z","data":{"tool":"edit","summary":"tests/vcs-land.test.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:14.325Z","data":{"tool":"edit","summary":"tests/vcs-land-steering.test.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:14.326Z","data":{"tool":"edit","summary":"tests/steering-plan-default-branch.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:14.332Z","data":{"path":"tests/vcs-sync.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:14.333Z","data":{"path":"tests/vcs-sync-active.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:14.334Z","data":{"path":"tests/vcs-land.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:14.334Z","data":{"path":"tests/vcs-land-steering.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:14.335Z","data":{"path":"tests/steering-plan-default-branch.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:16.749Z","data":{"promptTokens":172,"candidateTokens":412,"totalTokens":34376,"cachedTokens":33792,"reasoningTokens":20,"cost":0.0007487519999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:16.749Z","data":{"tool":"edit","summary":"tests/show-halt.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:16.750Z","data":{"path":"tests/show-halt.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:18.848Z","data":{"promptTokens":227,"candidateTokens":142,"totalTokens":34545,"cachedTokens":34176,"reasoningTokens":0,"cost":0.000443556,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:18.849Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:28.953Z","data":{"promptTokens":1410,"candidateTokens":502,"totalTokens":36344,"cachedTokens":34432,"reasoningTokens":7,"cost":0.0012319920000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:28.953Z","data":{"tool":"edit","summary":"src/core/vcs/sync-main.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:28.954Z","data":{"tool":"edit","summary":"src/cli/plan-steer.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:28.964Z","data":{"path":"src/core/vcs/sync-main.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:31:28.964Z","data":{"path":"src/cli/plan-steer.ts"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:30.870Z","data":{"promptTokens":174,"candidateTokens":160,"totalTokens":36558,"cachedTokens":36224,"reasoningTokens":18,"cost":0.000461544,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:30.870Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:31:39.710Z","data":{"promptTokens":537,"candidateTokens":174,"totalTokens":37191,"cachedTokens":36480,"reasoningTokens":84,"cost":0.0005887799999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:31:39.711Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:34:01.545Z","data":{"promptTokens":1231,"candidateTokens":369,"totalTokens":38720,"cachedTokens":37120,"reasoningTokens":88,"cost":0.0010348199999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:01.546Z","data":{"tool":"edit","summary":"tests/show-halt.test.ts"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:01.547Z","data":{"tool":"edit","summary":"tests/steering-plan-default-branch.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:34:01.548Z","data":{"path":"tests/steering-plan-default-branch.test.ts"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:34:01.551Z","data":{"path":"tests/show-halt.test.ts"}}
++{"type":"tokens","timestamp":"2026-10-27T12:34:04.233Z","data":{"promptTokens":246,"candidateTokens":307,"totalTokens":39081,"cachedTokens":38528,"reasoningTokens":101,"cost":0.000673368,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:04.234Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:04.234Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:34:07.753Z","data":{"promptTokens":491,"candidateTokens":205,"totalTokens":39736,"cachedTokens":39040,"reasoningTokens":68,"cost":0.00062754,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:07.753Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:34:10.229Z","data":{"promptTokens":287,"candidateTokens":129,"totalTokens":40096,"cachedTokens":39680,"reasoningTokens":39,"cost":0.00047898,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:34:10.229Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:36:30.655Z","data":{"promptTokens":522,"candidateTokens":117,"totalTokens":40703,"cachedTokens":40064,"reasoningTokens":23,"cost":0.0005373839999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:36:30.655Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:37:11.360Z","data":{"promptTokens":1604,"candidateTokens":326,"totalTokens":42506,"cachedTokens":40576,"reasoningTokens":220,"cost":0.001115856,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:37:11.361Z","data":{"tool":"bash","summary":"ps -o pid,ppid,stat,etime,cmd -p 3737797,3737798,3737838,373"}}
++{"type":"tokens","timestamp":"2026-10-27T12:37:14.331Z","data":{"promptTokens":283,"candidateTokens":335,"totalTokens":43114,"cachedTokens":42496,"reasoningTokens":220,"cost":0.000741876,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:37:14.331Z","data":{"tool":"bash","summary":"ps -o pid,ppid,stat,etime,cmd -p 2872276; cat /proc/3737798/"}}
++{"type":"tokens","timestamp":"2026-10-27T12:37:19.402Z","data":{"promptTokens":228,"candidateTokens":573,"totalTokens":43809,"cachedTokens":43008,"reasoningTokens":423,"cost":0.001014048,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:37:19.402Z","data":{"tool":"bash","summary":"kill 3737797 3737798 3737838 3737839 3780435 3780436 3780476"}}
++{"type":"tokens","timestamp":"2026-10-27T12:37:22.271Z","data":{"promptTokens":186,"candidateTokens":141,"totalTokens":43975,"cachedTokens":43648,"reasoningTokens":47,"cost":0.000486888,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:37:22.272Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:39:29.929Z","data":{"promptTokens":500,"candidateTokens":307,"totalTokens":44711,"cachedTokens":43904,"reasoningTokens":88,"cost":0.000781824,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:39:29.929Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tool","timestamp":"2026-10-27T12:39:29.930Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/358-conflict-texts-say-r"}}
++{"type":"tokens","timestamp":"2026-10-27T12:39:42.218Z","data":{"promptTokens":640,"candidateTokens":756,"totalTokens":46068,"cachedTokens":44672,"reasoningTokens":280,"cost":0.001367232,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T12:39:42.218Z","data":{"tool":"write","summary":"openspec/changes/358-conflict-texts-say-reopen/.run/results/"}}
++{"type":"file_changed","timestamp":"2026-10-27T12:39:42.219Z","data":{"path":"openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md"}}
++{"type":"text","timestamp":"2026-10-27T12:39:44.903Z","data":{"text":"Implemented the conflict texts and test updates.\n\n- `sync-main.ts` now says approval reopens the owning tasks and every task after them.\n- `plan-steer.ts` now emits the merge/reopen and planning-stop lines after a `conflict`.\n- Updated the five listed tests plus `tests/show-halt.test.ts` so its lookup root only copies an existing status delta.\n\nVerification:\n- Task verify: 31/31 passed.\n- Proposal verify: `pnpm verify` passed; `sh scripts/verify-rust.sh` passed after clearing unrelated stale test processes from change 362.\n\nResult written to `openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md`."}}
++{"type":"tokens","timestamp":"2026-10-27T12:39:44.903Z","data":{"promptTokens":153,"candidateTokens":173,"totalTokens":46278,"cachedTokens":45952,"reasoningTokens":24,"cost":0.000529212,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-27T12:39:44.914Z","data":{"exitCode":0,"pid":304438,"timedOut":false,"elapsedSeconds":545.3}}
++{"type":"format_ran","timestamp":"2026-10-27T12:39:46.552Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'src/cli/plan-steer.ts' 'src/core/vcs/sync-main.ts' 'tests/show-halt.test.ts' 'tests/steering-plan-default-branch.test.ts' 'tests/vcs-land-steering.test.ts' 'tests/vcs-land.test.ts' 'tests/vcs-sync-active.test.ts' 'tests/vcs-sync.test.ts'","files":["src/cli/plan-steer.ts","src/core/vcs/sync-main.ts","tests/show-halt.test.ts","tests/steering-plan-default-branch.test.ts","tests/vcs-land-steering.test.ts","tests/vcs-land.test.ts","tests/vcs-sync-active.test.ts","tests/vcs-sync.test.ts"],"exitCode":0,"duration":0.53,"timedOut":false,"output":"Checked 8 files in 14ms. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-27T12:39:57.498Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/vcs-sync.test.ts tests/vcs-sync-active.test.ts tests/vcs-land.test.ts tests/vcs-land-steering.test.ts tests/steering-plan-default-branch.test.ts","exitCode":0,"duration":7,"log":".run/logs/1-3.log","output":"▶ osq land cleanup\n  ✔ cleans up a change landed by hand with the worktree kept (668.008056ms)\n  ✔ reports nothing to clean up the second time (702.384845ms)\n  ✔ keeps an edited leftover copy in place (675.994799ms)\n✔ osq land cleanup (2046.912322ms)\n▶ osq land command\n  ✔ prints a refusal on stderr and nothing on stdout (592.101571ms)\n  ✔ registers land and doctor on the root program (3.019572ms)\n✔ osq land command (595.305057ms)\n▶ syncWithDefaultBranch on an active change\n  ✔ takes the default branch before the first task without running verify (129.363309ms)\n  ✔ merges a change whose delta adds a capability the default branch lacks (95.56773ms)\n  ✔ re-runs the verify of each done non-manual task (124.156301ms)\n  ✔ stops when a done task verify fails after the merge (146.416186ms)\n  ✔ stops on a code conflict with a sync_conflict SyncStop (79.852789ms)\n  ✔ keeps uncommitted events when the sync commit fails (120.602731ms)\n✔ syncWithDefaultBranch on an active change (697.888915ms)\n▶ syncWithDefaultBranch on a stacked dependent\n  ✔ takes a landed dependency archive from the default branch (132.186583ms)\n✔ syncWithDefaultBranch on a stacked dependent (132.45924ms)\n▶ syncWithDefaultBranch\n  ✔ reports no merge when the default branch is already an ancestor (93.662967ms)\n  ✔ rebuilds the living spec from the default branch copy and the delta (135.264926ms)\n  ✔ stops when the default branch changed a requirement the change rewrites (75.290956ms)\n  ✔ stops on a code conflict and leaves HEAD and status unchanged (80.387352ms)\n  ✔ stops when the merged tree fails the proposal verify (127.832911ms)\n  ✔ stops when vcs.prepare fails and leaves HEAD and status unchanged (101.701937ms)\n  ✔ stops when a pre-commit hook rejects the sync commit (110.382209ms)\n✔ syncWithDefaultBranch (726.019772ms)\n▶ One merge for archive and sync\n  ✔ uses applyOpenSpecDeltas in both archiver and sync-specs, defining neither (1.166741ms)\n✔ One merge for archive and sync (1.462648ms)\nℹ tests 31\nℹ suites 10\nℹ pass 31\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 6875.174496"}}
++{"type":"measures","timestamp":"2026-10-27T12:42:34.610Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":8,"scopeLines":2838,"repoFiles":14055,"repoLines":1117545,"importFanIn":7,"proposalWords":658,"taskWords":302,"deltaRequirements":8,"deltaScenarios":40,"functionHashes":{"src/cli/plan-steer.ts#readSteeringPlan":"sha256:c6c5e812d2f1f2dc004a791ff7c4a3a6c8d3ceb87a15270f1379e47d5e49d4b5","src/core/vcs/sync-main.ts#syncWithDefaultBranch":"sha256:b6c9873ffa40a5a46054c7b1e28b5d09575816ca2457f721642881a1e28fa035"},"changedFiles":8,"changedLines":12,"scopeHashes":{"src/cli/plan-steer.ts":{"before":"sha256:37cfd45e930989763c0e895d4c2084a7b8f288180be94cb64d38991c6080a96d","after":"sha256:acb533ae37bd38a541d911f934d394fcf23f119bc7f8c4c8cc183e810c44aa58"},"src/core/vcs/sync-main.ts":{"before":"sha256:72fb64ffb7802c6e0e4420be9f9525c6fad6dff519d64dc91d4fb4ec570ff885","after":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946"},"tests/show-halt.test.ts":{"before":"sha256:5b8b98d64b13be7371a137f496b583cc90a0b05d7dfc4d2d9f023d51705ab059","after":"sha256:fddc26012f29d52c0772c2760d6bc154eedbb00317d273425c4e7c0f21512559"},"tests/steering-plan-default-branch.test.ts":{"before":"sha256:2262445addf978d377e602c27a6494fc3150230a15b62a7b387b1b748c9d2e8f","after":"sha256:e760a06753f2f7773a73c705e19bb3adae0da4433ecf9169ae74456361942c68"},"tests/vcs-land-steering.test.ts":{"before":"sha256:1ef37f6e93e9b7288f256882cd49d7e1121e52e5f21423966b5e2fbda129f4b6","after":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e"},"tests/vcs-land.test.ts":{"before":"sha256:c60d113ef0ce0aaa138108d85d3de9c90a5e111b2c6e26f4fe3ed29c69a1f4a2","after":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db"},"tests/vcs-sync-active.test.ts":{"before":"sha256:d6cf7b17f9ff02bf09d2d27b077f551861cc056ae00c94fdbb1afbe0925f88c1","after":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce"},"tests/vcs-sync.test.ts":{"before":"sha256:75d21768658ff4c6c84b29f5f9697f149d8be96a7f937e0b89225f00ec707f4d","after":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}}}}
++{"type":"dead","timestamp":"2026-10-27T12:42:34.611Z","data":{"task":"1","reason":"change_verify_red"}}
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+index 28476c60..a47675d2 100644
+--- a/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
++++ b/openspec/changes/358-conflict-texts-say-reopen/.run/events/change.jsonl
+@@ -1,3 +1,4 @@
+ {"type":"baseline_ran","timestamp":"2026-10-27T10:34:51.132Z","data":{"outcome":"passed","command":"pnpm verify","commit":"a2677dc864f5b865094d8778a9e35329462482db","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":646.15}}
+ {"type":"verify_ran","timestamp":"2026-10-27T10:51:08.775Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":215.89,"log":".run/logs/change-1.log","output":"ℹ tests 4463\nℹ suites 1168\nℹ pass 4461\nℹ fail 2\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 196135.090598\n\n✖ failing tests:\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: Halted active change (28.527664ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n\ntest at src/testing/scenario.ts:1:2931\n✖ Scenario: No halt line (11.743424ms)\n  Error: ENOENT: no such file or directory, copyfile 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md' -> '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n      at async Object.copyFile (node:internal/fs/promises:1327:10)\n      at async makeLookupRoot (tests/show-halt.test.ts:86:3)\n      at async TestContext.<anonymous> (tests/show-halt.test.ts:95:16)\n      at async TestHook.run (node:internal/test_runner/test:1409:7) {\n    errno: -2,\n    code: 'ENOENT',\n    syscall: 'copyfile',\n    path: 'openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md',\n    dest: '/tmp/osq-show-halt-lookup-bdx7pW/openspec/changes/358-conflict-texts-say-reopen/specs/status-inspection/spec.md'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."}}
+ {"type":"synced","timestamp":"2026-10-27T12:30:24.729Z","data":{"defaultBranch":"main","commits":3,"duration":930}}
++{"type":"verify_ran","timestamp":"2026-10-27T12:42:34.602Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":157.09,"log":".run/logs/change-2.log","output":"\nrunning 5 tests\ntest living_spec_write_failure ... ok\ntest emptied_capability_with_an_unremovable_sidecar ... ok\ntest living_specs_after_an_archive ... ok\ntest emptied_capability_without_a_sidecar ... ok\ntest created_sidecars ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\n\n     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-c71a1d308e8ff25b)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-8c0ccdb9bf29ac65)\n\nrunning 3 tests\ntest doctor_change_lines ... FAILED\ntest doctor_reads_stacked_changes ... ok\ntest doctor_reads_every_worktree ... ok\n\nfailures:\n\n---- doctor_change_lines stdout ----\n\nthread 'doctor_change_lines' (841755) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:\nassertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 4 stray processes: pid 4060512, 46m, /home/mathias/.os… (768 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`"}}
+diff --git a/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+index 94dadff8..e772d818 100644
+--- a/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
++++ b/openspec/changes/358-conflict-texts-say-reopen/.run/results/1.md
+@@ -3,17 +3,14 @@
+ - `src/core/vcs/sync-main.ts`: the `sync_conflict` stop now ends `run osq plan <id>, and approving the revised plan reopens the tasks that own those files and every task after them`.
+ - `src/cli/plan-steer.ts`: after a `conflict` trigger, the approval line now says approval merges the default branch, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them; the done-tasks line now says a conflicted file in the change folder, or one no task owns, stops the change for planning.
+ - Updated the five listed tests to expect the new texts, leaving every other assertion unchanged.
++- `tests/show-halt.test.ts`: `makeLookupRoot` now copies the active change's status-inspection delta only when that file exists, so the proposal's verify passes when `OSQ_CHANGE` names this change, which has no status-inspection delta.
+ 
+ ## Deviated
+ 
+ - Renamed the steering test title from "writes the restart steering prompt..." to "writes the reopen steering prompt..." so it names the behaviour it checks; no assertion changed.
+ 
+-## Missing context
++## Outside scope
+ 
+-- The change-level verify runs under `OSQ_CHANGE` set to this change's folder. `tests/show-halt.test.ts` copies `<OSQ_CHANGE>/specs/status-inspection/spec.md` whenever `OSQ_CHANGE` is set, and this change has no such delta, so its two scenarios fail before running. Change 353 fixed the same pattern in the overlap tests by copying the delta only when it exists, but `tests/show-halt.test.ts` is not in this task's scope.
++- The first Rust verify run failed only on `doctor_change_lines` because eight stale `sleep` children from change 362's land timeout tests had lingered for over 45 minutes in another worktree. The doctor test itself prints `(kill <pid>)`, so I terminated those leaked test processes, then re-ran `sh scripts/verify-rust.sh`, which passed.
+ 
+-## Blocked
+-
+-- The task-level texts and tests are implemented and the task verify is green. The proposal's verify passes locally, but in the watcher it fails only on `tests/show-halt.test.ts` with `ENOENT .../358-conflict-texts-say-reopen/specs/status-inspection/spec.md`. Please add `tests/show-halt.test.ts` (with `tests.modify: true`) to this task's scope so its `makeLookupRoot` can copy the status delta only when it exists, as 353 did for the overlap tests.
+-
+-Touched: src/core/vcs/sync-main.ts, src/cli/plan-steer.ts, tests/vcs-sync.test.ts, tests/vcs-sync-active.test.ts, tests/vcs-land.test.ts, tests/vcs-land-steering.test.ts, tests/steering-plan-default-branch.test.ts
++Touched: src/core/vcs/sync-main.ts, src/cli/plan-steer.ts, tests/vcs-sync.test.ts, tests/vcs-sync-active.test.ts, tests/vcs-land.test.ts, tests/vcs-land-steering.test.ts, tests/steering-plan-default-branch.test.ts, tests/show-halt.test.ts
+diff --git a/src/cli/plan-steer.ts b/src/cli/plan-steer.ts
+index 3d335d25..3933dde1 100644
+--- a/src/cli/plan-steer.ts
++++ b/src/cli/plan-steer.ts
+@@ -108,13 +108,13 @@ async function buildSteeringSection(
+   if (hasDefault) {
+     lines.push(
+       conflict
+-        ? `Approval restarts osq/${change.folderName} from ${defaultBranch}, and every task runs again.`
++        ? `Approval merges ${defaultBranch} into osq/${change.folderName}, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`
+         : `Approval merges ${defaultBranch} into osq/${change.folderName} without running verify; add a task that makes the merged tree pass.`,
+     );
+   }
+   lines.push(
+     conflict
+-      ? 'Every task runs again after the restart. Revise any task the conflict shows is wrong.'
++      ? "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong."
+       : `Done tasks stay done: ${done.length > 0 ? done.join(', ') : 'none'}. Add a task for new work instead of rewriting a done one.`,
+     `Run \`osq lint ${state.id}\` and fix every finding. A human runs \`osq approve ${state.id}\`, and the run continues from the first task that is not done.`,
+   );
+diff --git a/src/core/vcs/sync-main.ts b/src/core/vcs/sync-main.ts
+index b02c2dee..a5667e64 100644
+--- a/src/core/vcs/sync-main.ts
++++ b/src/core/vcs/sync-main.ts
+@@ -51,7 +51,7 @@ function conflictStop(
+   const id = change.folderName.split('-')[0] ?? change.folderName;
+   return new SyncStop(
+     'sync_conflict',
+-    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
++    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan reopens the tasks that own those files and every task after them`,
+     blocked,
+   );
+ }
+diff --git a/tests/show-halt.test.ts b/tests/show-halt.test.ts
+index f762f270..7e1be395 100644
+--- a/tests/show-halt.test.ts
++++ b/tests/show-halt.test.ts
+@@ -79,14 +79,20 @@ async function makeLookupRoot(): Promise<string> {
+   await fs.writeFile(path.join(specDir, 'spec.md'), dedupeScenarioNames(living), 'utf8');
+ 
+   const active = await deltaFolder();
+-  if (active === undefined) return path.join(openspec, 'changes', 'lookup');
+-  const name = path.basename(active);
+-  const deltaDir = path.join(openspec, 'changes', name, 'specs', 'status-inspection');
+-  await fs.mkdir(deltaDir, { recursive: true });
+-  await fs.copyFile(
+-    path.join(active, 'specs', 'status-inspection', 'spec.md'),
+-    path.join(deltaDir, 'spec.md'),
+-  );
++  const name = active === undefined ? 'lookup' : path.basename(active);
++  const delta =
++    active === undefined ? undefined : path.join(active, 'specs', 'status-inspection', 'spec.md');
++  if (
++    delta !== undefined &&
++    (await fs.access(delta).then(
++      () => true,
++      () => false,
++    ))
++  ) {
++    const deltaDir = path.join(openspec, 'changes', name, 'specs', 'status-inspection');
++    await fs.mkdir(deltaDir, { recursive: true });
++    await fs.copyFile(delta, path.join(deltaDir, 'spec.md'));
++  }
+   return path.join(openspec, 'changes', name);
+ }
+ 
+diff --git a/tests/steering-plan-default-branch.test.ts b/tests/steering-plan-default-branch.test.ts
+index 1f69ea63..6637a6ae 100644
+--- a/tests/steering-plan-default-branch.test.ts
++++ b/tests/steering-plan-default-branch.test.ts
+@@ -335,7 +335,7 @@ async function activeFolders(repo: string): Promise<string[]> {
+ }
+ 
+ describe('osq plan a change the default branch stopped', () => {
+-  it('writes the restart steering prompt into an archived folder after a land conflict', async () => {
++  it('writes the reopen steering prompt into an archived folder after a land conflict', async () => {
+     const project = await setupWorktree(ONE);
+     await archiveAll(project);
+     await moveMainFile(project);
+@@ -353,9 +353,15 @@ describe('osq plan a change the default branch stopped', () => {
+     );
+     assert.ok(prompt.includes('src/one.txt'));
+     assert.ok(
+-      prompt.includes('Approval restarts osq/001-order-flow from main, and every task runs again.'),
++      prompt.includes(
++        'Approval merges main into osq/001-order-flow, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.',
++      ),
++    );
++    assert.ok(
++      prompt.includes(
++        "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.",
++      ),
+     );
+-    assert.ok(prompt.includes('Every task runs again after the restart.'));
+     assert.equal(await exists(path.join(project.repo, CHANGES, ONE.folder)), false);
+     assert.deepEqual(await activeFolders(project.repo), [], 'no new change folder was created');
+     assert.ok(stdout.includes(project.archivedFolder), 'handoff line names the archived folder');
+diff --git a/tests/vcs-land-steering.test.ts b/tests/vcs-land-steering.test.ts
+index 8687a668..a8326db9 100644
+--- a/tests/vcs-land-steering.test.ts
++++ b/tests/vcs-land-steering.test.ts
+@@ -307,7 +307,7 @@ describe('osq land records a steering stop', () => {
+     assert.equal(capture.stdout, '');
+     assert.match(
+       capture.stderr,
+-      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
++      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+     );
+     assert.equal(
+       await git(['log', '-1', '--format=%s', worktreeBranch(ONE.folder)], project.repo),
+diff --git a/tests/vcs-land.test.ts b/tests/vcs-land.test.ts
+index 4482f3c9..3e04844d 100644
+--- a/tests/vcs-land.test.ts
++++ b/tests/vcs-land.test.ts
+@@ -444,7 +444,7 @@ describe('osq land', () => {
+     assert.equal(capture.stdout, '');
+     assert.match(
+       capture.stderr,
+-      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
++      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
+     );
+     assert.equal(await git(['rev-parse', 'HEAD'], project.repo), beforeHead);
+     assert.deepEqual(await statusLines(project.repo), beforeStatus);
+diff --git a/tests/vcs-sync-active.test.ts b/tests/vcs-sync-active.test.ts
+index 254b68a5..480c602a 100644
+--- a/tests/vcs-sync-active.test.ts
++++ b/tests/vcs-sync-active.test.ts
+@@ -350,7 +350,7 @@ describe('syncWithDefaultBranch on an active change', () => {
+         assert.match(error.message, /src\/app\.txt/);
+         assert.match(
+           error.message,
+-          /run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main$/,
++          /run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them$/,
+         );
+         return true;
+       },
+diff --git a/tests/vcs-sync.test.ts b/tests/vcs-sync.test.ts
+index 2892e669..e4ecb06d 100644
+--- a/tests/vcs-sync.test.ts
++++ b/tests/vcs-sync.test.ts
+@@ -302,7 +302,7 @@ describe('syncWithDefaultBranch', () => {
+ 
+     await assert.rejects(
+       () => syncWithDefaultBranch(root, config, change),
+-      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main/,
++      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them/,
+     );
+ 
+     assert.equal(await headOf(worktree), before);

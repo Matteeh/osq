@@ -53,7 +53,7 @@ The kernel SHALL depend only on `osq-core` and other kernel crates.
 |---|---|---|
 | no new commit | `Ok(SyncOutcome::AlreadySynced)` | the branch's commit |
 | a commit adding `other.txt` with `other\n` | `Ok(SyncOutcome::Synced { commit })` | `commit`, a merge whose message is the sync message rust-land "Land sync" gives and whose tree holds `other.txt` |
-| a commit writing `src/one.txt` with `main\n` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main", conflicts: ["src/one.txt"] })` | the branch's commit, with no merge in progress |
+| a commit writing `src/one.txt` with `main\n` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them", conflicts: ["src/one.txt"] })` | the branch's commit, with no merge in progress |
 
 ### Requirement: Sync options
 `SyncOptions` SHALL hold `records: bool`, `verify: bool` and
@@ -123,6 +123,6 @@ the resolution with the rest of the merge.
 |---|---|---|---|
 | writes `src/one.txt` with `main\n` | `src/one.txt` | `Ok(SyncOutcome::Synced { commit })` | `commit`, a merge whose parents are the branch's commit and `main`'s tip, whose message is the sync message, and whose tree holds `src/one.txt` with `main\n` and `src/two.txt` with `two\n` |
 | removes `src/one.txt` | `src/one.txt` | `Ok(SyncOutcome::Synced { commit })` | `commit`, a merge whose tree holds no `src/one.txt` |
-| writes `src/one.txt` with `main\n` | `src/other.txt` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main", conflicts: ["src/one.txt"] })` | the branch's commit |
-| writes `src/one.txt` and `src/two.txt` with `main\n` | `src/one.txt` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/two.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main", conflicts: ["src/two.txt"] })` | the branch's commit |
+| writes `src/one.txt` with `main\n` | `src/other.txt` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them", conflicts: ["src/one.txt"] })` | the branch's commit |
+| writes `src/one.txt` and `src/two.txt` with `main\n` | `src/one.txt` | `Err(SyncStop { reason: SyncStopReason::SyncConflict, message: "001-alpha-orders: src/two.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them", conflicts: ["src/two.txt"] })` | the branch's commit |
 | writes `src/one.txt` and `src/two.txt` with `main\n` | `src/one.txt`, `src/two.txt` | `Ok(SyncOutcome::Synced { commit })` | `commit`, a merge whose tree holds `src/one.txt` and `src/two.txt`, each with `main\n` |

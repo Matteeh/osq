@@ -335,7 +335,7 @@ async function activeFolders(repo: string): Promise<string[]> {
 }
 
 describe('osq plan a change the default branch stopped', () => {
-  it('writes the restart steering prompt into an archived folder after a land conflict', async () => {
+  it('writes the reopen steering prompt into an archived folder after a land conflict', async () => {
     const project = await setupWorktree(ONE);
     await archiveAll(project);
     await moveMainFile(project);
@@ -353,9 +353,15 @@ describe('osq plan a change the default branch stopped', () => {
     );
     assert.ok(prompt.includes('src/one.txt'));
     assert.ok(
-      prompt.includes('Approval restarts osq/001-order-flow from main, and every task runs again.'),
+      prompt.includes(
+        'Approval merges main into osq/001-order-flow, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.',
+      ),
     );
-    assert.ok(prompt.includes('Every task runs again after the restart.'));
+    assert.ok(
+      prompt.includes(
+        "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.",
+      ),
+    );
     assert.equal(await exists(path.join(project.repo, CHANGES, ONE.folder)), false);
     assert.deepEqual(await activeFolders(project.repo), [], 'no new change folder was created');
     assert.ok(stdout.includes(project.archivedFolder), 'handoff line names the archived folder');

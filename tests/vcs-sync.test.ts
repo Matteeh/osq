@@ -302,7 +302,7 @@ describe('syncWithDefaultBranch', () => {
 
     await assert.rejects(
       () => syncWithDefaultBranch(root, config, change),
-      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main/,
+      /002-two-words: src\/app\.txt conflict with main; run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them/,
     );
 
     assert.equal(await headOf(worktree), before);

@@ -51,7 +51,7 @@ function conflictStop(
   const id = change.folderName.split('-')[0] ?? change.folderName;
   return new SyncStop(
     'sync_conflict',
-    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan restarts ${worktreeBranch(change.folderName)} from ${defaultBranch}`,
+    `${change.folderName}: ${blocked.join(', ')} conflict with ${defaultBranch}; run osq plan ${id}, and approving the revised plan reopens the tasks that own those files and every task after them`,
     blocked,
   );
 }

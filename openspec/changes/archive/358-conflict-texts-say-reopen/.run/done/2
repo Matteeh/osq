@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:8fed462004196cda38b8709b19a689c830132d9abb7dce5e8cf388a9254ab2ed"
+build_stamp: "03989dcc"
+project_commit: "c13b05bb"
+exit_code: 0
+scope_files: {"crates/features/land/tests/fixtures/sync-message-golden/sync.json":"sha256:5c21910e07a48aed55544448d494b51412771819968122e0ebf0f59f063558b3","crates/features/land/tests/land_sync.rs":"sha256:380d9dd3176656796bd203edecc8c46ae8fe9bdfd2fe2378c7714a73bb38ea77","crates/kernel/sync/src/text.rs":"sha256:a6c0ef9a947d3616b235642b6a9453bd3525de1a76af8fe256343f0a49354c4a","crates/kernel/sync/tests/default_branch_resolution.rs":"sha256:8217f4d842f6df317b6aada9edbb6101fedd4e06f76993303854f047da66c3eb","crates/kernel/sync/tests/sync_outcomes.rs":"sha256:6270041fdb202fa2d64e07c1c264072fefc1e8e6d6cb4f7823d4ff9ef2b09986"}
+---
+2026-10-27T13:07:35.682Z

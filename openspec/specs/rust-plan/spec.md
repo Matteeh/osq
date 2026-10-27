@@ -909,10 +909,10 @@ newline at the end. The section's lines are:
   `The change runs in <tree root>; read its code there. Edit only <change folder>.`;
 - when a trigger is `conflict`, `requirement_changed`, or a `regression`
   with the reason `sync_verify_red`:
-  `Approval restarts osq/<folder> from <branch>, and every task runs again.`
+  `Approval merges <branch> into osq/<folder>, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`
   when one is `conflict`, else
   `Approval merges <branch> into osq/<folder> without running verify; add a task that makes the merged tree pass.`;
-- `Every task runs again after the restart. Revise any task the conflict shows is wrong.`
+- `Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.`
   when a trigger is `conflict`, else
   `Done tasks stay done: <ids>. Add a task for new work instead of rewriting a done one.`,
   `<ids>` being the task ids with a done marker and no regressed marker,

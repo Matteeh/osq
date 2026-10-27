@@ -291,7 +291,7 @@ fn sync_rebuilds_a_conflicting_lock_file() {
 
 /// The conflict message a code conflict gives.
 fn code_conflict() -> String {
-    "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main".to_owned()
+    "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them".to_owned()
 }
 
 /// Proves the first row of "Sync stops": a code conflict.

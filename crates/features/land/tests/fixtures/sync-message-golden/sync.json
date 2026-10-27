@@ -35,7 +35,7 @@
     "query": "1",
     "exit": 1,
     "stdout": "",
-    "error": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main",
+    "error": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them",
     "tip": "work on 001-alpha-orders\n\n",
     "status": "",
     "regressed": false
@@ -269,7 +269,7 @@
     "query": "1",
     "exit": 1,
     "stdout": "",
-    "error": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main",
+    "error": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them",
     "tip": "work on 001-alpha-orders\n\n",
     "status": "?? openspec/changes/001-alpha-orders/.run/events/change.jsonl\n",
     "regressed": false,
@@ -279,7 +279,7 @@
         "timestamp": "<ts>",
         "data": {
           "reason": "sync_conflict",
-          "message": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main",
+          "message": "001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them",
           "defaultBranch": "main"
         }
       }

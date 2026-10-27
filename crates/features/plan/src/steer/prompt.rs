@@ -85,7 +85,7 @@ fn section(input: &Steer<'_>) -> Result<String, FeatureError> {
         lines.push(approval_line(input.snapshot, &branch, conflict));
     }
     lines.push(if conflict {
-        "Every task runs again after the restart. Revise any task the conflict shows is wrong."
+        "Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong."
             .to_owned()
     } else {
         format!(
@@ -133,7 +133,7 @@ fn target(
 fn approval_line(snapshot: &ChangeSnapshot, branch: &str, conflict: bool) -> String {
     if conflict {
         format!(
-            "Approval restarts osq/{} from {branch}, and every task runs again.",
+            "Approval merges {branch} into osq/{}, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.",
             snapshot.folder
         )
     } else {

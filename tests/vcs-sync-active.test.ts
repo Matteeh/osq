@@ -350,7 +350,7 @@ describe('syncWithDefaultBranch on an active change', () => {
         assert.match(error.message, /src\/app\.txt/);
         assert.match(
           error.message,
-          /run osq plan 002, and approving the revised plan restarts osq\/002-two-words from main$/,
+          /run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them$/,
         );
         return true;
       },

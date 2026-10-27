@@ -349,8 +349,7 @@ not committed before the sync then survive a stop:
    at a lock file `lockRebuildCommand` gives a command for, is resolved in
    step 3. A conflict at any other path SHALL abort the merge and
    stop with `<folder>: <paths, comma-separated> conflict with <default
-   branch>; run osq plan <id>, and approving the revised plan restarts
-   osq/<folder> from <default branch>`, for an active or an archived change.
+   branch>; run osq plan <id>, and approving the revised plan reopens the tasks that own those files and every task after them`, for an active or an archived change.
 3. For every conflicting path under the archive directory, it SHALL put the
    default branch's copy in place, or remove the file when the default branch
    has none. For every capability folder under the living specs directory of
@@ -456,7 +455,7 @@ not committed before the sync then survive a stop:
 
 #### Scenario: Code conflict in an active change
 - **WHEN** `002` is active and the default branch and `002` both changed the same line of `src/app.txt`
-- **THEN** the sync throws a `SyncStop` with reason `sync_conflict` whose message names `src/app.txt` and ends `run osq plan 002, and approving the revised plan restarts osq/002-<words> from main`, and the worktree's HEAD is unchanged
+- **THEN** the sync throws a `SyncStop` with reason `sync_conflict` whose message names `src/app.txt` and ends `run osq plan 002, and approving the revised plan reopens the tasks that own those files and every task after them`, and the worktree's HEAD is unchanged
 
 #### Scenario: Failed commit keeps uncommitted events
 - **WHEN** `002` is active, its `.run/events/change.jsonl` has a line that is not committed, the default branch has moved, and a `pre-commit` hook exits 1

@@ -34,6 +34,6 @@ Merging trunk conflicted in src/one.txt.
 ```
 
 The change runs in <scratch>/repo; read its code there. Edit only <scratch>/repo/openspec/changes/005-conflict.
-Approval restarts osq/005-conflict from trunk, and every task runs again.
-Every task runs again after the restart. Revise any task the conflict shows is wrong.
+Approval merges trunk into osq/005-conflict, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.
+Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.
 Run `osq lint 005` and fix every finding. A human runs `osq approve 005`, and the run continues from the first task that is not done.

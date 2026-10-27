@@ -444,7 +444,7 @@ describe('osq land', () => {
     assert.equal(capture.stdout, '');
     assert.match(
       capture.stderr,
-      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq\/001-order-flow from main/,
+      /src\/one\.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them/,
     );
     assert.equal(await git(['rev-parse', 'HEAD'], project.repo), beforeHead);
     assert.deepEqual(await statusLines(project.repo), beforeStatus);

@@ -108,13 +108,13 @@ async function buildSteeringSection(
   if (hasDefault) {
     lines.push(
       conflict
-        ? `Approval restarts osq/${change.folderName} from ${defaultBranch}, and every task runs again.`
+        ? `Approval merges ${defaultBranch} into osq/${change.folderName}, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`
         : `Approval merges ${defaultBranch} into osq/${change.folderName} without running verify; add a task that makes the merged tree pass.`,
     );
   }
   lines.push(
     conflict
-      ? 'Every task runs again after the restart. Revise any task the conflict shows is wrong.'
+      ? `Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.`
       : `Done tasks stay done: ${done.length > 0 ? done.join(', ') : 'none'}. Add a task for new work instead of rewriting a done one.`,
     `Run \`osq lint ${state.id}\` and fix every finding. A human runs \`osq approve ${state.id}\`, and the run continues from the first task that is not done.`,
   );

@@ -59,7 +59,7 @@ pub(crate) fn conflict_stop(
     }
     let id = change_id(folder);
     let message = format!(
-        "{folder}: {} conflict with {default_branch}; run osq plan {id}, and approving the revised plan restarts osq/{folder} from {default_branch}",
+        "{folder}: {} conflict with {default_branch}; run osq plan {id}, and approving the revised plan reopens the tasks that own those files and every task after them",
         blocked.join(", ")
     );
     Some(Stop::conflicting(

@@ -500,8 +500,7 @@ write nothing here. Otherwise it SHALL work in this order:
    or whose file name is `Cargo.lock`, is resolved in step 3. When any
    other path conflicts, the sync SHALL stop with the reason
    `sync_conflict` and the message `<folder>: <paths joined by ", ">
-   conflict with <default branch>; run osq plan <id>, and approving the
-   revised plan restarts osq/<folder> from <default branch>`, naming only
+   conflict with <default branch>; run osq plan <id>, and approving the revised plan reopens the tasks that own those files and every task after them`, naming only
    those other paths in the merge's order.
 3. For each conflicting path under `openspec/changes/archive/`, it SHALL
    write the default branch's copy, read with `show`, or remove the file
@@ -583,8 +582,8 @@ In the scenarios, the orders spec with the requirement `<R>` is `# orders Specif
 
 | `main`'s commit | Settings | Message | Tip |
 |---|---|---|---|
-| writes `src/one.txt` holding `main\n` | none | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main` | the stop record's commit |
-| writes `src/one.txt` holding `main\n`, and adds `sub/Cargo.lock` holding `main\n` while the branch held `sub/Cargo.lock` holding `branch\n` | none | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main` | the stop record's commit |
+| writes `src/one.txt` holding `main\n` | none | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them` | the stop record's commit |
+| writes `src/one.txt` holding `main\n`, and adds `sub/Cargo.lock` holding `main\n` while the branch held `sub/Cargo.lock` holding `branch\n` | none | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them` | the stop record's commit |
 | adds `sub/Cargo.toml` holding `[package\n` and `sub/Cargo.lock` holding `main\n` while the branch held `sub/Cargo.lock` holding `branch\n` | none | starts `001-alpha-orders: rebuilding sub/Cargo.lock failed on osq/001-alpha-orders merged with main:\n` | `<old>` |
 | adds `other.txt` | `prepare = "echo nope; exit 1"` under `[vcs]` | `prepare failed in worktree <wt> on branch osq/001-alpha-orders:\nnope\n` | `<old>` |
 | adds `other.txt` | a `pre-commit` hook that exits 1, set with the checkout's local `core.hooksPath` | the display of the sync commit's `VcsError`, which starts `git ` and holds ` failed: ` | `<old>` |
@@ -762,7 +761,7 @@ folder holding the record the script writes with the child's own pid, and
 | `clean-001` | `1` | `Synced osq/001-alpha-orders with main\n` |
 | `current-001` | `1` | `osq/001-alpha-orders already has main\n` |
 | `spec-conflict-001` | `1` | `Synced osq/001-alpha-orders with main\n`, with the merged `orders` spec |
-| `code-conflict-001` | `1` | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main`, with no record |
+| `code-conflict-001` | `1` | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them`, with no record |
 | `vcs-off-001` | `1` | `osq sync needs vcs.enabled and git` |
 | `dirty-001` | `1` | `<wt> has uncommitted changes: notes.txt; commit or discard them first` |
 | `run-dirt-001` | `001` | `Synced osq/001-alpha-orders with main\n` |
@@ -920,7 +919,7 @@ with the failure's message. A refusal of "Sync command" appends nothing.
 | `active-clean-001` | `001` | `Synced osq/001-alpha-orders with main\n`, task 1's marker kept |
 | `active-current-001` | `1` | `osq/001-alpha-orders already has main\n` |
 | `active-red-001` | `1` | `001-alpha-orders: verify of task 3 failed on osq/001-alpha-orders merged with main:\nbroken` |
-| `active-code-conflict-001` | `1` | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan restarts osq/001-alpha-orders from main` |
+| `active-code-conflict-001` | `1` | `001-alpha-orders: src/one.txt conflict with main; run osq plan 001, and approving the revised plan reopens the tasks that own those files and every task after them` |
 | `active-spec-001` | `1` | `Synced osq/001-alpha-orders with main\n`, with `main`'s `orders` spec |
 | `active-prepare-001` | `1` | `prepare failed in worktree <wt> on branch osq/001-alpha-orders:\nnope\n` |
 | `active-running-001` | `1` | `001-alpha-orders has a task running; run osq sync 1 after it ends` |

@@ -2302,12 +2302,10 @@ id filled in:
 - `Done tasks stay done: <tasks>. Add a task for new work instead of rewriting a done one.`
 
 When a trigger is a default-branch trigger, a fourth line SHALL follow the
-first: `Approval restarts osq/<folder> from <default branch>, and every task
-runs again.` when any trigger is `conflict`, and otherwise `Approval merges
+first: `Approval merges <default branch> into osq/<folder>, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.` when any trigger is `conflict`, and otherwise `Approval merges
 <default branch> into osq/<folder> without running verify; add a task that
 makes the merged tree pass.` After a `conflict` trigger, the done-tasks line
-SHALL read `Every task runs again after the restart. Revise any task the
-conflict shows is wrong.`
+SHALL read `Approval stops the change for planning when a conflicted file lies in the change folder or no task's scope holds it, so give each conflicted file an owning task. Revise any task the conflict shows is wrong.`
 - ``Run `osq lint <id>` and fix every finding. A human runs `osq approve <id>`, and the run continues from the first task that is not done.``
 
 The default handoff SHALL write `plan-prompt.md` into the change's own folder
@@ -2333,7 +2331,7 @@ directory, and read planning usage from that directory.
 
 #### Scenario: Plan an archived change after a land conflict
 - **WHEN** `osq land <id>` recorded a `sync_conflict` stop on `src/one.txt` for an archived change, and a human runs `osq plan <id>` in the checkout
-- **THEN** the worktree's archive folder holds `plan-prompt.md` ending in the `## Steering` section with `### change conflict (sync_conflict)`, `src/one.txt`, `Approval restarts osq/<folder> from main, and every task runs again.`, and `Every task runs again after the restart.`, and no new change folder was created
+- **THEN** the worktree's archive folder holds `plan-prompt.md` ending in the `## Steering` section with `### change conflict (sync_conflict)`, `src/one.txt`, `Approval merges main into osq/<folder>, keeps each done task whose files did not conflict, and reopens the tasks that own a conflicted file and every task after them.`, and `Approval stops the change for planning when a conflicted file lies in the change folder`, and no new change folder was created
 
 #### Scenario: Changed requirement text in the prompt
 - **WHEN** an active change in a worktree halted with `requirement_changed` on `orders: Order totals`, which the default branch rewrote to hold `rounded to cents`
