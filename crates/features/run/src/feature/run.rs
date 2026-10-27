@@ -9,7 +9,9 @@ use osq_kernel_config::Config;
 use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
 
-use super::{commit, dead, done, lock, pre_spawn, refusals, scope, start, text, verdict, worktree};
+use super::{
+    commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict, worktree,
+};
 use crate::prompt::{PriorAttempt, executor_prompt};
 
 /// Runs one task of an active change once.
@@ -47,6 +49,7 @@ pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, Featu
 /// Implements: rust-run/run-verdict
 /// Implements: rust-run/done-record
 /// Implements: rust-run/verified-task-commit
+/// Implements: rust-run/run-sync
 fn after_lock(
     root: &Path,
     entry: &ChangeEntry,
@@ -60,9 +63,12 @@ fn after_lock(
         commits,
     };
     check_approval(entry, task, &death)?;
+    let context = read_retry_context(&entry.path, task);
+    if commits {
+        sync::run(root, entry, config, context.attempt)?;
+    }
     let task_file = read_task_file(&entry.path.join("tasks").join(format!("{task}.md")))
         .map_err(|error| failed(error.to_string()))?;
-    let context = read_retry_context(&entry.path, task);
     if context.attempt == 1 {
         pre_spawn::run(root, entry, task, &task_file, config, &death)?;
     }

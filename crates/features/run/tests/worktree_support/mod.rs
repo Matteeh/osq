@@ -4,6 +4,7 @@
 //! unused in a given binary even though another test uses them.
 #![allow(dead_code)]
 
+use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -29,10 +30,12 @@ pub fn build(name: &str) -> Repo {
     let checkout = support::scratch(&format!("worktree-{name}"));
     support::copy_tree(&support::fixture("run-project"), &checkout);
     support::remove(&checkout, ".gitignore");
-    support::git(&checkout, &["init", "-q"]);
+    support::git(&checkout, &["init", "-q", "-b", "main"]);
     support::git(&checkout, &["config", "user.name", "Osq Test"]);
     support::git(&checkout, &["config", "user.email", "osq@example.com"]);
     support::write(&checkout, ".git/info/exclude", "fake-pi-mode\n");
+    let change = format!("openspec/changes/{}", support::FOLDER);
+    fs::remove_dir_all(checkout.join(&change)).expect("the fixture change is removed");
     support::git(&checkout, &["add", "-A"]);
     support::git(&checkout, &["commit", "-q", "-m", "fixture"]);
     support::write(&checkout, "osq.toml", config());
@@ -42,15 +45,11 @@ pub fn build(name: &str) -> Repo {
     let branch = format!("osq/{}", support::FOLDER);
     let path = worktree.to_str().expect("the worktree path is UTF-8");
     support::git(&checkout, &["worktree", "add", "-q", "-b", &branch, path]);
+    let from = support::fixture("run-project").join(&change);
+    support::copy_tree(&from, &worktree.join(&change));
     support::write_seal(&worktree);
     support::git(&worktree, &["add", "-A"]);
     support::git(&worktree, &["commit", "-q", "-m", "approve"]);
-    let change = format!("openspec/changes/{}", support::FOLDER);
-    support::git(&checkout, &["rm", "-r", "-q", &change]);
-    support::git(
-        &checkout,
-        &["commit", "-q", "-m", "move the change to its worktree"],
-    );
     Repo { checkout, worktree }
 }
 

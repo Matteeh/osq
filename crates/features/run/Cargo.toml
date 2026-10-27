@@ -19,4 +19,5 @@ osq-kernel-vcs.workspace = true
 osq-kernel-runners.workspace = true
 osq-kernel-harnesses.workspace = true
 osq-kernel-loop.workspace = true
+osq-kernel-sync.workspace = true
 sha2.workspace = true

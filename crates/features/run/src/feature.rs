@@ -18,6 +18,7 @@ mod refusals;
 mod run;
 mod scope;
 mod start;
+mod sync;
 mod text;
 mod time;
 mod verdict;

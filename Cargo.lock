@@ -484,6 +484,7 @@ dependencies = [
  "osq-kernel-runners",
  "osq-kernel-specs",
  "osq-kernel-storage",
+ "osq-kernel-sync",
  "osq-kernel-vcs",
  "sha2",
 ]
