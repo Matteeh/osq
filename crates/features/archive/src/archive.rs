@@ -11,7 +11,7 @@ use osq_kernel_specs::{MergeChangeError, MergedSpec, merge_change};
 use osq_kernel_storage::{ChangeEntry, ChangeSnapshot, change_folder_seal, read_change};
 use osq_kernel_vcs::project_git_root;
 
-use crate::{apply, commit, lookup, record, regress, relocate};
+use crate::{apply, commit, lookup, record, regress, relocate, sync};
 
 /// The command's name, as its errors and invocation spell it.
 const COMMAND: &str = "archive";
@@ -28,21 +28,26 @@ const APPROVED: &str = ".run/approved";
 ///
 /// Returns a `Failed` error when the config does not load, the change is not
 /// found, is not approved, is not done, its deltas do not merge, a living file
-/// cannot be written, or a worktree commit fails.
+/// cannot be written, a worktree sync stops, or a worktree commit fails.
 ///
 /// Implements: rust-archive/change-lookup
 /// Implements: rust-archive/archive-record
 /// Implements: rust-archive/archive-put-back
 /// Implements: rust-archive/archive-move
 /// Implements: rust-archive/worktree-archive
+/// Implements: rust-archive/archive-sync
 pub(crate) fn run(root: &Path, argument: &str) -> Result<String, FeatureError> {
     let config = load_config(root).map_err(|error| failed(error.to_string()))?;
     let repo = project_git_root(root, &config).map_err(|error| failed(error.to_string()))?;
     let found = lookup::find(root, &config, repo.is_some(), argument).map_err(failed)?;
     let entry = &found.entry;
-    let snapshot = read_change(entry).map_err(failed)?;
+    let mut snapshot = read_change(entry).map_err(failed)?;
     pass_gates(entry, &snapshot)?;
     refuse_stopped(entry, &snapshot.folder)?;
+    if found.worktree && sync::run(&found.tree_root, entry, &config)? {
+        snapshot = read_change(entry).map_err(failed)?;
+        pass_gates(entry, &snapshot)?;
+    }
     let merged = merge(entry, &found.tree_root)?;
     if let Err(source) = record::write(&found.tree_root, &entry.path) {
         record::restore(&found.tree_root, &entry.path);

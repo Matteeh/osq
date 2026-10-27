@@ -11,6 +11,7 @@ mod lookup;
 mod record;
 mod regress;
 mod relocate;
+mod sync;
 mod tick;
 mod time;
 

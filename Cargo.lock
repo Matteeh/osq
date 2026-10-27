@@ -345,6 +345,7 @@ dependencies = [
  "osq-kernel-config",
  "osq-kernel-specs",
  "osq-kernel-storage",
+ "osq-kernel-sync",
  "osq-kernel-vcs",
  "serde_json",
  "yaml-rust2",
