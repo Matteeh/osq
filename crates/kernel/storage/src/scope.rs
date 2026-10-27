@@ -7,11 +7,14 @@
 //! Implements: rust-storage/done-marker-refresh
 
 mod done;
+mod written;
 mod yaml;
 
 pub use done::{
-    DoneMarkerError, DoneScope, differing_scope_paths, read_done_scope, refresh_done_marker,
+    DoneMarkerError as RefreshDoneMarkerError, DoneScope, differing_scope_paths, read_done_scope,
+    refresh_done_marker,
 };
+pub use written::{DoneMarkerError, write_done_marker};
 
 use std::collections::HashMap;
 use std::fmt::Write as _;

@@ -30,7 +30,8 @@ pub use read::{
     timestamp_ms, validator_failing, watch_state_dir,
 };
 pub use scope::{
-    DoneMarkerError, DoneScope, ScopeFile, ScopeHash, differing_scope_paths, read_done_scope,
-    refresh_done_marker, task_scope_hash,
+    DoneMarkerError, DoneScope, RefreshDoneMarkerError, ScopeFile, ScopeHash,
+    differing_scope_paths, read_done_scope, refresh_done_marker, task_scope_hash,
+    write_done_marker,
 };
 pub use write::write_durable;

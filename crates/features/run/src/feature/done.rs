@@ -4,7 +4,8 @@ use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_specs::TaskFile;
+use osq_kernel_storage::{ChangeEntry, task_scope_hash, write_done_marker};
 
 use super::{events, time};
 use crate::tick::tick_task_checkbox;
@@ -16,12 +17,16 @@ use crate::tick::tick_task_checkbox;
 /// Returns a `Failed` error when a marker, event or `tasks.md` write fails.
 ///
 /// Implements: rust-run/done-record
-pub(crate) fn record(entry: &ChangeEntry, task: &str) -> Result<(), FeatureError> {
-    let folder = entry.path.join(".run").join("done");
-    fs::create_dir_all(&folder).map_err(|error| failed(&folder, &error))?;
-    let path = folder.join(task);
-    let stamp = format!("{}\n", time::format_utc(time::now_ms()));
-    fs::write(&path, stamp).map_err(|error| failed(&path, &error))?;
+pub(crate) fn record(
+    root: &Path,
+    entry: &ChangeEntry,
+    task: &str,
+    task_file: &TaskFile,
+) -> Result<(), FeatureError> {
+    let current = task_scope_hash(root, &task_file.scope);
+    let now = time::format_utc(time::now_ms());
+    write_done_marker(&entry.path, task, &current, &now)
+        .map_err(|error| failed_message(&error.to_string()))?;
     events::done(&entry.path, task)?;
     tick(&entry.path, task)
 }
@@ -39,4 +44,9 @@ fn tick(entry: &Path, task: &str) -> Result<(), FeatureError> {
 /// Builds the failed error for a done record that could not be written.
 fn failed(path: &Path, error: &std::io::Error) -> FeatureError {
     FeatureError::failed("run", format!("cannot write {}: {error}", path.display()))
+}
+
+/// Builds the failed error from a done marker's display text.
+fn failed_message(message: &str) -> FeatureError {
+    FeatureError::failed("run", message)
 }

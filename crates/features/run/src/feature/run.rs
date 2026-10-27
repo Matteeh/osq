@@ -10,7 +10,8 @@ use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
 
 use super::{
-    commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict, worktree,
+    audit, commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict,
+    worktree,
 };
 use crate::prompt::{PriorAttempt, executor_prompt};
 
@@ -45,6 +46,7 @@ pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, Featu
 /// violation and every death the verdict records.
 ///
 /// Implements: rust-run/executor-start
+/// Implements: rust-run/done-task-audit
 /// Implements: rust-run/run-scope-audit
 /// Implements: rust-run/run-verdict
 /// Implements: rust-run/done-record
@@ -67,6 +69,7 @@ fn after_lock(
     if commits {
         sync::run(root, entry, config, context.attempt)?;
     }
+    audit::run(root, entry, config, commits)?;
     let task_file = read_task_file(&entry.path.join("tasks").join(format!("{task}.md")))
         .map_err(|error| failed(error.to_string()))?;
     if context.attempt == 1 {
@@ -115,7 +118,7 @@ fn after_lock(
     let changes = scope::changed(&before, &after);
     scope::audit(root, entry, task, &task_file, changes, &death)?;
     verdict::judge(root, entry, task, &task_file, config, &death)?;
-    done::record(entry, task)?;
+    done::record(root, entry, task, &task_file)?;
     if commits {
         commit::verified(root, entry, task, &task_file, config)?;
     }

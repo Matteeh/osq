@@ -60,6 +60,13 @@ pub(crate) fn done(task: &str, folder: &str) -> String {
     format!("Task {task} of {folder} done\n")
 }
 
+/// The failure for a done task whose scope regressed before an attempt.
+///
+/// Implements: rust-run/done-task-audit
+pub(crate) fn regressed(task: &str, folder: &str) -> String {
+    format!("task {task} of {folder} regressed (scope_regression)")
+}
+
 /// The ending for a harness that could not start at all.
 ///
 /// Implements: rust-run/executor-start

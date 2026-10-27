@@ -9,6 +9,7 @@ mod source_text;
 use std::path::{Path, PathBuf};
 
 use osq_core::event::{Event, parse_event_line};
+use osq_kernel_storage::{read_done_scope, task_scope_hash};
 
 use support::{FOLDER, TASK};
 
@@ -338,13 +339,33 @@ fn done_task() {
         result.expect("the task is done"),
         format!("Task {TASK} of {FOLDER} done\n")
     );
+    let change = root.join("openspec").join("changes").join(FOLDER);
     let stamp = support::read_text(
         &root,
         &format!("openspec/changes/{FOLDER}/.run/done/{TASK}"),
     );
-    assert!(stamp.ends_with('\n'), "the done marker ends with a newline");
-    assert_eq!(stamp.lines().count(), 1, "the done marker holds one time");
-    assert_eq!(stamp.trim().len(), 24, "the done time has the fixed shape");
+    assert!(
+        stamp.starts_with("---\nscope_resolver: 2\n"),
+        "the done marker's frontmatter"
+    );
+    let (_, tail) = stamp
+        .rsplit_once("---\n")
+        .expect("the marker's frontmatter");
+    assert!(tail.ends_with('\n'), "the done marker ends with a newline");
+    assert_eq!(tail.lines().count(), 1, "the done marker holds one time");
+    assert_eq!(tail.trim().len(), 24, "the done time has the fixed shape");
+    let current = task_scope_hash(&root, &["src/**".to_owned()]);
+    let scope = read_done_scope(&change, TASK).expect("the done marker's scope reads");
+    assert_eq!(scope.scope_hash, current.hash, "the recorded scope hash");
+    assert_eq!(
+        scope.scope_files,
+        current
+            .files
+            .iter()
+            .map(|file| (file.path.clone(), file.hash.clone()))
+            .collect(),
+        "the recorded scope files"
+    );
     let last = parse_event_line(&support::last_event(&root, TASK)).expect("the last event parses");
     match last.event {
         Event::Done(data) => assert_eq!(data.task, TASK),
