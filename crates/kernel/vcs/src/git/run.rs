@@ -1,7 +1,8 @@
 //! The one runner that spawns, bounds, collects and reaps each git command.
 
 use std::io::{Read, Write as _};
-use std::process::{Child, Stdio};
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -97,19 +98,21 @@ pub(super) fn run(
     command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .stderr(Stdio::piped())
+        .process_group(0);
     let command_line = vcs.command_line(args);
     let limit = limit(args, &vcs.timeouts);
     let mut child = command.spawn().map_err(|source| VcsError::Spawn {
         command: command_line.clone(),
         source,
     })?;
+    let pid = child.id();
     let started = Instant::now();
     if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
         let _ = pipe.write_all(text.as_bytes());
     }
     let Some((stdout, stderr)) = read_streams(&mut child, started + limit) else {
-        let _ = child.kill();
+        signal_group(pid, "KILL");
         let _ = child.wait();
         return Err(VcsError::TimedOut {
             command: command_line,
@@ -125,4 +128,13 @@ pub(super) fn run(
         stdout: String::from_utf8_lossy(&stdout).into_owned(),
         stderr: String::from_utf8_lossy(&stderr).into_owned(),
     })
+}
+
+/// Asks the command's whole process group to stop through the system `kill`.
+fn signal_group(pid: u32, name: &str) {
+    let _ = Command::new("kill")
+        .arg(format!("-{name}"))
+        .arg("--")
+        .arg(format!("-{pid}"))
+        .status();
 }

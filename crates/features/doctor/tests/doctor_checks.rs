@@ -1,5 +1,7 @@
 //! Proves doctor's configuration and pi check lines against the fake pi.
 
+mod support;
+
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -8,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// The longest a doctor row may take.
 const ROW_LIMIT: Duration = Duration::from_secs(5);
@@ -353,7 +357,12 @@ fn check_row(row: &Row, fake: &Path, git: &str, result: Result<osq_core::Output,
     match row.expected {
         Expected::Output(text) => {
             let output = result.unwrap_or_else(|error| panic!("row {} failed: {error}", row.name));
-            assert_eq!(substitute(text, fake, git), output.text, "row {}", row.name);
+            assert_eq!(
+                substitute(text, fake, git),
+                without_strays(&output.text),
+                "row {}",
+                row.name
+            );
         }
         Expected::Failed(text) => {
             let error = result.expect_err("the row's check fails");
@@ -362,7 +371,12 @@ fn check_row(row: &Row, fake: &Path, git: &str, result: Result<osq_core::Output,
                     command, message, ..
                 } => {
                     assert_eq!("doctor", command, "row {}", row.name);
-                    assert_eq!(substitute(text, fake, git), *message, "row {}", row.name);
+                    assert_eq!(
+                        substitute(text, fake, git),
+                        without_strays(message),
+                        "row {}",
+                        row.name
+                    );
                 }
                 other => panic!("row {} returned {other:?}", row.name),
             }

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:3c8bff9c79178bc45fd4d6ef026a564a065ed7811cb6a9fbadea56563dc94cb5"
+build_stamp: "3be9cefc"
+project_commit: "7a889eec"
+exit_code: 0
+scope_files: {"crates/kernel/vcs/src/git/run.rs":"sha256:1bf40b94b4cbc72538f6a9be0ca10063e641f43450aad751692612da86391820","crates/kernel/vcs/tests/git_timeout_group.rs":"sha256:5d3a9534c9864abd56876aafe3262d02163638404bbd9e4fea36bf5edc307139"}
+---
+2026-10-27T17:57:28.397Z

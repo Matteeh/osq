@@ -2,6 +2,8 @@
 
 mod support;
 
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use osq_core::FeatureError;
@@ -19,6 +21,53 @@ gitSeconds = 1
 /// The message the slow status gives, naming the command and the limit.
 const TIMED_OUT: &str =
     "git -c core.quotepath=false status --porcelain=v1 -z --untracked-files=all timed out after 1s";
+
+/// The pid file both rows' hook writes, in the repository's scratch folder.
+fn pid_file(repo: &LandRepo) -> PathBuf {
+    repo.scratch().join("fsmonitor.pid")
+}
+
+/// The hook both rows set: it records its own pid, ignores git's two arguments
+/// and sleeps, so the status that runs it stops at the git limit.
+fn slow_hook(pid_file: &Path) -> String {
+    format!("sh -c 'echo $$ > {}; exec sleep 30' sh", pid_file.display())
+}
+
+/// Reads the pid the hook wrote, waiting at most two seconds for it.
+fn hook_pid(pid_file: &Path) -> u32 {
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let pid = fs::read_to_string(pid_file)
+            .ok()
+            .and_then(|text| text.trim().parse().ok());
+        if let Some(pid) = pid {
+            return pid;
+        }
+        assert!(Instant::now() < deadline, "the hook wrote no pid");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Whether `/proc/<pid>` names no running process, gone or a zombie.
+fn ended(pid: u32) -> bool {
+    let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) else {
+        return true;
+    };
+    stat.split_whitespace().nth(2) == Some("Z")
+}
+
+/// Proves the hook's pid names no running process within two seconds.
+fn assert_hook_ended(pid_file: &Path, label: &str) {
+    let pid = hook_pid(pid_file);
+    let deadline = Instant::now() + Duration::from_secs(2);
+    while !ended(pid) {
+        assert!(
+            Instant::now() < deadline,
+            "{label}: the hook {pid} outlived the land that stopped on it"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
 
 /// A land repository holding the fixture change, the one second git limit and
 /// the per-worktree config the slow row needs.
@@ -67,11 +116,14 @@ fn assert_stops(repo: &LandRepo, label: &str) {
 #[test]
 fn slow_worktree_status_stops_land() {
     let (repo, change) = setup("timeout_worktree");
+    let pid_file = pid_file(&repo);
+    let hook = slow_hook(&pid_file);
     repo.git(
         &change.path,
-        &["config", "--worktree", "core.fsmonitor", "sleep 30"],
+        &["config", "--worktree", "core.fsmonitor", &hook],
     );
     assert_stops(&repo, "the change's worktree");
+    assert_hook_ended(&pid_file, "the change's worktree");
 }
 
 /// Proves the checkout's slow status stops land at the configured limit when
@@ -81,9 +133,12 @@ fn slow_worktree_status_stops_land() {
 #[test]
 fn slow_checkout_status_stops_land() {
     let (repo, _change) = setup("timeout_checkout");
+    let pid_file = pid_file(&repo);
+    let hook = slow_hook(&pid_file);
     repo.git(
         repo.checkout(),
-        &["config", "--worktree", "core.fsmonitor", "sleep 30"],
+        &["config", "--worktree", "core.fsmonitor", &hook],
     );
     assert_stops(&repo, "the checkout");
+    assert_hook_ended(&pid_file, "the checkout");
 }

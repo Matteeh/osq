@@ -1,11 +1,15 @@
 //! Proves doctor's locks, archives and done-marker change lines.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// The lock text of a pid no process holds.
 const DEAD: &str = r#"{"pid":2147483647,"startedAt":1}"#;
@@ -243,7 +247,12 @@ fn check_row(row: &Row, git: &str, result: Result<String, FeatureError>, live: i
     match row.expected {
         Expected::Output(text) => {
             let output = result.unwrap_or_else(|error| panic!("row {} failed: {error}", row.name));
-            assert_eq!(substitute(text), output, "row {}", row.name);
+            assert_eq!(
+                substitute(text),
+                without_strays(&output),
+                "row {}",
+                row.name
+            );
         }
         Expected::Failed(text) => {
             let error = result.expect_err("the row's check fails");
@@ -252,7 +261,12 @@ fn check_row(row: &Row, git: &str, result: Result<String, FeatureError>, live: i
                     command, message, ..
                 } => {
                     assert_eq!("doctor", command, "row {}", row.name);
-                    assert_eq!(substitute(text), *message, "row {}", row.name);
+                    assert_eq!(
+                        substitute(text),
+                        without_strays(message),
+                        "row {}",
+                        row.name
+                    );
                 }
                 other => panic!("row {} returned {other:?}", row.name),
             }
@@ -333,7 +347,7 @@ fn doctor_reads_every_worktree() {
                     "run osq init",
                 )
                 .replace("<git>", &git),
-                message.as_str()
+                without_strays(message)
             );
         }
         other => panic!("doctor returned {other:?}"),
@@ -376,7 +390,7 @@ fn doctor_reads_stacked_changes() {
                     "run osq init",
                 )
                 .replace("<git>", &git),
-                message.as_str()
+                without_strays(message)
             );
         }
         other => panic!("doctor returned {other:?}"),

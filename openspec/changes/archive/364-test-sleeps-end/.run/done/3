@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:5b399b727c965f16eccf02354c33cda90054b199884f66567b6621f1bddb04cd"
+build_stamp: "3be9cefc"
+project_commit: "74cfe744"
+exit_code: 0
+scope_files: {"crates/kernel/linter/src/children.rs":"sha256:4b554b09c233a892cbd613bf47464f3cd6d1ab0652f36a5380d01f47e1bfde05","crates/kernel/linter/tests/unbounded_children.rs":"sha256:5753744387f78735a927a812ee7694d50993497d38ed1ccd50cd3cd72ef004f6"}
+---
+2026-10-27T18:13:10.092Z

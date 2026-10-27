@@ -1,11 +1,15 @@
 //! Proves doctor refuses a project root below its repository's top level.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use osq_core::{Feature, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// The `osq.toml` every nested root holds.
 const CONFIG: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n";
@@ -126,7 +130,7 @@ fn every_git_command_refuses_a_nested_root() {
         .run(&Invocation::new(&root, "doctor", Vec::new()))
         .expect_err("the nested root is refused");
     assert_eq!(
-        error.to_string(),
+        without_strays(&error.to_string()),
         format!(
             "doctor failed: {} is inside the git repository at {} but is not its top level; run osq from {} or set vcs.enabled to false",
             root.display(),

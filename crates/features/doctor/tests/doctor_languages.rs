@@ -1,11 +1,15 @@
 //! Proves doctor's `languages` line for repositories and root manifests.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// One row of "Doctor languages lines".
 struct Row {
@@ -131,12 +135,12 @@ fn git(root: &Path, args: &[&str]) {
 /// Runs doctor on a root and returns its output or its failure message.
 fn doctor_text(root: &Path) -> String {
     match DoctorFeature.run(&Invocation::new(root, "doctor", Vec::new())) {
-        Ok(output) => output.text,
+        Ok(output) => without_strays(&output.text),
         Err(FeatureError::Failed {
             command, message, ..
         }) => {
             assert_eq!("doctor", command);
-            message
+            without_strays(&message)
         }
         Err(other) => panic!("doctor returned {other:?}"),
     }

@@ -1,11 +1,15 @@
 //! Proves doctor's harness, version and containment lines for every harness.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// The marker that tells the child which row to run.
 const ROW_MARKER: &str = "OSQ_DOCTOR_HARNESS_ROW";
@@ -355,12 +359,12 @@ fn missing(program: &str) -> String {
 /// Runs doctor on a root and returns its output or its failure message.
 fn doctor_text(root: &Path) -> String {
     match DoctorFeature.run(&Invocation::new(root, "doctor", Vec::new())) {
-        Ok(output) => output.text,
+        Ok(output) => without_strays(&output.text),
         Err(FeatureError::Failed {
             command, message, ..
         }) => {
             assert_eq!("doctor", command);
-            message
+            without_strays(&message)
         }
         Err(other) => panic!("doctor returned {other:?}"),
     }

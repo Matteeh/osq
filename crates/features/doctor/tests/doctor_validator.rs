@@ -1,11 +1,15 @@
 //! Proves doctor's `validator-runs`, `validator-harness` and `validator-model`
 //! lines.
 
+mod support;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+
+use support::without_strays;
 
 /// The config for a mock executor.
 const MOCK: &str = "[executor]\nharness = \"mock\"";
@@ -193,12 +197,12 @@ fn write_folders(root: &Path, folders: &[(&str, &[&str])]) {
 /// Runs doctor on a root and returns its output or its failure message.
 fn doctor_text(root: &Path) -> String {
     match DoctorFeature.run(&Invocation::new(root, "doctor", Vec::new())) {
-        Ok(output) => output.text,
+        Ok(output) => without_strays(&output.text),
         Err(FeatureError::Failed {
             command, message, ..
         }) => {
             assert_eq!("doctor", command);
-            message
+            without_strays(&message)
         }
         Err(other) => panic!("doctor returned {other:?}"),
     }

@@ -10,13 +10,20 @@ use std::path::Path;
 const SET_INTERVAL: &str = "setInterval(() => {})";
 /// The fifth form with every whitespace character removed.
 const SET_INTERVAL_COMPACT: &str = "setInterval(()=>{}";
+/// The sixth form, as the rule spells it.
+const FS_MONITOR: &str = "core.fsmonitor sleep";
+/// The key the sixth form starts with.
+const FS_MONITOR_KEY: &str = "core.fsmonitor";
+/// The quoted sleep values the sixth form's hook begins with.
+const FS_MONITOR_HOOKS: [&str; 2] = ["\"sleep ", "'sleep "];
 /// The forms, in the order the rule lists them.
-const FORMS: [&str; 5] = [
+const FORMS: [&str; 6] = [
     "while :",
     "while true",
     "sleep infinity",
     "tail -f",
     SET_INTERVAL,
+    FS_MONITOR,
 ];
 
 /// One child command in a test file that never ends on its own.
@@ -60,6 +67,9 @@ fn holds_form(line: &str, form: &str) -> bool {
             .filter(|character| !character.is_whitespace())
             .collect();
         compact.contains(SET_INTERVAL_COMPACT)
+    } else if form == FS_MONITOR {
+        line.split_once(FS_MONITOR_KEY)
+            .is_some_and(|(_, after)| FS_MONITOR_HOOKS.iter().any(|hook| after.contains(hook)))
     } else {
         line.contains(form)
     }

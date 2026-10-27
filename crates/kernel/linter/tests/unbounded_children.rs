@@ -12,6 +12,8 @@ const SLEEP_INFINITY: &str = concat!("sleep", " infinity");
 const TAIL_F: &str = concat!("tail", " -f");
 /// The repeated-timer form.
 const SET_INTERVAL: &str = concat!("set", "Interval(() => {})");
+/// The git hook form.
+const FS_MONITOR: &str = concat!("core.fsmonitor", " sleep");
 
 /// One row of the "Child command forms" table.
 struct Row {
@@ -52,6 +54,14 @@ const ROWS: &[Row] = &[
         findings: &[(1, WHILE_COLON), (1, TAIL_F)],
     },
     Row {
+        text: concat!("&[\"config\", \"core.fsmonitor\", \"sleep", " 30\"],"),
+        findings: &[(1, FS_MONITOR)],
+    },
+    Row {
+        text: concat!("git config core.fsmonitor 'sleep", " 2'"),
+        findings: &[(1, FS_MONITOR)],
+    },
+    Row {
         text: concat!("trap '' TERM; echo started; sleep", " 2"),
         findings: &[],
     },
@@ -69,6 +79,17 @@ const ROWS: &[Row] = &[
     },
     Row {
         text: "enabled = \"yes\"",
+        findings: &[],
+    },
+    Row {
+        text: concat!(
+            "\"core.fsmonitor\", \"sh -c 'echo $$ > p; exec sleep",
+            " 30' sh\""
+        ),
+        findings: &[],
+    },
+    Row {
+        text: concat!("\"sleep 30\", \"core.fsmonitor", "\""),
         findings: &[],
     },
 ];
