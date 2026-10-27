@@ -1,0 +1,15 @@
+---
+scope_resolver: 2
+scope_hash: sha256:0652edc140730bbb9878a893dfeafec00b19b5d273b0761c27ec3c349e4b473e
+build_stamp: 03989dcc
+project_commit: d1c26cdf
+exit_code: 0
+scope_files:
+  src/core/vcs/trial-merge.ts: sha256:e3a536775805cdefde905fa4b2ce4baa969fab61a7130d43ba2dd21dc952c67f
+  tests/trial-merge-support.ts: sha256:99cd05a9f5502deac65cc30b587b826224564052829b4d2831e0e30db9f8527d
+  tests/vcs-trial-conflict.test.ts: sha256:901e2577ad70d689918d10826c6eb7a6adbf293cb8929f16203e0ed65cd47cc5
+original_scope_hash: sha256:36ed1bccebdf2d501d0cd80016de3f5d2257b1a54b0f350ebcea9f1f62e66f7f
+recertified_at: 2026-10-26T23:14:25.102Z
+recertification_count: 1
+---
+2026-10-26T22:57:58.266Z

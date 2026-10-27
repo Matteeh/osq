@@ -33,7 +33,7 @@ import {
   handleStaleBuild,
   startStaleCheck,
 } from './stale-pass.js';
-import { checkSync, syncBeforeSpawn } from './sync-run.js';
+import { checkSync, checkTrialMerge, haltTrialConflict, syncBeforeSpawn } from './sync-run.js';
 import { findActivePause, removePassedPauses } from './usage-pause.js';
 import { commitPendingVerifiedTasks, commitWorktreeDeadTask } from './worktree-commit.js';
 import { approvalCommitted, checkWorktree, haltWorktreeChange } from './worktree-run.js';
@@ -278,6 +278,18 @@ async function startNextTask(
       return;
     }
     specState = deriveSpecState(await readChangeFolder(change.tree.root, change.folderPath));
+  }
+  if (worktree) {
+    const conflict = await checkTrialMerge(context.projectRoot, change, config).catch((err) => {
+      logger?.info(
+        `trial merge for ${change.folderName} failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return null;
+    });
+    if (conflict) {
+      await haltTrialConflict(change, specState.id, conflict, logger, config.limits);
+      return;
+    }
   }
   if (!specState.nextTask) return;
   const taskNumber = specState.nextTask.taskNumber;

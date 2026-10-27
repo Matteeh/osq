@@ -1,17 +1,94 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import type { OsqConfig } from '../core/foundation/config.js';
 import type { Logger } from '../core/foundation/logger.js';
+import type { VerifyExcerptLimits } from '../core/run/verify-excerpt.js';
 import { awaitedDependencies } from '../core/spec/stack-dependencies.js';
 import type { LocatedChange } from '../core/status/change-locations.js';
 import type { SpecState } from '../core/status/state.js';
 import { selectVcs } from '../core/vcs/select.js';
 import { syncWithDefaultBranch } from '../core/vcs/sync-main.js';
 import { SyncStop } from '../core/vcs/sync-stop.js';
+import { type TrialConflict, findTrialConflict } from '../core/vcs/trial-merge.js';
 import { readRetryContext } from './attempt.js';
-import type { WorktreeHalt } from './worktree-run.js';
+import { type WorktreeHalt, haltWorktreeChange } from './worktree-run.js';
 
 /** A thrown value's message, for a halt's detail. */
 function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * The first conflict the change's next spawn would meet, or null with
+ * `vcs.enabled` off or without git.
+ *
+ * @scenario watcher-and-harness: Default branch conflict found between tasks
+ * @scenario watcher-and-harness: Earlier archived change conflict found before land
+ * @scenario watcher-and-harness: Conflict only in files osq rebuilds
+ * @scenario watcher-and-harness: Running task left to finish
+ * @adr 006
+ * @adr 012
+ */
+export async function checkTrialMerge(
+  projectRoot: string,
+  change: LocatedChange,
+  config: OsqConfig,
+): Promise<TrialConflict | null> {
+  if (config.vcs?.enabled !== true) return null;
+  const vcs = await selectVcs(projectRoot, config);
+  if (vcs.kind !== 'git') return null;
+  return findTrialConflict(projectRoot, config, change, vcs);
+}
+
+/** Append the `trial_conflict` event to the change's event stream. */
+async function recordTrialConflict(change: LocatedChange, conflict: TrialConflict): Promise<void> {
+  const eventsDir = path.join(change.folderPath, '.run', 'events');
+  await fs.mkdir(eventsDir, { recursive: true });
+  await fs.appendFile(
+    path.join(eventsDir, 'change.jsonl'),
+    `${JSON.stringify({
+      type: 'trial_conflict',
+      timestamp: new Date().toISOString(),
+      data: { side: conflict.side, kind: conflict.kind, paths: [...conflict.paths] },
+    })}\n`,
+    'utf8',
+  );
+}
+
+/** The halt detail that names the side and paths a trial merge conflicts at. */
+function trialConflictDetail(change: LocatedChange, id: string, conflict: TrialConflict): string {
+  const paths = conflict.paths.join(', ');
+  if (conflict.kind === 'default-branch') {
+    return `${change.folderName}: a trial merge with ${conflict.side} conflicts at ${paths}; run osq plan ${id}, and approving the revised plan merges ${conflict.side} and reopens the tasks that own those files`;
+  }
+  const otherId = conflict.side.split('-')[0] ?? conflict.side;
+  return `${change.folderName}: a trial merge with ${conflict.side}, which archived first and has not landed, conflicts at ${paths}; run osq land ${otherId} first, then osq plan ${id}`;
+}
+
+/**
+ * Record a trial conflict and halt the change as a `sync_conflict`, so its next
+ * spawn waits for steering instead of starting a task.
+ *
+ * @scenario watcher-and-harness: Default branch conflict found between tasks
+ * @scenario watcher-and-harness: Earlier archived change conflict found before land
+ * @adr 006
+ * @adr 012
+ */
+export async function haltTrialConflict(
+  change: LocatedChange,
+  id: string,
+  conflict: TrialConflict,
+  logger?: Logger,
+  limits?: VerifyExcerptLimits,
+): Promise<void> {
+  await recordTrialConflict(change, conflict);
+  await haltWorktreeChange(
+    change,
+    id,
+    { reason: 'sync_conflict', detail: trialConflictDetail(change, id, conflict) },
+    logger,
+    limits,
+  );
 }
 
 /**

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:ec6fb0fabd419fe1b2a42b8c0af52100156d42801d61bdf9296306d8cc6d8814"
+build_stamp: "03989dcc"
+project_commit: "d8d4b139"
+exit_code: 0
+scope_files: {"src/core/status/show-land-model.ts":"sha256:3ca4c9df6e98ca164050756c3cb08cb3bb71efb55ac783c21dfe368bb5496076","src/core/status/show-model.ts":"sha256:8568c9b451819c4bd8918dfac8aff2167b8aa83b23fdc82cd696e2b64ccc82c6","src/core/status/show-text.ts":"sha256:59c4574654a875d32a0782fb39616c728b29b22ac36979fecddb51bb1fd363c5","src/core/status/show-types.ts":"sha256:d4f021ef13110d420d136c0fe157826bf13ee6b3277185865b255254ac481984","tests/show-halt.test.ts":"sha256:5b8b98d64b13be7371a137f496b583cc90a0b05d7dfc4d2d9f023d51705ab059"}
+---
+2026-10-26T23:25:22.416Z

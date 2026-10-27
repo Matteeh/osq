@@ -73,7 +73,19 @@ export interface VcsWorktree {
   readonly head: string | null;
 }
 
-export interface Vcs {
+/** The trial-merge reads the port also offers; both write nothing. */
+export interface VcsTrial {
+  /** The commit `ref` names, or null when no commit has that name. Never writes. */
+  commitOf(ref: string): Promise<string | null>;
+  /**
+   * The paths relative to the project root, sorted and each listed once, that
+   * merging `theirs` into `ours` would leave conflicted; empty when clean.
+   * Never writes to a branch, ref, index or worktree.
+   */
+  trialMerge(ours: string, theirs: string): Promise<string[]>;
+}
+
+export interface Vcs extends VcsTrial {
   readonly kind: 'git' | 'none';
   /** The reason git is off; null for `GitVcs`. */
   readonly unavailableReason: string | null;

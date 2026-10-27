@@ -5,6 +5,7 @@ import type { OsqConfig } from '../foundation/config.js';
 import type { DoctorCheckResult } from '../foundation/doctor.js';
 import { gitattributesWarning } from './doctor-gitattributes.js';
 import { lineEndingWarning } from './doctor-line-endings.js';
+import { trialMergeForm } from './git-vcs-trial.js';
 import { DEFAULT_GIT_SECONDS } from './git-vcs.js';
 import { selectVcs } from './select.js';
 import type { Vcs } from './vcs.js';
@@ -58,7 +59,11 @@ async function gitCheck(
   if (vcs.kind === 'git') {
     const seconds = config.timeouts.gitSeconds ?? DEFAULT_GIT_SECONDS;
     const version = await probeVersion(binary ?? 'git', projectRoot, seconds);
-    return { check: { name: 'git', ok: true, message: version }, vcs };
+    const form =
+      trialMergeForm(version) === 'write-tree'
+        ? '; trial merges use git merge-tree --write-tree'
+        : '; trial merges use the older git merge-tree form';
+    return { check: { name: 'git', ok: true, message: `${version}${form}` }, vcs };
   }
   return {
     check: {
@@ -138,6 +143,9 @@ async function vcsWarnings(
  * The `git` doctor check, the version-control warnings, and, when a
  * redirecting variable is set, the `git-env` warning. All pass with a warning
  * and never change doctor's exit code.
+ *
+ * @scenario version-control: Doctor names the form
+ * @adr 003
  */
 export async function checkGit(
   projectRoot: string,

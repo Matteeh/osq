@@ -49,8 +49,13 @@ async function readDisclosures(folderPath: string): Promise<LandDisclosure[]> {
     }));
 }
 
-/** The change-level halt marker, or null when absent. */
-async function readHalt(folderPath: string): Promise<LandHalt | null> {
+/**
+ * The change-level halt marker, or null when absent.
+ *
+ * @scenario status-inspection: Halted active change
+ * @scenario status-inspection: No halt line
+ */
+export async function readHalt(folderPath: string): Promise<LandHalt | null> {
   const content = await fs
     .readFile(path.join(folderPath, '.run', 'regressed', 'change.md'), 'utf8')
     .catch(() => null);

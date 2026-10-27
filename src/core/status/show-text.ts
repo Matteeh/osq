@@ -55,6 +55,8 @@ function headerLines(details: SpecDetails): string[] {
   lines.push(`Title: ${details.title}`);
   lines.push(`Status: [${details.status}]`);
   if (details.next) lines.push(`Next: ${formatNextStep(details.next)}`);
+  const haltFirstLine = details.halt?.message.split('\n')[0] ?? '';
+  if (details.halt) lines.push(`Halted: ${details.halt.reason ?? 'unknown'}: ${haltFirstLine}`);
   if (details.verification) lines.push(...formatVerificationHistory(details.verification));
   if (details.afterLanding) {
     lines.push('After landing:');
@@ -222,6 +224,9 @@ function timelineLines(details: SpecDetails): string[] {
   return lines;
 }
 
+/** @scenario status-inspection: Halted active change
+ * @scenario status-inspection: No halt line
+ */
 export function formatSpecDetails(details: SpecDetails): string {
   const lines = [
     ...headerLines(details),

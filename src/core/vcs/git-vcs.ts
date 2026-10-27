@@ -11,6 +11,8 @@ import * as land from './git-vcs-land.js';
 import * as merges from './git-vcs-merge.js';
 import * as reads from './git-vcs-read.js';
 import * as remote from './git-vcs-remote.js';
+import * as trial from './git-vcs-trial.js';
+import type { TrialMergeForm } from './git-vcs-trial.js';
 import * as writes from './git-vcs-write.js';
 import type { GitWriteContext } from './git-vcs-write.js';
 import type {
@@ -46,6 +48,7 @@ export class GitVcs implements Vcs {
   }
 
   private readonly context: GitWriteContext;
+  private trialForm: Promise<TrialMergeForm> | undefined;
 
   private run(args: string[], env?: NodeJS.ProcessEnv): Promise<GitResult> {
     const seconds = this.config.timeouts.gitSeconds ?? DEFAULT_GIT_SECONDS;
@@ -109,6 +112,31 @@ export class GitVcs implements Vcs {
 
   mergeBase(a: string, b: string): Promise<string | null> {
     return merges.mergeBase(this.context, a, b);
+  }
+
+  /** The commit `ref` names, or null when no commit has that name.
+   * @scenario version-control: Commit of a ref
+   * @adr 003 */
+  commitOf(ref: string): Promise<string | null> {
+    return trial.commitOf(this.context, ref);
+  }
+
+  /** The paths a trial merge of `theirs` into `ours` would leave conflicted, writing nothing.
+   * @scenario version-control: Clean trial merge
+   * @scenario version-control: Conflicted trial merge
+   * @scenario version-control: Removed on one side and changed on the other
+   * @scenario version-control: Newer git runs the write-tree form
+   * @adr 003 */
+  async trialMerge(ours: string, theirs: string): Promise<string[]> {
+    return trial.trialMerge(this.context, await this.trialMergeForm(), ours, theirs);
+  }
+
+  /** The merge-tree form of this git, read from `git --version` at most once. */
+  private trialMergeForm(): Promise<TrialMergeForm> {
+    this.trialForm ??= this.run(['--version']).then((result) =>
+      trial.trialMergeForm(result.stdout || result.stderr),
+    );
+    return this.trialForm;
   }
 
   trailerValues(from: string, to: string, key: string): Promise<string[]> {

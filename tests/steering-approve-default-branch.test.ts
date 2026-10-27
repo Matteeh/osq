@@ -551,11 +551,15 @@ describe('A changed requirement on the default branch', () => {
       [ORDERS, ORDERS_SPEC_ROUNDED],
       [IN_SCOPE, 'main\n'],
     ]);
-    await runWatcherCycle(project.repo, project.config, new ActingAdapter());
+    // The trial merge now halts before task 2 spawns, so task 1 is the only
+    // done task the approval merge can reopen.
+    const second = new ActingAdapter();
+    await runWatcherCycle(project.repo, project.config, second);
+    assert.deepEqual(second.calls, []);
     const halted = deriveSpecState(
       await readChangeFolder(project.worktree, project.worktreeFolder),
     );
-    assert.equal(halted.steering?.[0]?.trigger, 'requirement_changed');
+    assert.equal(halted.steering?.[0]?.trigger, 'conflict');
 
     await writeAt(
       project.worktreeFolder,
@@ -567,7 +571,7 @@ describe('A changed requirement on the default branch', () => {
 
     assert.equal(await git(['log', '-1', '--format=%s'], project.worktree), 'osq: 001 sync main');
     assert.equal(await git(['show', `${branch}:${IN_SCOPE}`], project.repo), 'main');
-    for (const task of ['1', '2']) {
+    for (const task of ['1']) {
       assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', task)), false);
       assert.equal(
         await exists(path.join(project.worktreeFolder, '.run', 'done', `${task}.1`)),
@@ -584,8 +588,10 @@ describe('A changed requirement on the default branch', () => {
       assert.equal(last.type, 'retry');
       assert.deepEqual(last.data, { target: task, reason: 'sync_conflict', attempt: 2 });
     }
+    assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', '2')), false);
+    assert.equal(await exists(path.join(project.worktreeFolder, '.run', 'done', '2.1')), false);
     assert.ok(stdout.includes('  Merged main into osq/001-order-flow'));
-    assert.ok(stdout.includes('  Reopened tasks 1 and 2 (src/one.txt conflicted)'), stdout);
+    assert.ok(stdout.includes('  Reopened task 1 (src/one.txt conflicted)'), stdout);
     assert.ok(stdout.includes('  Continues from task 1'));
     await assert.rejects(() =>
       git(['rev-parse', '--verify', `${branch}-restarted-1`], project.repo),

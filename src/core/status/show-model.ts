@@ -6,7 +6,7 @@ import { buildApprovalDigest } from '../spec/digest.js';
 import { parseHumanSteps } from '../spec/human-steps.js';
 import { extractSection, parseFrontmatter, parseSpecMdFromFolder } from '../spec/parser.js';
 import { readNextStep } from './next-step.js';
-import { readLandView } from './show-land-model.js';
+import { readHalt, readLandView } from './show-land-model.js';
 import {
   buildRecertifications,
   buildVerificationHistory,
@@ -64,8 +64,12 @@ async function withNextStep(
     ...(afterLanding ? { afterLanding } : {}),
   };
   if (location === 'active') {
-    const runsAfter = await readRunsAfter(projectRoot, config, folderPath);
-    return runsAfter.length > 0 ? { ...base, runsAfter } : base;
+    const [runsAfter, halt] = await Promise.all([
+      readRunsAfter(projectRoot, config, folderPath),
+      readHalt(folderPath),
+    ]);
+    const withHalt: SpecDetails = halt === null ? base : { ...base, halt };
+    return runsAfter.length > 0 ? { ...withHalt, runsAfter } : withHalt;
   }
 
   const validation = buildValidation(details.timeline);

@@ -1,7 +1,7 @@
 import type { ApprovalDigest } from '../spec/digest.js';
 import type { TaggedScenario } from '../trace/tag-scan.js';
 import type { NextStep } from './next-step.js';
-import type { LandView } from './show-land-types.js';
+import type { LandHalt, LandView } from './show-land-types.js';
 import type { SpecStatus, TaskStatus } from './state.js';
 
 export interface TimelineEvent {
@@ -188,6 +188,8 @@ export interface SpecDetails {
   afterLanding?: string;
   /** The land view of an archived change; absent for every other change. */
   land?: LandView;
+  /** The change-level halt of an active change; absent without one. */
+  halt?: LandHalt;
 }
 
 /** A list of trimmed non-empty strings, or an empty list for any other value. */

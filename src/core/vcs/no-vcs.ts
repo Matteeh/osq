@@ -151,6 +151,14 @@ export class NoVcs implements Vcs {
     return null;
   }
 
+  async commitOf(_ref: string): Promise<string | null> {
+    return null;
+  }
+
+  async trialMerge(_ours: string, _theirs: string): Promise<string[]> {
+    this.reject();
+  }
+
   async trailerValues(_from: string, _to: string, _key: string): Promise<string[]> {
     return [];
   }
