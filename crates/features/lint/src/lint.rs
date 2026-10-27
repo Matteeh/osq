@@ -3,7 +3,6 @@
 
 mod banned;
 mod entry;
-pub(crate) mod find;
 mod finding;
 mod json;
 mod proposal;
@@ -21,7 +20,7 @@ use osq_kernel_specs::{
     MergeChangeError, SyntaxError, parse_frontmatter, parse_proposal, read_decisions,
     validate_change, validate_living_specs, validate_merged_change,
 };
-use osq_kernel_storage::{ChangeEntry, Location, list_changes};
+use osq_kernel_storage::{ChangeEntry, Location, find_change, list_changes};
 use osq_kernel_vcs::project_git_root;
 
 use finding::{Finding, ReportFinding, Severity};
@@ -67,7 +66,7 @@ pub(crate) fn run_lint(
     let config = load_config(root).map_err(|error| failed(error.to_string()))?;
     let git_root = project_git_root(root, &config).map_err(|error| failed(error.to_string()))?;
     let changes = list_changes(root);
-    let selected = select_changes(root, &changes, ids)?;
+    let selected = select_changes(&changes, ids)?;
     let mut checked = Vec::new();
     for entry in &selected {
         checked.push(check_change(root, entry, &config, git_root.as_deref())?);
@@ -81,7 +80,6 @@ pub(crate) fn run_lint(
 
 /// The changes the ids name, or every active change when there is no id.
 fn select_changes<'a>(
-    root: &Path,
     changes: &'a [ChangeEntry],
     ids: &[&str],
 ) -> Result<Vec<&'a ChangeEntry>, FeatureError> {
@@ -91,10 +89,10 @@ fn select_changes<'a>(
             .filter(|entry| entry.location == Location::Active)
             .collect());
     }
-    let folder = root.join(OPENSPEC).join("changes");
     ids.iter()
         .map(|query| {
-            find::find_change(changes, query).ok_or_else(|| failed(text::not_found(query, &folder)))
+            find_change(changes, query, false, &[Location::Active])
+                .map_err(|error| failed(error.to_string()))
         })
         .collect()
 }

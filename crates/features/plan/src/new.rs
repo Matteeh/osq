@@ -3,15 +3,18 @@
 use std::io::{self, Read};
 use std::path::Path;
 
-use osq_core::FeatureError;
+use osq_core::{ChangeId, FeatureError, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_specs::{js_trim, parse_frontmatter};
-use osq_kernel_storage::Location;
+use osq_kernel_storage::{Location, changes_named};
 use osq_kernel_vcs::{GitVcs, Vcs};
 use yaml_rust2::Yaml;
 
 use crate::next::{self, date, files, handoff, number};
 use crate::steer::{self, lookup};
+
+/// Every location a change folder can sit in.
+const LOCATIONS: [Location; 3] = [Location::Active, Location::Archived, Location::Rejected];
 
 /// The refusal TypeScript gives for a finished change.
 fn finished_message(folder: &str, state: &str, name: &str) -> FeatureError {
@@ -54,19 +57,24 @@ pub(crate) fn run_new(
 ) -> Result<String, FeatureError> {
     let name = js_trim(name);
     let (config, git_root, found) = lookup::candidates(root)?;
-    if found.iter().any(|found| {
-        found.entry.location == Location::Active && lookup::matches(&found.entry.folder, name)
-    }) {
-        return steer::run_steer(root, name, print);
-    }
-    if let Some(found) = found.iter().find(|found| {
-        found.entry.location == Location::Archived && lookup::matches(&found.entry.folder, name)
-    }) {
-        let state = archived_state(root, &config, &found.entry.folder)?;
-        return Err(finished_message(&found.entry.folder, state, name));
-    }
-    if refuses_number(root, name) {
-        return Err(number_message(name));
+    if let Ok(id) = parse_change_id(name, false) {
+        let named = changes_named(&found, &id, &LOCATIONS);
+        if named
+            .iter()
+            .any(|found| found.entry.location == Location::Active)
+        {
+            return steer::run_steer(root, name, print);
+        }
+        if let Some(found) = named
+            .iter()
+            .find(|found| found.entry.location == Location::Archived)
+        {
+            let state = archived_state(root, &config, &found.entry.folder)?;
+            return Err(finished_message(&found.entry.folder, state, name));
+        }
+        if refuses_number(root, name, &id) {
+            return Err(number_message(name));
+        }
     }
     let raw = read_brief(root, brief)?;
     let slug = slugify(name);
@@ -119,12 +127,10 @@ fn archived_state(
 }
 
 /// Whether the name is all digits and names no change at all.
-fn refuses_number(root: &Path, name: &str) -> bool {
+fn refuses_number(root: &Path, name: &str, id: &ChangeId) -> bool {
     !name.is_empty()
         && name.bytes().all(|byte| byte.is_ascii_digit())
-        && !osq_kernel_storage::list_changes(root)
-            .iter()
-            .any(|entry| lookup::matches(&entry.folder, name))
+        && changes_named(&osq_kernel_storage::list_changes(root), id, &LOCATIONS).is_empty()
 }
 
 /// Reads the brief from standard input or the file at the root.

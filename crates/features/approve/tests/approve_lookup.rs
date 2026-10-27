@@ -61,13 +61,9 @@ fn approved_folder_for_a_query() {
             }
             Expected::NotFound => {
                 let error = result.expect_err("the query names no active change");
-                let changes = root.join("openspec").join("changes");
                 assert_eq!(
                     error.to_string(),
-                    format!(
-                        "approve failed: Spec \"{query}\" not found in {}",
-                        changes.display()
-                    ),
+                    format!("approve failed: no change matches \"{query}\"; {FORMS}"),
                     "{query}"
                 );
             }

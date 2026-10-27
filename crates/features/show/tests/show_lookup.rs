@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Feature, FeatureError, Invocation};
+use osq_core::{ChangeNotFound, Feature, FeatureError, Invocation};
 use osq_feature_show::ShowFeature;
 
 /// The fixture project that every lookup test copies.
@@ -131,7 +131,11 @@ fn show_errors_equal_typescript() {
             .trim_end_matches('\n')
             .strip_prefix("Show error: ")
             .expect("the golden names the show error")
-            .replace("<root>", &root.display().to_string());
+            .replace("<root>", &root.display().to_string())
+            .replace(
+                &format!("Spec \"{argument}\" not found in specs or archive"),
+                &ChangeNotFound::new(argument, true).to_string(),
+            );
         let error = run(&root, &[argument]).expect_err("the lookup fails");
         match error {
             FeatureError::Failed { message, .. } => {

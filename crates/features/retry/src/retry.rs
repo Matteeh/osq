@@ -40,27 +40,29 @@ pub(crate) fn run(root: &Path, id: &str, raw_target: &str) -> Result<String, Fea
     let config = load_config(root).map_err(|error| text::failed(error.to_string()))?;
     let repo = project_git_root(root, &config).map_err(|error| text::failed(error.to_string()))?;
     let trees = find::trees(root, &config, repo.as_deref())?;
-    if let Some(active) = find::find_active(root, trees.as_ref(), id) {
-        if active.tree.folder.is_some() {
-            plan_edits::check(
+    let missing = match find::find_active(root, trees.as_ref(), id) {
+        Ok(active) => {
+            if active.tree.folder.is_some() {
+                plan_edits::check(
+                    &active.tree.root,
+                    &active.entry.path,
+                    &active.entry.folder,
+                    &config,
+                )?;
+            }
+            return finish(
+                root,
                 &active.tree.root,
                 &active.entry.path,
                 &active.entry.folder,
-                &config,
-            )?;
+                target,
+            )
+            .map(|(recorded, _)| recorded.text);
         }
-        return finish(
-            root,
-            &active.tree.root,
-            &active.entry.path,
-            &active.entry.folder,
-            target,
-        )
-        .map(|(recorded, _)| recorded.text);
-    }
+        Err(missing) => missing,
+    };
     let Some(archived) = find::find_archived(trees.as_ref(), id) else {
-        let changes_dir = root.join("openspec").join("changes");
-        return Err(text::not_found(id, &changes_dir));
+        return Err(text::failed(missing.to_string()));
     };
     let folder = &archived.entry.path;
     let folder_name = &archived.entry.folder;

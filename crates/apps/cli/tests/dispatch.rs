@@ -116,10 +116,7 @@ fn run_through_the_registry() {
         ),
         (
             &["run", "1", "1"],
-            format!(
-                "run failed: Spec \"1\" not found in {}/openspec/changes\n",
-                root.display()
-            ),
+            "run failed: no change matches \"1\"; give the change's number, such as 7 or 007, or its full folder name\n".to_owned(),
         ),
         (
             &["init", "--force"],

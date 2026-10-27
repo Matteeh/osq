@@ -6,7 +6,6 @@ mod commit;
 mod dead;
 mod done;
 mod events;
-mod find;
 mod halt;
 mod lock;
 mod log;

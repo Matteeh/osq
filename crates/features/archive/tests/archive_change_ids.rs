@@ -15,7 +15,12 @@ fn change_ids_archive_reads() {
     let rows = [
         ("7", None),
         ("  007  ", None),
-        ("07-sample", Some("no active change 07-sample")),
+        (
+            "07-sample",
+            Some(
+                "no change matches \"07-sample\"; give the change's number, such as 7 or 007, or its full folder name",
+            ),
+        ),
         ("007]", Some(REFUSED)),
     ];
     for (index, (argument, refusal)) in rows.into_iter().enumerate() {

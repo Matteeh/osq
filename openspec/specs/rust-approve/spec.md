@@ -48,13 +48,15 @@ command `approve` and the message the other approve requirements name.
 | `queue` with args `1` | `UnknownCommand` error displayed `unknown command: queue` |
 | `approve` with args `--base-ok`, `--ignore-dirty` | `Usage` error displayed `usage of approve: expected one change id, got 0` |
 | `approve` with args `1`, `--base-ok`, `2` | `Usage` error displayed `usage of approve: expected one change id, got 2` |
-| `approve` with args `--ignore-dirty`, `9`, `--base-ok`, `--base-ok` | `Failed` error displayed `approve failed: Spec "9" not found in <root>/openspec/changes` |
+| `approve` with args `--ignore-dirty`, `9`, `--base-ok`, `--base-ok` | `Failed` error displayed `approve failed: no change matches "9"; give the change's number, such as 7 or 007, or its full folder name` |
 
 ### Requirement: Approve lookup
 `approve` SHALL approve the first active change folder whose name matches
-the query: a folder matches when rust-core `parse_change_id` reads the
-query with `slug` false into an id that names the folder, as rust-core
-"Change ids" says, and a query it refuses matches no folder. With git off, as "Worktree approval" says, the folders are
+the query, found with rust-storage `find_change` with `slug` false and the
+active location, as rust-storage "Change id lookup" says: a folder matches
+when rust-core `parse_change_id` reads the query into an id that names the
+folder, as rust-core "Change ids" says, and a query it refuses matches no
+folder. With git off, as "Worktree approval" says, the folders are
 rust-storage `list_changes` of the root, in its order. With git on, they are
 the active entries of rust-storage `list_tree_changes` over `change_trees`
 for the root, built from the `worktree_list` of a `GitVcs` at the root with
@@ -68,17 +70,18 @@ each one on a branch `osq/<folder>` that holds
 no active match, `approve` SHALL take the first archived entry of those
 trees, in that order, that lies in a tree whose `folder` is not none,
 matches the query, and has steering triggers as "Steering refusal" derives
-them, as TypeScript's `listArchivedSteering` finds one. With no match,
-`approve` SHALL fail with `Spec "<query>" not found in <changes>`, where
-`<query>` is the argument as given and `<changes>` is the root joined with
-`openspec/changes`, shown with `display()`. When `parse_change_id` refuses the query, `approve` and
-`reject` SHALL instead fail, at the point they would refuse a query that
-matches nothing, with the `ChangeIdError`'s display as the message. No
-other archived folder, and no rejected folder, ever matches.
+them, as TypeScript's `listArchivedSteering` finds one, taking the matching
+archived entries from rust-storage `changes_named`. With no match,
+`approve` SHALL fail with the display of the `find_change` error: rust-core
+"Change not found"'s text for the query as given with `slug` false, or,
+when `parse_change_id` refuses the query, the `ChangeIdError`'s display;
+`approve` and `reject` fail so at the point they would refuse a query that
+matches nothing. No other archived folder, and no rejected folder, ever
+matches.
 
 #### Scenario: Approved folder for a query
 - **WHEN** `approve` runs with the row's query on a root whose active change folders are `001-alpha`, `012-beta`, `012-beta-two` and `x-y`, and whose archived folder is `003-gamma`, each a valid change folder
-- **THEN** it approves the row's folder, writing its `.run/approved`, and no other folder gains one, or it gives the row's `Failed` error, where `<changes>` is the root joined with `openspec/changes`:
+- **THEN** it approves the row's folder, writing its `.run/approved`, and no other folder gains one, or it gives the row's `Failed` error:
 
 | Query | Result |
 |---|---|
@@ -88,11 +91,11 @@ other archived folder, and no rejected folder, ever matches.
 | `001-alpha` | `001-alpha` |
 | `12` | `012-beta` |
 | `012-beta-two` | `012-beta-two` |
-| `x` | `Spec "x" not found in <changes>` |
+| `x` | `no change matches "x"; give the change's number, such as 7 or 007, or its full folder name` |
 | `x-y` | `x-y` |
-| `3` | `Spec "3" not found in <changes>` |
-| `alpha` | `Spec "alpha" not found in <changes>` |
-| `012-beta-t` | `Spec "012-beta-t" not found in <changes>` |
+| `3` | `no change matches "3"; give the change's number, such as 7 or 007, or its full folder name` |
+| `alpha` | `no change matches "alpha"; give the change's number, such as 7 or 007, or its full folder name` |
+| `012-beta-t` | `no change matches "012-beta-t"; give the change's number, such as 7 or 007, or its full folder name` |
 | `1]` | `"1]" is not a change id; give the change's number, such as 7 or 007, or its full folder name` |
 | `0O1` | `"0O1" is not a change id; give the change's number, such as 7 or 007, or its full folder name` |
 
@@ -102,12 +105,12 @@ other archived folder, and no rejected folder, ever matches.
 
 #### Scenario: Archived changes found for steering
 - **WHEN** `approve` runs with the query `1`, calling the feature's `run`, on a scratch repository built as `golden/print-default-branch-goldens.mjs.txt` builds the case `merge-001`, with the `osq.toml` of "Default-branch worktree approvals", changed as the row says
-- **THEN** it gives a `Failed` error displayed `approve failed: ` and the row's message, where `<changes>` is the root joined with `openspec/changes`, every `osq/` branch points where it pointed before the run, the tree record gains no line, and every file under the worktree's `openspec/changes/` keeps its bytes:
+- **THEN** it gives a `Failed` error displayed `approve failed: ` and the row's message, every `osq/` branch points where it pointed before the run, the tree record gains no line, and every file under the worktree's `openspec/changes/` keeps its bytes:
 
 | Change | Message |
 |---|---|
 | `.run/regressed/change.md` holds `reason: verify_red` | `Change 001-alpha-twice needs steering: change regression (verify_red). Rust approve steers an archived change only past a default-branch trigger.` |
-| no `.run/regressed/change.md` | `Spec "1" not found in <changes>` |
+| no `.run/regressed/change.md` | `no change matches "1"; give the change's number, such as 7 or 007, or its full folder name` |
 
 ### Requirement: Steering refusal
 Before it validates or writes anything, `approve` SHALL read the change with
@@ -271,11 +274,12 @@ value, it fails with `FeatureError::usage("reject", "expected <id> --reason
 
 ### Requirement: Reject refusals
 `reject` SHALL find the change as "Approve lookup" does, then refuse, in
-this order and writing nothing, with `FeatureError::failed("reject", ..)`
-and TypeScript's `rejectSpec` texts: no match, a folder already under
-`openspec/changes/rejected/`, any `.run/running/*.pid` file, and an approved
-change that has not failed. Approved means `.run/approved` holds text that
-is not blank. Failed means the "Reject eligibility" rule holds.
+this order and writing nothing, with `FeatureError::failed("reject", ..)`:
+no match, with the "Approve lookup" text; then, with TypeScript's
+`rejectSpec` texts, a folder already under `openspec/changes/rejected/`,
+any `.run/running/*.pid` file, and an approved change that has not failed.
+Approved means `.run/approved` holds non-blank text. Failed means the
+"Reject eligibility" rule holds.
 
 #### Scenario: Reject outcomes
 - **WHEN** `reject` runs with the arguments `1`, `--reason`, `why` on a root whose one active change folder `001-a` holds `proposal.md`, `tasks/1.md` and `tasks/2.md` and the row's other files, every marker holding the text `x`
@@ -297,7 +301,7 @@ is not blank. Failed means the "Reject eligibility" rule holds.
 
 #### Scenario: Reject with no match
 - **WHEN** `reject` runs with the arguments `7`, `--reason`, `why` on the "Reject outcomes" root with no other files
-- **THEN** it fails with `Spec "7" not found in <changes>`, where `<changes>` is the root joined with `openspec/changes`, and writes nothing
+- **THEN** it fails with `no change matches "7"; give the change's number, such as 7 or 007, or its full folder name`, and writes nothing
 
 ### Requirement: Reject eligibility
 An approved change SHALL count as failed, as TypeScript's `deriveSpecState`

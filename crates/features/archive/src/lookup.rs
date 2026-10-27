@@ -2,10 +2,10 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{ChangeId, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, find_change, list_changes,
+    list_tree_changes,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree};
 
@@ -23,9 +23,8 @@ pub(crate) struct Found {
 ///
 /// # Errors
 ///
-/// Returns the display of the first git error, the display of the error for an
-/// argument core refuses, or `no active change` when no active folder the id
-/// names exists.
+/// Returns the display of the first git error, or the display of the
+/// `find_change` error for an argument that names no active change.
 ///
 /// Implements: rust-archive/change-lookup
 pub(crate) fn find(
@@ -34,39 +33,30 @@ pub(crate) fn find(
     git_on: bool,
     argument: &str,
 ) -> Result<Found, String> {
-    let id = parse_change_id(argument, false).map_err(|error| error.to_string())?;
     if !git_on {
-        return find_root(root, argument, &id);
+        let entry = find_change(&list_changes(root), argument, false, &[Location::Active])
+            .map_err(|error| error.to_string())?
+            .clone();
+        return Ok(Found {
+            entry,
+            tree_root: root.to_path_buf(),
+            worktree: false,
+        });
     }
     let trees = trees(root, config)?;
-    let entry = list_tree_changes(&trees)
-        .into_iter()
-        .find(|entry| entry.location == Location::Active && id.names(&entry.folder))
-        .ok_or_else(|| no_change(argument))?;
+    let listing = list_tree_changes(&trees);
+    let entry = find_change(&listing, argument, false, &[Location::Active])
+        .map_err(|error| error.to_string())?
+        .clone();
     let tree = trees
         .iter()
         .find(|tree| entry.path.starts_with(&tree.root))
-        .ok_or_else(|| no_change(argument))?;
+        .ok_or_else(|| format!("no tree holds {}", entry.folder))?;
     Ok(Found {
         worktree: tree.folder.is_some(),
         tree_root: tree.root.clone(),
         entry,
     })
-}
-
-/// Finds the first active change directly under the root.
-///
-/// Implements: rust-archive/change-lookup
-fn find_root(root: &Path, argument: &str, id: &ChangeId) -> Result<Found, String> {
-    list_changes(root)
-        .into_iter()
-        .find(|entry| entry.location == Location::Active && id.names(&entry.folder))
-        .map(|entry| Found {
-            entry,
-            tree_root: root.to_path_buf(),
-            worktree: false,
-        })
-        .ok_or_else(|| no_change(argument))
 }
 
 /// The project root's trees, with its worktrees and no stacked approvals.
@@ -87,11 +77,4 @@ fn candidate(worktree: Worktree) -> TreeCandidate {
         path: PathBuf::from(worktree.path),
         branch: worktree.branch,
     }
-}
-
-/// The refusal for an argument no active change folder matches.
-///
-/// Implements: rust-archive/change-lookup
-fn no_change(argument: &str) -> String {
-    format!("no active change {argument}")
 }

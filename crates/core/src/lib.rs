@@ -14,7 +14,7 @@ pub mod scope;
 pub mod seal;
 
 pub use change::{ApproveError, Approved, ArchiveError, Archived, Change, Draft};
-pub use change_id::{ChangeId, ChangeIdError, parse_change_id};
+pub use change_id::{ChangeId, ChangeIdError, ChangeNotFound, parse_change_id};
 pub use event::{Envelope, Event, EventError, EventKind, event_line, parse_event_line};
 pub use feature::{Command, Feature, FeatureError, Invocation, Output, Reaction};
 pub use fold::{

@@ -76,13 +76,17 @@ const EDGES: &[Edge<'_>] = &[
         argument: "alpha",
         folder: "x-alpha",
         line: None,
-        message: Some("Spec \"alpha\" not found in specs or archive"),
+        message: Some(
+            "no change matches \"alpha\"; give the change's number, such as 7 or 007, its full folder name, or that name without its number",
+        ),
     },
     Edge {
         argument: "002-x-y",
         folder: "002-x",
         line: None,
-        message: Some("Spec \"002-x-y\" not found in specs or archive"),
+        message: Some(
+            "no change matches \"002-x-y\"; give the change's number, such as 7 or 007, its full folder name, or that name without its number",
+        ),
     },
     Edge {
         argument: "-2",

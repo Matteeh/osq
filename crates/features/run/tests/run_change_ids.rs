@@ -18,7 +18,7 @@ fn run_refuses_an_id_that_is_not_a_change_id() {
         (["1]", "1"], REFUSED),
         (
             ["001-a-x", "1"],
-            "Spec \"001-a-x\" not found in <root>/openspec/changes",
+            "no change matches \"001-a-x\"; give the change's number, such as 7 or 007, or its full folder name",
         ),
     ];
     for (index, (args, template)) in rows.into_iter().enumerate() {

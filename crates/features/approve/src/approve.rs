@@ -1,7 +1,6 @@
 //! Running `approve`: find the active change, refuse steering, then seal it.
 
 mod default_branch;
-pub(crate) mod find;
 mod lint;
 mod lookup;
 mod refuse;
@@ -14,10 +13,13 @@ mod worktree;
 use std::fs;
 use std::path::Path;
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, parse_change_id};
 use osq_kernel_config::load_config;
 use osq_kernel_specs::{SpecFinding, validate_change, validate_merged_change};
-use osq_kernel_storage::{ChangeEntry, Location, StorageError, change_folder_seal, read_change};
+use osq_kernel_storage::{
+    ChangeEntry, Location, StorageError, change_folder_seal, changes_named, find_change,
+    read_change,
+};
 use osq_kernel_vcs::project_git_root;
 
 /// The two flags an `approve` invocation may carry anywhere.
@@ -59,18 +61,10 @@ pub(crate) fn run_approve(
     let config = load_config(root).map_err(|error| failed(&error.to_string()))?;
     let repo = project_git_root(root, &config).map_err(|error| failed(&error.to_string()))?;
     let located = lookup::list(root, &config, repo.as_deref())?;
-    let active = located.iter().find(|candidate| {
-        candidate.entry.location == Location::Active
-            && find::matches(&candidate.entry.folder, query)
-    });
-    let found = match active {
-        Some(found) => found,
-        None => archived_match(&located, query, repo.is_some()).ok_or_else(|| {
-            FeatureError::failed(
-                "approve",
-                text::not_found(query, &root.join("openspec").join("changes")),
-            )
-        })?,
+    let found = match find_change(&located, query, false, &[Location::Active]) {
+        Ok(found) => found,
+        Err(error) => archived_match(&located, query, repo.is_some())
+            .ok_or_else(|| failed(&error.to_string()))?,
     };
     let entry = &found.entry;
     let snapshot = read_change(entry).map_err(|error| failed(&error.to_string()))?;
@@ -133,16 +127,17 @@ fn archived_match<'a>(
     if !git_on {
         return None;
     }
-    located.iter().find(|candidate| {
-        candidate.entry.location == Location::Archived
-            && candidate
+    let id = parse_change_id(query, false).ok()?;
+    changes_named(located, &id, &[Location::Archived])
+        .into_iter()
+        .find(|candidate| {
+            candidate
                 .tree
                 .as_ref()
                 .is_some_and(|tree| tree.folder.is_some())
-            && find::matches(&candidate.entry.folder, query)
-            && read_change(&candidate.entry)
-                .is_ok_and(|snapshot| !steering::human_triggers(&snapshot, true).is_empty())
-    })
+                && read_change(&candidate.entry)
+                    .is_ok_and(|snapshot| !steering::human_triggers(&snapshot, true).is_empty())
+        })
 }
 
 /// Refuses a steered change that a running task, the archive or git stops.

@@ -19,13 +19,14 @@ fn refused(input: &str) -> String {
 #[test]
 fn lint_refuses_an_id_that_is_not_a_change_id() {
     let root = fixture();
-    let changes = root.join("openspec").join("changes");
     let rows: [(&[&str], String); 3] = [
         (&["1]"], refused("1]")),
         (&["1", "0O1"], refused("0O1")),
         (
             &["001-clean-x"],
-            format!("Spec \"001-clean-x\" not found in {}", changes.display()),
+            "no change matches \"001-clean-x\"; give the change's number, such as 7 or 007, or its \
+             full folder name"
+                .to_owned(),
         ),
     ];
     for (args, expected) in rows {

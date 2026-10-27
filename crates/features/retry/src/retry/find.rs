@@ -1,11 +1,12 @@
-//! Matching a query against active and archived change folders.
+//! Finding the active and archived change a query names.
 
 use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+    ChangeEntry, ChangeLookupError, ChangeTree, Location, TreeCandidate, change_trees,
+    changes_named, find_change, list_changes, list_tree_changes,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree};
 
@@ -53,18 +54,26 @@ pub(crate) fn trees(
     Ok(Some(Trees { trees, entries }))
 }
 
-/// Finds the first active change whose name matches `query`.
+/// Finds the first active change the query names.
+///
+/// # Errors
+///
+/// Returns the storage lookup's error when core refuses the query or no
+/// active folder is named.
 ///
 /// Implements: rust-retry/active-worktree-retry
-pub(crate) fn find_active(root: &Path, listed: Option<&Trees>, query: &str) -> Option<Located> {
+/// Implements: rust-retry/retry-refusals
+pub(crate) fn find_active(
+    root: &Path,
+    listed: Option<&Trees>,
+    query: &str,
+) -> Result<Located, ChangeLookupError> {
     if let Some(trees) = listed {
         return active_in(trees, query);
     }
     let entries = list_changes(root);
-    let entry = entries
-        .iter()
-        .find(|entry| entry.location == Location::Active && matches(&entry.folder, query))?;
-    Some(Located {
+    let entry = find_change(&entries, query, false, &[Location::Active])?;
+    Ok(Located {
         entry: entry.clone(),
         tree: ChangeTree {
             root: root.to_path_buf(),
@@ -73,34 +82,31 @@ pub(crate) fn find_active(root: &Path, listed: Option<&Trees>, query: &str) -> O
     })
 }
 
-/// Finds the first active change of a listed tree set whose name matches.
+/// Finds the first active change of a listed tree set that the query names.
 ///
 /// Implements: rust-retry/active-worktree-retry
-fn active_in(trees: &Trees, query: &str) -> Option<Located> {
-    let entry = trees
-        .entries
-        .iter()
-        .find(|entry| entry.location == Location::Active && matches(&entry.folder, query))?;
+fn active_in(trees: &Trees, query: &str) -> Result<Located, ChangeLookupError> {
+    let entry = find_change(&trees.entries, query, false, &[Location::Active])?;
     let tree = trees
         .trees
         .iter()
         .find(|tree| tree.folder.as_deref() == Some(entry.folder.as_str()))
-        .or_else(|| trees.trees.first())?;
-    Some(Located {
+        .unwrap_or(&trees.trees[0]);
+    Ok(Located {
         entry: entry.clone(),
         tree: tree.clone(),
     })
 }
 
-/// Finds the first archived worktree change whose name matches `query`.
+/// Finds the first archived worktree change the query names.
 ///
 /// Implements: rust-retry/archived-retry
 pub(crate) fn find_archived(trees: Option<&Trees>, query: &str) -> Option<Located> {
     let trees = trees?;
-    let entry = trees
-        .entries
-        .iter()
-        .find(|entry| entry.location == Location::Archived && matches(&entry.folder, query))?;
+    let id = parse_change_id(query, false).ok()?;
+    let entry = changes_named(&trees.entries, &id, &[Location::Archived])
+        .into_iter()
+        .next()?;
     let tree = trees
         .trees
         .iter()
@@ -119,12 +125,4 @@ fn candidate(worktree: &Worktree) -> TreeCandidate {
         path: PathBuf::from(&worktree.path),
         branch: worktree.branch.clone(),
     }
-}
-
-/// Whether a query core reads as a change id names `folder`.
-///
-/// Implements: rust-retry/retry-refusals
-/// Implements: rust-retry/archived-retry
-pub(crate) fn matches(folder: &str, query: &str) -> bool {
-    parse_change_id(query, false).is_ok_and(|id| id.names(folder))
 }

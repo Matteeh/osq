@@ -35,7 +35,7 @@ fn archived_changes_found_for_steering() {
         (
             "archived-lookup-unmarked",
             None,
-            "Spec \"1\" not found in <changes>",
+            "no change matches \"1\"; give the change's number, such as 7 or 007, or its full folder name",
         ),
     ];
     for (name, marker, message) in rows {
@@ -50,11 +50,9 @@ fn archived_changes_found_for_steering() {
         );
         let before = snapshot(&repo);
         let error = approve(&repo.path, &["1"]).expect_err("the row is refused");
-        let changes = repo.path.join("openspec").join("changes");
-        let expected = message.replace("<changes>", &changes.display().to_string());
         assert_eq!(
             error.to_string(),
-            format!("approve failed: {expected}"),
+            format!("approve failed: {message}"),
             "{name}: message"
         );
         assert_eq!(snapshot(&repo), before, "{name}: no write");

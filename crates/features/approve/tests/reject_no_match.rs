@@ -36,13 +36,9 @@ fn reject_with_no_match() {
 
     let result = run_args(&root, "reject", &["7", "--reason", "why"]);
     let error = result.expect_err("the query names no active change");
-    let changes = root.join("openspec").join("changes");
     assert_eq!(
         error.to_string(),
-        format!(
-            "reject failed: Spec \"7\" not found in {}",
-            changes.display()
-        )
+        "reject failed: no change matches \"7\"; give the change's number, such as 7 or 007, or its full folder name"
     );
     match &error {
         FeatureError::Failed { command, .. } => assert_eq!(command, "reject"),

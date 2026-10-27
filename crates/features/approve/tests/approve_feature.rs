@@ -93,10 +93,7 @@ fn approve_argument_errors() {
     .expect_err("an unknown change is refused");
     assert_eq!(
         error.to_string(),
-        format!(
-            "approve failed: Spec \"9\" not found in {}",
-            root.join("openspec/changes").display()
-        ),
+        "approve failed: no change matches \"9\"; give the change's number, such as 7 or 007, or its full folder name",
         "flags leave one change id"
     );
     match error {

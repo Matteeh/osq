@@ -1,0 +1,553 @@
+diff --git a/crates/features/approve/src/approve.rs b/crates/features/approve/src/approve.rs
+index 3b6643d25..6c5695fcc 100644
+--- a/crates/features/approve/src/approve.rs
++++ b/crates/features/approve/src/approve.rs
+@@ -1,7 +1,6 @@
+ //! Running `approve`: find the active change, refuse steering, then seal it.
+ 
+ mod default_branch;
+-pub(crate) mod find;
+ mod lint;
+ mod lookup;
+ mod refuse;
+@@ -14,10 +13,13 @@ mod worktree;
+ use std::fs;
+ use std::path::Path;
+ 
+-use osq_core::FeatureError;
++use osq_core::{FeatureError, parse_change_id};
+ use osq_kernel_config::load_config;
+ use osq_kernel_specs::{SpecFinding, validate_change, validate_merged_change};
+-use osq_kernel_storage::{ChangeEntry, Location, StorageError, change_folder_seal, read_change};
++use osq_kernel_storage::{
++    ChangeEntry, Location, StorageError, change_folder_seal, changes_named, find_change,
++    read_change,
++};
+ use osq_kernel_vcs::project_git_root;
+ 
+ /// The two flags an `approve` invocation may carry anywhere.
+@@ -59,18 +61,10 @@ pub(crate) fn run_approve(
+     let config = load_config(root).map_err(|error| failed(&error.to_string()))?;
+     let repo = project_git_root(root, &config).map_err(|error| failed(&error.to_string()))?;
+     let located = lookup::list(root, &config, repo.as_deref())?;
+-    let active = located.iter().find(|candidate| {
+-        candidate.entry.location == Location::Active
+-            && find::matches(&candidate.entry.folder, query)
+-    });
+-    let found = match active {
+-        Some(found) => found,
+-        None => archived_match(&located, query, repo.is_some()).ok_or_else(|| {
+-            FeatureError::failed(
+-                "approve",
+-                text::not_found(query, &root.join("openspec").join("changes")),
+-            )
+-        })?,
++    let found = match find_change(&located, query, false, &[Location::Active]) {
++        Ok(found) => found,
++        Err(error) => archived_match(&located, query, repo.is_some())
++            .ok_or_else(|| failed(&error.to_string()))?,
+     };
+     let entry = &found.entry;
+     let snapshot = read_change(entry).map_err(|error| failed(&error.to_string()))?;
+@@ -133,16 +127,17 @@ fn archived_match<'a>(
+     if !git_on {
+         return None;
+     }
+-    located.iter().find(|candidate| {
+-        candidate.entry.location == Location::Archived
+-            && candidate
++    let id = parse_change_id(query, false).ok()?;
++    changes_named(located, &id, &[Location::Archived])
++        .into_iter()
++        .find(|candidate| {
++            candidate
+                 .tree
+                 .as_ref()
+                 .is_some_and(|tree| tree.folder.is_some())
+-            && find::matches(&candidate.entry.folder, query)
+-            && read_change(&candidate.entry)
+-                .is_ok_and(|snapshot| !steering::human_triggers(&snapshot, true).is_empty())
+-    })
++                && read_change(&candidate.entry)
++                    .is_ok_and(|snapshot| !steering::human_triggers(&snapshot, true).is_empty())
++        })
+ }
+ 
+ /// Refuses a steered change that a running task, the archive or git stops.
+diff --git a/crates/features/approve/src/approve/find.rs b/crates/features/approve/src/approve/find.rs
+deleted file mode 100644
+index 83ed2b3dd..000000000
+--- a/crates/features/approve/src/approve/find.rs
++++ /dev/null
+@@ -1,20 +0,0 @@
+-//! Matching a query against the names of active change folders.
+-
+-use osq_core::parse_change_id;
+-use osq_kernel_storage::{ChangeEntry, Location};
+-
+-/// Finds the first active change whose name matches `query`.
+-///
+-/// Implements: rust-approve/approve-lookup
+-pub(crate) fn find_change<'a>(changes: &'a [ChangeEntry], query: &str) -> Option<&'a ChangeEntry> {
+-    changes
+-        .iter()
+-        .find(|entry| entry.location == Location::Active && matches(&entry.folder, query))
+-}
+-
+-/// Whether a folder name matches a query that core reads as a change id.
+-///
+-/// Implements: rust-approve/approve-lookup
+-pub(crate) fn matches(folder: &str, query: &str) -> bool {
+-    parse_change_id(query, false).is_ok_and(|id| id.names(folder))
+-}
+diff --git a/crates/features/approve/src/approve/lookup.rs b/crates/features/approve/src/approve/lookup.rs
+index aaf654b70..2db25b1a3 100644
+--- a/crates/features/approve/src/approve/lookup.rs
++++ b/crates/features/approve/src/approve/lookup.rs
+@@ -19,6 +19,13 @@ pub(crate) struct Located {
+     pub(crate) tree: Option<ChangeTree>,
+ }
+ 
++impl AsRef<ChangeEntry> for Located {
++    /// Gives the change folder the record holds.
++    fn as_ref(&self) -> &ChangeEntry {
++        &self.entry
++    }
++}
++
+ /// Lists every change folder the root's trees hold, with its tree.
+ ///
+ /// # Errors
+diff --git a/crates/features/approve/src/approve/stack/select.rs b/crates/features/approve/src/approve/stack/select.rs
+index c7e5107d4..94ff684c0 100644
+--- a/crates/features/approve/src/approve/stack/select.rs
++++ b/crates/features/approve/src/approve/stack/select.rs
+@@ -4,15 +4,17 @@ use std::collections::{BTreeMap, BTreeSet};
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+-use osq_core::FeatureError;
++use osq_core::{FeatureError, parse_change_id};
+ use osq_kernel_config::Config;
+ use osq_kernel_specs::read_proposal;
+-use osq_kernel_storage::ChangeEntry;
++use osq_kernel_storage::{ChangeEntry, Location, changes_named};
+ use osq_kernel_vcs::GitVcs;
+ 
+-use super::super::find;
+ use super::{Awaited, capabilities, changes, state};
+ 
++/// Every location a declared dependency may name.
++const LOCATIONS: [Location; 3] = [Location::Active, Location::Archived, Location::Rejected];
++
+ /// The reads shared by one selection: the repository, its changes and their
+ /// first paths.
+ struct Context<'a> {
+@@ -106,10 +108,12 @@ fn read_entries(context: &Context<'_>, path: &Path) -> Result<Vec<Awaited>, Feat
+         .map(|proposal| proposal.depends_on)
+         .unwrap_or_default()
+     {
+-        let Some(entry) = context
+-            .entries
+-            .iter()
+-            .find(|entry| find::matches(&entry.folder, &id))
++        let Ok(id) = parse_change_id(&id, false) else {
++            continue;
++        };
++        let Some(entry) = changes_named(context.entries, &id, &LOCATIONS)
++            .into_iter()
++            .next()
+         else {
+             continue;
+         };
+diff --git a/crates/features/approve/src/approve/text.rs b/crates/features/approve/src/approve/text.rs
+index 1bd227d8f..2b1de3499 100644
+--- a/crates/features/approve/src/approve/text.rs
++++ b/crates/features/approve/src/approve/text.rs
+@@ -3,20 +3,8 @@
+ use std::fmt::Write as _;
+ use std::path::Path;
+ 
+-use osq_core::parse_change_id;
+-
+ use super::steering::Trigger;
+ 
+-/// The refusal for a query that names no active change.
+-///
+-/// Implements: rust-approve/approve-lookup
+-pub(crate) fn not_found(query: &str, changes: &Path) -> String {
+-    match parse_change_id(query, false) {
+-        Ok(_) => format!("Spec \"{query}\" not found in {}", changes.display()),
+-        Err(error) => error.to_string(),
+-    }
+-}
+-
+ /// The refusal for an archived change that needs steering past a default-branch trigger.
+ ///
+ /// Implements: rust-approve/steering-refusal
+diff --git a/crates/features/approve/src/reject.rs b/crates/features/approve/src/reject.rs
+index 94c383c6a..03255047a 100644
+--- a/crates/features/approve/src/reject.rs
++++ b/crates/features/approve/src/reject.rs
+@@ -14,13 +14,11 @@ use std::path::{Path, PathBuf};
+ use osq_core::FeatureError;
+ use osq_kernel_config::{Config, load_config};
+ use osq_kernel_storage::{
+-    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
++    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, find_change, list_changes,
++    list_tree_changes,
+ };
+ use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root};
+ 
+-use crate::approve::find::{find_change, matches};
+-use crate::approve::text::not_found;
+-
+ /// The command every rejection failure names.
+ const REJECT: &str = "reject";
+ 
+@@ -105,7 +103,8 @@ fn locate(
+         return locate_trees(root, config, query);
+     }
+     let changes = list_changes(root);
+-    let entry = find_change(&changes, query).ok_or_else(|| missing(root, query))?;
++    let entry = find_change(&changes, query, false, &[Location::Active])
++        .map_err(|error| failed(error.to_string()))?;
+     Ok(Found {
+         entry: entry.clone(),
+         tree_root: root.to_path_buf(),
+@@ -118,18 +117,17 @@ fn locate(
+ /// Implements: rust-approve/worktree-rejection
+ fn locate_trees(root: &Path, config: &Config, query: &str) -> Result<Found, FeatureError> {
+     let trees = trees(root, config)?;
+-    let entry = list_tree_changes(&trees)
+-        .into_iter()
+-        .find(|entry| entry.location == Location::Active && matches(&entry.folder, query))
+-        .ok_or_else(|| missing(root, query))?;
++    let entries = list_tree_changes(&trees);
++    let entry = find_change(&entries, query, false, &[Location::Active])
++        .map_err(|error| failed(error.to_string()))?;
+     let tree = trees
+         .iter()
+         .find(|tree| entry.path.starts_with(&tree.root))
+-        .ok_or_else(|| missing(root, query))?;
++        .ok_or_else(|| failed(format!("no tree holds {}", entry.folder)))?;
+     Ok(Found {
+         worktree: tree.folder.is_some(),
+         tree_root: tree.root.clone(),
+-        entry,
++        entry: entry.clone(),
+     })
+ }
+ 
+@@ -155,13 +153,6 @@ fn candidate(worktree: Worktree) -> TreeCandidate {
+     }
+ }
+ 
+-/// The refusal for a query no active change matches.
+-///
+-/// Implements: rust-approve/reject-refusals
+-fn missing(root: &Path, query: &str) -> FeatureError {
+-    failed(not_found(query, &root.join("openspec").join("changes")))
+-}
+-
+ /// Refuses when the rejected destination already exists, writing nothing.
+ ///
+ /// Implements: rust-approve/reject-refusals
+diff --git a/crates/features/approve/tests/approve_archived_lookup.rs b/crates/features/approve/tests/approve_archived_lookup.rs
+index 728bba954..0bfeb7b7f 100644
+--- a/crates/features/approve/tests/approve_archived_lookup.rs
++++ b/crates/features/approve/tests/approve_archived_lookup.rs
+@@ -35,7 +35,7 @@ fn archived_changes_found_for_steering() {
+         (
+             "archived-lookup-unmarked",
+             None,
+-            "Spec \"1\" not found in <changes>",
++            "no change matches \"1\"; give the change's number, such as 7 or 007, or its full folder name",
+         ),
+     ];
+     for (name, marker, message) in rows {
+@@ -50,11 +50,9 @@ fn archived_changes_found_for_steering() {
+         );
+         let before = snapshot(&repo);
+         let error = approve(&repo.path, &["1"]).expect_err("the row is refused");
+-        let changes = repo.path.join("openspec").join("changes");
+-        let expected = message.replace("<changes>", &changes.display().to_string());
+         assert_eq!(
+             error.to_string(),
+-            format!("approve failed: {expected}"),
++            format!("approve failed: {message}"),
+             "{name}: message"
+         );
+         assert_eq!(snapshot(&repo), before, "{name}: no write");
+diff --git a/crates/features/approve/tests/approve_feature.rs b/crates/features/approve/tests/approve_feature.rs
+index 0f8c8b2d3..5b15b5277 100644
+--- a/crates/features/approve/tests/approve_feature.rs
++++ b/crates/features/approve/tests/approve_feature.rs
+@@ -93,10 +93,7 @@ fn approve_argument_errors() {
+     .expect_err("an unknown change is refused");
+     assert_eq!(
+         error.to_string(),
+-        format!(
+-            "approve failed: Spec \"9\" not found in {}",
+-            root.join("openspec/changes").display()
+-        ),
++        "approve failed: no change matches \"9\"; give the change's number, such as 7 or 007, or its full folder name",
+         "flags leave one change id"
+     );
+     match error {
+diff --git a/crates/features/approve/tests/approve_lookup.rs b/crates/features/approve/tests/approve_lookup.rs
+index 5028cbd7f..1bf7eef3c 100644
+--- a/crates/features/approve/tests/approve_lookup.rs
++++ b/crates/features/approve/tests/approve_lookup.rs
+@@ -61,13 +61,9 @@ fn approved_folder_for_a_query() {
+             }
+             Expected::NotFound => {
+                 let error = result.expect_err("the query names no active change");
+-                let changes = root.join("openspec").join("changes");
+                 assert_eq!(
+                     error.to_string(),
+-                    format!(
+-                        "approve failed: Spec \"{query}\" not found in {}",
+-                        changes.display()
+-                    ),
++                    format!("approve failed: no change matches \"{query}\"; {FORMS}"),
+                     "{query}"
+                 );
+             }
+diff --git a/crates/features/approve/tests/reject_no_match.rs b/crates/features/approve/tests/reject_no_match.rs
+index 6720535aa..86ebc5541 100644
+--- a/crates/features/approve/tests/reject_no_match.rs
++++ b/crates/features/approve/tests/reject_no_match.rs
+@@ -36,13 +36,9 @@ fn reject_with_no_match() {
+ 
+     let result = run_args(&root, "reject", &["7", "--reason", "why"]);
+     let error = result.expect_err("the query names no active change");
+-    let changes = root.join("openspec").join("changes");
+     assert_eq!(
+         error.to_string(),
+-        format!(
+-            "reject failed: Spec \"7\" not found in {}",
+-            changes.display()
+-        )
++        "reject failed: no change matches \"7\"; give the change's number, such as 7 or 007, or its full folder name"
+     );
+     match &error {
+         FeatureError::Failed { command, .. } => assert_eq!(command, "reject"),
+diff --git a/crates/features/approve/tests/reject_worktree.rs b/crates/features/approve/tests/reject_worktree.rs
+index 7f8ba50a9..c30fe1881 100644
+--- a/crates/features/approve/tests/reject_worktree.rs
++++ b/crates/features/approve/tests/reject_worktree.rs
+@@ -402,10 +402,7 @@ fn rejected_folder_never_matches() {
+         .expect_err("a rejected folder never matches");
+     assert_eq!(
+         error.to_string(),
+-        format!(
+-            "reject failed: Spec \"1\" not found in {}",
+-            root.join("openspec/changes").display()
+-        ),
++        "reject failed: no change matches \"1\"; give the change's number, such as 7 or 007, or its full folder name",
+         "the lookup leaves rejected folders out"
+     );
+ }
+diff --git a/openspec/changes/357-rust-change-lookup-shared/.run/dead/2.md b/openspec/changes/357-rust-change-lookup-shared/.run/dead/2.md
+new file mode 100644
+index 000000000..92df3172f
+--- /dev/null
++++ b/openspec/changes/357-rust-change-lookup-shared/.run/dead/2.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 101
++fingerprint: sha256:e3797a3b624e9a121316ef1d4bee048953a4810f1f04269f1072fa14d6afdb4e
++---
++Change-level verification failed after task verification passed.
++
++running 5 tests
++test emptied_capability_with_an_unremovable_sidecar ... ok
++test emptied_capability_without_a_sidecar ... ok
++test living_spec_write_failure ... ok
++test living_specs_after_an_archive ... ok
++test created_sidecars ... ok
++
++test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
++
++     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-c71a1d308e8ff25b)
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-8c0ccdb9bf29ac65)
++
++running 3 tests
++test doctor_change_lines ... FAILED
++test doctor_reads_stacked_changes ... ok
++test doctor_reads_every_worktree ... ok
++
++failures:
++
++---- doctor_change_lines stdout ----
++
++thread 'doctor_change_lines' (3609762) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:
++assertion `left == right` failed: row empty
++  left: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n"
++ right: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n[warn] stray-processes: 8 stray processes: pid 214473, 52m, /home/mathias/.osq… (1530 more characters)
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    doctor_change_lines
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
++
++error: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`
++Full output: .run/logs/change-2.log
+diff --git a/openspec/changes/357-rust-change-lookup-shared/.run/events/2.jsonl b/openspec/changes/357-rust-change-lookup-shared/.run/events/2.jsonl
+new file mode 100644
+index 000000000..e0b2b2822
+--- /dev/null
++++ b/openspec/changes/357-rust-change-lookup-shared/.run/events/2.jsonl
+@@ -0,0 +1,107 @@
++{"type":"verify_ran","timestamp":"2026-10-26T22:45:04.971Z","data":{"command":"cargo test -p osq-feature-approve --test approve_feature --test approve_lookup --test reject_no_match --test approve_archived_lookup --test reject_worktree","exitCode":0,"duration":8.62,"log":".run/logs/2-1.log","output":"   Compiling osq-kernel-sync v0.0.0 (crates/kernel/sync)\n   Compiling osq-feature-approve v0.0.0 (crates/features/approve)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.68s\n     Running tests/approve_archived_lookup.rs (target/debug/deps/approve_archived_lookup-5a7977975958f7f2)\n\nrunning 1 test\ntest archived_changes_found_for_steering ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s\n\n     Running tests/approve_feature.rs (target/debug/deps/approve_feature-645b4723daa662b6)\n\nrunning 2 tests\ntest approve_argument_errors ... ok\ntest approve_feature_commands ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/approve_lookup.rs (target/debug/deps/approve_lookup-22b89798fcb9d744)\n\nrunning 1 test\ntest approved_folder_for_a_query ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n     Running tests/reject_no_match.rs (target/debug/deps/reject_no_match-8882594e8389c5b8)\n\nrunning 1 test\ntest reject_with_no_match ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/reject_worktree.rs (target/debug/deps/reject_worktree-2bea7620cc598ad0)\n\nrunning 3 tests\ntest reject_config_that_does_not_load ... ok\ntest rejected_folder_never_matches ... ok\ntest worktree_rejections_equal_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s","phase":"pre_spawn","expected":"green","mismatch":false}}
++{"type":"measures","timestamp":"2026-10-26T22:45:05.219Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":41,"scopeLines":4541,"repoFiles":13855,"repoLines":1098919,"importFanIn":0,"proposalWords":781,"taskWords":320,"deltaRequirements":17,"deltaScenarios":33}}
++{"type":"started","timestamp":"2026-10-26T22:45:05.697Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"3ef1b1f1","pid":2711947,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"03989dcc"}}
++{"type":"text","timestamp":"2026-10-26T22:45:07.318Z","data":{"text":"I'll start by reading the task file, proposal, and relevant specs."}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:07.318Z","data":{"promptTokens":5143,"candidateTokens":174,"totalTokens":9669,"cachedTokens":4352,"reasoningTokens":0,"cost":0.0017778119999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:07.318Z","data":{"tool":"read","summary":"openspec/changes/357-rust-change-lookup-shared/tasks/2.md"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:07.319Z","data":{"tool":"read","summary":"openspec/changes/357-rust-change-lookup-shared/proposal.md"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:08.859Z","data":{"promptTokens":2200,"candidateTokens":264,"totalTokens":12064,"cachedTokens":9600,"reasoningTokens":21,"cost":0.0010344,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:08.859Z","data":{"tool":"read","summary":"openspec/changes/357-rust-change-lookup-shared/specs/rust-ap"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:08.860Z","data":{"tool":"read","summary":"openspec/changes/357-rust-change-lookup-shared/specs/rust-st"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:08.860Z","data":{"tool":"read","summary":"crates/kernel/storage/src/read/lookup.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:10.459Z","data":{"promptTokens":4125,"candidateTokens":201,"totalTokens":16358,"cachedTokens":12032,"reasoningTokens":15,"cost":0.001550892,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:10.459Z","data":{"tool":"bash","summary":"find crates/features/approve -type f | sort && echo \"---\" &&"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:10.460Z","data":{"tool":"read","summary":"crates/features/approve/src/approve.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:12.164Z","data":{"promptTokens":5796,"candidateTokens":387,"totalTokens":22439,"cachedTokens":16256,"reasoningTokens":19,"cost":0.002300736,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:12.164Z","data":{"tool":"read","summary":"crates/features/approve/src/approve/find.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:12.164Z","data":{"tool":"read","summary":"crates/features/approve/src/approve/lookup.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:12.164Z","data":{"tool":"read","summary":"crates/features/approve/src/approve/text.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:12.164Z","data":{"tool":"read","summary":"crates/features/approve/src/reject.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:12.165Z","data":{"tool":"read","summary":"crates/features/approve/src/approve/stack/select.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:14.104Z","data":{"promptTokens":5994,"candidateTokens":343,"totalTokens":28737,"cachedTokens":22400,"reasoningTokens":39,"cost":0.0023442,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:14.104Z","data":{"tool":"read","summary":"crates/features/approve/tests/approve_feature.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:14.104Z","data":{"tool":"read","summary":"crates/features/approve/tests/approve_lookup.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:14.104Z","data":{"tool":"read","summary":"crates/features/approve/tests/reject_no_match.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:14.105Z","data":{"tool":"read","summary":"crates/features/approve/tests/approve_archived_lookup.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:15.747Z","data":{"promptTokens":4688,"candidateTokens":174,"totalTokens":33534,"cachedTokens":28672,"reasoningTokens":20,"cost":0.0017872319999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:15.747Z","data":{"tool":"read","summary":"crates/features/approve/tests/reject_worktree.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:15.747Z","data":{"tool":"read","summary":"crates/features/approve/tests/support/mod.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:18.063Z","data":{"promptTokens":5361,"candidateTokens":352,"totalTokens":39121,"cachedTokens":33408,"reasoningTokens":139,"cost":0.0022311479999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:18.063Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:18.063Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:20.174Z","data":{"promptTokens":947,"candidateTokens":230,"totalTokens":40217,"cachedTokens":39040,"reasoningTokens":23,"cost":0.00079434,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:20.174Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:20.174Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:26.960Z","data":{"promptTokens":1909,"candidateTokens":1438,"totalTokens":43539,"cachedTokens":40192,"reasoningTokens":1279,"cost":0.0025394519999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:26.964Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:34.992Z","data":{"promptTokens":1311,"candidateTokens":1513,"totalTokens":46344,"cachedTokens":43520,"reasoningTokens":1277,"cost":0.00247002,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:34.992Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:34.993Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:41.374Z","data":{"promptTokens":597,"candidateTokens":1574,"totalTokens":48507,"cachedTokens":46336,"reasoningTokens":251,"cost":0.002345916,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:41.374Z","data":{"tool":"edit","summary":"crates/features/approve/src/approve/lookup.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:41.375Z","data":{"tool":"edit","summary":"crates/features/approve/src/approve.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:41.376Z","data":{"tool":"edit","summary":"crates/features/approve/src/approve/text.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:41.380Z","data":{"path":"crates/features/approve/src/approve/lookup.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:41.384Z","data":{"path":"crates/features/approve/src/approve.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:41.385Z","data":{"path":"crates/features/approve/src/approve/text.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:44.116Z","data":{"promptTokens":217,"candidateTokens":579,"totalTokens":49180,"cachedTokens":48384,"reasoningTokens":163,"cost":0.001050204,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:44.117Z","data":{"tool":"edit","summary":"crates/features/approve/src/approve/stack/select.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:44.118Z","data":{"path":"crates/features/approve/src/approve/stack/select.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:49.646Z","data":{"promptTokens":193,"candidateTokens":1429,"totalTokens":50646,"cachedTokens":49024,"reasoningTokens":765,"cost":0.002066844,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:49.646Z","data":{"tool":"edit","summary":"crates/features/approve/src/reject.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:49.648Z","data":{"path":"crates/features/approve/src/reject.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:53.991Z","data":{"promptTokens":246,"candidateTokens":641,"totalTokens":51319,"cachedTokens":50432,"reasoningTokens":531,"cost":0.001145592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:53.992Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:45:58.445Z","data":{"promptTokens":261,"candidateTokens":1387,"totalTokens":52720,"cachedTokens":51072,"reasoningTokens":71,"cost":0.002049132,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:58.445Z","data":{"tool":"edit","summary":"crates/features/approve/tests/approve_feature.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:58.446Z","data":{"tool":"edit","summary":"crates/features/approve/tests/approve_lookup.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:58.446Z","data":{"tool":"edit","summary":"crates/features/approve/tests/approve_archived_lookup.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:58.446Z","data":{"tool":"edit","summary":"crates/features/approve/tests/reject_no_match.rs"}}
++{"type":"tool","timestamp":"2026-10-26T22:45:58.447Z","data":{"tool":"edit","summary":"crates/features/approve/tests/reject_worktree.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:58.447Z","data":{"path":"crates/features/approve/tests/approve_feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:58.448Z","data":{"path":"crates/features/approve/tests/approve_lookup.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:58.448Z","data":{"path":"crates/features/approve/tests/approve_archived_lookup.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:58.448Z","data":{"path":"crates/features/approve/tests/reject_worktree.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:45:58.449Z","data":{"path":"crates/features/approve/tests/reject_no_match.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:00.506Z","data":{"promptTokens":278,"candidateTokens":199,"totalTokens":53085,"cachedTokens":52608,"reasoningTokens":74,"cost":0.000637848,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:00.506Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:02.453Z","data":{"promptTokens":271,"candidateTokens":225,"totalTokens":53488,"cachedTokens":52992,"reasoningTokens":74,"cost":0.000669252,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:02.454Z","data":{"tool":"edit","summary":"crates/features/approve/src/reject.rs"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:46:02.455Z","data":{"path":"crates/features/approve/src/reject.rs"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:03.826Z","data":{"promptTokens":144,"candidateTokens":125,"totalTokens":53645,"cachedTokens":53376,"reasoningTokens":0,"cost":0.000513456,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:03.826Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:06.836Z","data":{"promptTokens":532,"candidateTokens":176,"totalTokens":54340,"cachedTokens":53632,"reasoningTokens":84,"cost":0.000692592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:06.837Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:08.330Z","data":{"promptTokens":522,"candidateTokens":111,"totalTokens":54905,"cachedTokens":54272,"reasoningTokens":0,"cost":0.000615432,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:08.331Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:13.484Z","data":{"promptTokens":535,"candidateTokens":160,"totalTokens":55479,"cachedTokens":54784,"reasoningTokens":58,"cost":0.0006812039999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:13.484Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:46:19.806Z","data":{"promptTokens":949,"candidateTokens":258,"totalTokens":56631,"cachedTokens":55424,"reasoningTokens":165,"cost":0.000926844,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:46:19.808Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:48:40.450Z","data":{"promptTokens":1403,"candidateTokens":520,"totalTokens":58499,"cachedTokens":56576,"reasoningTokens":369,"cost":0.0013843560000000002,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:48:40.450Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:48:42.782Z","data":{"promptTokens":773,"candidateTokens":293,"totalTokens":59562,"cachedTokens":58496,"reasoningTokens":166,"cost":0.0009344760000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:48:42.782Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:48:46.680Z","data":{"promptTokens":162,"candidateTokens":163,"totalTokens":59845,"cachedTokens":59520,"reasoningTokens":52,"cost":0.00060132,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:48:46.681Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:49:05.749Z","data":{"promptTokens":955,"candidateTokens":462,"totalTokens":61193,"cachedTokens":59776,"reasoningTokens":369,"cost":0.0011995559999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:49:05.750Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:49:11.751Z","data":{"promptTokens":291,"candidateTokens":926,"totalTokens":62401,"cachedTokens":61184,"reasoningTokens":788,"cost":0.001565604,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:49:11.751Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:50:19.811Z","data":{"promptTokens":257,"candidateTokens":185,"totalTokens":62650,"cachedTokens":62208,"reasoningTokens":33,"cost":0.000672348,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:50:19.811Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:54:33.809Z","data":{"promptTokens":250,"candidateTokens":598,"totalTokens":63312,"cachedTokens":62464,"reasoningTokens":387,"cost":0.001167384,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:54:33.809Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tool","timestamp":"2026-10-26T22:54:33.809Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:54:35.725Z","data":{"promptTokens":1812,"candidateTokens":172,"totalTokens":65216,"cachedTokens":63232,"reasoningTokens":52,"cost":0.001129392,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:54:35.725Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/357-rust-change-lookup-s"}}
++{"type":"tokens","timestamp":"2026-10-26T22:54:40.619Z","data":{"promptTokens":206,"candidateTokens":1099,"totalTokens":66329,"cachedTokens":65024,"reasoningTokens":354,"cost":0.001770744,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-26T22:54:40.619Z","data":{"tool":"write","summary":"openspec/changes/357-rust-change-lookup-shared/.run/results/"}}
++{"type":"file_changed","timestamp":"2026-10-26T22:54:40.626Z","data":{"path":"openspec/changes/357-rust-change-lookup-shared/.run/results/2.md"}}
++{"type":"text","timestamp":"2026-10-26T22:54:44.049Z","data":{"text":"Task complete.\n\n**Changes:**\n- `approve.rs` now uses `find_change(..., slug false, active)` and fails with the lookup error's display; archived steering matches use `changes_named(..., archived)` with the existing tree/trigger filters.\n- `approve/lookup.rs`: added `AsRef<ChangeEntry>` for `Located`.\n- Deleted `approve/find.rs`; removed `text::not_found`.\n- `stack/select.rs`: `depends_on` matching via `changes_named` over all locations.\n- `reject.rs`: both checkout and worktree lookups now use `find_change`.\n- Updated the five named test files to the new not-found texts.\n\n**Verification:**\n- Task verify: passes (7 tests).\n- `cargo fmt`, `cargo clippy -D warnings`: clean.\n- Full approve crate tests: pass.\n- `sh scripts/verify-rust.sh` with `OSQ_CHANGE` set: link gates pass; only an unrelated doctor stray-process test failed (processes leaked by another worktree).\n- `cargo mutants` on every changed file: all mutants caught or unviable.\n\nResult written to `openspec/changes/357-rust-change-lookup-shared/.run/results/2.md`."}}
++{"type":"tokens","timestamp":"2026-10-26T22:54:44.049Z","data":{"promptTokens":189,"candidateTokens":468,"totalTokens":66833,"cachedTokens":66176,"reasoningTokens":194,"cost":0.001015356,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-26T22:54:44.072Z","data":{"exitCode":0,"pid":2711947,"timedOut":false,"elapsedSeconds":578.4}}
++{"type":"format_ran","timestamp":"2026-10-26T22:54:47.891Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/features/approve/src/approve.rs' 'crates/features/approve/src/approve/lookup.rs' 'crates/features/approve/src/approve/stack/select.rs' 'crates/features/approve/src/approve/text.rs' 'crates/features/approve/src/reject.rs' 'crates/features/approve/tests/approve_archived_lookup.rs' 'crates/features/approve/tests/approve_feature.rs' 'crates/features/approve/tests/approve_lookup.rs' 'crates/features/approve/tests/reject_no_match.rs' 'crates/features/approve/tests/reject_worktree.rs'","files":["crates/features/approve/src/approve.rs","crates/features/approve/src/approve/lookup.rs","crates/features/approve/src/approve/stack/select.rs","crates/features/approve/src/approve/text.rs","crates/features/approve/src/reject.rs","crates/features/approve/tests/approve_archived_lookup.rs","crates/features/approve/tests/approve_feature.rs","crates/features/approve/tests/approve_lookup.rs","crates/features/approve/tests/reject_no_match.rs","crates/features/approve/tests/reject_worktree.rs"],"exitCode":0,"duration":1.67,"timedOut":false,"output":"Checked 0 files in 230µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-26T22:54:59.306Z","data":{"command":"cargo test -p osq-feature-approve --test approve_feature --test approve_lookup --test reject_no_match --test approve_archived_lookup --test reject_worktree","exitCode":0,"duration":2.29,"log":".run/logs/2-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/approve_archived_lookup.rs (target/debug/deps/approve_archived_lookup-5a7977975958f7f2)\n\nrunning 1 test\ntest archived_changes_found_for_steering ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s\n\n     Running tests/approve_feature.rs (target/debug/deps/approve_feature-645b4723daa662b6)\n\nrunning 2 tests\ntest approve_feature_commands ... ok\ntest approve_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/approve_lookup.rs (target/debug/deps/approve_lookup-22b89798fcb9d744)\n\nrunning 1 test\ntest approved_folder_for_a_query ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\n\n     Running tests/reject_no_match.rs (target/debug/deps/reject_no_match-8882594e8389c5b8)\n\nrunning 1 test\ntest reject_with_no_match ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/reject_worktree.rs (target/debug/deps/reject_worktree-2bea7620cc598ad0)\n\nrunning 3 tests\ntest reject_config_that_does_not_load ... ok\ntest rejected_folder_never_matches ... ok\ntest worktree_rejections_equal_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s\n\n"}}
++{"type":"measures","timestamp":"2026-10-26T22:55:29.360Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":41,"scopeLines":4541,"repoFiles":13855,"repoLines":1098919,"importFanIn":0,"proposalWords":781,"taskWords":320,"deltaRequirements":17,"deltaScenarios":33,"changedFiles":11,"changedLines":74,"scopeHashes":{"crates/features/approve/src/approve.rs":{"before":"sha256:28bfd988841686c612d170fee46504c77fb69ea2afafa87eecc4193af23e10f2","after":"sha256:9e269c8d91392784428f0cdc6b9e90964661ba0827bb072c9f827da446a413eb"},"crates/features/approve/src/approve/default_branch.rs":{"before":"sha256:858159ddbc7530e082726792b24d7eeb161d75e46aedca6c4d7b2903db48a81d","after":"sha256:858159ddbc7530e082726792b24d7eeb161d75e46aedca6c4d7b2903db48a81d"},"crates/features/approve/src/approve/default_branch/conflict.rs":{"before":"sha256:66a77980ce39150df28b467d2f4a37ce62e2d96298d263dcd8d973a0964bd527","after":"sha256:66a77980ce39150df28b467d2f4a37ce62e2d96298d263dcd8d973a0964bd527"},"crates/features/approve/src/approve/find.rs":{"before":"sha256:60859d020ccd4c81892e712c5bea93c725d183f5e26b9d3c22b042abd1871d3a","after":null},"crates/features/approve/src/approve/lint.rs":{"before":"sha256:5d3bb7db4d3cb8a0cf4561c62e715a8ab2564fe998c99397b7d048366b5087b6","after":"sha256:5d3bb7db4d3cb8a0cf4561c62e715a8ab2564fe998c99397b7d048366b5087b6"},"crates/features/approve/src/approve/lookup.rs":{"before":"sha256:d754b118a8baf789ed2774226196a662fec1592b5db3db15c9d9b688b3c9854b","after":"sha256:d50c36b0ad63948c51640a358f893b6d9ca5a8446575fe6234266ed225eb014c"},"crates/features/approve/src/approve/refuse.rs":{"before":"sha256:a1c1b979a6924fde04fe22708a57e45e8fcdbe3161e2f209595b559fb82a0c2a","after":"sha256:a1c1b979a6924fde04fe22708a57e45e8fcdbe3161e2f209595b559fb82a0c2a"},"crates/features/approve/src/approve/refuse/kept.rs":{"before":"sha256:21bdccb3e7973517e4e3bebcde9c493156552f2aeebdbb55cbfd9f1e766936f1","after":"sha256:21bdccb3e7973517e4e3bebcde9c493156552f2aeebdbb55cbfd9f1e766936f1"},"crates/features/approve/src/approve/refuse/text.rs":{"before":"sha256:4e9534b41e705d2a43ac35b99e336892753832e8cf08061f52e2a6026f03261b","after":"sha256:4e9534b41e705d2a43ac35b99e336892753832e8cf08061f52e2a6026f03261b"},"crates/features/approve/src/approve/stack.rs":{"before":"sha256:1f0dd8c1d9310fda23128b8b55d5c3e17ae51d80d534dc4cd25e95f46f8228bd","after":"sha256:1f0dd8c1d9310fda23128b8b55d5c3e17ae51d80d534dc4cd25e95f46f8228bd"},"crates/features/approve/src/approve/stack/approve.rs":{"before":"sha256:85adbb6d6e9257ee7785e93fd66e3dbda566e1cded2852d5789c57e4ce3bce13","after":"sha256:85adbb6d6e9257ee7785e93fd66e3dbda566e1cded2852d5789c57e4ce3bce13"},"crates/features/approve/src/approve/stack/capabilities.rs":{"before":"sha256:19d2f537044c494e84e45c86946e83e0d4594669b4c36668d18b84bc616130cb","after":"sha256:19d2f537044c494e84e45c86946e83e0d4594669b4c36668d18b84bc616130cb"},"crates/features/approve/src/approve/stack/changes.rs":{"before":"sha256:1d7f023ff465c7e8639bb14eba93083fff697e16692ab9cb75b12d53a9ab47ce","after":"sha256:1d7f023ff465c7e8639bb14eba93083fff697e16692ab9cb75b12d53a9ab47ce"},"crates/features/approve/src/approve/stack/select.rs":{"before":"sha256:54dcebf3ba5b89489dcf79c29a8813ee607e3e4141a6288710c8d6403588679a","after":"sha256:303ec3fe3c81edf51f7f1246d5e3808864436ffb6bcd9f4ba098171ad815d122"},"crates/features/approve/src/approve/stack/state.rs":{"before":"sha256:62e5a96789ac0210f6dbea14d5caca51eb5fc15874afb4d1bee020eabfedf722","after":"sha256:62e5a96789ac0210f6dbea14d5caca51eb5fc15874afb4d1bee020eabfedf722"},"crates/features/approve/src/approve/stack/text.rs":{"before":"sha256:a78fc0b0195477ecd9135658d9d178bc176da32f30b1567b41ef0ec0d5925b52","after":"sha256:a78fc0b0195477ecd9135658d9d178bc176da32f30b1567b41ef0ec0d5925b52"},"crates/features/approve/src/approve/steered.rs":{"before":"sha256:0fc490c955f2f91a729fb353194cf1fbad091d97a7bd8ee7747ecc2b38c448c1","after":"sha256:0fc490c955f2f91a729fb353194cf1fbad091d97a7bd8ee7747ecc2b38c448c1"},"crates/features/approve/src/approve/steering.rs":{"before":"sha256:455f128f93bc40a0e4071cdf3eea371c8839a53d12d8cf0486fd910cd340830b","after":"sha256:455f128f93bc40a0e4071cdf3eea371c8839a53d12d8cf0486fd910cd340830b"},"crates/features/approve/src/approve/text.rs":{"before":"sha256:6985fdd7b0dc76ed581a3f0feca2c829b79c08382929323856c8f0b3ae923821","after":"sha256:131aaa0a394adaa1c3b6ecae9a2486b35926fbf25e7ebddf98816d0874e5dfdd"},"crates/features/approve/src/approve/worktree.rs":{"before":"sha256:ae999d5115b3ca590c7572086c07e3689e744cc3384832360a84a3c252a7e79f","after":"sha256:ae999d5115b3ca590c7572086c07e3689e744cc3384832360a84a3c252a7e79f"},"crates/features/approve/src/approve/worktree/copy.rs":{"before":"sha256:6b2b79f4d23b946e247c5789a451d6791b0c68f8e53058bf00828c4a8d93dff5","after":"sha256:6b2b79f4d23b946e247c5789a451d6791b0c68f8e53058bf00828c4a8d93dff5"},"crates/features/approve/src/approve/worktree/markers.rs":{"before":"sha256:d47de3779f4909a2fb3297ad439c9c630e0ebe953c59ffa80a44e5d693d0faf6","after":"sha256:d47de3779f4909a2fb3297ad439c9c630e0ebe953c59ffa80a44e5d693d0faf6"},"crates/features/approve/src/approve/worktree/path.rs":{"before":"sha256:359ac60e67113ecf69c86c1730628da72553209301b7ab2bdd9931306754697f","after":"sha256:359ac60e67113ecf69c86c1730628da72553209301b7ab2bdd9931306754697f"},"crates/features/approve/src/approve/worktree/prepare.rs":{"before":"sha256:36855d1516d8c0bbc61213406fa67c8aabcac0a9a8beddfe1059685feb20b71c","after":"sha256:36855d1516d8c0bbc61213406fa67c8aabcac0a9a8beddfe1059685feb20b71c"},"crates/features/approve/src/approve/worktree/record.rs":{"before":"sha256:ec01b8e842e50ac40a871dddac4dd4a7f2c67f08123456c244f1a29037b34133","after":"sha256:ec01b8e842e50ac40a871dddac4dd4a7f2c67f08123456c244f1a29037b34133"},"crates/features/approve/src/approve/worktree/text.rs":{"before":"sha256:f9afaba5f9b596060a1853a0c95e4ccaccae46d79805456a20ddc38ddaf09ea2","after":"sha256:f9afaba5f9b596060a1853a0c95e4ccaccae46d79805456a20ddc38ddaf09ea2"},"crates/features/approve/src/feature.rs":{"before":"sha256:74d959ea4d90a0292ef1ccad1a68edcef2e2a7107e7e2dc1750584a6e32232c8","after":"sha256:74d959ea4d90a0292ef1ccad1a68edcef2e2a7107e7e2dc1750584a6e32232c8"},"crates/features/approve/src/lib.rs":{"before":"sha256:c04e4c51b724462fadfd6decc24967e93bb02523644ee0b54756f11b547fd921","after":"sha256:c04e4c51b724462fadfd6decc24967e93bb02523644ee0b54756f11b547fd921"},"crates/features/approve/src/reject.rs":{"before":"sha256:300b06e9f13a8139100272d39746ae411b1ffc71acc3e3d953ca98545fc2b301","after":"sha256:6dab5b41c937fa42584b3ae4a61d8027d3784a7cb8a865b4923a46726acf435f"},"crates/features/approve/src/reject/args.rs":{"before":"sha256:337512389178995dfcc50b7a4e8c4d4ade9b169a6428d1c492bf831ac51c32cd","after":"sha256:337512389178995dfcc50b7a4e8c4d4ade9b169a6428d1c492bf831ac51c32cd"},"crates/features/approve/src/reject/eligibility.rs":{"before":"sha256:64df4c89c84a5e00d8bef4043262a01699aa040fabf0a6e9aa95ac123aa8580c","after":"sha256:64df4c89c84a5e00d8bef4043262a01699aa040fabf0a6e9aa95ac123aa8580c"},"crates/features/approve/src/reject/markers.rs":{"before":"sha256:72d2fc649d0758d929c2a42316417588f0c1e3d8bb0daf2118f38040e2ecc878","after":"sha256:72d2fc649d0758d929c2a42316417588f0c1e3d8bb0daf2118f38040e2ecc878"},"crates/features/approve/src/reject/record.rs":{"before":"sha256:643fbbb194bb36f6e28dcb8c351962a43f09a4c83a7e30248b4816ded71f59a6","after":"sha256:643fbbb194bb36f6e28dcb8c351962a43f09a4c83a7e30248b4816ded71f59a6"},"crates/features/approve/src/reject/text.rs":{"before":"sha256:f0802337aeb64f2f7ce49f9e566a8cf4fcfc6bcc98caf8c2152721fd6997164d","after":"sha256:f0802337aeb64f2f7ce49f9e566a8cf4fcfc6bcc98caf8c2152721fd6997164d"},"crates/features/approve/src/reject/time.rs":{"before":"sha256:5ccb21e93037e20ed22f83b0cb4bec87c671ed27c05aff7c5e0d77963438f3ea","after":"sha256:5ccb21e93037e20ed22f83b0cb4bec87c671ed27c05aff7c5e0d77963438f3ea"},"crates/features/approve/src/reject/worktree.rs":{"before":"sha256:0ad9fa3d27c612e3d72b1d771ec74abf5bfafb9d653a7a668ea4c15377c06a11","after":"sha256:0ad9fa3d27c612e3d72b1d771ec74abf5bfafb9d653a7a668ea4c15377c06a11"},"crates/features/approve/tests/approve_archived_lookup.rs":{"before":"sha256:acf050429e7431357dd783ad87ef833138c9dde8db92b9a91bda3906afeff6b2","after":"sha256:7faf22ff1f969332972d6ad180f0dfa13c551d6ef5f05b1659dceaa23aefe4ba"},"crates/features/approve/tests/approve_feature.rs":{"before":"sha256:f4baef6886c702279a02553b10bbe73724ecd37f1413cc569beb2d6ee8abd6a7","after":"sha256:f86ad07e792644a1d59c22e5c63a444887458f18fc17ed68d0087df65a604a9d"},"crates/features/approve/tests/approve_lookup.rs":{"before":"sha256:073432b5c4c5e39696d6636538b43fac465872f55dd03cce86bc397868333180","after":"sha256:b6019d6f2fa26eacbe9ac17e36cd75a7cd6c1944136d1f7dba243ed1a882aeeb"},"crates/features/approve/tests/reject_no_match.rs":{"before":"sha256:bc493e349448aa72cca8acc07a4695f294a4e471d5789f2508a731f63366ba3e","after":"sha256:28a4b417858af26e4ea1bc6af27c00410fc46c633e08f4e342ae358c27edf308"},"crates/features/approve/tests/reject_worktree.rs":{"before":"sha256:cd8dffca390ecba3426bc8ca021547847cc6bcbe267089a318f1f98548001e61","after":"sha256:ac218314fbfe849983d2104db7993255041d2a2f2f5736c7ee1c28a0fd4981d4"}}}}
++{"type":"dead","timestamp":"2026-10-26T22:55:29.362Z","data":{"task":"2","reason":"change_verify_red"}}
+diff --git a/openspec/changes/357-rust-change-lookup-shared/.run/events/change.jsonl b/openspec/changes/357-rust-change-lookup-shared/.run/events/change.jsonl
+new file mode 100644
+index 000000000..1f88f8322
+--- /dev/null
++++ b/openspec/changes/357-rust-change-lookup-shared/.run/events/change.jsonl
+@@ -0,0 +1,3 @@
++{"type":"baseline_ran","timestamp":"2026-10-26T22:24:46.784Z","data":{"outcome":"passed","command":"pnpm verify","commit":"463a4f00a56b418f95b418267d5a9e0871563c73","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":335.25}}
++{"type":"verify_ran","timestamp":"2026-10-26T22:44:41.425Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":225.13,"log":".run/logs/change-1.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 10 mutants to test\nok       Unmutated baseline in 16s build + 5s test\n INFO Auto-set test timeout to 29s\n10 mutants tested in 62s: 7 caught, 3 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-26T22:55:29.346Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":101,"duration":29.97,"log":".run/logs/change-2.log","output":"\nrunning 5 tests\ntest emptied_capability_with_an_unremovable_sidecar ... ok\ntest emptied_capability_without_a_sidecar ... ok\ntest living_spec_write_failure ... ok\ntest living_specs_after_an_archive ... ok\ntest created_sidecars ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s\n\n     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-c71a1d308e8ff25b)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-8c0ccdb9bf29ac65)\n\nrunning 3 tests\ntest doctor_change_lines ... FAILED\ntest doctor_reads_stacked_changes ... ok\ntest doctor_reads_every_worktree ... ok\n\nfailures:\n\n---- doctor_change_lines stdout ----\n\nthread 'doctor_change_lines' (3609762) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:\nassertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 8 stray processes: pid 214473, 52m, /home/mathias/.osq… (1530 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`"}}
+diff --git a/openspec/changes/357-rust-change-lookup-shared/.run/results/2.md b/openspec/changes/357-rust-change-lookup-shared/.run/results/2.md
+new file mode 100644
+index 000000000..2975d9982
+--- /dev/null
++++ b/openspec/changes/357-rust-change-lookup-shared/.run/results/2.md
+@@ -0,0 +1,20 @@
++## Changed
++
++- `approve.rs` now finds the active change with `osq_kernel_storage::find_change` with `slug` false and the active location, and fails with the lookup error's display. Its archived steering match now filters `osq_kernel_storage::changes_named` with the archived location by the same tree and steering-trigger conditions as before.
++- `approve/lookup.rs` gives `Located` an `AsRef<ChangeEntry>` implementation so the listing works with the shared lookup.
++- `approve/find.rs` is deleted; no loop in the crate matches ids against folders any more.
++- `approve/text.rs` no longer has `not_found`; refusals use the `find_change` error display.
++- `approve/stack/select.rs` matches a `depends_on` entry with `changes_named` over the active, archived and rejected locations.
++- `reject.rs` finds the change with `find_change` in both its checkout listing and its worktree listing, and fails a missing id with the error's display.
++- Tests updated to the modified rows of "Approve argument errors", "Approved folder for a query", "Archived changes found for steering", "Reject with no match" and `reject_worktree.rs`'s `rejected_folder_never_matches`; every other assertion is unchanged.
++
++## Deviated
++
++- `reject.rs` keeps an unreachable fallback failure (`no tree holds <folder>`) for the case where a found entry's path starts with no tree root. `change_trees` always places the root tree first, so the case cannot occur; it avoids a panic.
++
++## Outside scope
++
++- `sh scripts/verify-rust.sh` without `OSQ_CHANGE` fails `osq-kernel-linter`'s `repository_passes_the_link_gates`, because the new `rust-core`/`rust-storage` requirements are not living specs until this change is archived. With `OSQ_CHANGE=openspec/changes/357-rust-change-lookup-shared`, the same script passes that test.
++- The same full run then failed `osq-feature-doctor`'s `doctor_change_lines` on four stray `sleep 30` processes left by another worktree (`351-bounded-test-children`), an environment condition unrelated to this task.
++
++Touched: crates/features/approve/src/approve.rs, crates/features/approve/src/approve/lookup.rs, crates/features/approve/src/approve/text.rs, crates/features/approve/src/approve/find.rs, crates/features/approve/src/approve/stack/select.rs, crates/features/approve/src/reject.rs, crates/features/approve/tests/approve_feature.rs, crates/features/approve/tests/approve_lookup.rs, crates/features/approve/tests/approve_archived_lookup.rs, crates/features/approve/tests/reject_no_match.rs, crates/features/approve/tests/reject_worktree.rs

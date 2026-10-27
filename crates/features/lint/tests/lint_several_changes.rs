@@ -88,11 +88,11 @@ fn lint_several_fixture_changes() {
 #[test]
 fn lint_stops_at_a_missing_id() {
     let root = fixture();
-    let changes = root.join("openspec").join("changes");
     let error = run_args(&root, "lint", &["1", "9"]).expect_err("the second id names no change");
     assert_eq!(
         error.to_string(),
-        format!("lint failed: Spec \"9\" not found in {}", changes.display())
+        "lint failed: no change matches \"9\"; give the change's number, such as 7 or 007, or its \
+         full folder name"
     );
     match error {
         FeatureError::Failed { command, .. } => assert_eq!(command, "lint"),

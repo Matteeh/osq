@@ -6,11 +6,9 @@ use std::path::{Path, PathBuf};
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, list_tree_changes,
+    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, find_change, list_tree_changes,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root};
-
-use super::{find, text};
 
 /// The change an id names and the root of the tree that holds it.
 pub(crate) struct Found {
@@ -42,19 +40,25 @@ pub(crate) fn git_on(root: &Path, config: &Config) -> Result<bool, FeatureError>
 /// Implements: rust-run/worktree-run
 pub(crate) fn find(root: &Path, config: &Config, id: &str) -> Result<Found, FeatureError> {
     let trees = trees(root, config)?;
-    let entry = list_tree_changes(&trees)
-        .into_iter()
-        .find(|entry| entry.location == Location::Active && find::names(entry, id))
-        .ok_or_else(|| failed(text::not_found(id, &changes(root))))?;
-    let tree = trees
-        .iter()
-        .filter(|tree| entry.path.starts_with(&tree.root))
-        .max_by_key(|tree| tree.root.components().count())
-        .ok_or_else(|| failed(text::not_found(id, &changes(root))))?;
-    Ok(Found {
-        entry,
-        root: tree.root.clone(),
-    })
+    let entries = list_tree_changes(&trees);
+    let entry = find_change(&entries, id, false, &[Location::Active])
+        .map_err(|error| failed(error.to_string()))?
+        .clone();
+    let root = tree_root(&entry);
+    Ok(Found { entry, root })
+}
+
+/// The root of the tree a listed active change folder sits in.
+///
+/// An active path is `<tree>/openspec/changes/<folder>`.
+///
+/// Implements: rust-run/worktree-run
+fn tree_root(entry: &ChangeEntry) -> PathBuf {
+    let mut root = entry.path.clone();
+    let _ = root.pop();
+    let _ = root.pop();
+    let _ = root.pop();
+    root
 }
 
 /// The project root's trees, with its worktrees and no stacked approvals.
@@ -88,11 +92,6 @@ pub(crate) fn is_worktree(root: &Path, tree_root: &Path) -> bool {
     let checkout = fs::canonicalize(root).unwrap_or_else(|_| root.to_path_buf());
     let tree = fs::canonicalize(tree_root).unwrap_or_else(|_| tree_root.to_path_buf());
     tree != checkout || root.join(".git").is_file()
-}
-
-/// The changes folder a not-found message names.
-fn changes(root: &Path) -> PathBuf {
-    root.join("openspec").join("changes")
 }
 
 /// Builds the failed error for a lookup step.

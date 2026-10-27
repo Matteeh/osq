@@ -402,10 +402,7 @@ fn rejected_folder_never_matches() {
         .expect_err("a rejected folder never matches");
     assert_eq!(
         error.to_string(),
-        format!(
-            "reject failed: Spec \"1\" not found in {}",
-            root.join("openspec/changes").display()
-        ),
+        "reject failed: no change matches \"1\"; give the change's number, such as 7 or 007, or its full folder name",
         "the lookup leaves rejected folders out"
     );
 }

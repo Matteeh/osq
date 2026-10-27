@@ -2,8 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{FeatureError, parse_change_id};
-use osq_kernel_storage::{ChangeEntry, Location};
+use osq_core::FeatureError;
+use osq_kernel_storage::{ChangeEntry, Location, find_change};
 
 /// One change folder found by its id or path.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -37,21 +37,18 @@ pub(crate) fn resolve(
             return Ok(found(candidate, entries));
         }
     }
-    let change_id = parse_change_id(id, true)
-        .map_err(|error| FeatureError::failed("show", error.to_string()))?;
-    for entry in entries {
-        if change_id.names(&entry.folder) {
-            return Ok(Found {
-                folder: entry.folder.clone(),
-                path: entry.path.clone(),
-                location: entry.location,
-            });
-        }
-    }
-    Err(FeatureError::failed(
-        "show",
-        format!("Spec \"{id}\" not found in specs or archive"),
-    ))
+    let entry = find_change(
+        entries,
+        id,
+        true,
+        &[Location::Active, Location::Archived, Location::Rejected],
+    )
+    .map_err(|error| FeatureError::failed("show", error.to_string()))?;
+    Ok(Found {
+        folder: entry.folder.clone(),
+        path: entry.path.clone(),
+        location: entry.location,
+    })
 }
 
 /// Builds a found folder for an existing path, taking its location from the listing.

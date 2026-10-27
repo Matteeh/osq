@@ -7,9 +7,9 @@ mod triggers;
 
 use std::path::Path;
 
-use osq_core::{FeatureError, parse_change_id};
+use osq_core::{ChangeId, ChangeIdError, FeatureError, parse_change_id};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeSnapshot, Location};
+use osq_kernel_storage::{ChangeSnapshot, Location, changes_named};
 
 use crate::next::handoff;
 
@@ -25,13 +25,20 @@ use self::prompt::Steer;
 /// Implements: rust-plan/steering-in-worktrees
 pub(crate) fn run_steer(root: &Path, id: &str, print: bool) -> Result<String, FeatureError> {
     let (config, git_root, found) = lookup::candidates(root)?;
-    if let Some(found) = found.iter().find(|found| active(found, id)) {
+    let change_id = match parse_change_id(id, false) {
+        Ok(change_id) => change_id,
+        Err(error) => return Err(nothing(id, Some(&error))),
+    };
+    if let Some(found) = changes_named(&found, &change_id, &[Location::Active])
+        .into_iter()
+        .next()
+    {
         return steer(root, &config, found, id, print);
     }
     if git_root.is_some() {
-        return steer_archived(root, &config, &found, id, print);
+        return steer_archived(root, &config, &found, &change_id, id, print);
     }
-    Err(nothing(id))
+    Err(nothing(id, None))
 }
 
 /// Steers an active change, or refuses it for having no trigger.
@@ -50,7 +57,7 @@ fn steer(
         return Err(if found.named {
             approved(&snapshot)
         } else {
-            nothing(id)
+            nothing(id, None)
         });
     }
     finish(root, config, found, &snapshot, &triggers, id, print)
@@ -63,33 +70,21 @@ fn steer_archived(
     root: &Path,
     config: &Config,
     found: &[Found],
-    id: &str,
+    id: &ChangeId,
+    query: &str,
     print: bool,
 ) -> Result<String, FeatureError> {
-    for found in found.iter().filter(|found| archived(found, id)) {
+    for found in changes_named(found, id, &[Location::Archived])
+        .into_iter()
+        .filter(|found| found.named)
+    {
         let snapshot = read(found)?;
         let triggers = triggers::derive(&snapshot);
         if !triggers.is_empty() {
-            return finish(root, config, found, &snapshot, &triggers, id, print);
+            return finish(root, config, found, &snapshot, &triggers, query, print);
         }
     }
-    Err(nothing(id))
-}
-
-/// Whether a found change is active and matches the id.
-///
-/// Implements: rust-plan/steering-lookup
-fn active(found: &Found, id: &str) -> bool {
-    found.entry.location == Location::Active && lookup::matches(&found.entry.folder, id)
-}
-
-/// Whether a found change is archived, named by its tree and matching the id.
-///
-/// Implements: rust-plan/steering-lookup
-fn archived(found: &Found, id: &str) -> bool {
-    found.entry.location == Location::Archived
-        && found.named
-        && lookup::matches(&found.entry.folder, id)
+    Err(nothing(query, None))
 }
 
 /// Reads one found change into its snapshot.
@@ -150,15 +145,15 @@ fn finish(
 /// error for an id core refuses.
 ///
 /// Implements: rust-plan/steering-lookup
-fn nothing(id: &str) -> FeatureError {
-    match parse_change_id(id, false) {
-        Ok(_) => FeatureError::failed(
+fn nothing(id: &str, refused: Option<&ChangeIdError>) -> FeatureError {
+    match refused {
+        Some(error) => FeatureError::failed("plan", error.to_string()),
+        None => FeatureError::failed(
             "plan",
             format!(
                 "No active change matching \"{id}\" needs steering; Rust osq plan {id} steers a change only."
             ),
         ),
-        Err(error) => FeatureError::failed("plan", error.to_string()),
     }
 }
 

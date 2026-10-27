@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::{Config, Harness, load_config};
-use osq_kernel_storage::{ChangeEntry, list_changes};
+use osq_kernel_storage::{ChangeEntry, Location, find_change as storage_find_change, list_changes};
 use osq_kernel_vcs::project_git_root;
 
-use super::{catch_up, checks, find, text, worktree};
+use super::{catch_up, checks, text, worktree};
 
 /// The change, the config and the root of the tree the change lives in.
 pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
@@ -66,13 +66,13 @@ fn find_change(
         return worktree::find(root, config, id);
     }
     let changes = list_changes(root);
-    find::find_change(&changes, id)
-        .cloned()
-        .map(|entry| worktree::Found {
-            entry,
-            root: root.to_path_buf(),
-        })
-        .ok_or_else(|| failed(text::not_found(id, &root.join("openspec").join("changes"))))
+    let entry = storage_find_change(&changes, id, false, &[Location::Active])
+        .map_err(|error| failed(error.to_string()))?
+        .clone();
+    Ok(worktree::Found {
+        entry,
+        root: root.to_path_buf(),
+    })
 }
 
 /// Whether `root` is a git repository's top level, asking git even with vcs off.

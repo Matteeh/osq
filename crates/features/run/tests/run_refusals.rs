@@ -81,7 +81,7 @@ fn run_refusal_texts() {
             "unknown change",
             ["9", "1"],
             unchanged,
-            "Spec \"9\" not found in <root>/openspec/changes",
+            "no change matches \"9\"; give the change's number, such as 7 or 007, or its full folder name",
         ),
         (
             "unknown task",

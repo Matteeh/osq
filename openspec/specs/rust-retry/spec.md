@@ -49,18 +49,22 @@ retry requirements name.
 
 ### Requirement: Retry refusals
 `retry <id> <target>` SHALL refuse, in TypeScript's `retrySpec` order and
-with its texts, writing nothing:
+with its texts except for refusal 2, writing nothing:
 
 1. a target that, trimmed, is neither `change` nor all ASCII digits:
    `Invalid retry target "<target>": expected a numeric task or "change".`;
 2. an id that matches no active change among the active entries rust-retry
    "Active worktree retry" lists, and no archived change of an osq worktree
-   as rust-retry "Archived retry" finds it:
-   `Spec "<id>" not found in <root>/openspec/changes`, or, when rust-core
-   `parse_change_id` refuses the id, the `ChangeIdError`'s display. A
-   folder matches the id when `parse_change_id` reads it with `slug` false
-   into an id that names the folder, as rust-core "Change ids" says, and an
-   id it refuses matches no folder;
+   as rust-retry "Archived retry" finds it: the display of the rust-storage
+   `find_change` error for the active lookup, which is rust-core "Change
+   not found"'s text for the id as given with `slug` false, or, when
+   rust-core `parse_change_id` refuses the id, the `ChangeIdError`'s
+   display. A folder matches the id when `parse_change_id` reads it with
+   `slug` false into an id that names the folder, as rust-core "Change ids"
+   says, and an id it refuses matches no folder. The active change is found
+   with `find_change` with the active location, and the archived one from
+   rust-storage `changes_named` with the archived location, as rust-storage
+   "Change id lookup" says;
 3. `.run/approved` missing or blank:
    ``Change <id> is not approved. Run `osq approve <id>` before retrying.``;
 4. `.run/approved` trimmed other than rust-storage `change_folder_seal` of
@@ -103,7 +107,7 @@ frontmatter does not parse, it is `regressed` or `dead` respectively.
 |---|---|
 | `1]`, `1` | `"1]" is not a change id; give the change's number, such as 7 or 007, or its full folder name` |
 | `1]`, `x` | `Invalid retry target "x": expected a numeric task or "change".` |
-| `001-dead-x`, `1` | `Spec "001-dead-x" not found in <root>/openspec/changes` |
+| `001-dead-x`, `1` | `no change matches "001-dead-x"; give the change's number, such as 7 or 007, or its full folder name` |
 
 ### Requirement: Retry record
 A `retry` that is not refused and is not a recertification, as rust-retry
@@ -128,7 +132,7 @@ A `retry` that is not refused and is not a recertification, as rust-retry
 
 #### Scenario: Retry equals TypeScript's
 - **WHEN** `retry` runs with the row's arguments on a new copy of `crates/features/retry/tests/fixtures/retry-project/`, after writing the row's running marker into the row's change folder, where a live pid is the test's own process id and a stale pid is `2147483646`
-- **THEN** the result and the change folder's `.run/` tree, apart from `running/`, equal the row's golden in `crates/features/retry/tests/fixtures/golden/`, a copy of `openspec/changes/277-rust-retry/golden/`; the golden gives `outcome: output` and the output, or `outcome: failed` and the `Failed` message for the command `retry` with the copy's root written `<root>`, then `tree:` and each file as `--- <path>` and its text, an event line parsed, its `timestamp` written `<timestamp>`, and written back with sorted keys:
+- **THEN** the result and the change folder's `.run/` tree, apart from `running/`, equal the row's golden in `crates/features/retry/tests/fixtures/golden/`, a copy of `openspec/changes/277-rust-retry/golden/`; the golden gives `outcome: output` and the output, or `outcome: failed` and the `Failed` message for the command `retry` with the copy's root written `<root>`, then `tree:` and each file as `--- <path>` and its text, an event line parsed, its `timestamp` written `<timestamp>`, and written back with sorted keys; a `Failed` message line in TypeScript's not-found form `Spec "<id>" not found in <root>/openspec/changes` stands for rust-core "Change not found"'s text for `<id>` with `slug` false:
 
 | Arguments | Change folder | Running marker | Golden |
 |---|---|---|---|
@@ -194,7 +198,7 @@ with `osq could not commit the archive: <output>`, `<output>` being the
 
 #### Scenario: Archived retry equals TypeScript's
 - **WHEN** a test builds the row's scratch repository as `crates/features/retry/tests/fixtures/archived-golden/print-archived-goldens.mjs.txt` describes, with `osq.toml` naming git on or off as the row says, and runs `retry` with the row's arguments at `<scratch>/repo`
-- **THEN** the result, the archive folder's `.run/` tree, the tip subject of `osq/<folder>` and the worktree's `git status --porcelain` equal the row's golden in `crates/features/retry/tests/fixtures/archived-golden/`, a copy of `openspec/changes/290-rust-retry-archived/golden/`, written as that script writes them:
+- **THEN** the result, the archive folder's `.run/` tree, the tip subject of `osq/<folder>` and the worktree's `git status --porcelain` equal the row's golden in `crates/features/retry/tests/fixtures/archived-golden/`, a copy of `openspec/changes/290-rust-retry-archived/golden/`, written as that script writes them, except that a golden's `Failed` message line in TypeScript's not-found form `Spec "<id>" not found in <root>/openspec/changes` stands for rust-core "Change not found"'s text for `<id>` with `slug` false:
 
 | Arguments | Git | Golden |
 |---|---|---|
@@ -349,7 +353,7 @@ SHALL commit nothing.
 
 #### Scenario: Active worktree retry equals TypeScript's
 - **WHEN** a test builds the row's scratch repository as `crates/features/retry/tests/fixtures/active-golden/print-active-goldens.mjs.txt` describes, from the change folders in `crates/features/retry/tests/fixtures/active-project/`, with `osq.toml` naming git on or off as the row says, and runs `retry` with the row's arguments at `<scratch>/repo`
-- **THEN** the result, the worktree change folder's `.run/` tree, the tip subject of `osq/<folder>` and the worktree's `git status --porcelain --untracked-files=all` equal the row's golden in `crates/features/retry/tests/fixtures/active-golden/`, a copy of `openspec/changes/324-rust-retry-active-worktree/golden/`, written as that script writes them:
+- **THEN** the result, the worktree change folder's `.run/` tree, the tip subject of `osq/<folder>` and the worktree's `git status --porcelain --untracked-files=all` equal the row's golden in `crates/features/retry/tests/fixtures/active-golden/`, a copy of `openspec/changes/324-rust-retry-active-worktree/golden/`, written as that script writes them, except that a golden's `Failed` message line in TypeScript's not-found form `Spec "<id>" not found in <root>/openspec/changes` stands for rust-core "Change not found"'s text for `<id>` with `slug` false:
 
 | Arguments | Git | Edit | Golden |
 |---|---|---|---|

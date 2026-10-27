@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use osq_core::ChangeNotFound;
 use support::{copy_tree, dump, failed_message, fixture, run, scratch};
 
 /// The fixture folders every scratch repository holds as archived worktrees.
@@ -184,7 +185,28 @@ fn parse(text: &str) -> Golden {
 /// Reads one golden from the crate's copied `archived-golden` fixture.
 fn golden(name: &str) -> Golden {
     let path = fixture("archived-golden").join(format!("{name}.txt"));
-    parse(&fs::read_to_string(path).expect("the golden reads"))
+    let mut golden = parse(&fs::read_to_string(path).expect("the golden reads"));
+    let body = modern_not_found(&golden.body);
+    golden.body = body;
+    golden
+}
+
+/// Reads a golden's not-found line as core's not-found text.
+fn modern_not_found(body: &str) -> String {
+    body.split('\n')
+        .map(|line| match not_found_id(line) {
+            Some(id) => ChangeNotFound::new(&id, false).to_string(),
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The id of a golden's TypeScript not-found line, when `line` is one.
+fn not_found_id(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("Spec \"")?;
+    let (id, rest) = rest.split_once("\" not found in ")?;
+    rest.ends_with("/openspec/changes").then(|| id.to_owned())
 }
 
 /// Compares one row's result, tree, branch tip and worktree status.
@@ -292,9 +314,6 @@ fn archived_retry_ignores_the_root_archive() {
     let error = run(&repo, ["4", "change"]).expect_err("the root archive is not retried");
     assert_eq!(
         failed_message(error),
-        format!(
-            "Spec \"4\" not found in {}/openspec/changes",
-            repo.display()
-        )
+        "no change matches \"4\"; give the change's number, such as 7 or 007, or its full folder name"
     );
 }

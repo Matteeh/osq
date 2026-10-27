@@ -9,6 +9,7 @@ use std::fs;
 use std::process;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use osq_core::ChangeNotFound;
 use support::{
     STALE_PID, change_folder, dump, failed_message, fixture, parse_golden, run, scratch_copy, write,
 };
@@ -180,6 +181,7 @@ fn check_row(row: &Row) {
     let golden = fixture("golden").join(format!("{}.txt", row.name));
     let text = fs::read_to_string(golden).expect("the golden reads");
     let (outcome, body, tree) = parse_golden(&text);
+    let body = modern_not_found(&body);
     let root_text = root.display().to_string();
     match (outcome.as_str(), result) {
         ("output", Ok(output)) => assert_eq!(output.text, body, "{}: output", row.name),
@@ -200,6 +202,24 @@ fn retry_equals_typescript() {
     for row in &ROWS {
         check_row(row);
     }
+}
+
+/// Reads a golden's not-found line as core's not-found text.
+fn modern_not_found(body: &str) -> String {
+    body.split('\n')
+        .map(|line| match not_found_id(line) {
+            Some(id) => ChangeNotFound::new(&id, false).to_string(),
+            None => line.to_owned(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+/// The id of a golden's TypeScript not-found line, when `line` is one.
+fn not_found_id(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("Spec \"")?;
+    let (id, rest) = rest.split_once("\" not found in ")?;
+    rest.ends_with("/openspec/changes").then(|| id.to_owned())
 }
 
 /// Proves the fixed UTC form across era, leap-year and month edges.

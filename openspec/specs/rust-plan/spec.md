@@ -832,8 +832,9 @@ list the changes it may steer. With `vcs.enabled` off, they are rust-storage
 candidate per entry of rust-vcs `worktree_list` of a `GitVcs` at the root
 with the config's `timeouts`, and no stacked folders. A change is matched
 when rust-core `parse_change_id` reads the id with `slug` false into an id
-that names its folder, as rust-core "Change ids" says, and read with
-rust-storage `read_change`. An id `parse_change_id` refuses matches no
+that names its folder, as rust-core "Change ids" says, taking the matches
+from rust-storage `changes_named` as rust-storage "Change id lookup" says,
+and read with rust-storage `read_change`. An id `parse_change_id` refuses matches no
 change; for `plan <name> --brief <file>` it is then a name for a new
 change and is not refused.
 

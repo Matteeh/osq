@@ -14,12 +14,10 @@ use std::path::{Path, PathBuf};
 use osq_core::FeatureError;
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::{
-    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+    ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, find_change, list_changes,
+    list_tree_changes,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root};
-
-use crate::approve::find::{find_change, matches};
-use crate::approve::text::not_found;
 
 /// The command every rejection failure names.
 const REJECT: &str = "reject";
@@ -105,7 +103,8 @@ fn locate(
         return locate_trees(root, config, query);
     }
     let changes = list_changes(root);
-    let entry = find_change(&changes, query).ok_or_else(|| missing(root, query))?;
+    let entry = find_change(&changes, query, false, &[Location::Active])
+        .map_err(|error| failed(error.to_string()))?;
     Ok(Found {
         entry: entry.clone(),
         tree_root: root.to_path_buf(),
@@ -118,18 +117,17 @@ fn locate(
 /// Implements: rust-approve/worktree-rejection
 fn locate_trees(root: &Path, config: &Config, query: &str) -> Result<Found, FeatureError> {
     let trees = trees(root, config)?;
-    let entry = list_tree_changes(&trees)
-        .into_iter()
-        .find(|entry| entry.location == Location::Active && matches(&entry.folder, query))
-        .ok_or_else(|| missing(root, query))?;
+    let listing = list_tree_changes(&trees);
+    let entry = find_change(&listing, query, false, &[Location::Active])
+        .map_err(|error| failed(error.to_string()))?;
     let tree = trees
         .iter()
         .find(|tree| entry.path.starts_with(&tree.root))
-        .ok_or_else(|| missing(root, query))?;
+        .ok_or_else(|| failed(format!("no tree holds {}", entry.folder)))?;
     Ok(Found {
         worktree: tree.folder.is_some(),
         tree_root: tree.root.clone(),
-        entry,
+        entry: entry.clone(),
     })
 }
 
@@ -153,13 +151,6 @@ fn candidate(worktree: Worktree) -> TreeCandidate {
         path: PathBuf::from(worktree.path),
         branch: worktree.branch,
     }
-}
-
-/// The refusal for a query no active change matches.
-///
-/// Implements: rust-approve/reject-refusals
-fn missing(root: &Path, query: &str) -> FeatureError {
-    failed(not_found(query, &root.join("openspec").join("changes")))
 }
 
 /// Refuses when the rejected destination already exists, writing nothing.

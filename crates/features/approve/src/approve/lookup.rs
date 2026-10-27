@@ -19,6 +19,16 @@ pub(crate) struct Located {
     pub(crate) tree: Option<ChangeTree>,
 }
 
+/// Lets the shared lookup read the located record's change folder.
+impl AsRef<ChangeEntry> for Located {
+    /// Gives the record's change entry.
+    ///
+    /// Implements: rust-approve/approve-lookup
+    fn as_ref(&self) -> &ChangeEntry {
+        &self.entry
+    }
+}
+
 /// Lists every change folder the root's trees hold, with its tree.
 ///
 /// # Errors

@@ -53,6 +53,7 @@ mod error;
 mod fixes;
 mod land;
 mod listing;
+mod lookup;
 mod manual;
 mod now;
 mod pending;
@@ -80,6 +81,7 @@ pub use error::StorageError;
 pub use fixes::read_change_fixes;
 pub use land::{LandFacts, LandTask, read_land_facts};
 pub use listing::{ChangeEntry, Location, list_changes};
+pub use lookup::{ChangeLookupError, changes_named, find_change};
 pub use manual::{ManualEdit, read_manual_edits};
 pub use now::{NowFacts, NowTask, read_now_facts};
 pub use pending::{

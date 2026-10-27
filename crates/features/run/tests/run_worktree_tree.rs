@@ -62,7 +62,7 @@ fn the_change_starts_in_the_worktree_only() {
     );
 }
 
-/// Proves an id no change has is refused with the checkout's changes path.
+/// Proves an id no change has is refused with core's not-found text.
 ///
 /// Covers: rust-run/worktree-run-finds-its-tree
 #[test]
@@ -70,10 +70,9 @@ fn worktree_run_refuses_an_id_no_change_has() {
     let repo = worktree_support::build("unknown-id");
     worktree_support::mode(&repo, "done");
     let error = worktree_support::run(&repo, &["9", TASK]).expect_err("the id matches nothing");
-    let changes = repo.checkout.join("openspec/changes");
     assert_eq!(
         error.to_string(),
-        format!("run failed: Spec \"9\" not found in {}", changes.display()),
+        "run failed: no change matches \"9\"; give the change's number, such as 7 or 007, or its full folder name",
         "the refusal"
     );
 }
@@ -87,10 +86,9 @@ fn worktree_run_ignores_archived_folders() {
     worktree_support::archived_change(&repo, "003-z");
     worktree_support::mode(&repo, "done");
     let error = worktree_support::run(&repo, &["3", TASK]).expect_err("the folder is archived");
-    let changes = repo.checkout.join("openspec/changes");
     assert_eq!(
         error.to_string(),
-        format!("run failed: Spec \"3\" not found in {}", changes.display()),
+        "run failed: no change matches \"3\"; give the change's number, such as 7 or 007, or its full folder name",
         "the refusal"
     );
 }

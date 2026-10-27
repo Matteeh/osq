@@ -133,10 +133,9 @@ fn lint_json_failures() {
         panic!("expected a failed error, got {error:?}");
     };
     assert_eq!(command, "lint");
-    let changes = root.join("openspec").join("changes");
     assert_eq!(
         message,
-        format!("Spec \"9\" not found in {}", changes.display())
+        "no change matches \"9\"; give the change's number, such as 7 or 007, or its full folder name"
     );
 }
 

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:5f1b29cf6bf5b2276d6253e3e0e1de818a15293737bb517aab5ea71a8566833e"
+build_stamp: "03989dcc"
+project_commit: "7f3e1b03"
+exit_code: 0
+scope_files: {"crates/features/archive/src/apply.rs":"sha256:a264accddc1d6ff97743c4d3a762cb257c3e067dee5be5bd241739ef5a44c6a3","crates/features/archive/src/archive.rs":"sha256:3826fb3e1991777416c33d6fceb9b96a981741e69db5a28abc6a80e867ba7bd7","crates/features/archive/src/commit.rs":"sha256:1ef6615dfd8d1e1adf2422fe8aafb8659a7682d9fdc60d6e9dbb14a5204f8a4a","crates/features/archive/src/excerpt.rs":"sha256:18aee27589614198b8e8a23840392bfc80ab2a862452eced240fa7ee006cd14b","crates/features/archive/src/feature.rs":"sha256:1698e00d87e41021aadc35e1da3ac6cdb84542cc00aa4c7827741e3cbc853e10","crates/features/archive/src/lib.rs":"sha256:0d196e9ccb04c7a610d63db7805b80afee4eb42ef38296aab1ac40116cf1abd0","crates/features/archive/src/lookup.rs":"sha256:6a7987240bd73211ef12eef1d6602389cf0a23cef6b16abae6e60098a1cb48ec","crates/features/archive/src/record.rs":"sha256:324e10f25bda33b7e0f9425e3bedb0f0f8bbc70ab892f6cd53624282c946c4e2","crates/features/archive/src/regress.rs":"sha256:954e9ff3109b6096010402870acefb0157158c79370247d2da4332a0b365f6f0","crates/features/archive/src/relocate.rs":"sha256:03e39575378dffb2abf51245a9a97c1bfa6a62a7696720e1b11222c37e6c3bb1","crates/features/archive/src/tick.rs":"sha256:47a27d890f8ee0ec1eda494d9b20e96b72049a58b2729883110283ac89b05018","crates/features/archive/src/time.rs":"sha256:b1fb597a1ff7f092a6619778b44e70bbb8d46b0b44dcb54f6b8417b00360f514","crates/features/archive/tests/archive_change_ids.rs":"sha256:83476671b3ae74c5dd2371b8fcb4446295f18c9a7e6b1288fea71aa3c1377b4c","crates/features/archive/tests/archive_feature.rs":"sha256:c1659bda7e274dd168339e3a4abc197f3cd3699f25047a500cd40c4e13605b5c","crates/features/archive/tests/archive_worktree.rs":"sha256:ed9ba2a9bf28507146a28ed46c90bad76a4f9446d131f3e30b87c8fff4a67537"}
+---
+2026-10-26T23:40:25.603Z

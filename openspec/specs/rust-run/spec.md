@@ -186,9 +186,12 @@ executor harness other than `pi`, and a root outside git. For a change in
 an osq worktree it then runs "Commit catch-up" and "Worktree checks".
 It then refuses, with the texts "Run refusal texts" gives, a task holding
 `.run/done/<task>`, `.run/dead/<task>.md` or `.run/regressed/<task>.md`,
-and a lock another run holds. When rust-core `parse_change_id` refuses the
-id, the no-matching-change refusal SHALL have the `ChangeIdError`'s
-display as its text.
+and a lock another run holds. `run` SHALL find the change with rust-storage
+`find_change` with `slug` false and the active location, as rust-storage
+"Change id lookup" says, in its worktree's listing or the root's, and the
+no-matching-change refusal SHALL have the `find_change` error's display as
+its text: rust-core "Change not found"'s text for the id as given, or, when
+rust-core `parse_change_id` refuses the id, the `ChangeIdError`'s display.
 
 #### Scenario: Run refusal texts
 - **WHEN** `run` runs with the arguments `1`, `1` on a copy of the run fixture made as "Run outcomes" says, changed as the row says
@@ -197,7 +200,7 @@ display as its text.
 | Change | Text |
 |---|---|
 | `osq.toml` holds `[vcs]` with `enabled = "yes"` | `vcs.enabled must be a boolean` |
-| arguments `9`, `1` | `Spec "9" not found in <root>/openspec/changes` |
+| arguments `9`, `1` | `no change matches "9"; give the change's number, such as 7 or 007, or its full folder name` |
 | arguments `1`, `7` | `Task 7 not found in 001-a` |
 | `osq.toml` names the executor harness `claude` | `Rust run supports only the pi harness, not claude` |
 | `.git` removed | `Rust run needs a git repository at <root>` |
@@ -213,7 +216,7 @@ display as its text.
 | Arguments | Text |
 |---|---|
 | `1]`, `1` | `"1]" is not a change id; give the change's number, such as 7 or 007, or its full folder name` |
-| `001-a-x`, `1` | `Spec "001-a-x" not found in <root>/openspec/changes` |
+| `001-a-x`, `1` | `no change matches "001-a-x"; give the change's number, such as 7 or 007, or its full folder name` |
 
 ### Requirement: Run lock
 Once the refusals pass, `run` SHALL create `.run/running/<task>.pid`

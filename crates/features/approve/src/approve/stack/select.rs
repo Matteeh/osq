@@ -4,13 +4,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_proposal;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, Location, changes_named};
 use osq_kernel_vcs::GitVcs;
 
-use super::super::find;
 use super::{Awaited, capabilities, changes, state};
 
 /// The reads shared by one selection: the repository, its changes and their
@@ -106,11 +105,16 @@ fn read_entries(context: &Context<'_>, path: &Path) -> Result<Vec<Awaited>, Feat
         .map(|proposal| proposal.depends_on)
         .unwrap_or_default()
     {
-        let Some(entry) = context
-            .entries
-            .iter()
-            .find(|entry| find::matches(&entry.folder, &id))
-        else {
+        let matched = parse_change_id(&id, false).ok().and_then(|id| {
+            changes_named(
+                context.entries,
+                &id,
+                &[Location::Active, Location::Archived, Location::Rejected],
+            )
+            .into_iter()
+            .next()
+        });
+        let Some(entry) = matched else {
             continue;
         };
         if named.contains(&entry.folder) {

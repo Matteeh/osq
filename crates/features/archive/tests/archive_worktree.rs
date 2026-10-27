@@ -271,7 +271,10 @@ fn archived_change_is_not_an_active_change() {
     git(&repo, &["add", "-A"]);
     git(&repo, &["commit", "-q", "-m", "init"]);
     let error = run(&repo, &["007"]).expect_err("only an archived change has that name");
-    assert_eq!(error.to_string(), "archive failed: no active change 007");
+    assert_eq!(
+        error.to_string(),
+        "archive failed: no change matches \"007\"; give the change's number, such as 7 or 007, or its full folder name"
+    );
 }
 
 /// Proves a config that does not load fails first and writes nothing else.

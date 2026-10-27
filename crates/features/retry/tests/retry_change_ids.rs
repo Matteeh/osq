@@ -1,5 +1,5 @@
-//! Proves retry refuses an id core does not read as a change id with core's
-//! message, and keeps its own not-found text for a well-formed id.
+//! Proves retry refuses an id core does not read as a change id and an id
+//! that names no change, each with core's message.
 
 mod support;
 
@@ -21,7 +21,7 @@ fn retry_refuses_an_id_that_is_not_a_change_id() {
         ),
         (
             ["001-dead-x", "1"],
-            "Spec \"001-dead-x\" not found in <root>/openspec/changes".to_owned(),
+            "no change matches \"001-dead-x\"; give the change's number, such as 7 or 007, or its full folder name".to_owned(),
         ),
     ];
     for (index, (args, message)) in rows.into_iter().enumerate() {

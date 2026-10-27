@@ -35,7 +35,7 @@ not in it.
 | Arguments | Stderr |
 |---|---|
 | `run`, `1` | `usage of run: expected <id> <task>\n` |
-| `run`, `1`, `1` | `run failed: Spec "1" not found in <root>/openspec/changes\n` |
+| `run`, `1`, `1` | `run failed: no change matches "1"; give the change's number, such as 7 or 007, or its full folder name\n` |
 | `init`, `--force` | `usage of init: expected [--refresh-schema]\n` |
 
 ### Requirement: Command line result

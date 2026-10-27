@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{FeatureError, parse_change_id};
+use osq_core::FeatureError;
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::{ChangeEntry, ChangeTree, list_changes, list_tree_changes};
 use osq_kernel_vcs::project_git_root;
@@ -17,6 +17,16 @@ pub(crate) struct Found {
     pub(crate) tree_root: PathBuf,
     /// Whether the tree names the change folder.
     pub(crate) named: bool,
+}
+
+/// Lets the shared lookup match a found change by its entry.
+impl AsRef<ChangeEntry> for Found {
+    /// Gives the change folder.
+    ///
+    /// Implements: rust-plan/steering-lookup
+    fn as_ref(&self) -> &ChangeEntry {
+        &self.entry
+    }
 }
 
 /// Reads the root's config and lists every change the lookup may steer, with
@@ -67,11 +77,4 @@ fn found_in(trees: &[ChangeTree]) -> Vec<Found> {
         });
     }
     found
-}
-
-/// Whether a query core reads as a change id names `folder`.
-///
-/// Implements: rust-plan/steering-lookup
-pub(crate) fn matches(folder: &str, query: &str) -> bool {
-    parse_change_id(query, false).is_ok_and(|id| id.names(folder))
 }

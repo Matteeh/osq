@@ -47,16 +47,58 @@ impl fmt::Display for ChangeIdError {
     /// Implements: rust-core/change-ids
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let input = &self.input;
-        let forms = if self.slug {
-            "give the change's number, such as 7 or 007, its full folder name, or that name without its number"
-        } else {
-            "give the change's number, such as 7 or 007, or its full folder name"
-        };
+        let forms = accepted_forms(self.slug);
         write!(formatter, "\"{input}\" is not a change id; {forms}")
     }
 }
 
 impl std::error::Error for ChangeIdError {}
+
+/// Why a well-formed change id names no change.
+///
+/// Implements: rust-core/change-not-found
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChangeNotFound {
+    /// The input as the human gave it.
+    input: String,
+    /// Whether a slug was accepted.
+    slug: bool,
+}
+
+impl ChangeNotFound {
+    /// Builds the not-found error from the input as given and `slug`.
+    ///
+    /// Implements: rust-core/change-not-found
+    #[must_use]
+    pub fn new(input: &str, slug: bool) -> Self {
+        Self {
+            input: input.to_owned(),
+            slug,
+        }
+    }
+}
+
+impl fmt::Display for ChangeNotFound {
+    /// Writes the error's message, naming the input and the accepted forms.
+    ///
+    /// Implements: rust-core/change-not-found
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let input = &self.input;
+        let forms = accepted_forms(self.slug);
+        write!(formatter, "no change matches \"{input}\"; {forms}")
+    }
+}
+
+impl std::error::Error for ChangeNotFound {}
+
+/// The accepted change id forms for `slug`, written once for both refusals.
+fn accepted_forms(slug: bool) -> &'static str {
+    if slug {
+        "give the change's number, such as 7 or 007, its full folder name, or that name without its number"
+    } else {
+        "give the change's number, such as 7 or 007, or its full folder name"
+    }
+}
 
 /// Reads a human's input as a change id.
 ///

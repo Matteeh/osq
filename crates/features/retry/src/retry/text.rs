@@ -1,9 +1,8 @@
 //! Every text a retry refuses with or prints, exactly as TypeScript writes it.
 
 use std::fmt::Write as _;
-use std::path::Path;
 
-use osq_core::{FeatureError, parse_change_id};
+use osq_core::FeatureError;
 
 use super::args::CHANGE;
 
@@ -23,20 +22,6 @@ pub(crate) fn invalid_target(target: &str) -> FeatureError {
     failed(format!(
         "Invalid retry target \"{target}\": expected a numeric task or \"change\"."
     ))
-}
-
-/// The refusal for an id that names no active change, or the error for one
-/// core refuses.
-///
-/// Implements: rust-retry/retry-refusals
-pub(crate) fn not_found(query: &str, changes: &Path) -> FeatureError {
-    match parse_change_id(query, false) {
-        Ok(_) => failed(format!(
-            "Spec \"{query}\" not found in {}",
-            changes.display()
-        )),
-        Err(error) => failed(error.to_string()),
-    }
 }
 
 /// The refusal for a task target on an archived change.

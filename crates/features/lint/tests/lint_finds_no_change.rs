@@ -12,14 +12,13 @@ use support::{fixture, run};
 #[test]
 fn lint_finds_no_change() {
     let root = fixture();
-    let changes = root.join("openspec").join("changes");
     for query in ["9", "0", "clean", "x1"] {
         let error = run(&root, query).expect_err("the query names no active change");
         assert_eq!(
             error.to_string(),
             format!(
-                "lint failed: Spec \"{query}\" not found in {}",
-                changes.display()
+                "lint failed: no change matches \"{query}\"; give the change's number, such as 7 \
+                 or 007, or its full folder name"
             ),
             "{query}"
         );

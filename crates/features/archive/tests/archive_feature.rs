@@ -77,8 +77,14 @@ fn change_named_by_id_or_folder() {
         );
     }
     let rows = [
-        ("008", "no active change 008"),
-        ("007-other", "no active change 007-other"),
+        (
+            "008",
+            "no change matches \"008\"; give the change's number, such as 7 or 007, or its full folder name",
+        ),
+        (
+            "007-other",
+            "no change matches \"007-other\"; give the change's number, such as 7 or 007, or its full folder name",
+        ),
     ];
     for (index, (argument, message)) in rows.iter().enumerate() {
         let root = scratch(&format!("named-refused-{index}"));
