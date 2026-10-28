@@ -1,0 +1,194 @@
+---
+status: accepted
+applies_to: [group:rust]
+rule: Rust core, kernels, features and loop are synchronous, one thread per running change; async stays at the server edge; file events plus a poll wake the loop.
+checks:
+  - tests/rust-adrs.test.ts
+---
+# 032. Rust loop runtime
+
+Date: 2026-10-27
+
+## Status
+
+Accepted by Mathias on 2026-10-27 on approving change 365,
+rust-loop-runtime-adr, after the design session recorded on the Notion page
+"Loop design brief (2026-10-24)", sections "Runtime" and Q6. ADR 031 decides
+what one loop pass does; this ADR decides how the loop runs. For group
+`rust` it replaces parts of ADR 012 (section 6); ADR 012 still governs the
+TypeScript watch service.
+
+Scope: this ADR governs every capability in group `rust`, the Rust crates, not
+the TypeScript code under `src/`.
+
+## Context
+
+The TypeScript watcher wakes on chokidar events and on a one-second
+`setInterval`, runs inside a Node worker that ADR 012's watch service
+supervises, and keeps its tasks as children of that worker. It has no rule
+on threads, because Node has one.
+
+The Rust loop needs that rule before its first line. Running changes in
+parallel (ADR 027) means several lanes at once; the server (ADR 014) needs
+to call the same command functions from an HTTP stack, and the common Rust
+HTTP stacks are async. Without a decision, an async runtime would spread
+from the server's edge into every kernel, and each crate would pick its own
+way to wait for files, processes and timers.
+
+Two facts shape the answer. Every slow thing the loop waits on is a child
+process, a file or a timer, and the number of running changes is small, set
+by config and by the machine. And the filesystem is the protocol: state is
+marker files and append-only `.jsonl` events, so a wake signal never needs
+to carry data.
+
+## Decision
+
+### 1. Synchronous code, one thread per running change
+
+- `osq-core`, every kernel crate, every feature crate and the loop are
+  synchronous. No function in them is `async`, and none depends on an async
+  runtime such as `tokio`, `async-std` or `smol`.
+- The loop runs on one thread. Each running change gets one lane: one OS
+  thread that runs that change's feature commands through `run_command`, one
+  at a time. ADR 027's rule decides how many changes run, so it also bounds
+  the lane threads.
+- Threads share no state that matters. A lane reports back to the loop over
+  a channel that says only "this lane finished" or "this lane failed"; what
+  happened is in the change's files, and the next pass reads them.
+- A task, a verify and every other child process run in their own process
+  group, so one kill reaches the whole tree.
+
+### 2. Async only at the server's edge
+
+The server app may use an async runtime for HTTP. It calls the same command
+functions as the CLI, each through `spawn_blocking` or an equivalent thread
+hand-off, and it never adds an `async` function to a crate below it.
+
+Revisit this with a new ADR only on evidence: when one machine needs more
+running changes than OS threads serve well, or when a kernel must wait on
+many sockets at once, measured on osq's own runs.
+
+### 3. Supervision tree
+
+The watch service supervises the loop, the loop supervises lanes, and a lane
+supervises the processes it starts.
+
+- A task and its verify outlive a loop restart. Every process the loop
+  starts is recorded with its pid and start time in the change's markers.
+  On start, the loop adopts each recorded process that is still alive and
+  watches it through a pidfd where the OS has one, or through the poll
+  otherwise; it reads the result from files, as it would for its own child.
+- Stall detection: a task whose output and events have not grown for a time
+  from config is killed as stalled.
+- Hard caps: every task, verify and agent run has a time limit from config
+  (ADR 029). A kill sends `TERM` to the process group, then `KILL` after a
+  grace from config.
+- A lane thread that panics fails only its change: the loop records the
+  failure, and the next pass treats the change as it would after a crash.
+  A loop that panics exits non-zero, and the watch service restarts it.
+- cgroups and containers are optional. A project may run tasks inside them,
+  but nothing in the loop needs them.
+
+### 4. Waking: file events, a poll and exact timers
+
+- The loop sleeps between passes. The `notify` crate wakes it on changes
+  under `openspec/` and under each running change's worktree `.run/`.
+  `notify` is a new workspace dependency, and only the loop kernel uses it.
+- A poll catches what file events miss, such as main moving or a file
+  system that drops events. Its interval comes from config, 30 seconds by
+  default.
+- Timers wake exactly. The loop sleeps until the earlier of the poll and the
+  next deadline it knows, such as a pause's end, a retry's backoff or a
+  hard cap, and runs a pass then.
+- A wake signal carries no data. The domain events in `.jsonl` files stay
+  the only truth; a pass reads them whatever woke it, and wake signals that
+  arrive during a pass coalesce into one more pass.
+- An empty pass is cheap: one ref read per change and one size check per
+  event file.
+
+### 5. What the loop reaps
+
+Reaping is housekeeping, step 1 of ADR 031's pass. The loop reaps only what
+its records name:
+
+- A running lock whose recorded process is gone, or older than the stale
+  limit from config.
+- A change lock (ADR 031 section 3) whose recorded holder is gone.
+- Stray processes: a process group recorded for a task or verify that is
+  done, dead or gone from the queue. The loop kills the group and appends
+  an event that names it.
+
+The loop never kills a process it has no record of. Anything else that looks
+stray is reported, as doctor's stray-processes check does today, and left
+to a human.
+
+### 6. The Rust watch service and ADR 012
+
+These parts of ADR 012 carry over unchanged:
+
+- One supervisor per project, started and stopped by `osq watch
+  --background` and `osq watch --stop`, and one loop per project.
+- Records under `~/.osq/watch/<hash>/`, counted only while their pid is
+  alive, and a log capped by size from config.
+- Restart backoff from config, doubling to a maximum, and an immediate
+  restart on exit 75 for a new build.
+- The loop acts on a new build between passes only.
+- The service never builds osq and never runs git. No systemd or launchd
+  units.
+
+These parts are replaced:
+
+- The Node worker becomes the Rust loop process, and chokidar with a
+  one-second interval becomes `notify` with the poll of section 4.
+- The new-build check reads the installed `osq` binary instead of the
+  `dist/` build's file times, so the build-settle wait goes away.
+- Stopping the loop never stops a task: the service stops the loop, and the
+  next loop adopts what is still running (section 3).
+
+The config keys keep ADR 012's names where the meaning is the same; each
+item that ports one adds it to the config kernel.
+
+## Enforcement
+
+- `tests/rust-adrs.test.ts` proves ADR 032 is accepted for group `rust`,
+  names its checks, and is linked from the index once.
+
+Not enforced yet; each queue item adds its tests to this ADR's `checks`:
+
+- No async runtime below the server: `rust-async-runtime-gate`, a linter
+  kernel gate that no core, kernel or feature crate depends on an async
+  runtime, directly or through `Cargo.lock`.
+- Lanes as threads with the finished-or-failed channel: the pass skeleton
+  item of ADR 031.
+- Waking by `notify`, the poll and timer deadlines: `rust-loop-wake`.
+- Adoption, stall detection, hard caps and group kills: `rust-loop-supervise`.
+- Reaping by records: `rust-loop-reap`, after 352's stray report.
+- The Rust watch service: `rust-watch-service`.
+
+## Consequences
+
+- Every crate below the server stays plain functions that tests call
+  directly; no test needs a runtime.
+- Each running change costs one OS thread, which caps how many changes one
+  machine runs before this ADR is revisited.
+- Restarting the loop for a new build or a crash costs no task's work.
+- The loop depends on recorded pids, so every process it starts must be
+  recorded before it can be adopted or reaped.
+- A missed file event delays a pass by up to the poll interval, never
+  longer.
+
+## Rejected
+
+- **Async everywhere.** It colours every function, brings a runtime into
+  every crate and every test, and buys nothing for a few processes and
+  files.
+- **A thread per task instead of per change.** A change runs one task at a
+  time (ADR 027), so a lane per change is enough.
+- **Polling only.** A short poll wastes passes; a long one makes every step
+  slow.
+- **File events only.** Events get lost on some file systems, and main
+  moving and timers raise none.
+- **Killing tasks when the loop stops.** A new build or a crash would throw
+  away running work.
+- **Supervision by systemd, launchd or containers.** It ties osq to one
+  platform; ADR 012 rejected the units for the same reason.

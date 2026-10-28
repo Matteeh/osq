@@ -99,6 +99,11 @@ const ROWS: readonly RustAdrRow[] = [
     file: '031-rust-loop-pass.md',
     checks: ['tests/rust-adrs.test.ts'],
   },
+  {
+    number: '032',
+    file: '032-rust-loop-runtime.md',
+    checks: ['tests/rust-adrs.test.ts'],
+  },
 ];
 
 /** The number of times the decisions index links `file`. */
@@ -156,7 +161,7 @@ describe('rust-core: Rules block without the Rust ADRs', () => {
 });
 
 describe('rust-core: Rust ADR check files exist', () => {
-  it('has every check file named by ADRs 022 to 031', async () => {
+  it('has every check file named by ADRs 022 to 032', async () => {
     const records = await readDecisions(repoRoot, DEFAULT_CONFIG);
     for (const row of ROWS) {
       const adr = records.adrs.find((entry) => entry.number === row.number);

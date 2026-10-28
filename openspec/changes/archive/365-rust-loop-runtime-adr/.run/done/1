@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:1b6be8e95ccc95e6f048c03e4b336f46e743c32efd780477ce40d78e1eb9b946"
+build_stamp: "3be9cefc"
+project_commit: "80c294ae"
+exit_code: 0
+scope_files: {"decisions/032-rust-loop-runtime.md":"sha256:195c974196a23789e848589eab727f54eb1ce579720940941b4e071e3fc014ec","decisions/README.md":"sha256:ae7bd052165834a0dc98fdf2d48a7762ba36d47139b5818dccd07623a3bd2d0b","tests/rust-adrs.test.ts":"sha256:acb8f50dc9ba2020fbff69b34acf83c323cd1d78a2bba936523fdef3e2613d66"}
+---
+2026-10-27T20:40:24.023Z
