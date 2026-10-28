@@ -1,6 +1,6 @@
 //! The manual feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::manual;
 
@@ -45,11 +45,19 @@ impl Feature for ManualFeature {
     ///
     /// Implements: rust-manual/manual-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "manual",
-            "keep uncommitted edits as a manual change with a comment",
-            "<comment> [paths...]",
-        )]
+        vec![
+            Command::new(
+                "manual",
+                "keep uncommitted edits as a manual change with a comment",
+                "<comment> [paths...]",
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<comment>", "the comment that names the manual change")
+            .with_argument(
+                "[paths...]",
+                "the files to keep, or every edited file when none",
+            ),
+        ]
     }
 
     /// Runs `manual` with a comment and zero or more named paths.

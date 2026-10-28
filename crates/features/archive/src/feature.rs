@@ -1,6 +1,6 @@
 //! The archive feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::archive;
 
@@ -22,11 +22,15 @@ impl Feature for ArchiveFeature {
     ///
     /// Implements: rust-archive/archive-feature
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "archive",
-            "apply a done change's deltas to the living specs and move it to the archive",
-            "<change>",
-        )]
+        vec![
+            Command::new(
+                "archive",
+                "apply a done change's deltas to the living specs and move it to the archive",
+                "<change>",
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<change>", "the change's id or full folder name"),
+        ]
     }
 
     /// Runs `archive` with one change argument, returning where it archived.

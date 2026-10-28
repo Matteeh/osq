@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use osq_core::event::DeadReason;
-use osq_core::{Command, Event, Feature, parse_event_line};
+use osq_core::{Command, CommandGroup, Event, Feature, parse_event_line};
 use osq_feature_run::RunFeature;
 
 use support::{FOLDER, TASK};
@@ -34,7 +34,10 @@ fn run_feature_calls() {
             "run",
             "run one task of an approved change once",
             "<id> <task>"
-        ),
+        )
+        .in_group(CommandGroup::Plumbing)
+        .with_argument("<id>", "the change's id or full folder name")
+        .with_argument("<task>", "the task's number"),
         "the run command"
     );
 

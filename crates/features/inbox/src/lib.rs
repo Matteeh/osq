@@ -13,7 +13,7 @@ mod text;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 use osq_kernel_storage::{read_after_land_failure, read_autopilot_stop, read_queue_titles};
 
 /// The inbox command: lists what needs a human.
@@ -86,11 +86,15 @@ impl Feature for InboxFeature {
     ///
     /// Implements: rust-inbox/inbox-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "inbox",
-            "List the changes that need you, what runs, and what landed",
-            "[--json]",
-        )]
+        vec![
+            Command::new(
+                "inbox",
+                "List the changes that need you, what runs, and what landed",
+                "[--json]",
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_option("--json", "print the dispatch queue and every card as JSON"),
+        ]
     }
 
     /// Prints the three inbox groups of the project root and every tree.

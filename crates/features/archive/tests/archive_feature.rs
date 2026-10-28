@@ -4,7 +4,7 @@ mod support;
 
 use std::path::Path;
 
-use osq_core::{Command, Feature, FeatureError, Invocation};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation};
 use osq_feature_archive::ArchiveFeature;
 
 use support::{fixture, run, scratch, tree};
@@ -18,11 +18,15 @@ fn archive_feature_commands() {
     assert_eq!(feature.name(), "archive");
     assert_eq!(
         feature.commands(),
-        vec![Command::new(
-            "archive",
-            "apply a done change's deltas to the living specs and move it to the archive",
-            "<change>",
-        )]
+        vec![
+            Command::new(
+                "archive",
+                "apply a done change's deltas to the living specs and move it to the archive",
+                "<change>",
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<change>", "the change's id or full folder name"),
+        ]
     );
 }
 

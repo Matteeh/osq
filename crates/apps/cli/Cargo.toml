@@ -27,6 +27,7 @@ osq-feature-retry.workspace = true
 osq-feature-manual.workspace = true
 osq-feature-init.workspace = true
 osq-feature-metaloop.workspace = true
+serde_json.workspace = true
 
 [[bin]]
 name = "osq-rs"

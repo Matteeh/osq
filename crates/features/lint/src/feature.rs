@@ -1,6 +1,6 @@
 //! The lint feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::lint;
 
@@ -23,11 +23,17 @@ impl Feature for LintFeature {
     ///
     /// Implements: rust-lint/lint-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "lint",
-            "validate a change's delta specs and the Rust link gates",
-            "[--json] [--repository] [ids...]",
-        )]
+        vec![
+            Command::new(
+                "lint",
+                "validate a change's delta specs and the Rust link gates",
+                "[--json] [--repository] [ids...]",
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("[ids...]", "the change ids to lint")
+            .with_option("--json", "print findings as JSON")
+            .with_option("--repository", "list every repository finding"),
+        ]
     }
 
     /// Runs `lint` with its flags and change ids.

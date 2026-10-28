@@ -1,6 +1,6 @@
 //! The land feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::land;
 
@@ -27,17 +27,23 @@ impl Feature for LandFeature {
                 "land",
                 "land an archived change onto the default branch",
                 "<id>",
-            ),
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name"),
             Command::new(
                 "sync",
                 "merge the default branch into a change's branch",
                 "<id>",
-            ),
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<id>", "the change's id or full folder name"),
             Command::new(
                 "message",
                 "print an archived change's land commit message",
                 "<id>",
-            ),
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<id>", "the change's id or full folder name"),
         ]
     }
 

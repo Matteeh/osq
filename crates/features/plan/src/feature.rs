@@ -2,7 +2,7 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::arguments::{Arguments, parse};
 use crate::{new, next, queue, steer};
@@ -49,12 +49,29 @@ impl Feature for PlanFeature {
     /// Implements: rust-plan/plan-feature
     fn commands(&self) -> Vec<Command> {
         vec![
-            Command::new("queue", "print the read-only brief queue projection", ""),
+            Command::new("queue", "print the read-only brief queue projection", "")
+                .in_group(CommandGroup::Plumbing),
             Command::new(
                 "plan",
                 "prepare a change and hand off its opening prompt to your planning tool",
                 "--next [<slug>] [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
-            ),
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_argument("<name>", "the new change's name")
+            .with_option(
+                "--next [<slug>]",
+                "plan the next eligible brief-queue item, or the named one",
+            )
+            .with_option(
+                "--replan",
+                "allow replanning a rejected first eligible queue item",
+            )
+            .with_option(
+                "-p, --print",
+                "output opening prompt strictly to stdout without launching session",
+            )
+            .with_option("--brief <file>", "brief file path or - for stdin"),
         ]
     }
 

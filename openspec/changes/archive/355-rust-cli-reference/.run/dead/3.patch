@@ -1,0 +1,465 @@
+diff --git a/crates/features/approve/src/feature.rs b/crates/features/approve/src/feature.rs
+index 749ca0c9e..d769a1ede 100644
+--- a/crates/features/approve/src/feature.rs
++++ b/crates/features/approve/src/feature.rs
+@@ -1,6 +1,6 @@
+ //! The approve feature's `Feature` implementation.
+ 
+-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
++use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+ 
+ use crate::approve::{self, ApproveOptions};
+ use crate::reject;
+@@ -28,12 +28,25 @@ impl Feature for ApproveFeature {
+                 "approve",
+                 "lint, hash, and approve change folders",
+                 "<id> [--base-ok] [--ignore-dirty]",
++            )
++            .in_group(CommandGroup::Everyday)
++            .with_argument("<id>", "change id to approve")
++            .with_option(
++                "--base-ok",
++                "approve even when HEAD is not the default branch",
++            )
++            .with_option(
++                "--ignore-dirty",
++                "approve despite uncommitted changes in task scope",
+             ),
+             Command::new(
+                 "reject",
+                 "move an eligible active change intact into rejected history",
+                 "<id> --reason <text>",
+-            ),
++            )
++            .in_group(CommandGroup::Everyday)
++            .with_argument("<id>", "change id to reject")
++            .with_option("--reason <text>", "reason for rejecting the change"),
+         ]
+     }
+ 
+diff --git a/crates/features/approve/tests/approve_feature.rs b/crates/features/approve/tests/approve_feature.rs
+index 5b15b5277..216c9f8f8 100644
+--- a/crates/features/approve/tests/approve_feature.rs
++++ b/crates/features/approve/tests/approve_feature.rs
+@@ -2,7 +2,7 @@
+ 
+ mod support;
+ 
+-use osq_core::{Command, Feature, FeatureError};
++use osq_core::{Command, CommandGroup, Feature, FeatureError};
+ use osq_feature_approve::ApproveFeature;
+ 
+ use support::{run_args, scratch};
+@@ -23,6 +23,16 @@ fn approve_feature_commands() {
+             "approve",
+             "lint, hash, and approve change folders",
+             "<id> [--base-ok] [--ignore-dirty]"
++        )
++        .in_group(CommandGroup::Everyday)
++        .with_argument("<id>", "change id to approve")
++        .with_option(
++            "--base-ok",
++            "approve even when HEAD is not the default branch",
++        )
++        .with_option(
++            "--ignore-dirty",
++            "approve despite uncommitted changes in task scope",
+         ),
+         "the approve command"
+     );
+@@ -32,7 +42,10 @@ fn approve_feature_commands() {
+             "reject",
+             "move an eligible active change intact into rejected history",
+             "<id> --reason <text>"
+-        ),
++        )
++        .in_group(CommandGroup::Everyday)
++        .with_argument("<id>", "change id to reject")
++        .with_option("--reason <text>", "reason for rejecting the change"),
+         "the reject command"
+     );
+ }
+diff --git a/crates/features/archive/src/feature.rs b/crates/features/archive/src/feature.rs
+index 764c4f9ec..9f1c3dd2b 100644
+--- a/crates/features/archive/src/feature.rs
++++ b/crates/features/archive/src/feature.rs
+@@ -1,6 +1,6 @@
+ //! The archive feature's `Feature` implementation.
+ 
+-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
++use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+ 
+ use crate::archive;
+ 
+@@ -22,11 +22,15 @@ impl Feature for ArchiveFeature {
+     ///
+     /// Implements: rust-archive/archive-feature
+     fn commands(&self) -> Vec<Command> {
+-        vec![Command::new(
+-            "archive",
+-            "apply a done change's deltas to the living specs and move it to the archive",
+-            "<change>",
+-        )]
++        vec![
++            Command::new(
++                "archive",
++                "apply a done change's deltas to the living specs and move it to the archive",
++                "<change>",
++            )
++            .in_group(CommandGroup::Plumbing)
++            .with_argument("<change>", "change id or folder name to archive"),
++        ]
+     }
+ 
+     /// Runs `archive` with one change argument, returning where it archived.
+diff --git a/crates/features/archive/tests/archive_feature.rs b/crates/features/archive/tests/archive_feature.rs
+index bf1132207..398b41724 100644
+--- a/crates/features/archive/tests/archive_feature.rs
++++ b/crates/features/archive/tests/archive_feature.rs
+@@ -4,7 +4,7 @@ mod support;
+ 
+ use std::path::Path;
+ 
+-use osq_core::{Command, Feature, FeatureError, Invocation};
++use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation};
+ use osq_feature_archive::ArchiveFeature;
+ 
+ use support::{fixture, run, scratch, tree};
+@@ -18,11 +18,15 @@ fn archive_feature_commands() {
+     assert_eq!(feature.name(), "archive");
+     assert_eq!(
+         feature.commands(),
+-        vec![Command::new(
+-            "archive",
+-            "apply a done change's deltas to the living specs and move it to the archive",
+-            "<change>",
+-        )]
++        vec![
++            Command::new(
++                "archive",
++                "apply a done change's deltas to the living specs and move it to the archive",
++                "<change>",
++            )
++            .in_group(CommandGroup::Plumbing)
++            .with_argument("<change>", "change id or folder name to archive")
++        ]
+     );
+ }
+ 
+diff --git a/crates/features/plan/src/feature.rs b/crates/features/plan/src/feature.rs
+index a32aa455e..415e0e4b6 100644
+--- a/crates/features/plan/src/feature.rs
++++ b/crates/features/plan/src/feature.rs
+@@ -2,7 +2,7 @@
+ 
+ use std::time::{SystemTime, UNIX_EPOCH};
+ 
+-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
++use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+ 
+ use crate::arguments::{Arguments, parse};
+ use crate::{new, next, queue, steer};
+@@ -49,12 +49,29 @@ impl Feature for PlanFeature {
+     /// Implements: rust-plan/plan-feature
+     fn commands(&self) -> Vec<Command> {
+         vec![
+-            Command::new("queue", "print the read-only brief queue projection", ""),
++            Command::new("queue", "print the read-only brief queue projection", "")
++                .in_group(CommandGroup::Plumbing),
+             Command::new(
+                 "plan",
+                 "prepare a change and hand off its opening prompt to your planning tool",
+                 "--next [<slug>] [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
+-            ),
++            )
++            .in_group(CommandGroup::Everyday)
++            .with_argument("<id>", "reopen the change for steering")
++            .with_argument("<name>", "name for a new change")
++            .with_option(
++                "--next [<slug>]",
++                "plan the next eligible brief-queue item, or the named one",
++            )
++            .with_option(
++                "--replan",
++                "allow replanning a rejected first eligible queue item",
++            )
++            .with_option(
++                "-p, --print",
++                "output opening prompt strictly to stdout without launching session",
++            )
++            .with_option("--brief <file>", "brief file path or - for stdin"),
+         ]
+     }
+ 
+diff --git a/crates/features/plan/tests/plan_feature.rs b/crates/features/plan/tests/plan_feature.rs
+index 50e5e9652..28340346b 100644
+--- a/crates/features/plan/tests/plan_feature.rs
++++ b/crates/features/plan/tests/plan_feature.rs
+@@ -3,7 +3,7 @@
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+-use osq_core::{Command, Feature, Invocation};
++use osq_core::{Command, CommandGroup, Feature, Invocation};
+ use osq_feature_plan::PlanFeature;
+ 
+ /// Creates an empty scratch root for one test, removing any left-over folder.
+@@ -35,7 +35,8 @@ fn plan_feature_commands() {
+     assert_eq!(commands.len(), 2, "two commands");
+     assert_eq!(
+         commands[0],
+-        Command::new("queue", "print the read-only brief queue projection", "",),
++        Command::new("queue", "print the read-only brief queue projection", "",)
++            .in_group(CommandGroup::Plumbing),
+         "the queue command"
+     );
+     assert_eq!(
+@@ -44,7 +45,23 @@ fn plan_feature_commands() {
+             "plan",
+             "prepare a change and hand off its opening prompt to your planning tool",
+             "--next [<slug>] [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
+-        ),
++        )
++        .in_group(CommandGroup::Everyday)
++        .with_argument("<id>", "reopen the change for steering")
++        .with_argument("<name>", "name for a new change")
++        .with_option(
++            "--next [<slug>]",
++            "plan the next eligible brief-queue item, or the named one",
++        )
++        .with_option(
++            "--replan",
++            "allow replanning a rejected first eligible queue item",
++        )
++        .with_option(
++            "-p, --print",
++            "output opening prompt strictly to stdout without launching session",
++        )
++        .with_option("--brief <file>", "brief file path or - for stdin"),
+         "the plan command"
+     );
+ }
+diff --git a/crates/features/run/src/feature.rs b/crates/features/run/src/feature.rs
+index bd1ad3383..016c63dc8 100644
+--- a/crates/features/run/src/feature.rs
++++ b/crates/features/run/src/feature.rs
+@@ -25,7 +25,7 @@ mod time;
+ mod verdict;
+ mod worktree;
+ 
+-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
++use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+ 
+ /// The run feature: a unit struct with no state (ADR 028).
+ ///
+@@ -45,11 +45,16 @@ impl Feature for RunFeature {
+     ///
+     /// Implements: rust-run/run-feature
+     fn commands(&self) -> Vec<Command> {
+-        vec![Command::new(
+-            "run",
+-            "run one task of an approved change once",
+-            "<id> <task>",
+-        )]
++        vec![
++            Command::new(
++                "run",
++                "run one task of an approved change once",
++                "<id> <task>",
++            )
++            .in_group(CommandGroup::Plumbing)
++            .with_argument("<id>", "change id of the task")
++            .with_argument("<task>", "task number to run"),
++        ]
+     }
+ 
+     /// Runs `run` with a change id and a task.
+diff --git a/crates/features/run/tests/run_refusals.rs b/crates/features/run/tests/run_refusals.rs
+index 520a123cb..146f46323 100644
+--- a/crates/features/run/tests/run_refusals.rs
++++ b/crates/features/run/tests/run_refusals.rs
+@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
+ use std::path::Path;
+ 
+ use osq_core::event::DeadReason;
+-use osq_core::{Command, Event, Feature, parse_event_line};
++use osq_core::{Command, CommandGroup, Event, Feature, parse_event_line};
+ use osq_feature_run::RunFeature;
+ 
+ use support::{FOLDER, TASK};
+@@ -34,7 +34,10 @@ fn run_feature_calls() {
+             "run",
+             "run one task of an approved change once",
+             "<id> <task>"
+-        ),
++        )
++        .in_group(CommandGroup::Plumbing)
++        .with_argument("<id>", "change id of the task")
++        .with_argument("<task>", "task number to run"),
+         "the run command"
+     );
+ 
+diff --git a/openspec/changes/355-rust-cli-reference/.run/dead/3.md b/openspec/changes/355-rust-cli-reference/.run/dead/3.md
+new file mode 100644
+index 000000000..a2b33d1a1
+--- /dev/null
++++ b/openspec/changes/355-rust-cli-reference/.run/dead/3.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\""
++exit_code: 1
++fingerprint: sha256:3207adc8d3435fda27e4dbb92c6ac141080765e03da0c0dd4b289908034cab68
++---
++Change-level verification failed after task verification passed.
++
++running 5 tests
++test emptied_capability_without_a_sidecar ... ok
++test living_spec_write_failure ... ok
++test emptied_capability_with_an_unremovable_sidecar ... ok
++test living_specs_after_an_archive ... ok
++test created_sidecars ... ok
++
++test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
++
++     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-da55ff3df41835f0)
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-d274b6038a2b42bd)
++
++running 3 tests
++test doctor_change_lines ... FAILED
++test doctor_reads_stacked_changes ... ok
++test doctor_reads_every_worktree ... ok
++
++failures:
++
++---- doctor_change_lines stdout ----
++
++thread 'doctor_change_lines' (253781) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:
++assertion `left == right` failed: row empty
++  left: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n"
++ right: "[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n[ok] git: git version 2.34.1\n[warn] stray-processes: 4 stray processes: pid 1992030, 47m, target/tmp/land_f… (520 more characters)
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    doctor_change_lines
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
++
++error: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`
++Full output: .run/logs/change-3.log
+diff --git a/openspec/changes/355-rust-cli-reference/.run/events/3.jsonl b/openspec/changes/355-rust-cli-reference/.run/events/3.jsonl
+new file mode 100644
+index 000000000..b8bc5c9c7
+--- /dev/null
++++ b/openspec/changes/355-rust-cli-reference/.run/events/3.jsonl
+@@ -0,0 +1,75 @@
++{"type":"verify_ran","timestamp":"2026-10-27T18:23:36.096Z","data":{"command":"cargo test -p osq-feature-plan -p osq-feature-approve -p osq-feature-run -p osq-feature-archive --test plan_feature --test approve_feature --test run_refusals --test archive_feature","exitCode":0,"duration":4.29,"log":".run/logs/3-1.log","output":"   Compiling osq-feature-run v0.0.0 (crates/features/run)\n   Compiling osq-feature-approve v0.0.0 (crates/features/approve)\n   Compiling osq-feature-archive v0.0.0 (crates/features/archive)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.03s\n     Running tests/approve_feature.rs (target/debug/deps/approve_feature-3e36c62d85f19104)\n\nrunning 2 tests\ntest approve_feature_commands ... ok\ntest approve_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/archive_feature.rs (target/debug/deps/archive_feature-57f860db0379d8a3)\n\nrunning 3 tests\ntest archive_feature_commands ... ok\ntest archive_argument_errors ... ok\ntest change_named_by_id_or_folder ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/plan_feature.rs (target/debug/deps/plan_feature-1acb5f070631693b)\n\nrunning 2 tests\ntest plan_feature_commands ... ok\ntest queue_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/run_refusals.rs (target/debug/deps/run_refusals-76b521e5c80e3b51)\n\nrunning 6 tests\ntest utc_text_for_fixed_times ... ok\ntest run_feature_calls ... ok\ntest lock_path_that_cannot_be_written_fails ... ok\ntest run_passing_approval_takes_and_removes_the_lock ... ok\ntest approval_conflicts ... ok\ntest run_refusal_texts ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s","phase":"pre_spawn","expected":"green","mismatch":false}}
++{"type":"measures","timestamp":"2026-10-27T18:23:36.204Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":8,"scopeLines":956,"repoFiles":14165,"repoLines":1124335,"importFanIn":0,"proposalWords":649,"taskWords":212,"deltaRequirements":4,"deltaScenarios":8}}
++{"type":"started","timestamp":"2026-10-27T18:23:36.498Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"eedda114","pid":3346032,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"3be9cefc"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:38.394Z","data":{"promptTokens":2099,"candidateTokens":320,"totalTokens":6899,"cachedTokens":4480,"reasoningTokens":15,"cost":0.00104058,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:38.394Z","data":{"tool":"bash","summary":"cat openspec/changes/355-rust-cli-reference/tasks/3.md; echo"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:38.395Z","data":{"tool":"bash","summary":"ls openspec/changes/355-rust-cli-reference/.run/results/ 2>/"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:40.032Z","data":{"promptTokens":4978,"candidateTokens":313,"totalTokens":12075,"cachedTokens":6784,"reasoningTokens":35,"cost":0.001909704,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:40.032Z","data":{"tool":"bash","summary":"cat openspec/changes/355-rust-cli-reference/.run/results/1.m"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:40.033Z","data":{"tool":"bash","summary":"cat crates/features/plan/tests/plan_feature.rs; echo ====; c"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:41.841Z","data":{"promptTokens":8719,"candidateTokens":310,"totalTokens":21061,"cachedTokens":12032,"reasoningTokens":85,"cost":0.003059892,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:41.842Z","data":{"tool":"bash","summary":"ls src/cli; echo ====; rg -n \"queue|command\\('plan|command\\("}}
++{"type":"tool","timestamp":"2026-10-27T18:23:41.842Z","data":{"tool":"bash","summary":"ls dist/cli 2>/dev/null; ls dist 2>/dev/null | head; echo =="}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:43.749Z","data":{"promptTokens":4490,"candidateTokens":228,"totalTokens":25710,"cachedTokens":20992,"reasoningTokens":44,"cost":0.0017465519999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:43.749Z","data":{"tool":"bash","summary":"for c in queue plan approve reject; do echo \"===== $c\"; node"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:43.750Z","data":{"tool":"bash","summary":"sed -n '60,145p' src/cli/index.ts; echo ====; sed -n '180,21"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:48.807Z","data":{"promptTokens":1704,"candidateTokens":716,"totalTokens":28020,"cachedTokens":25600,"reasoningTokens":552,"cost":0.001524,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:48.807Z","data":{"tool":"bash","summary":"for f in openspec/changes/355-rust-cli-reference/tasks/*.md;"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:48.807Z","data":{"tool":"bash","summary":"rg -n \"with_argument|with_option|in_group|CommandGroup\" crat"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:51.621Z","data":{"promptTokens":3970,"candidateTokens":394,"totalTokens":32268,"cachedTokens":27904,"reasoningTokens":214,"cost":0.001831224,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:51.622Z","data":{"tool":"bash","summary":"sed -n '1,260p' docs/scripts/cli-reference.mjs"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:51.622Z","data":{"tool":"bash","summary":"rg -n \"argument|description|Argument\" docs/scripts/cli-refer"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:53.829Z","data":{"promptTokens":1420,"candidateTokens":242,"totalTokens":33918,"cachedTokens":32256,"reasoningTokens":51,"cost":0.0009099360000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:53.829Z","data":{"tool":"bash","summary":"find docs -path '*reference/cli.md' -print; echo ====; rg -n"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:53.830Z","data":{"tool":"bash","summary":"sed -n '1,240p' docs/src/content/docs/docs/reference/cli.md"}}
++{"type":"tokens","timestamp":"2026-10-27T18:23:56.591Z","data":{"promptTokens":2297,"candidateTokens":366,"totalTokens":36455,"cachedTokens":33792,"reasoningTokens":174,"cost":0.001331052,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:56.592Z","data":{"tool":"bash","summary":"ls /home/mathias/.osq/worktrees/osq | head -50; find /home/m"}}
++{"type":"tool","timestamp":"2026-10-27T18:23:56.592Z","data":{"tool":"bash","summary":"rg -n \"the change to plan|the change id|change id|reason for"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:22.614Z","data":{"promptTokens":3566,"candidateTokens":906,"totalTokens":40824,"cachedTokens":36352,"reasoningTokens":700,"cost":0.002375112,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:22.615Z","data":{"tool":"bash","summary":"sed -n '1,190p' crates/core/src/feature.rs; echo ====; cat c"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:22.615Z","data":{"tool":"bash","summary":"sed -n '1,120p' crates/features/show/src/feature.rs; echo =="}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:27.818Z","data":{"promptTokens":5357,"candidateTokens":864,"totalTokens":46925,"cachedTokens":40704,"reasoningTokens":672,"cost":0.002888124,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:27.819Z","data":{"tool":"bash","summary":"rg -n \"\\.argument\\(\" src/cli | head -50; echo ====; rg -n \"a"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:27.819Z","data":{"tool":"bash","summary":"rg -n \"add_argument|Argument::|description.*change|The chang"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:31.699Z","data":{"promptTokens":3155,"candidateTokens":524,"totalTokens":50527,"cachedTokens":46848,"reasoningTokens":406,"cost":0.001856388,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:31.699Z","data":{"tool":"bash","summary":"rg -n \"reopen the change|name for a new|change id to approve"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:38.343Z","data":{"promptTokens":3599,"candidateTokens":1794,"totalTokens":55825,"cachedTokens":50432,"reasoningTokens":324,"cost":0.0035350919999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:38.344Z","data":{"tool":"edit","summary":"crates/features/plan/src/feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:38.344Z","data":{"tool":"edit","summary":"crates/features/approve/src/feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:38.345Z","data":{"tool":"edit","summary":"crates/features/run/src/feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:38.345Z","data":{"tool":"edit","summary":"crates/features/archive/src/feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:38.351Z","data":{"path":"crates/features/approve/src/feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:38.352Z","data":{"path":"crates/features/plan/src/feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:38.352Z","data":{"path":"crates/features/run/src/feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:38.353Z","data":{"path":"crates/features/archive/src/feature.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:43.359Z","data":{"promptTokens":258,"candidateTokens":1535,"totalTokens":57473,"cachedTokens":55680,"reasoningTokens":4,"cost":0.00225348,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:43.360Z","data":{"tool":"edit","summary":"crates/features/plan/tests/plan_feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:43.360Z","data":{"tool":"edit","summary":"crates/features/approve/tests/approve_feature.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:43.361Z","data":{"tool":"edit","summary":"crates/features/run/tests/run_refusals.rs"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:43.361Z","data":{"tool":"edit","summary":"crates/features/archive/tests/archive_feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:43.362Z","data":{"path":"crates/features/approve/tests/approve_feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:43.362Z","data":{"path":"crates/features/archive/tests/archive_feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:43.363Z","data":{"path":"crates/features/plan/tests/plan_feature.rs"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:24:43.364Z","data":{"path":"crates/features/run/tests/run_refusals.rs"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:44.686Z","data":{"promptTokens":256,"candidateTokens":120,"totalTokens":57720,"cachedTokens":57344,"reasoningTokens":7,"cost":0.000564864,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:44.687Z","data":{"tool":"bash","summary":"cargo fmt --all && cargo test -p osq-feature-plan -p osq-fea"}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:48.594Z","data":{"promptTokens":864,"candidateTokens":174,"totalTokens":58510,"cachedTokens":57472,"reasoningTokens":90,"cost":0.000812832,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:48.594Z","data":{"tool":"bash","summary":"sed -n '1,240p' scripts/verify-rust.sh; echo ====; git diff "}}
++{"type":"tokens","timestamp":"2026-10-27T18:24:51.053Z","data":{"promptTokens":649,"candidateTokens":297,"totalTokens":59442,"cachedTokens":58496,"reasoningTokens":232,"cost":0.000902076,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:24:51.054Z","data":{"tool":"bash","summary":"pnpm verify && sh scripts/verify-rust.sh"}}
++{"type":"tokens","timestamp":"2026-10-27T18:30:11.045Z","data":{"promptTokens":16140,"candidateTokens":335,"totalTokens":75867,"cachedTokens":59392,"reasoningTokens":238,"cost":0.005600351999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:30:11.045Z","data":{"tool":"bash","summary":"OSQ_CHANGE=openspec/changes/355-rust-cli-reference pnpm veri"}}
++{"type":"tokens","timestamp":"2026-10-27T18:37:32.844Z","data":{"promptTokens":16407,"candidateTokens":179,"totalTokens":92234,"cachedTokens":75648,"reasoningTokens":110,"cost":0.005590788,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:37:32.844Z","data":{"tool":"bash","summary":"sed -n '1,260p' scripts/mutants-rust.sh"}}
++{"type":"tokens","timestamp":"2026-10-27T18:37:36.691Z","data":{"promptTokens":356,"candidateTokens":403,"totalTokens":92919,"cachedTokens":92160,"reasoningTokens":231,"cost":0.00114336,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:37:36.691Z","data":{"tool":"bash","summary":"for spec in \"osq-feature-plan crates/features/plan/src/featu"}}
++{"type":"tokens","timestamp":"2026-10-27T18:40:40.093Z","data":{"promptTokens":415,"candidateTokens":731,"totalTokens":93946,"cachedTokens":92800,"reasoningTokens":260,"cost":0.0015585,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-10-27T18:40:40.094Z","data":{"tool":"write","summary":"openspec/changes/355-rust-cli-reference/.run/results/3.md"}}
++{"type":"file_changed","timestamp":"2026-10-27T18:40:40.104Z","data":{"path":"openspec/changes/355-rust-cli-reference/.run/results/3.md"}}
++{"type":"text","timestamp":"2026-10-27T18:40:42.581Z","data":{"text":"Implemented task 3.\n\n- Added group, arguments and options to `queue`, `plan`, `approve`, `reject`, `run` and `archive`.\n- Updated each listed test’s expected `Command` values with the same builder calls.\n- Kept names, summaries and usages unchanged.\n- Ran `cargo fmt --all`, the task verify, and the proposal verify with `OSQ_CHANGE`.\n- Ran `cargo mutants` on all four changed feature source files: no missed mutants.\n\nResult written to `openspec/changes/355-rust-cli-reference/.run/results/3.md`."}}
++{"type":"tokens","timestamp":"2026-10-27T18:40:42.581Z","data":{"promptTokens":156,"candidateTokens":289,"totalTokens":94269,"cachedTokens":93824,"reasoningTokens":159,"cost":0.0009565439999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-10-27T18:40:42.702Z","data":{"exitCode":0,"pid":3346032,"timedOut":false,"elapsedSeconds":1026.2}}
++{"type":"format_ran","timestamp":"2026-10-27T18:40:46.627Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/features/approve/src/feature.rs' 'crates/features/approve/tests/approve_feature.rs' 'crates/features/archive/src/feature.rs' 'crates/features/archive/tests/archive_feature.rs' 'crates/features/plan/src/feature.rs' 'crates/features/plan/tests/plan_feature.rs' 'crates/features/run/src/feature.rs' 'crates/features/run/tests/run_refusals.rs'","files":["crates/features/approve/src/feature.rs","crates/features/approve/tests/approve_feature.rs","crates/features/archive/src/feature.rs","crates/features/archive/tests/archive_feature.rs","crates/features/plan/src/feature.rs","crates/features/plan/tests/plan_feature.rs","crates/features/run/src/feature.rs","crates/features/run/tests/run_refusals.rs"],"exitCode":0,"duration":1.62,"timedOut":false,"output":"Checked 0 files in 368µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-10-27T18:40:57.413Z","data":{"command":"cargo test -p osq-feature-plan -p osq-feature-approve -p osq-feature-run -p osq-feature-archive --test plan_feature --test approve_feature --test run_refusals --test archive_feature","exitCode":0,"duration":1.41,"log":".run/logs/3-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/approve_feature.rs (target/debug/deps/approve_feature-3e36c62d85f19104)\n\nrunning 2 tests\ntest approve_feature_commands ... ok\ntest approve_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/archive_feature.rs (target/debug/deps/archive_feature-57f860db0379d8a3)\n\nrunning 3 tests\ntest archive_feature_commands ... ok\ntest archive_argument_errors ... ok\ntest change_named_by_id_or_folder ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s\n\n     Running tests/plan_feature.rs (target/debug/deps/plan_feature-1acb5f070631693b)\n\nrunning 2 tests\ntest plan_feature_commands ... ok\ntest queue_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/run_refusals.rs (target/debug/deps/run_refusals-76b521e5c80e3b51)\n\nrunning 6 tests\ntest utc_text_for_fixed_times ... ok\ntest run_feature_calls ... ok\ntest lock_path_that_cannot_be_written_fails ... ok\ntest run_passing_approval_takes_and_removes_the_lock ... ok\ntest approval_conflicts ... ok\ntest run_refusal_texts ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\n\n"}}
++{"type":"measures","timestamp":"2026-10-27T18:45:00.628Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":8,"scopeLines":956,"repoFiles":14165,"repoLines":1124335,"importFanIn":0,"proposalWords":649,"taskWords":212,"deltaRequirements":4,"deltaScenarios":8,"changedFiles":8,"changedLines":76,"scopeHashes":{"crates/features/approve/src/feature.rs":{"before":"sha256:74d959ea4d90a0292ef1ccad1a68edcef2e2a7107e7e2dc1750584a6e32232c8","after":"sha256:f5f6a8810c4e552f5af90a7d11ee19b5426f14efc6f95e5c369f6fb85e7788f4"},"crates/features/approve/tests/approve_feature.rs":{"before":"sha256:f86ad07e792644a1d59c22e5c63a444887458f18fc17ed68d0087df65a604a9d","after":"sha256:af41688f4e12c2d30dbf9331e12d028b08e1064653dcce00ca3bdc75e5867a10"},"crates/features/archive/src/feature.rs":{"before":"sha256:1698e00d87e41021aadc35e1da3ac6cdb84542cc00aa4c7827741e3cbc853e10","after":"sha256:b674f69d9c718d551dae98c1564b59fa7c8b76f5846d87bccb80608bc8842ee4"},"crates/features/archive/tests/archive_feature.rs":{"before":"sha256:c1659bda7e274dd168339e3a4abc197f3cd3699f25047a500cd40c4e13605b5c","after":"sha256:10bed018a73bdfe0a8255d0432367bc69ee44ec314e84f06a2e358dbbe588061"},"crates/features/plan/src/feature.rs":{"before":"sha256:c02cb491329499e2def7a8804ecaafff6165d6a29f476461c01a7fdb41548e35","after":"sha256:0fb68750f7c4dc79820aaa37f1e519a48af65db102116ebe4189acd917d47a84"},"crates/features/plan/tests/plan_feature.rs":{"before":"sha256:c8848a1f0facede43aa3d894b537dae2f7115e98d89405066e314093895d5b14","after":"sha256:ccac3b1c7b84decb53574637803d28aff5bb8837aaa1789a0befaf66e815b101"},"crates/features/run/src/feature.rs":{"before":"sha256:1e5a3b0bb356f4b44bbdbd80bd1ae834382017bb5f735c507c3748dd5599f20b","after":"sha256:c70745669b6f24d3bc1dbf021fd15b5755e4a56ca17e3a1b5c5a191de6ebec99"},"crates/features/run/tests/run_refusals.rs":{"before":"sha256:1074015d866ab66f463df599ce1873a9cb41b7a4321cc3b11342c7594e85f7e9","after":"sha256:e49bbf1ebe708f55f656ad09dd83f35392c9b8cab0984d8cff7d144e9b2e35dd"}}}}
++{"type":"dead","timestamp":"2026-10-27T18:45:00.629Z","data":{"task":"3","reason":"change_verify_red"}}
+diff --git a/openspec/changes/355-rust-cli-reference/.run/events/change.jsonl b/openspec/changes/355-rust-cli-reference/.run/events/change.jsonl
+new file mode 100644
+index 000000000..6c2f0bb6e
+--- /dev/null
++++ b/openspec/changes/355-rust-cli-reference/.run/events/change.jsonl
+@@ -0,0 +1,4 @@
++{"type":"baseline_ran","timestamp":"2026-10-27T17:49:10.838Z","data":{"outcome":"passed","command":"pnpm verify","commit":"d9fd89a7ee70ce4bcd324fc3bab0a04409ed3caf","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":477.32}}
++{"type":"verify_ran","timestamp":"2026-10-27T18:07:47.526Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":0,"duration":282.61,"log":".run/logs/change-1.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 5 mutants to test\nok       Unmutated baseline in 5s build + 0s test\n INFO Auto-set test timeout to 20s\n5 mutants tested in 17s: 2 caught, 3 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-27T18:23:17.148Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":0,"duration":301.47,"log":".run/logs/change-2.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 12 mutants to test\nok       Unmutated baseline in 12s build + 2s test\n INFO Auto-set test timeout to 20s\n12 mutants tested in 59s: 8 caught, 4 unviable"}}
++{"type":"verify_ran","timestamp":"2026-10-27T18:45:00.609Z","data":{"command":"node -e \"const c=require('child_process');for(const a of [['pnpm',['verify']],['sh',['scripts/verify-rust.sh']]]){const r=c.spawnSync(a[0],a[1],{stdio:'inherit'});if(r.status!==0)process.exit(1)}\"","exitCode":1,"duration":243.16,"log":".run/logs/change-3.log","output":"\nrunning 5 tests\ntest emptied_capability_without_a_sidecar ... ok\ntest living_spec_write_failure ... ok\ntest emptied_capability_with_an_unremovable_sidecar ... ok\ntest living_specs_after_an_archive ... ok\ntest created_sidecars ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s\n\n     Running unittests src/lib.rs (target/debug/deps/osq_feature_doctor-da55ff3df41835f0)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/doctor_changes.rs (target/debug/deps/doctor_changes-d274b6038a2b42bd)\n\nrunning 3 tests\ntest doctor_change_lines ... FAILED\ntest doctor_reads_stacked_changes ... ok\ntest doctor_reads_every_worktree ... ok\n\nfailures:\n\n---- doctor_change_lines stdout ----\n\nthread 'doctor_change_lines' (253781) panicked at crates/features/doctor/tests/doctor_changes.rs:246:13:\nassertion `left == right` failed: row empty\n  left: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n\"\n right: \"[ok] config: loaded (harness: mock)\\n[ok] harness: no external executable required\\n[ok] harness-containment: no agent process\\n[ok] managed-blocks: managed blocks valid\\n[ok] locks: no orphaned locks\\n[ok] archives: all archives valid\\n[ok] done-markers: all done markers verified\\n[ok] git: git version 2.34.1\\n[warn] stray-processes: 4 stray processes: pid 1992030, 47m, target/tmp/land_f… (520 more characters)\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    doctor_change_lines\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s\n\nerror: test failed, to rerun pass `-p osq-feature-doctor --test doctor_changes`"}}
+diff --git a/openspec/changes/355-rust-cli-reference/.run/results/3.md b/openspec/changes/355-rust-cli-reference/.run/results/3.md
+new file mode 100644
+index 000000000..2b2965769
+--- /dev/null
++++ b/openspec/changes/355-rust-cli-reference/.run/results/3.md
+@@ -0,0 +1,13 @@
++## Changed
++
++- `queue`, `plan`, `approve`, `reject`, `run` and `archive` now carry their rust-cli "CLI reference table" group, arguments and options through `in_group`, `with_argument` and `with_option`; names, summaries and usages are unchanged.
++- Their listed expected `Command` values gained the same builder calls, with no other assertion changed.
++- The plan feature imports `CommandGroup` for `queue`'s Plumbing group and `plan`'s Everyday group; approve and reject are Everyday, run and archive are Plumbing.
++- Option descriptions are TypeScript's `osq <command> --help` texts. `run` and `archive` carry short lowercase argument descriptions, and so do the positional arguments TypeScript's help does not describe.
++
++## Deviated
++
++- I ran the proposal verify with `OSQ_CHANGE` pointing at this change folder, as osq's watcher does, so the ignored link-gate corpus test sees the change's new requirements and scenarios.
++- With no `OSQ_DIFF` available, I ran `cargo mutants` per package on each changed `src/feature.rs`: plan 12 caught and 2 unviable, approve 7 caught and 2 unviable, run 4 caught and 2 unviable, archive 5 caught and 2 unviable; no mutant survived.
++
++Touched: crates/features/plan/src/feature.rs, crates/features/plan/tests/plan_feature.rs, crates/features/approve/src/feature.rs, crates/features/approve/tests/approve_feature.rs, crates/features/run/src/feature.rs, crates/features/run/tests/run_refusals.rs, crates/features/archive/src/feature.rs, crates/features/archive/tests/archive_feature.rs

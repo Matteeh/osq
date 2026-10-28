@@ -1,6 +1,8 @@
 //! The retry feature's `Feature` implementation.
 
-use osq_core::{Command, EventKind, Feature, FeatureError, Invocation, Output, Reaction};
+use osq_core::{
+    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+};
 
 use crate::retry;
 
@@ -22,11 +24,19 @@ impl Feature for RetryFeature {
     ///
     /// Implements: rust-retry/retry-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "retry",
-            "clear a dead or regressed task or change so it runs again",
-            "<id> <task|change>",
-        )]
+        vec![
+            Command::new(
+                "retry",
+                "clear a dead or regressed task or change so it runs again",
+                "<id> <task|change>",
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_argument(
+                "<task|change>",
+                "the task number, or `change` for the change itself",
+            ),
+        ]
     }
 
     /// Reacts only to an `approved` event.

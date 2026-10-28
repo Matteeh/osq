@@ -4,7 +4,7 @@ mod support;
 
 use std::fs;
 
-use osq_core::{Command, Feature, Invocation};
+use osq_core::{Command, CommandGroup, Feature, Invocation};
 use osq_feature_init::InitFeature;
 
 use support::Scratch;
@@ -19,11 +19,18 @@ fn init_feature_commands() {
     assert_eq!(feature, <InitFeature as Default>::default());
     assert_eq!(
         feature.commands(),
-        vec![Command::new(
-            "init",
-            "scaffold osq folders and configuration",
-            "[--refresh-schema]",
-        )]
+        vec![
+            Command::new(
+                "init",
+                "scaffold osq folders and configuration",
+                "[--refresh-schema]",
+            )
+            .in_group(CommandGroup::SetupAndRunning)
+            .with_option(
+                "--refresh-schema",
+                "overwrite scaffolded OpenSpec schema files from installed templates",
+            )
+        ]
     );
 }
 

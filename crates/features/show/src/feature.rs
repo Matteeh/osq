@@ -1,6 +1,6 @@
 //! The show feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::{facts, json, lookup, model, spec, status, text};
 
@@ -27,17 +27,24 @@ impl Feature for ShowFeature {
                 "show",
                 "show detailed change information, tasks, and event timeline",
                 "[--json] <id>",
-            ),
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_option("--json", "print change details and digest as JSON"),
             Command::new(
                 "spec",
                 "list living capabilities and their requirements, or print one requirement",
                 "[capability] [requirement]",
-            ),
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_argument("[capability]", "the capability's name")
+            .with_argument("[requirement]", "the requirement's name"),
             Command::new(
                 "status",
                 "show status overview of change folders and tasks",
                 "",
-            ),
+            )
+            .in_group(CommandGroup::Inspection),
         ]
     }
 

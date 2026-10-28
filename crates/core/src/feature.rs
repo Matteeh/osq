@@ -9,6 +9,7 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::command::{CommandArgument, CommandGroup, CommandOption};
 use crate::event::{Envelope, EventKind};
 
 /// One feature: its name, its commands and how it runs one.
@@ -60,9 +61,11 @@ pub trait Feature {
 
 /// One command a feature offers: its name, a one-line summary and its usage.
 ///
-/// Build it with [`Command::new`].
+/// Build it with [`Command::new`] and the builders [`Command::in_group`],
+/// [`Command::with_argument`] and [`Command::with_option`].
 ///
 /// Implements: rust-core/feature-trait
+/// Implements: rust-core/command-reference-data
 #[non_exhaustive]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Command {
@@ -72,10 +75,19 @@ pub struct Command {
     pub summary: String,
     /// The usage text for the command's arguments.
     pub usage: String,
+    /// The help group the command sits in.
+    pub group: CommandGroup,
+    /// The arguments the command takes, in call order.
+    pub arguments: Vec<CommandArgument>,
+    /// The options the command takes, in call order.
+    pub options: Vec<CommandOption>,
 }
 
 impl Command {
     /// Builds a command from its name, summary and usage.
+    ///
+    /// The command starts in [`CommandGroup::Other`] with no arguments and no
+    /// options.
     ///
     /// Implements: rust-core/feature-constructors
     #[must_use]
@@ -88,7 +100,47 @@ impl Command {
             name: name.into(),
             summary: summary.into(),
             usage: usage.into(),
+            group: CommandGroup::Other,
+            arguments: Vec::new(),
+            options: Vec::new(),
         }
+    }
+
+    /// Sets the command's help group.
+    ///
+    /// Implements: rust-core/command-reference-data
+    #[must_use]
+    pub fn in_group(mut self, group: CommandGroup) -> Self {
+        self.group = group;
+        self
+    }
+
+    /// Appends an argument the command takes.
+    ///
+    /// Implements: rust-core/command-reference-data
+    #[must_use]
+    pub fn with_argument(
+        mut self,
+        name: impl Into<String>,
+        description: impl Into<String>,
+    ) -> Self {
+        self.arguments.push(CommandArgument {
+            name: name.into(),
+            description: description.into(),
+        });
+        self
+    }
+
+    /// Appends an option the command takes.
+    ///
+    /// Implements: rust-core/command-reference-data
+    #[must_use]
+    pub fn with_option(mut self, term: impl Into<String>, description: impl Into<String>) -> Self {
+        self.options.push(CommandOption {
+            term: term.into(),
+            description: description.into(),
+        });
+        self
     }
 }
 

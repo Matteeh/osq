@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, Feature, Invocation};
+use osq_core::{Command, CommandGroup, Feature, Invocation};
 use osq_feature_plan::PlanFeature;
 
 /// Creates an empty scratch root for one test, removing any left-over folder.
@@ -35,7 +35,8 @@ fn plan_feature_commands() {
     assert_eq!(commands.len(), 2, "two commands");
     assert_eq!(
         commands[0],
-        Command::new("queue", "print the read-only brief queue projection", "",),
+        Command::new("queue", "print the read-only brief queue projection", "",)
+            .in_group(CommandGroup::Plumbing),
         "the queue command"
     );
     assert_eq!(
@@ -44,7 +45,23 @@ fn plan_feature_commands() {
             "plan",
             "prepare a change and hand off its opening prompt to your planning tool",
             "--next [<slug>] [--replan] [--print] | <id> [--print] | <name> --brief <file> [--print]",
-        ),
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_argument("<id>", "the change's id or full folder name")
+        .with_argument("<name>", "the new change's name")
+        .with_option(
+            "--next [<slug>]",
+            "plan the next eligible brief-queue item, or the named one",
+        )
+        .with_option(
+            "--replan",
+            "allow replanning a rejected first eligible queue item",
+        )
+        .with_option(
+            "-p, --print",
+            "output opening prompt strictly to stdout without launching session",
+        )
+        .with_option("--brief <file>", "brief file path or - for stdin"),
         "the plan command"
     );
 }

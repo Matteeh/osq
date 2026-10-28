@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{Feature, Invocation};
+use osq_core::{Command, CommandGroup, Feature, Invocation};
 use osq_feature_report::ReportFeature;
 
 /// The `history` fixture every argument case runs against.
@@ -19,6 +19,26 @@ fn report_feature_commands() {
     assert_eq!(feature.name(), "report");
     let commands = feature.commands();
     assert_eq!(commands.len(), 2);
+    assert_eq!(
+        commands,
+        vec![
+            Command::new(
+                "report",
+                "display delivery metrics and task completion report",
+                "[--json]",
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_option("--json", "output report as raw JSON"),
+            Command::new(
+                "query",
+                "run one read-only SELECT over the osq history tables",
+                "[--json] [select]",
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_argument("[select]", "the read-only SELECT to run")
+            .with_option("--json", "print the rows as a JSON array of objects"),
+        ]
+    );
     assert_eq!(commands[0].name, "report");
     assert_eq!(
         commands[0].summary,

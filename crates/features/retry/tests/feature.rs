@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Feature, Invocation};
+use osq_core::{Command, CommandGroup, Feature, Invocation};
 use osq_feature_retry::RetryFeature;
 
 /// Creates an empty scratch project root for one test.
@@ -31,6 +31,21 @@ fn retry_feature_commands() {
         "the command summary"
     );
     assert_eq!(commands[0].usage, "<id> <task|change>", "the command usage");
+    assert_eq!(
+        commands[0],
+        Command::new(
+            "retry",
+            "clear a dead or regressed task or change so it runs again",
+            "<id> <task|change>",
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_argument("<id>", "the change's id or full folder name")
+        .with_argument(
+            "<task|change>",
+            "the task number, or `change` for the change itself",
+        ),
+        "the retry command"
+    );
 }
 
 /// Proves the usage and unknown-command errors before any file is read.

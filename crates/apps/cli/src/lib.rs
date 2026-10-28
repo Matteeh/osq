@@ -4,6 +4,8 @@
 //! from their [`Command`](osq_core::Command) data and hands one command line to
 //! the first feature that lists the command (ADR 022, ADR 028).
 
+mod reference;
+
 use std::path::Path;
 
 use osq_core::{Command, Feature, Invocation};
@@ -62,8 +64,9 @@ pub fn features() -> Vec<Box<dyn Feature>> {
 /// Runs one command line, `args` without the program name.
 ///
 /// No arguments, or a help flag first, give the top-level help; a help flag
-/// second gives the named command's help. Anything else is dispatched to the
-/// first feature that lists the command.
+/// second gives the named command's help. `--help --json` or `-h --json` give
+/// the reference document instead. Anything else is dispatched to the first
+/// feature that lists the command.
 ///
 /// Implements: rust-cli/command-line-result
 /// Implements: rust-cli/cli-help
@@ -73,6 +76,10 @@ pub fn run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) -> C
     let Some(first) = args.first() else {
         return help(&top_help(features));
     };
+    if args.len() == 2 && is_help(first) && args.get(1).is_some_and(|argument| argument == "--json")
+    {
+        return help(&format!("{}\n", reference::json(features)));
+    }
     if is_help(first) {
         return help(&top_help(features));
     }

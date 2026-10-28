@@ -1,6 +1,6 @@
 //! The doctor feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::doctor::run_doctor;
 
@@ -23,11 +23,10 @@ impl Feature for DoctorFeature {
     ///
     /// Implements: rust-doctor/doctor-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "doctor",
-            "check the configuration and the pi harness",
-            "",
-        )]
+        vec![
+            Command::new("doctor", "check the configuration and the pi harness", "")
+                .in_group(CommandGroup::Inspection),
+        ]
     }
 
     /// Runs `doctor` with no arguments.

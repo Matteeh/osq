@@ -2,7 +2,7 @@
 
 mod support;
 
-use osq_core::{Command, Feature, FeatureError};
+use osq_core::{Command, CommandGroup, Feature, FeatureError};
 use osq_feature_approve::ApproveFeature;
 
 use support::{run_args, scratch};
@@ -23,6 +23,16 @@ fn approve_feature_commands() {
             "approve",
             "lint, hash, and approve change folders",
             "<id> [--base-ok] [--ignore-dirty]"
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_argument("<id>", "the change's id or full folder name")
+        .with_option(
+            "--base-ok",
+            "approve even when HEAD is not the default branch"
+        )
+        .with_option(
+            "--ignore-dirty",
+            "approve despite uncommitted changes in task scope",
         ),
         "the approve command"
     );
@@ -32,7 +42,10 @@ fn approve_feature_commands() {
             "reject",
             "move an eligible active change intact into rejected history",
             "<id> --reason <text>"
-        ),
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_argument("<id>", "the change's id or full folder name")
+        .with_option("--reason <text>", "reason for rejecting the change"),
         "the reject command"
     );
 }

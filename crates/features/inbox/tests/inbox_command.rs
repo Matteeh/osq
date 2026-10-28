@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, Feature, FeatureError, Invocation};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation};
 use osq_feature_inbox::InboxFeature;
 
 /// A fresh temporary project root, with anything at that name removed.
@@ -136,7 +136,9 @@ fn inbox_feature_description() {
             "inbox",
             "List the changes that need you, what runs, and what landed",
             "[--json]",
-        )]
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_option("--json", "print the dispatch queue and every card as JSON",)]
     );
     assert_ne!(InboxFeature::new(), InboxFeature::at(0));
     assert_eq!(InboxFeature::at(7), InboxFeature::at(7));

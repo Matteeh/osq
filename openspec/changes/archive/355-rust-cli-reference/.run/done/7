@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:8e2cc68047478d3b627db7c5ead31ce9d858ac635ff48b1031fb4b5f16b6715f"
+build_stamp: "3be9cefc"
+project_commit: "5fa179a8"
+exit_code: 0
+scope_files: {"docs/scripts/cli-reference.mjs":"sha256:50cf88ef2744cf6e0488185fe1d5adbca45bacb432e5680d3e0ed862acfe451f"}
+---
+2026-10-27T20:21:15.965Z

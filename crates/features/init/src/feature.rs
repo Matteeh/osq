@@ -1,6 +1,6 @@
 //! The init feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::init;
 
@@ -32,11 +32,18 @@ impl Feature for InitFeature {
     ///
     /// Implements: rust-init/init-command
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "init",
-            "scaffold osq folders and configuration",
-            "[--refresh-schema]",
-        )]
+        vec![
+            Command::new(
+                "init",
+                "scaffold osq folders and configuration",
+                "[--refresh-schema]",
+            )
+            .in_group(CommandGroup::SetupAndRunning)
+            .with_option(
+                "--refresh-schema",
+                "overwrite scaffolded OpenSpec schema files from installed templates",
+            ),
+        ]
     }
 
     /// Runs `init` with no argument or one `--refresh-schema`.

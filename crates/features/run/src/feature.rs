@@ -25,7 +25,7 @@ mod time;
 mod verdict;
 mod worktree;
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 /// The run feature: a unit struct with no state (ADR 028).
 ///
@@ -45,11 +45,16 @@ impl Feature for RunFeature {
     ///
     /// Implements: rust-run/run-feature
     fn commands(&self) -> Vec<Command> {
-        vec![Command::new(
-            "run",
-            "run one task of an approved change once",
-            "<id> <task>",
-        )]
+        vec![
+            Command::new(
+                "run",
+                "run one task of an approved change once",
+                "<id> <task>",
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_argument("<task>", "the task's number"),
+        ]
     }
 
     /// Runs `run` with a change id and a task.

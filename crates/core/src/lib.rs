@@ -4,6 +4,7 @@
 
 pub mod change;
 pub mod change_id;
+pub mod command;
 pub mod event;
 pub mod feature;
 pub mod fold;
@@ -16,6 +17,7 @@ pub mod seal;
 
 pub use change::{ApproveError, Approved, ArchiveError, Archived, Change, Draft};
 pub use change_id::{ChangeId, ChangeIdError, ChangeNotFound, parse_change_id};
+pub use command::{CommandArgument, CommandGroup, CommandOption};
 pub use event::{Envelope, Event, EventError, EventKind, event_line, parse_event_line};
 pub use feature::{Command, Feature, FeatureError, Invocation, Output, Reaction};
 pub use fold::{

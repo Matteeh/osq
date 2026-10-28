@@ -1003,7 +1003,8 @@ a `name`, `summary` and `usage`; `run` takes an `Invocation` of the project
 `Command`, `Invocation`, `Output`, `FeatureError` and each `FeatureError`
 variant SHALL be `#[non_exhaustive]`, so a field or variant added later
 touches no feature crate. Code outside `osq-core` SHALL build them through
-`Command::new(name, summary, usage)`, `Invocation::new(root, command, args)`,
+`Command::new(name, summary, usage)` and the `Command` builders of "Command
+reference data", `Invocation::new(root, command, args)`,
 `Output::text(text)`, `Output::with_code(text, code)`,
 `FeatureError::unknown_command(name)`,
 `FeatureError::usage(command, message)` and
@@ -1380,3 +1381,36 @@ for any other text, case and whitespace included.
 | `Manual` | `None` |
 | ` auto` | `None` |
 | empty | `None` |
+
+### Requirement: Command reference data
+A `Command` SHALL also hold its `group: CommandGroup`, its `arguments:
+Vec<CommandArgument>` and its `options: Vec<CommandOption>`, which the CLI
+reference prints. `Command::new` gives `CommandGroup::Other` and no
+arguments or options, so a feature that sets none still builds. Three
+builders take the command and return it changed: `in_group(group)` sets the
+group, `with_argument(name, description)` appends a `CommandArgument { name,
+description }`, and `with_option(term, description)` appends a
+`CommandOption { term, description }`, each in call order. A `name` is the
+argument as the usage writes it, such as `<id>` or `[paths...]`, and a
+`term` the option with its short form and value, such as `-p, --print` or
+`--brief <file>`.
+
+`CommandGroup` is `Everyday`, `SetupAndRunning`, `Inspection`, `Plumbing`
+or `Other`, in that order, and `title()` gives `Everyday`, `Setup and
+running`, `Inspection`, `Plumbing` and `Other`, the titles of TypeScript's
+`COMMAND_GROUPS` and the docs page's last section. `CommandArgument`,
+`CommandOption` and `CommandGroup` derive `Clone`, `Debug`, `PartialEq` and
+`Eq`, `CommandGroup` also `Copy`, the two structs are `#[non_exhaustive]`
+with public fields, and all three are exported from the crate root.
+
+#### Scenario: Command builders
+- **WHEN** a test outside `osq-core` builds `Command::new("say", "Says words", "<words>... [--loud]").in_group(CommandGroup::Inspection).with_argument("<words>...", "the words to say").with_option("--loud", "say them loudly").with_option("-q, --quiet", "say them softly")`
+- **THEN** its `group` is `Inspection`, its `arguments` hold one argument `<words>...` with the description `the words to say`, and its `options` hold `--loud` and then `-q, --quiet` with their descriptions
+
+#### Scenario: Command without reference data
+- **WHEN** a test builds `Command::new("say", "Says words", "<words>...")`
+- **THEN** its `group` is `Other` and its `arguments` and `options` are empty
+
+#### Scenario: Group titles
+- **WHEN** a test reads `title()` of each `CommandGroup` in order
+- **THEN** it gives `Everyday`, `Setup and running`, `Inspection`, `Plumbing` and `Other`

@@ -4,7 +4,7 @@ mod support;
 
 use std::fs;
 
-use osq_core::{Command, Feature, FeatureError};
+use osq_core::{Command, CommandGroup, Feature, FeatureError};
 use osq_feature_land::LandFeature;
 
 use support::{run_args, scratch};
@@ -26,17 +26,23 @@ fn land_feature_commands() {
                 "land",
                 "land an archived change onto the default branch",
                 "<id>"
-            ),
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name"),
             Command::new(
                 "sync",
                 "merge the default branch into a change's branch",
                 "<id>"
-            ),
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<id>", "the change's id or full folder name"),
             Command::new(
                 "message",
                 "print an archived change's land commit message",
                 "<id>"
-            ),
+            )
+            .in_group(CommandGroup::Plumbing)
+            .with_argument("<id>", "the change's id or full folder name"),
         ]
     );
 }

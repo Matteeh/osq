@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, Feature, FeatureError, Invocation};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
 
 /// Creates an empty scratch project root for one test.
@@ -23,11 +23,10 @@ fn doctor_feature_commands() {
     assert_eq!(feature.name(), "doctor");
     assert_eq!(
         feature.commands(),
-        vec![Command::new(
-            "doctor",
-            "check the configuration and the pi harness",
-            "",
-        )]
+        vec![
+            Command::new("doctor", "check the configuration and the pi harness", "")
+                .in_group(CommandGroup::Inspection),
+        ]
     );
 }
 

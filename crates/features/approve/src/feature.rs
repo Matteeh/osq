@@ -1,6 +1,6 @@
 //! The approve feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::approve::{self, ApproveOptions};
 use crate::reject;
@@ -28,12 +28,25 @@ impl Feature for ApproveFeature {
                 "approve",
                 "lint, hash, and approve change folders",
                 "<id> [--base-ok] [--ignore-dirty]",
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_option(
+                "--base-ok",
+                "approve even when HEAD is not the default branch",
+            )
+            .with_option(
+                "--ignore-dirty",
+                "approve despite uncommitted changes in task scope",
             ),
             Command::new(
                 "reject",
                 "move an eligible active change intact into rejected history",
                 "<id> --reason <text>",
-            ),
+            )
+            .in_group(CommandGroup::Everyday)
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_option("--reason <text>", "reason for rejecting the change"),
         ]
     }
 

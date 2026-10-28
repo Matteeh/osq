@@ -1,6 +1,6 @@
 //! The report feature's `Feature` implementation.
 
-use osq_core::{Command, Feature, FeatureError, Invocation, Output};
+use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::{query, report};
 
@@ -25,12 +25,17 @@ impl Feature for ReportFeature {
                 "report",
                 "display delivery metrics and task completion report",
                 "[--json]",
-            ),
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_option("--json", "output report as raw JSON"),
             Command::new(
                 "query",
                 "run one read-only SELECT over the osq history tables",
                 "[--json] [select]",
-            ),
+            )
+            .in_group(CommandGroup::Inspection)
+            .with_argument("[select]", "the read-only SELECT to run")
+            .with_option("--json", "print the rows as a JSON array of objects"),
         ]
     }
 

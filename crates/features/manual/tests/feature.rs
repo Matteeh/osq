@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, Feature, Invocation};
+use osq_core::{Command, CommandGroup, Feature, Invocation};
 use osq_feature_manual::ManualFeature;
 
 /// Creates an empty scratch project root for one test.
@@ -31,6 +31,12 @@ fn manual_feature_commands() {
             "manual",
             "keep uncommitted edits as a manual change with a comment",
             "<comment> [paths...]",
+        )
+        .in_group(CommandGroup::Everyday)
+        .with_argument("<comment>", "the comment that names the manual change")
+        .with_argument(
+            "[paths...]",
+            "the files to keep, or every edited file when none"
         ),
         "the manual command"
     );

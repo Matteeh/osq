@@ -311,6 +311,7 @@ dependencies = [
  "osq-feature-run",
  "osq-feature-show",
  "osq-kernel-loop",
+ "serde_json",
 ]
 
 [[package]]
