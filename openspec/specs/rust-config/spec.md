@@ -114,10 +114,15 @@ default 1. `timeouts` SHALL be a table read into `Config.timeouts`, a
 | `gitSeconds` | `git` | seconds | 10 |
 | `gitCommitSeconds` | `git_commit` | seconds | 120 |
 | `gitRemoteSeconds` | `git_remote` | seconds | 120 |
+| `changeLockWaitSeconds` | `change_lock_wait` | seconds | 30 |
+| `changeLockRetryMs` | `change_lock_retry` | milliseconds | 100 |
 
 The defaults are TypeScript's `DEFAULT_CONFIG.timeouts`, `DEFAULT_GIT_SECONDS`,
 `DEFAULT_GIT_COMMIT_SECONDS` and `DEFAULT_GIT_REMOTE_SECONDS`, and
-`DEFAULT_CONFIG.maxConcurrency`.
+`DEFAULT_CONFIG.maxConcurrency`. The two change lock keys have no
+TypeScript counterpart: `change_lock_wait` is how long a command waits for
+a change lock another command holds, as ADR 031 section 3 decides, and
+`change_lock_retry` is how often it tries the lock again while it waits.
 
 #### Scenario: Timeout defaults
 - **WHEN** `parse_config` reads each text below
@@ -130,8 +135,8 @@ The defaults are TypeScript's `DEFAULT_CONFIG.timeouts`, `DEFAULT_GIT_SECONDS`,
 | `maxConcurrency = 1\n[timeouts]\ngitSeconds = 10` |
 
 #### Scenario: Every timeout set
-- **WHEN** `parse_config` reads `maxConcurrency = 3\n[timeouts]\nstaleLockSeconds = 3600\ntaskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\nharnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\ngitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240`
-- **THEN** `max_concurrency` is 3 and `timeouts` holds, in field order, 3600 s, 2400 s, 900 s, 20 s, 2500 ms, 15 s, 180 s and 240 s
+- **WHEN** `parse_config` reads `maxConcurrency = 3\n[timeouts]\nstaleLockSeconds = 3600\ntaskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\nharnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\ngitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\nchangeLockWaitSeconds = 45\nchangeLockRetryMs = 250`
+- **THEN** `max_concurrency` is 3 and `timeouts` holds, in field order, 3600 s, 2400 s, 900 s, 20 s, 2500 ms, 15 s, 180 s, 240 s, 45 s and 250 ms
 
 #### Scenario: Timeout errors
 - **WHEN** `parse_config` reads each text below
@@ -147,6 +152,8 @@ The defaults are TypeScript's `DEFAULT_CONFIG.timeouts`, `DEFAULT_GIT_SECONDS`,
 | `[timeouts]\ngitSeconds = -1` | `InvalidValue { key: "timeouts.gitSeconds", reason: "must be a positive integer" }` |
 | `[timeouts]\nstaleLockSeconds = 0\ngitSeconds = 0` | `InvalidValue { key: "timeouts.staleLockSeconds", reason: "must be a positive integer" }` |
 | `[timeouts]\nzzz = 1\ngitSeconds = 0` | `UnknownKey { key: "timeouts.zzz" }` |
+| `[timeouts]\nchangeLockWaitSeconds = 0` | `InvalidValue { key: "timeouts.changeLockWaitSeconds", reason: "must be a positive integer" }` |
+| `[timeouts]\nchangeLockRetryMs = "1"` | `WrongType { key: "timeouts.changeLockRetryMs", expected: "an integer" }` |
 
 ### Requirement: Version control settings
 `vcs` SHALL be a table read into `Config.vcs`, a `VcsConfig` struct deriving

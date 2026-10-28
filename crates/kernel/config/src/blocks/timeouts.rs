@@ -18,6 +18,8 @@ const KEYS: &[&str] = &[
     "gitSeconds",
     "gitCommitSeconds",
     "gitRemoteSeconds",
+    "changeLockWaitSeconds",
+    "changeLockRetryMs",
 ];
 
 /// TypeScript's default for `timeouts.staleLockSeconds`, in seconds.
@@ -36,6 +38,12 @@ const DEFAULT_GIT_SECONDS: u64 = 10;
 const DEFAULT_GIT_COMMIT_SECONDS: u64 = 120;
 /// TypeScript's `DEFAULT_GIT_REMOTE_SECONDS`, in seconds.
 const DEFAULT_GIT_REMOTE_SECONDS: u64 = 120;
+/// How long a command waits for a change lock another command holds, in
+/// seconds. It has no TypeScript counterpart.
+const DEFAULT_CHANGE_LOCK_WAIT_SECONDS: u64 = 30;
+/// How often a waiting command retries a change lock, in milliseconds. It has
+/// no TypeScript counterpart.
+const DEFAULT_CHANGE_LOCK_RETRY_MILLIS: u64 = 100;
 
 /// Every timeout osq applies, as `osq.toml`'s `[timeouts]` table holds them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -56,6 +64,10 @@ pub struct Timeouts {
     pub git_commit: Duration,
     /// How long a remote fetch or push may take.
     pub git_remote: Duration,
+    /// How long a command waits for a change lock another command holds.
+    pub change_lock_wait: Duration,
+    /// How often a waiting command retries a change lock.
+    pub change_lock_retry: Duration,
 }
 
 impl Default for Timeouts {
@@ -69,6 +81,8 @@ impl Default for Timeouts {
             git: Duration::from_secs(DEFAULT_GIT_SECONDS),
             git_commit: Duration::from_secs(DEFAULT_GIT_COMMIT_SECONDS),
             git_remote: Duration::from_secs(DEFAULT_GIT_REMOTE_SECONDS),
+            change_lock_wait: Duration::from_secs(DEFAULT_CHANGE_LOCK_WAIT_SECONDS),
+            change_lock_retry: Duration::from_millis(DEFAULT_CHANGE_LOCK_RETRY_MILLIS),
         }
     }
 }
@@ -104,6 +118,16 @@ pub(crate) fn read_timeouts(table: &Table) -> Result<Timeouts, ConfigError> {
         git: seconds(table, "timeouts.gitSeconds", defaults.git)?,
         git_commit: seconds(table, "timeouts.gitCommitSeconds", defaults.git_commit)?,
         git_remote: seconds(table, "timeouts.gitRemoteSeconds", defaults.git_remote)?,
+        change_lock_wait: seconds(
+            table,
+            "timeouts.changeLockWaitSeconds",
+            defaults.change_lock_wait,
+        )?,
+        change_lock_retry: millis(
+            table,
+            "timeouts.changeLockRetryMs",
+            defaults.change_lock_retry,
+        )?,
     })
 }
 

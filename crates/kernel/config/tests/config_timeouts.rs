@@ -19,6 +19,8 @@ fn timeout_defaults() {
         git: Duration::from_secs(10),
         git_commit: Duration::from_secs(120),
         git_remote: Duration::from_secs(120),
+        change_lock_wait: Duration::from_secs(30),
+        change_lock_retry: Duration::from_millis(100),
     };
     let texts = [
         "",
@@ -40,7 +42,8 @@ fn every_timeout_set() {
     let text = "maxConcurrency = 3\n[timeouts]\nstaleLockSeconds = 3600\n\
         taskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\n\
         harnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\n\
-        gitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240";
+        gitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\n\
+        changeLockWaitSeconds = 45\nchangeLockRetryMs = 250";
     let config = parse_config(text).expect("the text is valid");
     assert_eq!(config.max_concurrency, 3);
     assert_eq!(
@@ -54,6 +57,8 @@ fn every_timeout_set() {
             git: Duration::from_secs(15),
             git_commit: Duration::from_secs(180),
             git_remote: Duration::from_secs(240),
+            change_lock_wait: Duration::from_secs(45),
+            change_lock_retry: Duration::from_millis(250),
         }
     );
 }
@@ -116,6 +121,20 @@ fn timeout_errors() {
             "[timeouts]\nzzz = 1\ngitSeconds = 0",
             ConfigError::UnknownKey {
                 key: "timeouts.zzz".to_owned(),
+            },
+        ),
+        (
+            "[timeouts]\nchangeLockWaitSeconds = 0",
+            ConfigError::InvalidValue {
+                key: "timeouts.changeLockWaitSeconds".to_owned(),
+                reason: "must be a positive integer".to_owned(),
+            },
+        ),
+        (
+            "[timeouts]\nchangeLockRetryMs = \"1\"",
+            ConfigError::WrongType {
+                key: "timeouts.changeLockRetryMs".to_owned(),
+                expected: "an integer",
             },
         ),
     ];
