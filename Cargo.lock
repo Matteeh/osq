@@ -511,6 +511,8 @@ name = "osq-kernel-agents"
 version = "0.0.0"
 dependencies = [
  "osq-core",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
