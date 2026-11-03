@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:2f5b50e57d6b99caab3b711bd20a6d77ca79674b5a2e71ae07e05a729f50aa8d"
+build_stamp: "5ba2768e"
+project_commit: "36d8b02f"
+exit_code: 0
+scope_files: {"crates/features/approve/src/approve/stack/changes.rs":"sha256:1479063801e7c5703b06ff6259b1ad0b19f2da046dbfcd012c8348724c72b185","crates/features/approve/src/reject.rs":"sha256:04caa6d4fc376dd93e0d64d73905836feec5b66f3df1934b5d7a47797f1005ee","crates/features/approve/src/reject/stacked.rs":"sha256:bb020116181733e98cae76ad8dea4d12ea42796727ed4dcd1cf0be61c1611b0a","crates/features/approve/src/reject/text.rs":"sha256:8fd5ecd8bf8e7c0023d0bef0b3b852521b95f79feb6b2ec6f54e9da7774bb8b8","crates/features/approve/tests/fixtures/reject-stacked-golden/halted-002.txt":"sha256:df256b3b640054878a7e626280992f6a50cba533f5448d98bb494e4e9a325d19","crates/features/approve/tests/fixtures/reject-stacked-golden/healthy-002.txt":"sha256:91812e98985870ac6beca2c25d4dbb5c458c79dfefd573cbaf71f11bda23580a","crates/features/approve/tests/fixtures/reject-stacked-golden/print-reject-stacked-goldens.mjs.txt":"sha256:20fd642478d42d82f8e84828e3e2e15cc54528c519dee5efca78e14f373ed543","crates/features/approve/tests/fixtures/reject-stacked-golden/running-002.txt":"sha256:3d2059f333d1ae68d2549179cf8b386ef7563b0b9e610e54ff749ea730022865","crates/features/approve/tests/reject_stacked.rs":"sha256:0a96143324d7b4ec67416802e2d80e80c7484e8afbc058799252f738309bf9a0"}
+---
+2026-11-03T08:28:52.308Z

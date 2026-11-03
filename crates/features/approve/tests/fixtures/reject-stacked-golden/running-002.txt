@@ -1,0 +1,5 @@
+error:
+Change 002-totals has a running task; rejection is refused.
+checkout:
+
+stacked: present

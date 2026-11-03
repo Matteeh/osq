@@ -1,0 +1,5 @@
+error:
+Change 002-totals is approved and healthy; only a failed change may be rejected.
+checkout:
+
+stacked: present

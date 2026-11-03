@@ -501,7 +501,7 @@ reject requirements say. With git on, it SHALL instead match the query, as
 "Approve lookup" matches it, against the active changes of rust-storage
 `list_tree_changes` of rust-storage `change_trees` of the root, with one
 candidate per entry of rust-vcs `worktree_list` of a `GitVcs` at the root
-with the config's `timeouts`, and no stacked folders, in that order. A git
+with the config's `timeouts`, and the stacked folders that "Stacked rejection" names, in that order. A git
 error fails with its display. The change sits in the tree whose root its
 path starts with, and that tree's root is the root every other reject
 requirement names: the destination, its refusal text, the move and the
@@ -907,3 +907,31 @@ a path when rust-core `scope_covers_path` gives true for its task file's
 |---|---|
 | `src/delta.js` | `001-alpha-twice: src/delta.js conflict with main, and no task's scope holds them; run osq plan 001 so a task owns each file, then approve the revised plan` |
 | `openspec/changes/001-alpha-twice/notes.md` | `001-alpha-twice: openspec/changes/001-alpha-twice/notes.md conflict with main, and no task's scope holds them; run osq plan 001 so a task owns each file, then approve the revised plan` |
+
+### Requirement: Stacked rejection
+With git on, the stacked folders `reject` passes to rust-storage
+`change_trees` SHALL be the directories directly under rust-vcs
+`stacked_root` of the config's `vcs`, the repository root that rust-vcs
+`root` gives, else the root, and `HOME`, as "Stacked approval" lists them;
+none when `HOME` is unset or the stacked root cannot be read. When the
+change sits in a stacked tree, `reject` SHALL refuse it as "Reject
+refusals" and "Reject eligibility" say, except that the rejected
+destination SHALL not be checked. It SHALL then withdraw it as TypeScript's
+`rejectSpec` and `restoreStackedDraft` do: remove the root's
+`openspec/changes/<folder>` when it exists, copy the stacked change folder
+there, remove every entry of the copy's `.run/` except `manifest.json` and
+`plan.jsonl`, and remove the stacked tree's root, writing no rejection
+record, no `rejected` event, no git commit and no branch. It SHALL print,
+each line followed by a newline, `Rejected <id> (<folder>)`, `  Reason:
+<trimmed reason>`, `  Withdrew stacked approval: <the stacked tree's root>`
+and `  Restored draft: openspec/changes/<folder>`.
+
+#### Scenario: Stacked rejections equal TypeScript
+- **WHEN** a test runs `ApproveFeature::new()`'s `reject` with the row's arguments on a scratch repository with `vcs.enabled` on and `HOME` set to a scratch folder, where change `001-orders` is approved in its worktree and change `002-totals`, which writes the same capability, is approved stacked on it, with the row's markers in the stacked copy, and TypeScript's `dist` ran the same arguments on a second copy as `tests/fixtures/reject-stacked-golden/print-reject-stacked-goldens.mjs.txt` says
+- **THEN** the output or error, the files under the checkout's `openspec/changes/`, and whether the stacked root exists equal the row's golden file, with each scratch path written as `<base>`:
+
+| Row | Arguments | Stacked copy holds | Golden |
+|---|---|---|---|
+| halted | `002`, `bad plan` | `.run/regressed/change.md` with `reason: verify_red` | `halted-002.txt` |
+| healthy | `002`, `bad plan` | no failure marker | `healthy-002.txt` |
+| running | `002`, `bad plan` | `.run/regressed/change.md` and `.run/running/1.pid` | `running-002.txt` |

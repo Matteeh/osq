@@ -59,6 +59,17 @@ pub(crate) fn worktree_rejected(folder: &str, reason: &str, outcome: &Outcome) -
     )
 }
 
+/// The four lines a stacked rejection prints.
+///
+/// Implements: rust-approve/stacked-rejection
+pub(crate) fn stacked_rejected(folder: &str, reason: &str, stacked: &Path) -> String {
+    format!(
+        "Rejected {} ({folder})\n  Reason: {reason}\n  Withdrew stacked approval: {}\n  Restored draft: openspec/changes/{folder}\n",
+        id(folder),
+        stacked.display()
+    )
+}
+
 /// A folder's leading digits, or the whole name when it has none.
 ///
 /// Implements: rust-approve/rejection-record

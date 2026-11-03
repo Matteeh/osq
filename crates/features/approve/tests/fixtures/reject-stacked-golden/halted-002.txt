@@ -1,0 +1,97 @@
+out:
+Rejected 002 (002-totals)
+  Reason: bad plan
+  Withdrew stacked approval: <base>/worktrees/repo/.stacked/002-totals
+  Restored draft: openspec/changes/002-totals
+checkout:
+--- openspec/changes/002-totals/.run/manifest.json
+{}
+--- openspec/changes/002-totals/.run/plan.jsonl
+
+(no newline)
+--- openspec/changes/002-totals/plan-prompt.md
+# Planning prompt
+
+The seal leaves this root file out.
+--- openspec/changes/002-totals/proposal.md
+---
+title: Alpha runs twice
+depends_on: []
+verify: node verify.cjs
+features:
+  reads: []
+---
+## Goal
+
+Alpha runs twice instead of once.
+
+## Verify
+
+`node verify.cjs`
+
+The fixture's verify always passes.
+
+## Non-goals
+
+- Running alpha three times.
+
+## Surface
+
+None
+
+## Decisions
+
+None
+
+## Assumptions
+
+None
+
+## Contract
+
+### Requirement: Alpha runs
+
+See `specs/alpha/spec.md`.
+
+## Human steps
+
+### Before approval
+
+None
+
+### After landing
+
+None
+
+## Delta
+
+- `specs/alpha/spec.md`: MODIFIED "Alpha runs".
+--- openspec/changes/002-totals/specs/alpha/spec.md
+## MODIFIED Requirements
+
+### Requirement: Alpha runs
+The system SHALL run alpha twice.
+
+#### Scenario: Alpha runs once
+- **WHEN** alpha starts
+- **THEN** alpha runs twice
+--- openspec/changes/002-totals/tasks.md
+# Tasks
+
+## 1. Alpha
+
+- [ ] 1. When alpha starts, it runs twice
+--- openspec/changes/002-totals/tasks/1.md
+---
+title: When alpha starts, it runs twice
+verify: node verify.cjs
+verify_starts: any
+scope:
+  - src/alpha/index.js
+entry: []
+skills: []
+---
+## Acceptance
+
+- [ ] `src/alpha/index.js` exports `runs: 2`.
+stacked: absent

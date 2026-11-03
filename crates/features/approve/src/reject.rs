@@ -4,6 +4,7 @@ mod args;
 mod eligibility;
 mod markers;
 mod record;
+pub(crate) mod stacked;
 mod text;
 pub(crate) mod time;
 mod worktree;
@@ -30,6 +31,16 @@ struct Found {
     tree_root: PathBuf,
     /// Whether the change sits in an osq worktree.
     worktree: bool,
+    /// Whether the change sits in a stacked approval.
+    stacked: bool,
+}
+
+/// The project root's trees and the stacked folders they were built from.
+struct Trees {
+    /// Every tree, the root first, then its worktrees and stacked approvals.
+    all: Vec<ChangeTree>,
+    /// The folders directly under the stacked approvals root.
+    stacked: Vec<PathBuf>,
 }
 
 /// Runs `reject` for one change id and reason, returning its lines.
@@ -47,6 +58,7 @@ struct Found {
 /// Implements: rust-approve/reject-eligibility
 /// Implements: rust-approve/rejection-record
 /// Implements: rust-approve/worktree-rejection
+/// Implements: rust-approve/stacked-rejection
 pub(crate) fn run_reject(root: &Path, arguments: &[String]) -> Result<String, FeatureError> {
     let parsed = args::parse(arguments)?;
     let config = load_config(root).map_err(|error| failed(error.to_string()))?;
@@ -59,10 +71,20 @@ pub(crate) fn run_reject(root: &Path, arguments: &[String]) -> Result<String, Fe
         .join("changes")
         .join("rejected")
         .join(&entry.folder);
-    refuse_destination(&found.tree_root, &destination, &entry.folder)?;
+    if !found.stacked {
+        refuse_destination(&found.tree_root, &destination, &entry.folder)?;
+    }
     let markers = markers::read(&entry.path);
     refuse_running(&entry.folder, &markers)?;
     refuse_healthy(&entry.folder, &markers)?;
+    if found.stacked {
+        stacked::withdraw(root, &found.tree_root, &entry.folder)?;
+        return Ok(text::stacked_rejected(
+            &entry.folder,
+            &parsed.reason,
+            &found.tree_root,
+        ));
+    }
     let timestamp = time::now();
     move_change(&entry.path, &destination)?;
     record::write(&destination, &parsed.reason, &timestamp)
@@ -109,6 +131,7 @@ fn locate(
         entry: entry.clone(),
         tree_root: root.to_path_buf(),
         worktree: false,
+        stacked: false,
     })
 }
 
@@ -117,30 +140,38 @@ fn locate(
 /// Implements: rust-approve/worktree-rejection
 fn locate_trees(root: &Path, config: &Config, query: &str) -> Result<Found, FeatureError> {
     let trees = trees(root, config)?;
-    let listing = list_tree_changes(&trees);
+    let listing = list_tree_changes(&trees.all);
     let entry = find_change(&listing, query, false, &[Location::Active])
         .map_err(|error| failed(error.to_string()))?;
     let tree = trees
+        .all
         .iter()
         .find(|tree| entry.path.starts_with(&tree.root))
         .ok_or_else(|| failed(format!("no tree holds {}", entry.folder)))?;
+    let stacked = trees.stacked.iter().any(|path| path == &tree.root);
     Ok(Found {
-        worktree: tree.folder.is_some(),
+        worktree: !stacked && tree.folder.is_some(),
+        stacked,
         tree_root: tree.root.clone(),
         entry: entry.clone(),
     })
 }
 
-/// The project root's trees, with its worktrees and no stacked approvals.
+/// The project root's trees, with its worktrees and its stacked approvals.
 ///
 /// Implements: rust-approve/worktree-rejection
-fn trees(root: &Path, config: &Config) -> Result<Vec<ChangeTree>, FeatureError> {
+/// Implements: rust-approve/stacked-rejection
+fn trees(root: &Path, config: &Config) -> Result<Trees, FeatureError> {
     let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
     let worktrees = vcs
         .worktree_list()
         .map_err(|error| failed(error.to_string()))?;
     let candidates: Vec<TreeCandidate> = worktrees.into_iter().map(candidate).collect();
-    Ok(change_trees(root, &candidates, &[]))
+    let stacked = stacked::folders(root, config, &vcs, "reject")?;
+    Ok(Trees {
+        all: change_trees(root, &candidates, &stacked),
+        stacked,
+    })
 }
 
 /// Turns one git worktree into a tree candidate.
