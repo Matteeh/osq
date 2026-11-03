@@ -3,6 +3,8 @@
 # Corpus tests in tests/*_corpus.rs are ignored by default, so cargo-mutants
 # leaves them out of its per-mutant runs; this script runs them with
 # `--include-ignored`.
+# When OSQ_DIFF touches crates/kernel/specs/, it then runs the specs kernel's
+# OpenSpec parity clippy and tests, as CI's parity job does (ADR 026).
 # When OSQ_DIFF names a diff, osq's verify then runs scripts/mutants-rust.sh on
 # it (ADR 024), so a missed mutant or a timeout in the change's own lines fails
 # the verify; without OSQ_DIFF there is nothing to mutate, the step prints
@@ -20,6 +22,19 @@ fi
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace -- --include-ignored
+if [ -z "${OSQ_DIFF:-}" ]; then
+    echo "OpenSpec parity not run: OSQ_DIFF is not set"
+elif grep -Eq '^diff --git (a/crates/kernel/specs/|[^ ]+ b/crates/kernel/specs/)' "$OSQ_DIFF"; then
+    openspec_bin=${OSQ_OPENSPEC_BIN:-node_modules/.bin/openspec}
+    if [ ! -f "$openspec_bin" ] || [ ! -x "$openspec_bin" ]; then
+        echo "OpenSpec parity needs the pinned OpenSpec at $openspec_bin; run pnpm install" >&2
+        exit 1
+    fi
+    cargo clippy -p osq-kernel-specs --features parity --all-targets -- -D warnings
+    cargo test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus -- --include-ignored
+else
+    echo "OpenSpec parity not run: the diff touches nothing under crates/kernel/specs/"
+fi
 if [ -n "${OSQ_DIFF:-}" ]; then
     sh scripts/mutants-rust.sh "$OSQ_DIFF"
 else
