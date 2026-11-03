@@ -246,16 +246,17 @@ fn queue_across_worktrees() {
                     "row {name} queue_item"
                 );
             }
-            (expected, other) => panic!(
-                "row {name} expects {}",
-                match expected {
-                    Expected::Text(_) => "the queue text",
-                    Expected::Failed(_) => "a Failed plan error",
-                    Expected::Folder(_) => "a new folder",
-                }
-                .to_owned()
-                    + &format!(", got {other:?}")
-            ),
+            (expected, other) => {
+                let message = format!(
+                    "{}, got {other:?}",
+                    match expected {
+                        Expected::Text(_) => "the queue text",
+                        Expected::Failed(_) => "a Failed plan error",
+                        Expected::Folder(_) => "a new folder",
+                    }
+                );
+                panic!("row {name} expects {message}")
+            }
         }
     }
 }

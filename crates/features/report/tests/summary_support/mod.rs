@@ -2,7 +2,10 @@
 //!
 //! Each test binary compiles this module on its own, so some helpers are
 //! unused in a given binary even though another test uses them.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "several test binaries compile this module and each uses only some of its items"
+)]
 
 use std::fs;
 use std::path::{Path, PathBuf};

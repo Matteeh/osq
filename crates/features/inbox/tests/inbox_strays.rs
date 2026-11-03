@@ -102,16 +102,16 @@ fn scratch(kind: &str, name: &str) -> PathBuf {
         .join(name)
         .join(kind);
     let _ = fs::remove_dir_all(&path);
-    fs::create_dir_all(&path).unwrap();
+    fs::create_dir_all(&path).expect("the scratch folder is created");
     path
 }
 
 /// Writes one fake pid folder as rust-harnesses "Reading a process table" lays it out.
 fn write_process(proc_root: &Path, pid: u64, cwd: &str, command_line: &str) {
     let folder = proc_root.join(pid.to_string());
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("the fake process folder is created");
     let stat = format!("{pid} (sh) S 1 0 0 0 -1 4194304 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0");
-    fs::write(folder.join("stat"), stat).unwrap();
+    fs::write(folder.join("stat"), stat).expect("the fake process stat is written");
     let mut command = Vec::new();
     for (index, part) in command_line.split(' ').enumerate() {
         if index > 0 {
@@ -120,13 +120,13 @@ fn write_process(proc_root: &Path, pid: u64, cwd: &str, command_line: &str) {
         command.extend_from_slice(part.as_bytes());
     }
     command.push(0);
-    fs::write(folder.join("cmdline"), command).unwrap();
+    fs::write(folder.join("cmdline"), command).expect("the fake process command line is written");
     fs::write(
         folder.join("status"),
         "Name:\tsh\nSigIgn:\t0000000000000000\n",
     )
-    .unwrap();
-    symlink(cwd, folder.join("cwd")).unwrap();
+    .expect("the fake process status is written");
+    symlink(cwd, folder.join("cwd")).expect("the fake process working folder is linked");
 }
 
 /// Writes the scenario's project and returns its root and fake process folder.
@@ -137,9 +137,9 @@ fn project(row: &Row) -> (PathBuf, PathBuf) {
         root.join("osq.toml"),
         format!("[vcs]\nworktreeRoot = \"{WORKTREE_ROOT}\"\n\n[timeouts]\nstaleLockSeconds = 1\n"),
     )
-    .unwrap();
+    .expect("the scenario config is written");
     if row.uptime {
-        fs::write(proc_root.join("uptime"), UPTIME).unwrap();
+        fs::write(proc_root.join("uptime"), UPTIME).expect("the fake process uptime is written");
     }
     for process in row.processes {
         write_process(&proc_root, process.pid, process.cwd, process.command);
@@ -185,7 +185,7 @@ fn inbox_stray_item() {
         let (root, proc_root) = project(row);
         assert_eq!(run(&root, &proc_root, false), row.text, "{}", row.name);
         let output: serde_json::Value =
-            serde_json::from_str(&run(&root, &proc_root, true)).unwrap();
+            serde_json::from_str(&run(&root, &proc_root, true)).expect("the inbox JSON parses");
         assert_eq!(output["needsYou"], needs_you(row.count), "{}", row.name);
     }
 }
@@ -220,14 +220,17 @@ fn temp_dir_names_the_temporary_folder() {
         root.join("osq.toml"),
         format!("[vcs]\nworktreeRoot = \"{WORKTREE_ROOT}\"\n\n[timeouts]\nstaleLockSeconds = 1\n"),
     )
-    .unwrap();
-    fs::create_dir_all(root.join("home")).unwrap();
+    .expect("the scenario config is written");
+    fs::create_dir_all(root.join("home")).expect("the scratch home is created");
     let temp = scratch("temp", "temp-dir");
     let temporary = temp.join("osq-run-x").join("sub");
     assert_nested(&run_nested(
         &root,
-        temporary.to_str().unwrap(),
-        temp.to_str().unwrap(),
+        temporary
+            .to_str()
+            .expect("the temporary folder path is UTF-8"),
+        temp.to_str()
+            .expect("the scratch temporary folder path is UTF-8"),
     ));
     let fallback = format!("/tmp/osq-inbox-stray-{}", std::process::id());
     assert_nested(&run_nested(&root, &fallback, ""));
@@ -242,8 +245,8 @@ fn temp_dir_child() {
     let cwd = std::env::var(ENV_CHILD_CWD).expect("the child folder is set");
     let proc_root = root.join("proc");
     let _ = fs::remove_dir_all(&proc_root);
-    fs::create_dir_all(&proc_root).unwrap();
-    fs::write(proc_root.join("uptime"), UPTIME).unwrap();
+    fs::create_dir_all(&proc_root).expect("the fake process root is created");
+    fs::write(proc_root.join("uptime"), UPTIME).expect("the fake process uptime is written");
     write_process(&proc_root, 9, &cwd, "sleep 9");
     let output = run(&root, &proc_root, false);
     assert!(

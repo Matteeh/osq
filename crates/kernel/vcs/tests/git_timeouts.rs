@@ -29,9 +29,9 @@ fn fake_git() -> PathBuf {
 fn slow_vcs(name: &str, slow: &str) -> GitVcs {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("create the test folder");
     GitVcs::new(&root)
-        .with_program(fake_git().to_str().unwrap())
+        .with_program(fake_git().to_str().expect("the test path is UTF-8"))
         .with_env("OSQ_FAKE_SLOW", slow)
         .with_timeouts(&limits())
 }

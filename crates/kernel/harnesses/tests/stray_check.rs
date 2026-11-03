@@ -113,14 +113,15 @@ fn temp_folder(name: &str) -> PathBuf {
         .join("stray_check")
         .join(name);
     let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("the temporary folder is created");
     folder
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file has a parent folder"))
+        .expect("the parent folder is created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// Proves `stray_check` turns a missing table into `NotRun` and a table into `Found`.
@@ -148,13 +149,14 @@ fn stray_check_reads_the_table() {
     let proc_root = root.join("proc");
     write(&proc_root.join("uptime"), "5000.0 1.0\n");
     let pid = proc_root.join("42");
-    fs::create_dir_all(&pid).unwrap();
+    fs::create_dir_all(&pid).expect("the pid folder is created");
     write(
         &pid.join("stat"),
         "42 (sh) S 1 42 42 0 0 1 2 3 4 5 6 7 8 9 10 11 12 13 100000 0 0",
     );
     write(&pid.join("cmdline"), "sleep\09\0");
-    std::os::unix::fs::symlink("/tmp/osq-run/sub", pid.join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/tmp/osq-run/sub", pid.join("cwd"))
+        .expect("the cwd symlink is created");
 
     assert_eq!(
         stray_check(&proc_root, &rules),

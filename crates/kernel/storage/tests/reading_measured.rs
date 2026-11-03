@@ -14,8 +14,12 @@ fn temp_root(name: &str) -> PathBuf {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// An archived change entry of a temporary project root.
@@ -52,7 +56,7 @@ fn snapshot_with(name: &str, events: &str) -> ChangeSnapshot {
     let dir = root.join("openspec/changes/archive/001-x");
     write(&dir.join("tasks/1.md"), "---\ntitle: \"One\"\n---\n");
     write(&dir.join(".run/events/1.jsonl"), events);
-    read_change(&entry(&root, "001-x")).unwrap()
+    read_change(&entry(&root, "001-x")).expect("read the change fixture")
 }
 
 /// Proves each row of the measures table gives its resolver and duration.

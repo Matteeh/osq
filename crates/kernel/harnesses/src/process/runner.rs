@@ -62,8 +62,14 @@ pub fn run_process_until(
     let pid = child.id();
     let exited = Arc::new(AtomicBool::new(false));
     let (sender, receiver) = channel();
-    let stdout = child.stdout.take().unwrap();
-    let stderr = child.stderr.take().unwrap();
+    let stdout = child
+        .stdout
+        .take()
+        .expect("stdout is piped when the child is spawned");
+    let stderr = child
+        .stderr
+        .take()
+        .expect("stderr is piped when the child is spawned");
     spawn_stdout_reader(stdout, sender.clone());
     spawn_stderr_reader(stderr, sender.clone());
     spawn_waiter(child, sender, Arc::clone(&exited));

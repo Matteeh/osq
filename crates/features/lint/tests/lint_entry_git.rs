@@ -443,7 +443,11 @@ fn prepare(repo: &Repo, row: &Row) {
 
 /// Writes the stacked copy of the other change with its approval marker.
 fn write_stacked(repo: &Repo) {
-    let folder = repo.root.file_name().unwrap().to_string_lossy();
+    let folder = repo
+        .root
+        .file_name()
+        .expect("the repository root's folder is named")
+        .to_string_lossy();
     let stacked = repo
         .root
         .join("worktrees")

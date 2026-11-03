@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:a0c31de37e9e94029992db37d4b6ea8622364f147e403b420cc0fe22a4fa2ed7"
+build_stamp: "5ba2768e"
+project_commit: "86b7f8c9"
+exit_code: 0
+scope_files: {"crates/core/src/event/kind.rs":"sha256:5525124084a4b7e4b8fc19fdca56a9bfdbae77255429110597ba88ee4c7dce2a"}
+---
+2026-11-03T19:44:39.421Z

@@ -21,14 +21,17 @@ fn temp_folder(name: &str) -> PathBuf {
 
 /// Copies every file below `from` into `to`, keeping the bytes as they are.
 fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
+    fs::create_dir_all(to).expect("create the fixture copy directory");
+    for entry in fs::read_dir(from)
+        .expect("read the fixture directory")
+        .flatten()
+    {
         let path = entry.path();
         let target = to.join(entry.file_name());
         if path.is_dir() {
             copy_tree(&path, &target);
         } else {
-            fs::copy(&path, &target).unwrap();
+            fs::copy(&path, &target).expect("copy the fixture file");
         }
     }
 }

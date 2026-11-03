@@ -16,7 +16,10 @@ mod time {
     }
 }
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 #[path = "../src/feature/message.rs"]
 mod message;
 

@@ -205,7 +205,10 @@ fn leading_number(name: &str) -> Option<u128> {
 }
 
 /// The history source compiled here so its private helpers can be probed.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "this binary uses only some items of the shared module"
+)]
 mod source {
     include!(concat!(
         env!("CARGO_MANIFEST_DIR"),

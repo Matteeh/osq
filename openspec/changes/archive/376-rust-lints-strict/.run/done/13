@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:5efdc083c1d5d5e83f1dbea5ac7cfd9780e93b81128ec4f24ca79acc7d6d925f"
+build_stamp: "5ba2768e"
+project_commit: "dac96710"
+exit_code: 0
+scope_files: {"crates/features/land/tests/support/mod.rs":"sha256:e009a66455b75eb6b0c9a4aecbebf7867dd6f9fa12c3175114d7f3391e1a651d"}
+---
+2026-11-03T18:46:06.078Z

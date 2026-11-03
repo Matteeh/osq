@@ -99,30 +99,33 @@ fn delta_that_does_not_apply() {
 
 /// Removes the second task's done marker.
 fn remove_done(root: &Path) {
-    fs::remove_file(root.join(CHANGE).join(".run/done/2")).unwrap();
+    fs::remove_file(root.join(CHANGE).join(".run/done/2"))
+        .expect("remove the second task's done marker");
 }
 
 /// Removes the second task's event stream.
 fn remove_events(root: &Path) {
-    fs::remove_file(root.join(CHANGE).join(".run/events/2.jsonl")).unwrap();
+    fs::remove_file(root.join(CHANGE).join(".run/events/2.jsonl"))
+        .expect("remove the second task's event stream");
 }
 
 /// Removes the approval marker.
 fn remove_approved(root: &Path) {
-    fs::remove_file(root.join(CHANGE).join(".run/approved")).unwrap();
+    fs::remove_file(root.join(CHANGE).join(".run/approved")).expect("remove the approval marker");
 }
 
 /// Writes text that is not a seal to the approval marker.
 fn write_approved(root: &Path) {
-    fs::write(root.join(CHANGE).join(".run/approved"), "approved").unwrap();
+    fs::write(root.join(CHANGE).join(".run/approved"), "approved")
+        .expect("write the invalid approval marker");
 }
 
 /// Appends a line to the sealed proposal.
 fn append_proposal(root: &Path) {
     let path = root.join(CHANGE).join("proposal.md");
-    let mut text = fs::read_to_string(&path).unwrap();
+    let mut text = fs::read_to_string(&path).expect("read the sealed proposal");
     text.push_str("More.");
-    fs::write(&path, text).unwrap();
+    fs::write(&path, text).expect("write the sealed proposal");
 }
 
 /// Asserts the copy equals the fixture minus the paths a row changed.

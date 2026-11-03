@@ -31,8 +31,8 @@ fn fixtures() -> PathBuf {
 
 /// All golden cases, in file order.
 pub fn golden_cases() -> Vec<GoldenCase> {
-    let text = fs::read_to_string(fixtures().join("queries.json")).unwrap();
-    let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let text = fs::read_to_string(fixtures().join("queries.json")).expect("the golden cases read");
+    let cases: Vec<Value> = serde_json::from_str(&text).expect("the golden cases parse");
     cases
         .iter()
         .map(|case| GoldenCase {
@@ -51,28 +51,31 @@ pub fn golden_cases() -> Vec<GoldenCase> {
 
 /// One string field of a golden case.
 fn string(case: &Value, key: &str) -> String {
-    case.get(key).and_then(Value::as_str).unwrap().to_owned()
+    case.get(key)
+        .and_then(Value::as_str)
+        .expect("the case field is a string")
+        .to_owned()
 }
 
 /// A fresh scratch copy of a fixture, replacing any leftover folder of the name.
 pub fn scratch(fixture: &str, name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("the scratch folder is created");
     copy_dir(&fixtures().join(fixture), &root);
-    fs::canonicalize(root).unwrap()
+    fs::canonicalize(root).expect("the scratch folder resolves")
 }
 
 /// Copies a folder's entries, files and subfolders alike, into `target`.
 fn copy_dir(source: &Path, target: &Path) {
-    for entry in fs::read_dir(source).unwrap() {
-        let entry = entry.unwrap();
+    for entry in fs::read_dir(source).expect("the fixture folder reads") {
+        let entry = entry.expect("the directory entry reads");
         let destination = target.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            fs::create_dir_all(&destination).unwrap();
+        if entry.file_type().expect("the entry type reads").is_dir() {
+            fs::create_dir_all(&destination).expect("the destination folder is created");
             copy_dir(&entry.path(), &destination);
         } else {
-            fs::copy(entry.path(), destination).unwrap();
+            fs::copy(entry.path(), destination).expect("the file is copied");
         }
     }
 }

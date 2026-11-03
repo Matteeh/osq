@@ -212,7 +212,7 @@ fn overrides_read() {
         r#"{"finding": "bbbbbbbbbbbb", "reason": "documented"}"#,
         r#"{"finding": "dddddddddddd"}"#,
     ];
-    fs::write(&record, lines.join("\n") + "\n").expect("the override record is written");
+    fs::write(&record, format!("{}\n", lines.join("\n"))).expect("the override record is written");
     let expected = vec![
         Override {
             finding: "aaaaaaaaaaaa".to_owned(),

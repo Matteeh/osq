@@ -1,7 +1,8 @@
 //! The kind of each event, without its payload.
 //!
-//! An [`EventKind`] names one [`Event`](super::Event) variant. [`Event::kind`]
-//! gives an event's kind, and [`EventKind::name`] gives the `type` string its
+//! An [`EventKind`] names one [`Event`](super::Event) variant.
+//! [`Event::kind`](super::Event::kind) gives an event's kind, and
+//! [`EventKind::name`] gives the `type` string its
 //! event lines carry, so a feature can list the kinds it reacts to as plain
 //! data.
 //!

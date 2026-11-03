@@ -25,8 +25,8 @@ fn git_version(scratch: &Scratch) -> String {
 /// Writes one hook file with `mode` under the repository's `.git/hooks`.
 fn write_hook(root: &Path, name: &str, mode: u32) {
     let path = root.join(".git/hooks").join(name);
-    fs::write(&path, "#!/bin/sh\n").unwrap();
-    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).unwrap();
+    fs::write(&path, "#!/bin/sh\n").expect("write the test file");
+    fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("set the test file mode");
 }
 
 /// Builds the repository of "Setup reads of a repository".
@@ -34,9 +34,14 @@ fn setup_repository(scratch: &Scratch) -> PathBuf {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     let _ = scratch.git(&root, &["config", "core.autocrlf", "false"]);
     scratch.write("repo/bin.dat", [0_u8, 1, 2]);
     scratch.write("repo/crlf.txt", "a\r\n");
@@ -55,8 +60,9 @@ fn setup_repository(scratch: &Scratch) -> PathBuf {
         write_hook(&root, name, mode);
     }
     let folder = root.join(".git/hooks/pre-rebase");
-    fs::create_dir_all(&folder).unwrap();
-    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir_all(&folder).expect("create the test folder");
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o755))
+        .expect("set the test file mode");
     root
 }
 

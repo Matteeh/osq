@@ -31,15 +31,16 @@ fn queued(state: ScheduleState) -> ActiveState {
 fn temp_project(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("create the temp project folder");
     root
 }
 
 /// Writes one file of a temporary project, creating its folders.
 fn write_file(root: &Path, relative: &str, text: &str) {
     let path = root.join(relative);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file path has a parent folder"))
+        .expect("create the file's parent folder");
+    fs::write(path, text).expect("write the file");
 }
 
 /// Builds one task file text with the given scope entries.

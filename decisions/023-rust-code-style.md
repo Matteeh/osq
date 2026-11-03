@@ -125,3 +125,29 @@ with chosen lints at deny, `unsafe_code = "forbid"`, and size limits such as
   and hides which data a step uses.
 - **A trait for every boundary up front.** In Rust that is the usual way
   unneeded abstraction creeps in.
+
+## Amendment, 2026-11-03
+
+Change 376 tightens the rulebook. Section 4 says the table "includes at
+least" a set, so this section adds to it and loosens nothing.
+
+- The eight restriction lints `clippy::unwrap_used`,
+  `clippy::allow_attributes_without_reason`, `clippy::dbg_macro`,
+  `clippy::todo`, `clippy::unimplemented`, `clippy::print_stdout`,
+  `clippy::print_stderr` and `clippy::string_add` are denied in
+  `[workspace.lints.clippy]`.
+- `clippy.toml` sets `allow-unwrap-in-tests = true`, so `unwrap` stays
+  allowed inside `#[test]` functions only; helpers and `src/` use `expect`
+  with a reason.
+- `scripts/verify-rust.sh` builds the workspace docs with
+  `cargo doc --workspace --no-deps` under `RUSTDOCFLAGS="-D warnings"`,
+  the rustdoc step task 25 adds, because clippy does not run rustdoc.
+
+The reason is the same as the reason for the rest of this ADR: agents write
+most of osq's Rust, and a rule the compiler doesn't check gets broken and
+then copied.
+
+`allow_attributes` is left out on purpose. A test support module shared by
+several test binaries would fail an `#[expect(dead_code)]` in a binary that
+uses every item, so the workspace denies `allow_attributes_without_reason`
+instead.

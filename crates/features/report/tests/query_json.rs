@@ -30,8 +30,9 @@ fn fixtures() -> PathBuf {
 
 /// All golden JSON cases, in file order.
 fn cases() -> Vec<Case> {
-    let text = fs::read_to_string(fixtures().join("queries-json.json")).unwrap();
-    let cases: Vec<Value> = serde_json::from_str(&text).unwrap();
+    let text = fs::read_to_string(fixtures().join("queries-json.json"))
+        .expect("the golden JSON cases read");
+    let cases: Vec<Value> = serde_json::from_str(&text).expect("the golden JSON cases parse");
     cases.iter().map(case).collect()
 }
 
@@ -51,33 +52,40 @@ fn case(value: &Value) -> Case {
 
 /// One string field of a golden JSON case.
 fn string(value: &Value, key: &str) -> String {
-    value.get(key).and_then(Value::as_str).unwrap().to_owned()
+    value
+        .get(key)
+        .and_then(Value::as_str)
+        .expect("the case field is a string")
+        .to_owned()
 }
 
 /// The named golden JSON case.
 fn named(name: &str) -> Case {
-    cases().into_iter().find(|case| case.name == name).unwrap()
+    cases()
+        .into_iter()
+        .find(|case| case.name == name)
+        .expect("the named case exists")
 }
 
 /// A fresh scratch copy of a fixture, replacing any leftover folder of the name.
 fn scratch(fixture: &str, name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("the scratch folder is created");
     copy_dir(&fixtures().join(fixture), &root);
-    fs::canonicalize(root).unwrap()
+    fs::canonicalize(root).expect("the scratch folder resolves")
 }
 
 /// Copies a folder's entries, files, dot folders and subfolders alike.
 fn copy_dir(source: &Path, target: &Path) {
-    for entry in fs::read_dir(source).unwrap() {
-        let entry = entry.unwrap();
+    for entry in fs::read_dir(source).expect("the fixture folder reads") {
+        let entry = entry.expect("the directory entry reads");
         let destination = target.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
-            fs::create_dir_all(&destination).unwrap();
+        if entry.file_type().expect("the entry type reads").is_dir() {
+            fs::create_dir_all(&destination).expect("the destination folder is created");
             copy_dir(&entry.path(), &destination);
         } else {
-            fs::copy(entry.path(), destination).unwrap();
+            fs::copy(entry.path(), destination).expect("the file is copied");
         }
     }
 }
@@ -229,7 +237,7 @@ fn paths_in_json_values_without_home() {
 
 /// Runs this test in a child with HOME set or unset.
 fn spawn_home_child(with_home: bool) {
-    let mut command = Command::new(std::env::current_exe().unwrap());
+    let mut command = Command::new(std::env::current_exe().expect("the test binary path reads"));
     command.args([
         "--exact",
         "paths_in_json_values_without_home",
@@ -244,7 +252,7 @@ fn spawn_home_child(with_home: bool) {
             .env("OSQ_QUERY_JSON_TEST_HOME", "")
             .env_remove("HOME");
     }
-    let status = command.status().unwrap();
+    let status = command.status().expect("the child exits");
     assert!(status.success(), "the HOME {with_home} child fails");
 }
 

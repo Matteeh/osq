@@ -11,20 +11,21 @@ fn temp_folder(name: &str) -> PathBuf {
         .join("stray_process_table")
         .join(name);
     let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("the temporary folder is created");
     folder
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file has a parent folder"))
+        .expect("the parent folder is created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// Writes a pid folder with the case's files.
 fn write_pid(root: &Path, pid: &str, files: &[(&str, &str)]) {
     let folder = root.join(pid);
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("the pid folder is created");
     for (name, text) in files {
         write(&folder.join(name), text);
     }
@@ -49,7 +50,8 @@ fn reading_a_process_table() {
             ("status", "Name:\tsh\nSigIgn:\t0000000000004000\n"),
         ],
     );
-    std::os::unix::fs::symlink("/tmp/osq-a (deleted)", root.join("42").join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/tmp/osq-a (deleted)", root.join("42").join("cwd"))
+        .expect("the cwd symlink is created");
     write_pid(
         &root,
         "7",
@@ -58,7 +60,7 @@ fn reading_a_process_table() {
             "7 (sh) S 1 7 7 0 -1 4194304 0 0 0 0 0 0 0 0 20 0 1 0 100000 0 0",
         )],
     );
-    fs::create_dir_all(root.join("self")).unwrap();
+    fs::create_dir_all(root.join("self")).expect("the self folder is created");
 
     let expected = ProcessTable {
         uptime_seconds: 5000.25,
@@ -110,7 +112,8 @@ fn process_table_skips_unreadable_entries() {
             ("cmdline", "\0a\0\0b\0"),
         ],
     );
-    std::os::unix::fs::symlink("/five (deleted)", root.join("5").join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/five (deleted)", root.join("5").join("cwd"))
+        .expect("the cwd symlink is created");
     write_pid(&root, "6", &[("stat", "6 (sh S 1 6 6 0 0")]);
     write_pid(
         &root,
@@ -124,8 +127,8 @@ fn process_table_skips_unreadable_entries() {
         ],
     );
     write_pid(&root, "11", &[("cmdline", "eleven\0")]);
-    fs::create_dir_all(root.join("abc")).unwrap();
-    fs::create_dir_all(root.join("12x")).unwrap();
+    fs::create_dir_all(root.join("abc")).expect("the abc folder is created");
+    fs::create_dir_all(root.join("12x")).expect("the 12x folder is created");
 
     let expected = ProcessTable {
         uptime_seconds: 100.9,
@@ -157,7 +160,8 @@ fn process_table_handles_empty_commands_and_old_start_times() {
         )],
     );
     let eight = root.join("8");
-    std::os::unix::fs::symlink("/eight (deleted)", eight.join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/eight (deleted)", eight.join("cwd"))
+        .expect("the cwd symlink is created");
     write(&eight.join("cmdline"), "\0\0");
     write_pid(
         &root,
@@ -171,7 +175,8 @@ fn process_table_handles_empty_commands_and_old_start_times() {
             ("status", "Name:\tsh\nSigIgn:\tnot-hex\n"),
         ],
     );
-    std::os::unix::fs::symlink("/nine", root.join("9").join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/nine", root.join("9").join("cwd"))
+        .expect("the cwd symlink is created");
     write_pid(
         &root,
         "10",
@@ -184,7 +189,8 @@ fn process_table_handles_empty_commands_and_old_start_times() {
             ("status", "Name:\tsh\nSigIgn:\t0000000000000001\n"),
         ],
     );
-    std::os::unix::fs::symlink("/ten", root.join("10").join("cwd")).unwrap();
+    std::os::unix::fs::symlink("/ten", root.join("10").join("cwd"))
+        .expect("the cwd symlink is created");
 
     let expected = ProcessTable {
         uptime_seconds: 100.9,

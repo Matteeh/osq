@@ -20,8 +20,8 @@ fn refused_frontmatter_reads_as_no_frontmatter() {
 /// Every `.rs` file under a folder, at any depth.
 fn rust_sources(dir: &Path) -> Vec<PathBuf> {
     let mut files = Vec::new();
-    for entry in fs::read_dir(dir).unwrap() {
-        let path = entry.unwrap().path();
+    for entry in fs::read_dir(dir).expect("read the source directory") {
+        let path = entry.expect("read the source directory entry").path();
         if path.is_dir() {
             files.extend(rust_sources(&path));
         } else if path.extension().is_some_and(|extension| extension == "rs") {

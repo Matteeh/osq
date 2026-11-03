@@ -45,8 +45,8 @@ impl Feature for ReportFeature {
     ///
     /// Returns [`FeatureError::unknown_command`] for any other command,
     /// [`FeatureError::usage`] for `report`'s unexpected arguments or more than
-    /// one `query` select, and whatever [`report::run`] or
-    /// [`query::run_query`] returns.
+    /// one `query` select, and whatever the private `report::run` or
+    /// `query::run_query` returns.
     ///
     /// Implements: rust-report/report-feature
     /// Implements: rust-report/query-arguments

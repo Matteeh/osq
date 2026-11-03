@@ -21,8 +21,12 @@ fn temp_folder(name: &str) -> PathBuf {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// A service record with the row's pid.
@@ -95,9 +99,9 @@ fn check_rows(rows: &[Row]) {
 /// Writes a row's files into its watch state folder and reads them back.
 fn read_row(name: &str, files: &[(&str, String)]) -> WatchState {
     let project = temp_folder(&format!("watch_records_{name}_project"));
-    fs::create_dir_all(&project).unwrap();
+    fs::create_dir_all(&project).expect("create the fixture project directory");
     let home = temp_folder(&format!("watch_records_{name}_home"));
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("create the fixture home directory");
     let dir = watch_state_dir(&project, &home);
     for (file, text) in files {
         write(&dir.join(file), text);

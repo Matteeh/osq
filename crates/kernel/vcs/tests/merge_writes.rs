@@ -47,7 +47,7 @@ fn merge_in_progress(root: &Path) -> bool {
 
 /// The status entries the repository reports.
 fn status(vcs: &GitVcs) -> Vec<StatusEntry> {
-    vcs.status().unwrap()
+    vcs.status().expect("read the status")
 }
 
 /// Asserts a write was refused with a phrase of git's output and returns the
@@ -119,9 +119,14 @@ fn merge_repository(scratch: &Scratch) -> MergeRepo {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     scratch.write("repo/b.txt", "b\n");
     let _ = scratch.git(&root, &["add", "-A"]);
@@ -141,11 +146,14 @@ fn merge_repository(scratch: &Scratch) -> MergeRepo {
 
 /// Proves the clean merge row and its abort.
 fn clean_merge_rows(scratch: &Scratch, repo: &MergeRepo, vcs: &GitVcs) {
-    assert_eq!(vcs.merge("clean", false).unwrap(), MergeOutcome::Clean);
+    assert_eq!(
+        vcs.merge("clean", false).expect("merge the branch"),
+        MergeOutcome::Clean
+    );
     assert_eq!(status(vcs), vec![entry("A ", "n.txt", None)]);
     assert!(merge_in_progress(&repo.root));
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.mainside);
-    vcs.merge_abort().unwrap();
+    vcs.merge_abort().expect("abort the merge");
     assert_eq!(status(vcs), Vec::<StatusEntry>::new());
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.mainside);
 }
@@ -153,7 +161,7 @@ fn clean_merge_rows(scratch: &Scratch, repo: &MergeRepo, vcs: &GitVcs) {
 /// Proves the conflicting merge row and its abort.
 fn conflict_merge_rows(scratch: &Scratch, repo: &MergeRepo, vcs: &GitVcs) {
     assert_eq!(
-        vcs.merge("clash", false).unwrap(),
+        vcs.merge("clash", false).expect("merge the branch"),
         MergeOutcome::Conflict {
             paths: vec!["a.txt".to_owned(), "b.txt".to_owned()],
         }
@@ -163,10 +171,10 @@ fn conflict_merge_rows(scratch: &Scratch, repo: &MergeRepo, vcs: &GitVcs) {
         vec![entry("UU", "a.txt", None), entry("UU", "b.txt", None)]
     );
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.mainside);
-    vcs.merge_abort().unwrap();
+    vcs.merge_abort().expect("abort the merge");
     assert_eq!(status(vcs), Vec::<StatusEntry>::new());
     assert_eq!(
-        fs::read_to_string(repo.root.join("a.txt")).unwrap(),
+        fs::read_to_string(repo.root.join("a.txt")).expect("read the test file"),
         "main\n"
     );
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.mainside);
@@ -195,7 +203,10 @@ fn refused_merge_rows(vcs: &GitVcs) {
 
 /// Proves the squashed clean merge row.
 fn squash_merge_row(scratch: &Scratch, repo: &MergeRepo, vcs: &GitVcs) {
-    assert_eq!(vcs.merge("clean", true).unwrap(), MergeOutcome::Clean);
+    assert_eq!(
+        vcs.merge("clean", true).expect("merge the branch"),
+        MergeOutcome::Clean
+    );
     assert_eq!(status(vcs), vec![entry("A ", "n.txt", None)]);
     assert!(!merge_in_progress(&repo.root));
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.mainside);
@@ -253,9 +264,14 @@ fn forward_repository(scratch: &Scratch) -> ForwardRepo {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     for (file, text) in [("a.txt", "a\n"), ("c.txt", "c\n"), ("m.txt", "m\n")] {
         scratch.write(&format!("repo/{file}"), text);
     }
@@ -275,14 +291,14 @@ fn forward_repository(scratch: &Scratch) -> ForwardRepo {
 /// `c.txt` is changed, so sorting puts `c.txt` first.
 fn blocked_forward_row(scratch: &Scratch, repo: &ForwardRepo, vcs: &GitVcs) {
     assert_eq!(
-        vcs.fast_forward("ahead").unwrap(),
+        vcs.fast_forward("ahead").expect("fast-forward the branch"),
         FastForward::Blocked {
             paths: vec!["c.txt".to_owned(), "m.txt".to_owned()],
         }
     );
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.base);
     assert_eq!(
-        fs::read_to_string(repo.root.join("m.txt")).unwrap(),
+        fs::read_to_string(repo.root.join("m.txt")).expect("read the test file"),
         "m\ndirty\n"
     );
 }
@@ -292,7 +308,7 @@ fn done_forward_row(scratch: &Scratch, repo: &ForwardRepo, vcs: &GitVcs) {
     let _ = scratch.git(&repo.root, &["mv", "z.txt", "c.txt"]);
     scratch.write("repo/m.txt", "m\n");
     assert_eq!(
-        vcs.fast_forward("ahead").unwrap(),
+        vcs.fast_forward("ahead").expect("fast-forward the branch"),
         FastForward::Done {
             changed: vec!["c.txt".to_owned(), "e.txt".to_owned(), "m.txt".to_owned()],
         }
@@ -306,7 +322,10 @@ fn refused_forward_row(scratch: &Scratch, repo: &ForwardRepo, vcs: &GitVcs) {
     let error = refused(vcs.fast_forward("side"), "Not possible to fast-forward");
     assert_command(&error, "git -c core.quotepath=false merge --ff-only side");
     assert_eq!(rev(scratch, &repo.root, "HEAD"), repo.ahead);
-    assert_eq!(fs::read_to_string(repo.root.join("a.txt")).unwrap(), "a\n");
+    assert_eq!(
+        fs::read_to_string(repo.root.join("a.txt")).expect("read the test file"),
+        "a\n"
+    );
 }
 
 /// Proves the refused row for an unknown rev, whose diff read fails and gives

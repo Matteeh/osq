@@ -12,7 +12,7 @@ fn fresh_folder(row: &str) -> PathBuf {
         .join("durable_writes")
         .join(row);
     let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("create the fixture folder");
     folder
 }
 

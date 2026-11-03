@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:021fd1bb783494b10cf4763cc051dc498bc6a13b1d108dadb074ebd22a03ec10"
+build_stamp: "5ba2768e"
+project_commit: "4c84f71f"
+exit_code: 0
+scope_files: {"crates/features/manual/tests/support/mod.rs":"sha256:08d75f200e661a9fc2aeafeab395c8c0c5c51902d621b864f1c302d1d2970c25"}
+---
+2026-11-03T18:50:42.498Z

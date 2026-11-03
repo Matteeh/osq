@@ -55,8 +55,12 @@ fn entry(root: &Path, folder: &str, location: Location) -> ChangeEntry {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// Proves each fact comes from its own stream and from no other.

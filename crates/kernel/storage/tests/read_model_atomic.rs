@@ -20,27 +20,30 @@ fn db_path(name: &str) -> PathBuf {
 
 /// The rebuild path beside a database path, with `.rebuild` appended.
 fn rebuild_path(db_path: &Path) -> PathBuf {
-    let mut name = db_path.file_name().unwrap().to_os_string();
+    let mut name = db_path
+        .file_name()
+        .expect("get the fixture database file's name")
+        .to_os_string();
     name.push(".rebuild");
     db_path.with_file_name(name)
 }
 
 /// Reads a table's rows as typed values, in insertion order.
 fn rows(db: &Connection, sql: &str, columns: usize) -> Vec<Vec<Value>> {
-    let mut statement = db.prepare(sql).unwrap();
+    let mut statement = db.prepare(sql).expect("prepare the fixture SQL query");
     let mapped = statement
         .query_map([], |row| {
             (0..columns)
                 .map(|index| row.get::<_, Value>(index))
                 .collect::<rusqlite::Result<Vec<Value>>>()
         })
-        .unwrap();
+        .expect("map the fixture SQL rows");
     mapped.map(Result::unwrap).collect()
 }
 
 /// The three tables of a built database, in insertion order.
 fn read_all(path: &Path) -> Vec<Vec<Vec<Value>>> {
-    let db = Connection::open(path).unwrap();
+    let db = Connection::open(path).expect("open the fixture database");
     vec![
         rows(
             &db,
@@ -88,7 +91,7 @@ fn failing_fill(transaction: &rusqlite::Transaction<'_>) -> Result<(), ReadModel
             "INSERT INTO changes VALUES ('999', '999-bad', NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL)",
             [],
         )
-        .unwrap();
+        .expect("insert the fixture row");
     Err(ReadModelError::Labels(String::from("fill failed")))
 }
 

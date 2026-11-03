@@ -30,6 +30,7 @@ exit 0
 
 const FORMAT_COMMAND = 'fmt --all --check';
 const CLIPPY_COMMAND = 'clippy --workspace --all-targets -- -D warnings';
+const DOC_COMMAND = 'doc --workspace --no-deps';
 const TEST_COMMAND = 'test --workspace -- --include-ignored';
 const PARITY_CLIPPY_COMMAND =
   'clippy -p osq-kernel-specs --features parity --all-targets -- -D warnings';
@@ -189,11 +190,11 @@ describe('rust-core: Parity step by diff', () => {
 
         const commands = await recordedCommands(stub.log);
         assert.deepEqual(
-          commands.slice(0, 3),
-          [FORMAT_COMMAND, CLIPPY_COMMAND, TEST_COMMAND],
+          commands.slice(0, 4),
+          [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND],
           'the workspace checks run before the parity step',
         );
-        const after = commands.slice(3);
+        const after = commands.slice(4);
         const mutantsPrefix = 'mutants --workspace --jobs 4 --output ';
         switch (row.after) {
           case 'none':

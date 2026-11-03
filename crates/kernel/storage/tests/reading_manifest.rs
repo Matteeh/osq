@@ -31,12 +31,19 @@ fn change(root: &Path, case: ManifestCase) -> (ChangeEntry, PathBuf) {
     match case {
         ManifestCase::Absent => {}
         ManifestCase::Text(text) => {
-            fs::create_dir_all(manifest.parent().unwrap()).unwrap();
-            fs::write(&manifest, text).unwrap();
+            fs::create_dir_all(
+                manifest
+                    .parent()
+                    .expect("get the fixture file's parent directory"),
+            )
+            .expect("create the fixture file's parent directory");
+            fs::write(&manifest, text).expect("write the fixture file");
         }
-        ManifestCase::Directory => fs::create_dir_all(&manifest).unwrap(),
+        ManifestCase::Directory => {
+            fs::create_dir_all(&manifest).expect("create the fixture manifest directory");
+        }
     }
-    fs::create_dir_all(&path).unwrap();
+    fs::create_dir_all(&path).expect("create the fixture change directory");
     let entry = ChangeEntry {
         folder: String::from("001-case"),
         location: Location::Active,

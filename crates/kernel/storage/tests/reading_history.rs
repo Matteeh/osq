@@ -29,8 +29,12 @@ fn entry(root: &Path, folder: &str, location: Location) -> ChangeEntry {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// A fresh temporary project root, with anything at that name removed.
@@ -76,10 +80,10 @@ fn row(event: &TableEvent) -> (String, String, String) {
 /// The kept table events of a change, as `stream|type|timestamp` rows.
 fn table_rows(change: &ChangeEntry) -> Vec<(String, String, String)> {
     read_change(change)
-        .unwrap()
+        .expect("read the change fixture")
         .facts
         .as_ref()
-        .unwrap()
+        .expect("read the change's facts")
         .table_events
         .iter()
         .map(row)

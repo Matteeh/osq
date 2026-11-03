@@ -16,9 +16,14 @@ fn history_repository(scratch: &Scratch) -> (PathBuf, String) {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     scratch.write("repo/skip/s.txt", "s\n");
     let _ = scratch.git(&root, &["add", "-A"]);

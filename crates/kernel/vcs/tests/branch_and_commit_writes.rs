@@ -85,7 +85,7 @@ fn worktree(path: &Path, branch: &str, head: &str) -> (String, Option<String>, O
 /// The worktree entries as path, branch and HEAD triples.
 fn worktrees(vcs: &GitVcs) -> Vec<(String, Option<String>, Option<String>)> {
     vcs.worktree_list()
-        .unwrap()
+        .expect("list the worktrees")
         .into_iter()
         .map(|tree| (tree.path, tree.branch, tree.head))
         .collect()
@@ -132,9 +132,14 @@ fn branch_repository(scratch: &Scratch) -> (PathBuf, String, String) {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     let _ = scratch.git(&root, &["add", "-A"]);
     let _ = scratch.git(&root, &["commit", "-m", "base"]);
@@ -156,9 +161,10 @@ fn branch_names(names: [&str; 3]) -> Vec<String> {
 
 /// Proves the two `create_branch` rows.
 fn create_branch_rows(scratch: &Scratch, vcs: &GitVcs, root: &Path, base: &str) {
-    vcs.create_branch("osq/new", "main~1").unwrap();
+    vcs.create_branch("osq/new", "main~1")
+        .expect("create the branch");
     assert_eq!(
-        vcs.list_branches("osq/").unwrap(),
+        vcs.list_branches("osq/").expect("list the branches"),
         branch_names(["osq/new", "osq/one", "osq/two"])
     );
     assert_eq!(rev(scratch, root, "osq/new"), base);
@@ -174,26 +180,28 @@ fn create_branch_rows(scratch: &Scratch, vcs: &GitVcs, root: &Path, base: &str) 
 
 /// Proves the two `rename_branch` rows.
 fn rename_branch_rows(scratch: &Scratch, vcs: &GitVcs, root: &Path, base: &str) {
-    vcs.rename_branch("osq/two", "osq/renamed").unwrap();
+    vcs.rename_branch("osq/two", "osq/renamed")
+        .expect("rename the branch");
     assert_eq!(
-        vcs.list_branches("osq/").unwrap(),
+        vcs.list_branches("osq/").expect("list the branches"),
         branch_names(["osq/new", "osq/one", "osq/renamed"])
     );
     assert_eq!(rev(scratch, root, "osq/renamed"), base);
     let _ = refused(vcs.rename_branch("osq/new", "osq/one"), "already exists");
     assert_eq!(
-        vcs.list_branches("osq/").unwrap(),
+        vcs.list_branches("osq/").expect("list the branches"),
         branch_names(["osq/new", "osq/one", "osq/renamed"])
     );
 }
 
 /// Proves the two accepted and the one refused `worktree_add` row.
 fn add_worktree_rows(vcs: &GitVcs, root: &Path, one: &Path, again: &Path, base: &str, next: &str) {
-    vcs.worktree_add(one.to_str().unwrap(), "osq/one").unwrap();
+    vcs.worktree_add(one.to_str().expect("the test path is UTF-8"), "osq/one")
+        .expect("add the worktree");
     let expected = vec![worktree(root, "main", next), worktree(one, "osq/one", base)];
     assert_eq!(worktrees(vcs), expected);
     let _ = refused(
-        vcs.worktree_add(again.to_str().unwrap(), "osq/one"),
+        vcs.worktree_add(again.to_str().expect("the test path is UTF-8"), "osq/one"),
         "already checked out",
     );
     assert_eq!(worktrees(vcs), expected);
@@ -210,21 +218,30 @@ fn remove_and_prune_worktree_rows(
 ) {
     scratch.write("repo-one/u.txt", "u\n");
     let _ = refused(
-        vcs.worktree_remove(one.to_str().unwrap()),
+        vcs.worktree_remove(one.to_str().expect("the test path is UTF-8")),
         "contains modified or untracked files",
     );
-    assert_eq!(fs::read_to_string(one.join("u.txt")).unwrap(), "u\n");
-    fs::remove_file(one.join("u.txt")).unwrap();
-    vcs.worktree_remove(one.to_str().unwrap()).unwrap();
+    assert_eq!(
+        fs::read_to_string(one.join("u.txt")).expect("read the test file"),
+        "u\n"
+    );
+    fs::remove_file(one.join("u.txt")).expect("remove the test file");
+    vcs.worktree_remove(one.to_str().expect("the test path is UTF-8"))
+        .expect("remove the worktree");
     let remaining = vec![worktree(root, "main", next)];
     assert_eq!(worktrees(vcs), remaining);
     assert!(!one.exists());
     let _ = scratch.git(
         root,
-        &["worktree", "add", gone.to_str().unwrap(), "osq/renamed"],
+        &[
+            "worktree",
+            "add",
+            gone.to_str().expect("the test path is UTF-8"),
+            "osq/renamed",
+        ],
     );
-    fs::remove_dir_all(gone).unwrap();
-    vcs.worktree_prune().unwrap();
+    fs::remove_dir_all(gone).expect("remove the test folder");
+    vcs.worktree_prune().expect("prune the worktrees");
     assert_eq!(worktrees(vcs), remaining);
 }
 
@@ -287,9 +304,14 @@ fn commit_repository(scratch: &Scratch) -> PathBuf {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     scratch.write("repo/gone.txt", "g\n");
     scratch.write("repo/other.txt", "o\n");
@@ -297,7 +319,7 @@ fn commit_repository(scratch: &Scratch) -> PathBuf {
     let _ = scratch.git(&root, &["commit", "-m", "base"]);
     scratch.write("repo/a.txt", "one\ntwo\n");
     scratch.write("repo/other.txt", "o\ntwo\n");
-    fs::remove_file(root.join("gone.txt")).unwrap();
+    fs::remove_file(root.join("gone.txt")).expect("remove the test file");
     root
 }
 
@@ -308,38 +330,45 @@ fn stage_rows(vcs: &GitVcs) {
         entry("D ", "gone.txt", None),
         entry(" M", "other.txt", None),
     ];
-    vcs.stage(&["a.txt", "gone.txt"]).unwrap();
-    assert_eq!(vcs.status().unwrap(), staged);
-    vcs.stage(&[]).unwrap();
-    assert_eq!(vcs.status().unwrap(), staged);
+    vcs.stage(&["a.txt", "gone.txt"]).expect("stage the files");
+    assert_eq!(vcs.status().expect("read the status"), staged);
+    vcs.stage(&[]).expect("stage the files");
+    assert_eq!(vcs.status().expect("read the status"), staged);
     let _ = refused(vcs.stage(&["missing.txt"]), "did not match any files");
-    assert_eq!(vcs.status().unwrap(), staged);
+    assert_eq!(vcs.status().expect("read the status"), staged);
 }
 
 /// Proves the two accepted `commit` rows.
 fn commit_rows(scratch: &Scratch, root: &Path, vcs: &GitVcs) {
     let first = vcs
         .commit(&["other.txt"], "first\n\nOsq-Change: 245\n", BOT)
-        .unwrap();
+        .expect("commit the staged tree");
     assert_eq!(first, rev(scratch, root, "HEAD"));
     assert_eq!(
-        vcs.status().unwrap(),
+        vcs.status().expect("read the status"),
         vec![entry("M ", "a.txt", None), entry("D ", "gone.txt", None)]
     );
     assert_eq!(log_format(scratch, root, "HEAD", "%s"), "first");
     assert_eq!(
-        vcs.trailer_values("HEAD~1", "HEAD", "Osq-Change").unwrap(),
+        vcs.trailer_values("HEAD~1", "HEAD", "Osq-Change")
+            .expect("read the commit trailers"),
         vec!["245".to_owned()]
     );
     assert_eq!(
         author(scratch, root, "HEAD"),
         ("Osq Bot".to_owned(), "bot@example.com".to_owned())
     );
-    let second = vcs.commit(&[], "second\n", BOT).unwrap();
+    let second = vcs
+        .commit(&[], "second\n", BOT)
+        .expect("commit the staged tree");
     assert_eq!(second, rev(scratch, root, "HEAD"));
-    assert_eq!(vcs.status().unwrap(), Vec::<StatusEntry>::new());
     assert_eq!(
-        vcs.diff_stat("HEAD~1", "HEAD", &[]).unwrap(),
+        vcs.status().expect("read the status"),
+        Vec::<StatusEntry>::new()
+    );
+    assert_eq!(
+        vcs.diff_stat("HEAD~1", "HEAD", &[])
+            .expect("read the diff stat"),
         Some(DiffStat {
             files: 2,
             added: 1,
@@ -398,9 +427,14 @@ fn tree_repository(scratch: &Scratch) -> TreeRepo {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     let _ = scratch.git(&root, &["add", "-A"]);
     let _ = scratch.git(&root, &["commit", "-m", "base"]);

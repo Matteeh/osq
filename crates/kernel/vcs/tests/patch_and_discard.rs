@@ -29,9 +29,14 @@ fn repository(scratch: &Scratch, name: &str) -> PathBuf {
     let path = scratch.path().join(name);
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    fs::canonicalize(path).unwrap()
+    fs::canonicalize(path).expect("canonicalize the test path")
 }
 
 /// Commits the files written under `name` as the repository's first commit.
@@ -47,7 +52,7 @@ fn patched_repository(scratch: &Scratch) -> (PathBuf, GitVcs) {
     scratch.write("repo/b.txt", "gone\n");
     first_commit(scratch, "base", &root);
     scratch.write("repo/a.txt", "two\n");
-    fs::remove_file(root.join("b.txt")).unwrap();
+    fs::remove_file(root.join("b.txt")).expect("remove the test file");
     scratch.write("repo/c.txt", "new\n");
     let _ = scratch.git(&root, &["add", "c.txt"]);
     scratch.write("repo/d.txt", "loose\n");
@@ -119,14 +124,19 @@ fn discard_worktree(scratch: &Scratch) -> (PathBuf, GitVcs) {
     let one = scratch.path().join("repo-one");
     let _ = scratch.git(
         &root,
-        &["worktree", "add", one.to_str().unwrap(), "osq/one"],
+        &[
+            "worktree",
+            "add",
+            one.to_str().expect("the test path is UTF-8"),
+            "osq/one",
+        ],
     );
     scratch.write("repo-one/a.txt", "two\n");
     scratch.write("repo-one/c.txt", "new\n");
     let _ = scratch.git(&one, &["add", "c.txt"]);
     scratch.write("repo-one/d/e.txt", "loose\n");
     scratch.write("repo-one/keep.txt", "kept\n");
-    let root = fs::canonicalize(one).unwrap();
+    let root = fs::canonicalize(one).expect("canonicalize the test path");
     let vcs = scratch.vcs(&root);
     (root, vcs)
 }
@@ -176,7 +186,10 @@ fn assert_refused(result: Result<(), VcsError>, output: &str) {
 
 /// Asserts `a.txt` in `root` still holds the unpushed change.
 fn assert_unchanged(root: &Path) {
-    assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "two\n");
+    assert_eq!(
+        fs::read_to_string(root.join("a.txt")).expect("read the test file"),
+        "two\n"
+    );
 }
 
 /// Builds a repository whose `main` commit holds `a.txt`, then dirties it.

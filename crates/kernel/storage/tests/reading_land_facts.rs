@@ -34,8 +34,13 @@ fn write_row(row: &Row) -> PathBuf {
     let folder = temp_folder(row.name);
     for (path, content) in &row.files {
         let target = folder.join(path);
-        fs::create_dir_all(target.parent().unwrap()).unwrap();
-        fs::write(target, content).unwrap();
+        fs::create_dir_all(
+            target
+                .parent()
+                .expect("get the fixture file's parent directory"),
+        )
+        .expect("create the fixture file's parent directory");
+        fs::write(target, content).expect("write the fixture file");
     }
     folder
 }

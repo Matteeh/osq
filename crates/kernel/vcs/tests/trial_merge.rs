@@ -35,9 +35,14 @@ fn repository(scratch: &Scratch, files: &[(&str, &str)]) -> PathBuf {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     for (name, text) in files {
         scratch.write(&format!("repo/{name}"), text);
     }
@@ -50,8 +55,8 @@ fn snapshot(scratch: &Scratch, root: &Path) -> Snapshot {
     let vcs = scratch.vcs(root);
     Snapshot {
         head: scratch.git(root, &["rev-parse", "HEAD"]).trim().to_owned(),
-        index: fs::read(root.join(".git/index")).unwrap(),
-        status: vcs.status().unwrap(),
+        index: fs::read(root.join(".git/index")).expect("read the test file"),
+        status: vcs.status().expect("read the status"),
         main: scratch.git(root, &["rev-parse", "main"]).trim().to_owned(),
         side: scratch.git(root, &["rev-parse", "side"]).trim().to_owned(),
     }
@@ -63,7 +68,9 @@ fn leaves_repository_alone(name: &str, expected: &[&str], build: impl Fn(&Scratc
     let root = build(&scratch);
     let vcs = scratch.vcs(&root);
     let before = snapshot(&scratch, &root);
-    let paths = vcs.trial_merge("main", "side").unwrap();
+    let paths = vcs
+        .trial_merge("main", "side")
+        .expect("run the trial merge");
     assert_eq!(paths, expected);
     let after = snapshot(&scratch, &root);
     assert_eq!(after, before);
@@ -104,7 +111,7 @@ fn removal_repository(scratch: &Scratch) -> PathBuf {
     scratch.write("repo/keep.txt", "main\n");
     commit(scratch, &root, "main");
     let _ = scratch.git(&root, &["checkout", "side"]);
-    fs::remove_file(root.join("keep.txt")).unwrap();
+    fs::remove_file(root.join("keep.txt")).expect("remove the test file");
     commit(scratch, &root, "side");
     let _ = scratch.git(&root, &["checkout", "main"]);
     root
@@ -114,7 +121,7 @@ fn removal_repository(scratch: &Scratch) -> PathBuf {
 fn orphan_repository(scratch: &Scratch) -> PathBuf {
     let root = repository(scratch, &[("a.txt", "base\n")]);
     let _ = scratch.git(&root, &["checkout", "--orphan", "side"]);
-    fs::remove_file(root.join("a.txt")).unwrap();
+    fs::remove_file(root.join("a.txt")).expect("remove the test file");
     scratch.write("repo/b.txt", "b\n");
     commit(scratch, &root, "orphan side");
     let _ = scratch.git(&root, &["checkout", "main"]);
@@ -159,7 +166,7 @@ fn form_by_git_version() {
 /// A fake git for `name`, its recording file and its folder of answers.
 fn fake_git(scratch: &Scratch, name: &str) -> (GitVcs, PathBuf, PathBuf) {
     let dir = scratch.path().join(name);
-    fs::create_dir_all(&dir).unwrap();
+    fs::create_dir_all(&dir).expect("create the test folder");
     let record = dir.join("record");
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/trial-git.sh");
     let vcs = GitVcs::new(scratch.path())
@@ -171,7 +178,7 @@ fn fake_git(scratch: &Scratch, name: &str) -> (GitVcs, PathBuf, PathBuf) {
 /// The recorded argument lists, in call order.
 fn recorded(record: &Path) -> Vec<String> {
     fs::read_to_string(record)
-        .unwrap()
+        .expect("read the test file")
         .lines()
         .map(str::to_owned)
         .collect()

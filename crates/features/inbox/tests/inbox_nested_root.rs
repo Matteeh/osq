@@ -36,7 +36,7 @@ fn home_for(root: &Path) -> PathBuf {
         .replace(['/', '\\'], "_");
     let home = base.join(format!("{name}_home"));
     let _ = fs::remove_dir_all(&home);
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     home
 }
 

@@ -36,22 +36,29 @@ fn temp_folder(test: &str, name: &str) -> PathBuf {
 
 /// Copies every file below `from` into `to`, keeping the bytes as they are.
 fn copy_tree(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
+    fs::create_dir_all(to).expect("create the fixture copy directory");
+    for entry in fs::read_dir(from)
+        .expect("read the fixture directory")
+        .flatten()
+    {
         let path = entry.path();
         let target = to.join(entry.file_name());
         if path.is_dir() {
             copy_tree(&path, &target);
         } else {
-            fs::copy(&path, &target).unwrap();
+            fs::copy(&path, &target).expect("copy the fixture file");
         }
     }
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// The scope hash of `src/one.txt` in a fresh fixture copy.
@@ -433,18 +440,24 @@ const BAD_ROWS: [BadRow; 3] = [
 /// Every entry below a folder, a file's text or none for a folder.
 fn snapshot(root: &Path) -> Vec<(String, Option<String>)> {
     fn walk(root: &Path, dir: &Path, entries: &mut Vec<(String, Option<String>)>) {
-        for entry in fs::read_dir(dir).unwrap().flatten() {
+        for entry in fs::read_dir(dir)
+            .expect("read the fixture tree directory")
+            .flatten()
+        {
             let path = entry.path();
             let relative = path
                 .strip_prefix(root)
-                .unwrap()
+                .expect("strip the fixture tree root from the entry path")
                 .to_string_lossy()
                 .into_owned();
             if path.is_dir() {
                 entries.push((relative, None));
                 walk(root, &path, entries);
             } else {
-                entries.push((relative, Some(fs::read_to_string(&path).unwrap())));
+                entries.push((
+                    relative,
+                    Some(fs::read_to_string(&path).expect("read the fixture file")),
+                ));
             }
         }
     }

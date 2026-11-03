@@ -168,7 +168,7 @@ fn emptied_capability_with_an_unremovable_sidecar() {
 
 /// Reads a file as UTF-8 text.
 fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap()
+    fs::read_to_string(path).expect("read a file as UTF-8 text")
 }
 
 /// Replaces the proposal's `creates` block, or removes it for no YAML.
@@ -178,7 +178,8 @@ fn set_creates(change: &Path, yaml: Option<&str>) {
     let start = text.find("creates:").expect("the fixture declares creates");
     let end = start + text[start..].find("\nfeatures:").expect("features follows") + 1;
     let block = yaml.map_or(String::new(), |yaml| format!("{yaml}\n"));
-    fs::write(&path, format!("{}{block}{}", &text[..start], &text[end..])).unwrap();
+    fs::write(&path, format!("{}{block}{}", &text[..start], &text[end..]))
+        .expect("write the proposal's creates block");
 }
 
 /// Asserts one path under the living specs folder holds `expected` or is absent.

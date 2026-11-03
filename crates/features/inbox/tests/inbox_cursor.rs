@@ -13,20 +13,24 @@ fn scratch(name: &str) -> PathBuf {
         .join("inbox_cursor")
         .join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("the scratch root is created");
     root
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file's parent exists"))
+        .expect("the file's parent folders are created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// The cursor file path under `home` for `root`.
 fn cursor_path(root: &Path, home: &Path) -> PathBuf {
     let state = watch_state_dir(root, home);
-    let name = state.file_name().unwrap().to_string_lossy();
+    let name = state
+        .file_name()
+        .expect("the watch state has a file name")
+        .to_string_lossy();
     home.join(".osq")
         .join("last-look")
         .join(format!("{name}.json"))
@@ -61,7 +65,8 @@ fn archive_event(root: &Path, folder: &str, timestamp: &str) {
 /// Builds the twelve archived changes of "Newest ten landed changes".
 fn landed_project(root: &Path) {
     for number in 101..=112 {
-        let letter = char::from(b'a' + u8::try_from(number - 101).unwrap());
+        let letter =
+            char::from(b'a' + u8::try_from(number - 101).expect("the letter index fits a byte"));
         let folder = format!("{number}-{letter}");
         let title = letter.to_ascii_uppercase().to_string();
         archived(root, &folder, Some(&title));
@@ -156,7 +161,7 @@ fn landed_after_the_cursor() {
         let base = scratch(&format!("landed_after_the_cursor_{name}"));
         let root = base.join("checkout");
         let home = base.join("home");
-        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&home).expect("the scratch home is created");
         landed_project(&root);
         write_cursor(&root, &home, cursor);
         assert_eq!(inbox_text(&root, &home), landed_text(lines), "{name}");
@@ -169,15 +174,15 @@ fn cursor_file_after_a_run() {
     let base = scratch("cursor_file_after_a_run");
     let root = base.join("checkout");
     let home = base.join("home");
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     assert_eq!(inbox_text(&root, &home), "Inbox empty.\n");
     assert_eq!(
-        fs::read_to_string(cursor_path(&root, &home)).unwrap(),
+        fs::read_to_string(cursor_path(&root, &home)).expect("the cursor file is read"),
         "{\"lastLook\":\"2026-10-24T12:00:00.000Z\"}\n"
     );
 
     let refused_home = base.join("refused-home");
-    fs::create_dir_all(&refused_home).unwrap();
+    fs::create_dir_all(&refused_home).expect("the refused scratch home is created");
     let error = InboxFeature::at(1_792_843_200_000)
         .with_home(&refused_home)
         .run(&Invocation::new(
@@ -190,7 +195,7 @@ fn cursor_file_after_a_run() {
     assert!(!cursor_path(&root, &refused_home).exists());
 
     let file_home = base.join("home-file");
-    fs::write(&file_home, "not a folder").unwrap();
+    fs::write(&file_home, "not a folder").expect("the home file stands in for a folder");
     let error = InboxFeature::at(1_792_843_200_000)
         .with_home(&file_home)
         .run(&Invocation::new(&root, "inbox", Vec::new()))
@@ -225,7 +230,7 @@ fn cursor_time_is_typescripts_iso_form() {
         let base = scratch(&format!("cursor_time_is_typescripts_iso_form_{index}"));
         let root = base.join("checkout");
         let home = base.join("home");
-        fs::create_dir_all(&home).unwrap();
+        fs::create_dir_all(&home).expect("the scratch home is created");
         let output = InboxFeature::at(ms)
             .with_home(&home)
             .run(&Invocation::new(&root, "inbox", Vec::new()))
@@ -233,7 +238,7 @@ fn cursor_time_is_typescripts_iso_form() {
             .text;
         assert_eq!(output, "Inbox empty.\n", "{ms}");
         assert_eq!(
-            fs::read_to_string(cursor_path(&root, &home)).unwrap(),
+            fs::read_to_string(cursor_path(&root, &home)).expect("the cursor file is read"),
             format!("{{\"lastLook\":\"{expected}\"}}\n"),
             "{ms}"
         );
@@ -242,14 +247,21 @@ fn cursor_time_is_typescripts_iso_form() {
 
 /// Copies `from` into `to`, including every file and folder.
 fn copy_dir(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap().flatten() {
+    fs::create_dir_all(to).expect("the copy target folder is created");
+    for entry in fs::read_dir(from)
+        .expect("the copy source is readable")
+        .flatten()
+    {
         let path = entry.path();
         let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
+        if entry
+            .file_type()
+            .expect("the copied entry has a file type")
+            .is_dir()
+        {
             copy_dir(&path, &target);
         } else {
-            fs::copy(&path, &target).unwrap();
+            fs::copy(&path, &target).expect("the copy source is copied");
         }
     }
 }
@@ -260,7 +272,7 @@ fn inbox_cursor_equals_typescripts() {
     let base = scratch("inbox_cursor_equals_typescripts");
     let root = base.join("checkout");
     let home = base.join("home");
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     copy_dir(
         &Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/repo"),
         &root,

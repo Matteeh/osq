@@ -3,15 +3,24 @@
 mod support;
 mod worktree_support;
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 #[path = "../src/feature/audit/facts.rs"]
 mod source_facts;
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 #[path = "../src/feature/audit/json.rs"]
 mod source_json;
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 #[path = "../src/feature/audit/label.rs"]
 mod label;
 

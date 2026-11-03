@@ -124,13 +124,13 @@ fn assert_failed(error: &FeatureError) {
 /// Replaces one row's living path with what the row makes.
 fn replace(root: &Path, row: &Row) {
     let path = root.join(row.path);
-    let parent = path.parent().unwrap();
-    fs::create_dir_all(parent).unwrap();
+    let parent = path.parent().expect("the row's path has a parent");
+    fs::create_dir_all(parent).expect("create the row's parent folder");
     match row.made {
-        Made::File(text) => fs::write(&path, text).unwrap(),
+        Made::File(text) => fs::write(&path, text).expect("write the row's file"),
         Made::Folder => {
             let _ = fs::remove_file(&path);
-            fs::create_dir_all(&path).unwrap();
+            fs::create_dir_all(&path).expect("create the row's folder");
         }
     }
 }
@@ -139,11 +139,16 @@ fn replace(root: &Path, row: &Row) {
 fn assert_made(root: &Path, row: &Row) {
     let path = root.join(row.path);
     match row.made {
-        Made::File(text) => assert_eq!(fs::read_to_string(&path).unwrap(), text, "{}", row.label),
+        Made::File(text) => assert_eq!(
+            fs::read_to_string(&path).expect("read the row's file"),
+            text,
+            "{}",
+            row.label
+        ),
         Made::Folder => {
             assert!(path.is_dir(), "{} stays a folder", row.label);
             assert_eq!(
-                fs::read_dir(&path).unwrap().count(),
+                fs::read_dir(&path).expect("read the row's folder").count(),
                 0,
                 "{} stays empty",
                 row.label
@@ -170,8 +175,8 @@ fn assert_restored(root: &Path, label: &str) {
         "openspec/specs/beta/osq.yml",
     ] {
         assert_eq!(
-            fs::read(root.join(relative)).unwrap(),
-            fs::read(fixture().join(relative)).unwrap(),
+            fs::read(root.join(relative)).expect("read the restored living file"),
+            fs::read(fixture().join(relative)).expect("read the fixture's living file"),
             "{label}: {relative} is back"
         );
     }

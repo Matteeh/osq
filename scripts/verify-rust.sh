@@ -1,5 +1,7 @@
 #!/bin/sh
-# Verify the Rust workspace: format, workspace lints (ADR 023), then every test.
+# Verify the Rust workspace: format, workspace lints (ADR 023), rustdoc with
+# warnings denied, then every test. The rustdoc check builds the workspace's
+# docs with RUSTDOCFLAGS=-D warnings, so a broken intra-doc link fails the verify.
 # Corpus tests in tests/*_corpus.rs are ignored by default, so cargo-mutants
 # leaves them out of its per-mutant runs; this script runs them with
 # `--include-ignored`.
@@ -21,6 +23,7 @@ if [ "$found" != "$pinned" ]; then
 fi
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
 cargo test --workspace -- --include-ignored
 if [ -z "${OSQ_DIFF:-}" ]; then
     echo "OpenSpec parity not run: OSQ_DIFF is not set"

@@ -119,7 +119,7 @@ fn paths_in_query_values_without_home() {
 
 /// Runs this test in a child with HOME set or unset.
 fn spawn_home_child(with_home: bool) {
-    let mut command = Command::new(std::env::current_exe().unwrap());
+    let mut command = Command::new(std::env::current_exe().expect("the test binary path reads"));
     command.args([
         "--exact",
         "paths_in_query_values_without_home",
@@ -132,7 +132,7 @@ fn spawn_home_child(with_home: bool) {
     } else {
         command.env("OSQ_QUERY_TEST_HOME", "").env_remove("HOME");
     }
-    let status = command.status().unwrap();
+    let status = command.status().expect("the child exits");
     assert!(status.success(), "the HOME {with_home} child fails");
 }
 

@@ -79,7 +79,8 @@ insta = "1"
 toml = { version = "1", default-features = false, features = ["parse", "std", "serde"] }
 
 # The rulebook (ADR 023). Every crate inherits it with `[lints] workspace = true`
-# and may not loosen an entry.
+# and may not loosen an entry. The 2026-11-03 amendment adds the restriction
+# lints below.
 [workspace.lints.rust]
 missing_docs = "deny"
 unsafe_code = "forbid"
@@ -88,3 +89,11 @@ unsafe_code = "forbid"
 pedantic = { level = "warn", priority = -1 }
 missing_docs_in_private_items = "deny"
 too_many_lines = "deny"
+unwrap_used = "deny"
+allow_attributes_without_reason = "deny"
+dbg_macro = "deny"
+todo = "deny"
+unimplemented = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+string_add = "deny"

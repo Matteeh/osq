@@ -51,24 +51,24 @@ fn null() -> Value {
 /// Builds the cases read model with the test's ownership and reads its rows.
 fn task_outcome_rows(name: &str) -> Vec<Vec<Value>> {
     let path = db_path(name);
-    let snapshots = read_archive(&project()).unwrap();
-    write_read_model(&path, &snapshots).unwrap();
-    write_task_outcomes(&path, &snapshots, &ownerships()).unwrap();
-    let connection = Connection::open(&path).unwrap();
+    let snapshots = read_archive(&project()).expect("read the fixture archive");
+    write_read_model(&path, &snapshots).expect("write the fixture read model");
+    write_task_outcomes(&path, &snapshots, &ownerships()).expect("write the fixture task outcomes");
+    let connection = Connection::open(&path).expect("open the fixture database");
     let mut statement = connection
         .prepare(
             "SELECT change, task, capability, scope_globs, scope_files, verify_kind, \
              tests_modify, verify_starts, shares_scope, position, attempts, first_attempt, \
              dead_reason, files_touched FROM task_outcomes ORDER BY rowid",
         )
-        .unwrap();
+        .expect("prepare the fixture SQL query");
     let mapped = statement
         .query_map([], |row| {
             (0..14)
                 .map(|index| row.get::<_, Value>(index))
                 .collect::<rusqlite::Result<Vec<Value>>>()
         })
-        .unwrap();
+        .expect("map the fixture SQL rows");
     mapped.map(Result::unwrap).collect()
 }
 

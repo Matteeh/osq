@@ -343,13 +343,13 @@ fn sync_stop_edges() {
     let commits = "{\"type\":\"synced\",\"timestamp\":\"2026-10-06T08:00:00.000Z\",\"data\":{\"commits\":2}}\n";
     let empty = "{\"type\":\"synced\",\"timestamp\":\"2026-10-06T08:00:00.000Z\",\"data\":{}}\n";
     let cases = [
-        ("after-sync", synced.to_owned() + stop, true),
-        ("before-sync", stop.to_owned() + synced, false),
-        ("timestamp-only", stop.to_owned() + timestamp, true),
-        ("data-only", stop.to_owned() + data, true),
-        ("default-only", stop.to_owned() + default, true),
-        ("commits-only", stop.to_owned() + commits, true),
-        ("empty-data", stop.to_owned() + empty, true),
+        ("after-sync", format!("{synced}{stop}"), true),
+        ("before-sync", format!("{stop}{synced}"), false),
+        ("timestamp-only", format!("{stop}{timestamp}"), true),
+        ("data-only", format!("{stop}{data}"), true),
+        ("default-only", format!("{stop}{default}"), true),
+        ("commits-only", format!("{stop}{commits}"), true),
+        ("empty-data", format!("{stop}{empty}"), true),
     ];
     for (name, events, expected) in cases {
         let root = fixture_copy(&format!("show-land-sync-{name}"));

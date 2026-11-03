@@ -292,10 +292,12 @@ fn program_that_cannot_start() {
         }
     }
     assert_eq!(
-        "cannot start /nonexistent/osq-program: ".to_owned()
-            + match &error {
+        format!(
+            "cannot start /nonexistent/osq-program: {}",
+            match &error {
                 ProcessError::Spawn { message, .. } => message,
-            },
+            }
+        ),
         error.to_string()
     );
 }

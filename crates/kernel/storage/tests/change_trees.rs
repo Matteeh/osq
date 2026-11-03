@@ -13,19 +13,23 @@ fn temp_root(name: &str) -> PathBuf {
         .join("change_trees")
         .join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("create the fixture root directory");
     root
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// Creates a folder, creating its parents.
 fn folder(path: &Path) {
-    fs::create_dir_all(path).unwrap();
+    fs::create_dir_all(path).expect("create the fixture directory");
 }
 
 /// One worktree candidate on a branch.

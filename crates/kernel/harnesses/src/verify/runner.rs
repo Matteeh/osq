@@ -155,8 +155,14 @@ pub(super) fn run(
     let mut child = spawn(request, env)?;
     let pid = child.id();
     let (sender, receiver) = channel();
-    let stdout = child.stdout.take().unwrap();
-    let stderr = child.stderr.take().unwrap();
+    let stdout = child
+        .stdout
+        .take()
+        .expect("stdout is piped when the child is spawned");
+    let stderr = child
+        .stderr
+        .take()
+        .expect("stderr is piped when the child is spawned");
     spawn_reader(stdout, Stream::Stdout, sender.clone());
     spawn_reader(stderr, Stream::Stderr, sender.clone());
     let exited = Arc::new(AtomicBool::new(false));

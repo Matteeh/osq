@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:8768d93a24313db8d8e3f419e251a9d6b085f40c7ad0041ccd849e6de2a7055a"
+build_stamp: "5ba2768e"
+project_commit: "1e57e89d"
+exit_code: 0
+scope_files: {"crates/kernel/agents/tests/gate_findings.rs":"sha256:1a59c35d53850c8c83eb31263c636bda7526370192d9867f91353abdea08790f"}
+---
+2026-11-03T19:26:28.331Z

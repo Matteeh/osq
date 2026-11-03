@@ -39,8 +39,12 @@ fn temp_root(name: &str) -> PathBuf {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// A text column value.
@@ -175,7 +179,9 @@ fn rows(connection: &Connection, table: &Table) -> Vec<Vec<Value>> {
         table.columns.join(", "),
         table.name
     );
-    let mut statement = connection.prepare(&select).unwrap();
+    let mut statement = connection
+        .prepare(&select)
+        .expect("prepare the fixture SQL query");
     let width = table.columns.len();
     let mapped = statement
         .query_map([], |row| {
@@ -183,7 +189,7 @@ fn rows(connection: &Connection, table: &Table) -> Vec<Vec<Value>> {
                 .map(|index| row.get::<_, Value>(index))
                 .collect::<rusqlite::Result<Vec<Value>>>()
         })
-        .unwrap();
+        .expect("map the fixture SQL rows");
     mapped.map(Result::unwrap).collect()
 }
 
@@ -210,10 +216,12 @@ fn assert_table(connection: &Connection, table: &Table) {
     let path = fixtures()
         .join("history-rows")
         .join(format!("{}.json", table.name));
-    let expected: Vec<Json> = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    let expected: Vec<Json> =
+        serde_json::from_str(&fs::read_to_string(&path).expect("read the fixture file"))
+            .expect("parse the fixture JSON");
     assert_eq!(actual.len(), expected.len(), "{} row count", table.name);
     for (index, (row, expected)) in actual.iter().zip(expected.iter()).enumerate() {
-        let expected = expected.as_object().unwrap();
+        let expected = expected.as_object().expect("read the fixture row object");
         for (column, value) in table.columns.iter().zip(row) {
             let wanted = &expected[*column];
             assert!(
@@ -252,10 +260,12 @@ fn label(connection: &Connection, table: &str, id: &str) -> Label {
 /// One event table's column names, in table order.
 fn column_names(connection: &Connection, table: &str) -> Vec<String> {
     let select = format!("SELECT name FROM pragma_table_info('{table}') ORDER BY cid");
-    let mut statement = connection.prepare(&select).unwrap();
+    let mut statement = connection
+        .prepare(&select)
+        .expect("prepare the fixture SQL query");
     let mapped = statement
         .query_map([], |row| row.get::<_, String>(0))
-        .unwrap();
+        .expect("map the fixture SQL rows");
     mapped.map(Result::unwrap).collect()
 }
 

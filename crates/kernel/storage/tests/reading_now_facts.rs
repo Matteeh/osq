@@ -20,14 +20,18 @@ fn temp_folder(test: &str, name: &str) -> PathBuf {
         .join(test)
         .join(name);
     let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder).unwrap();
+    fs::create_dir_all(&folder).expect("create the fixture folder");
     folder
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// Writes every entry, folder-relative, into a scratch folder.
@@ -35,7 +39,9 @@ fn fill(folder: &Path, entries: &[(&str, Entry)]) {
     for (relative, entry) in entries {
         match entry {
             Entry::File(text) => write(&folder.join(relative), text),
-            Entry::Folder => fs::create_dir_all(folder.join(relative)).unwrap(),
+            Entry::Folder => {
+                fs::create_dir_all(folder.join(relative)).expect("create the fixture entry folder");
+            }
         }
     }
 }

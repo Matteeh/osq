@@ -26,9 +26,9 @@ impl Scratch {
     pub fn new(name: &str) -> Self {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&root).expect("create the test folder");
         Self {
-            root: fs::canonicalize(root).unwrap(),
+            root: fs::canonicalize(root).expect("canonicalize the test path"),
         }
     }
 
@@ -51,7 +51,7 @@ impl Scratch {
             .env("GIT_COMMITTER_NAME", NAME)
             .env("GIT_COMMITTER_EMAIL", EMAIL)
             .env("GIT_COMMITTER_DATE", DATE);
-        let output = command.output().unwrap();
+        let output = command.output().expect("run git");
         assert!(
             output.status.success(),
             "git {} failed in {}: {}",
@@ -65,8 +65,9 @@ impl Scratch {
     /// Writes one file of the scratch folder, creating its folders.
     pub fn write(&self, relative: &str, contents: impl AsRef<[u8]>) {
         let path = self.root.join(relative);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, contents).unwrap();
+        fs::create_dir_all(path.parent().expect("the test path has a parent"))
+            .expect("create the test folder");
+        fs::write(path, contents).expect("write the test file");
     }
 
     /// A `GitVcs` for `root` with the same isolated settings as `git`.

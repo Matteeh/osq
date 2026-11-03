@@ -3,7 +3,10 @@
 
 mod support;
 
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 #[path = "../src/feature/pause.rs"]
 mod source_pause;
 

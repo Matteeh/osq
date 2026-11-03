@@ -16,20 +16,29 @@ fn fixtures() -> PathBuf {
 /// The seal `hashChangeFolder` printed for a fixture folder.
 fn golden(name: &str) -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/seals.json");
-    let json: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    json[name].as_str().unwrap().to_owned()
+    let json: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(path).expect("read the seal fixture JSON"))
+            .expect("parse the seal fixture JSON");
+    json[name]
+        .as_str()
+        .expect("read the fixture's seal string")
+        .to_owned()
 }
 
 /// Copies a folder, file by file, as bytes.
 fn copy_dir(from: &Path, to: &Path) {
-    fs::create_dir_all(to).unwrap();
-    for entry in fs::read_dir(from).unwrap() {
-        let entry = entry.unwrap();
+    fs::create_dir_all(to).expect("create the fixture copy directory");
+    for entry in fs::read_dir(from).expect("read the fixture directory") {
+        let entry = entry.expect("read the fixture directory entry");
         let target = to.join(entry.file_name());
-        if entry.file_type().unwrap().is_dir() {
+        if entry
+            .file_type()
+            .expect("read the fixture entry's file type")
+            .is_dir()
+        {
             copy_dir(&entry.path(), &target);
         } else {
-            fs::copy(entry.path(), target).unwrap();
+            fs::copy(entry.path(), target).expect("copy the fixture file");
         }
     }
 }
@@ -47,8 +56,12 @@ fn plain_copy(case: &str) -> PathBuf {
 /// Writes a file, creating its folders.
 fn write(root: &Path, relative: &str, content: &str) {
     let path = root.join(relative);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, content).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, content).expect("write the fixture file");
 }
 
 /// Proves each fixture folder has the seal `hashChangeFolder` printed.

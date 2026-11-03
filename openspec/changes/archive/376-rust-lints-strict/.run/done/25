@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:da0d733ea1e818f684bafdd59bcf5c788df47ad10e86db95987a88aaa367a79a"
+build_stamp: "5ba2768e"
+project_commit: "ed129b91"
+exit_code: 0
+scope_files: {"scripts/verify-rust.sh":"sha256:f44e845820df7748bd0200ed5b85ea14bf08707b0b0301024f2e5be1174e0eff","tests/rust-verify-script.test.ts":"sha256:2d521696e91d1dc5bb1f7df3c7c33b40348709b1992c68326a9a5cd1f262b819"}
+---
+2026-11-03T21:24:36.192Z

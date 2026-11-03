@@ -18,10 +18,12 @@ fn fake_git(root: &Path) -> PathBuf {
         &program,
         "#!/bin/sh\nsleep 30 &\necho $! > \"$OSQ_FAKE_PID\"\nwait\n",
     )
-    .unwrap();
-    let mut permissions = fs::metadata(&program).unwrap().permissions();
+    .expect("write the test file");
+    let mut permissions = fs::metadata(&program)
+        .expect("read the test file metadata")
+        .permissions();
     permissions.set_mode(0o755);
-    fs::set_permissions(&program, permissions).unwrap();
+    fs::set_permissions(&program, permissions).expect("set the test file mode");
     program
 }
 

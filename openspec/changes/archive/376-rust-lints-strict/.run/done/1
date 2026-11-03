@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:c5de3d69875669fc792822067c6f876b86b1fcaf460c95dd8299e3757262ebba"
+build_stamp: "5ba2768e"
+project_commit: "fef5155b"
+exit_code: 0
+scope_files: {"clippy.toml":"sha256:491154088713e69fa51dbd164715423199250e612598870d399ea55f6b6e1170","tests/rust-clippy-settings.test.ts":"sha256:61b8623d79867c4750c47f6da5fa6464509c245165d07578d8ffcc06a44ca4e2"}
+---
+2026-11-03T17:33:12.074Z

@@ -1,7 +1,7 @@
 //! The osq command line: the feature registry, help and command dispatch.
 //!
 //! The app holds no workflow logic. It lists the feature crates, builds help
-//! from their [`Command`](osq_core::Command) data and hands one command line to
+//! from their [`osq_core::Command`] data and hands one command line to
 //! the first feature that lists the command (ADR 022, ADR 028).
 
 mod reference;

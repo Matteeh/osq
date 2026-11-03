@@ -52,5 +52,5 @@ fn missing_root_tasks_file() {
 
 /// Reads a file as UTF-8 text.
 fn read(path: &Path) -> String {
-    fs::read_to_string(path).unwrap()
+    fs::read_to_string(path).expect("read a file as UTF-8 text")
 }

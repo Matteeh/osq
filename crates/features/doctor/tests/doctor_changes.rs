@@ -144,14 +144,15 @@ const ROWS: &[Row] = &[
 fn scratch(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("the scratch folder is created");
     root
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file path has a parent folder"))
+        .expect("the file's parent folders are created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// The managed files doctor checks, paired with their test fixture copies.
@@ -220,7 +221,7 @@ fn commit(repo: &Path, message: &str) {
 /// Builds a scratch repository with one main commit and the vcs `osq.toml`.
 fn repository(base: &Path, worktrees: &Path) -> PathBuf {
     let repo = base.join("repo");
-    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&repo).expect("the repository folder is created");
     git(&repo, &["init", "-b", "main"]);
     git(&repo, &["config", "user.name", "osq"]);
     git(&repo, &["config", "user.email", "osq@example.com"]);

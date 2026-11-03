@@ -16,8 +16,12 @@ fn temp_root(name: &str) -> PathBuf {
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(
+        path.parent()
+            .expect("get the fixture file's parent directory"),
+    )
+    .expect("create the fixture file's parent directory");
+    fs::write(path, text).expect("write the fixture file");
 }
 
 /// The one active change folder of a temporary project, read into its snapshot.
@@ -26,7 +30,7 @@ fn read_active(root: &Path, folder: &str) -> ChangeSnapshot {
         .into_iter()
         .find(|entry| entry.folder == folder && entry.location == Location::Active)
         .expect("the change folder is listed");
-    read_change(&entry).unwrap()
+    read_change(&entry).expect("read the change fixture")
 }
 
 /// One task of a snapshot, by its id.

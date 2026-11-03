@@ -24,13 +24,13 @@ impl Plain {
     fn new() -> Self {
         let stamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .unwrap()
+            .expect("read the clock")
             .as_nanos();
         let path =
             std::env::temp_dir().join(format!("osq-project-root-{}-{stamp}", std::process::id()));
-        fs::create_dir_all(&path).unwrap();
+        fs::create_dir_all(&path).expect("create the test folder");
         Self {
-            path: fs::canonicalize(path).unwrap(),
+            path: fs::canonicalize(path).expect("canonicalize the test path"),
         }
     }
 
@@ -60,17 +60,26 @@ fn repository(scratch: &Scratch) -> PathBuf {
     let path = scratch.path().join("outer");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-q", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-q",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
-    assert_eq!(scratch.vcs(&root).root().unwrap(), Some(root.clone()));
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
+    assert_eq!(
+        scratch.vcs(&root).root().expect("read the repository root"),
+        Some(root.clone())
+    );
     root
 }
 
 /// Makes `outer/sub` and gives its canonical path.
 fn subfolder(scratch: &Scratch, outer: &Path) -> PathBuf {
     scratch.write("outer/sub/.keep", "");
-    fs::canonicalize(outer.join("sub")).unwrap()
+    fs::canonicalize(outer.join("sub")).expect("canonicalize the test path")
 }
 
 /// The message a nested root displays.

@@ -23,14 +23,15 @@ fn home_for(root: &Path) -> PathBuf {
         .replace(['/', '\\'], "_");
     let home = base.join(format!("{name}_home"));
     let _ = fs::remove_dir_all(&home);
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     home
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file's parent exists"))
+        .expect("the file's parent folders are created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// Runs the inbox command on a root.
@@ -79,7 +80,8 @@ fn archive_event(root: &Path, folder: &str, timestamp: &str) {
 fn newest_ten_landed_changes() {
     let root = temp_root("inbox_newest_ten_landed_changes");
     for number in 101..=112 {
-        let letter = char::from(b'a' + u8::try_from(number - 101).unwrap());
+        let letter =
+            char::from(b'a' + u8::try_from(number - 101).expect("the letter index fits a byte"));
         let folder = format!("{number}-{letter}");
         let title = letter.to_ascii_uppercase().to_string();
         archived(&root, &folder, Some(&title));

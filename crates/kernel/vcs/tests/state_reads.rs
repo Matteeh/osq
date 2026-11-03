@@ -16,9 +16,14 @@ fn read_repository(scratch: &Scratch) -> (PathBuf, String) {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     scratch.write("repo/notes/b.md", "# b\n");
     let _ = scratch.git(&root, &["add", "-A"]);
@@ -41,7 +46,12 @@ fn read_repository(scratch: &Scratch) -> (PathBuf, String) {
     let detached = scratch.path().join("repo-detached");
     let _ = scratch.git(
         &root,
-        &["worktree", "add", one.to_str().unwrap(), "osq/one"],
+        &[
+            "worktree",
+            "add",
+            one.to_str().expect("the test path is UTF-8"),
+            "osq/one",
+        ],
     );
     let _ = scratch.git(
         &root,
@@ -49,7 +59,7 @@ fn read_repository(scratch: &Scratch) -> (PathBuf, String) {
             "worktree",
             "add",
             "--detach",
-            detached.to_str().unwrap(),
+            detached.to_str().expect("the test path is UTF-8"),
             &base,
         ],
     );

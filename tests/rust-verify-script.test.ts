@@ -10,7 +10,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 
 /**
  * Answers `--version` with `CARGO_VERSION_TEXT` without recording it, records
- * each other cargo invocation and answers the mutants status it is given.
+ * each other cargo invocation, writes `RUSTDOCFLAGS` for `doc` and answers the
+ * mutants status it is given.
  */
 const CARGO_STUB = `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then
@@ -18,6 +19,9 @@ if [ "\${1:-}" = "--version" ]; then
   exit 0
 fi
 printf '%s\\n' "$*" >> "$CARGO_LOG_FILE"
+if [ "\${1:-}" = "doc" ]; then
+  printf '%s' "\${RUSTDOCFLAGS:-}" > "$CARGO_DOCFLAGS_FILE"
+fi
 if [ "\${1:-}" = "mutants" ]; then
   exit "\${CARGO_MUTANTS_STATUS:-0}"
 fi
@@ -26,6 +30,7 @@ exit 0
 
 const FORMAT_COMMAND = 'fmt --all --check';
 const CLIPPY_COMMAND = 'clippy --workspace --all-targets -- -D warnings';
+const DOC_COMMAND = 'doc --workspace --no-deps';
 const TEST_COMMAND = 'test --workspace -- --include-ignored';
 const SKIP_LINE = 'mutation check not run: OSQ_DIFF is not set';
 const PINNED_VERSION = 'cargo 1.99.1 (stub)';
@@ -40,6 +45,7 @@ interface RunResult {
 interface Stub {
   readonly log: string;
   readonly diff: string;
+  readonly docflags: string;
   readonly env: NodeJS.ProcessEnv;
 }
 
@@ -74,15 +80,19 @@ async function withStub<T>(status: number, fn: (stub: Stub) => Promise<T>): Prom
     const diff = path.join(dir, 'change.diff');
     await fs.writeFile(diff, 'diff --git a/crates/core/src/lib.rs b/crates/core/src/lib.rs\n');
 
+    const docflags = path.join(dir, 'rustdocflags');
+    await fs.writeFile(docflags, '');
+
     const env: NodeJS.ProcessEnv = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => key !== 'OSQ_DIFF'),
     );
     env.PATH = `${dir}${path.delimiter}${env.PATH ?? ''}`;
     env.CARGO_LOG_FILE = log;
+    env.CARGO_DOCFLAGS_FILE = docflags;
     env.CARGO_MUTANTS_STATUS = String(status);
     env.CARGO_VERSION_TEXT = PINNED_VERSION;
 
-    return await fn({ log, diff, env });
+    return await fn({ log, diff, docflags, env });
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
@@ -114,18 +124,19 @@ describe('rust-core: Verify script steps', () => {
         const commands = await recordedCommands(stub.log);
         assert.equal(commands[0], FORMAT_COMMAND, 'the format check runs first');
         assert.equal(commands[1], CLIPPY_COMMAND, 'clippy runs second');
-        assert.equal(commands[2], TEST_COMMAND, 'the workspace tests run third');
+        assert.equal(commands[2], DOC_COMMAND, 'the rustdoc check runs third');
+        assert.equal(commands[3], TEST_COMMAND, 'the workspace tests run fourth');
 
         if (row.mutates) {
-          assert.equal(commands.length, 4, 'the mutation check runs after the tests');
-          const mutants = commands[3] ?? '';
-          assert.match(mutants, /^mutants /, `the fourth call is cargo mutants: ${mutants}`);
+          assert.equal(commands.length, 5, 'the mutation check runs after the tests');
+          const mutants = commands[4] ?? '';
+          assert.match(mutants, /^mutants /, `the fifth call is cargo mutants: ${mutants}`);
           assert.ok(
             mutants.includes(`--in-diff ${stub.diff}`),
             `the mutants call names the diff: ${mutants}`,
           );
         } else {
-          assert.equal(commands.length, 3, 'no mutation check runs without a diff');
+          assert.equal(commands.length, 4, 'no mutation check runs without a diff');
         }
       });
     });
@@ -142,6 +153,28 @@ describe('rust-core: Verify script names the missing diff', () => {
   });
 });
 
+describe('rust-core: Verify script denies rustdoc warnings', () => {
+  it('runs cargo doc with RUSTDOCFLAGS=-D warnings third', async () => {
+    await withStub(0, async (stub) => {
+      const result = await runVerify(stub.env);
+      assert.equal(result.code, 0);
+
+      const commands = await recordedCommands(stub.log);
+      assert.equal(
+        commands.filter((command) => command === DOC_COMMAND).length,
+        1,
+        'the rustdoc check runs once',
+      );
+      assert.equal(commands[0], FORMAT_COMMAND, 'the format check runs first');
+      assert.equal(commands[1], CLIPPY_COMMAND, 'clippy runs second');
+      assert.equal(commands[2], DOC_COMMAND, 'the rustdoc check runs third after --version');
+
+      const rustdocflags = await fs.readFile(stub.docflags, 'utf8');
+      assert.equal(rustdocflags, '-D warnings', 'the rustdoc check denies warnings');
+    });
+  });
+});
+
 describe('rust-core: Verify script refuses another toolchain', () => {
   const rows = [
     {
@@ -149,7 +182,7 @@ describe('rust-core: Verify script refuses another toolchain', () => {
       version: PINNED_VERSION,
       exit: 0,
       output: SKIP_LINE,
-      commands: [FORMAT_COMMAND, CLIPPY_COMMAND, TEST_COMMAND],
+      commands: [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND],
     },
     {
       name: 'one patch behind',

@@ -72,9 +72,14 @@ fn repository(scratch: &Scratch, files: &[(&str, &str)]) -> (PathBuf, String) {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     for (name, contents) in files {
         scratch.write(&format!("repo/{name}"), contents);
     }
@@ -122,8 +127,8 @@ fn commit_keeps_a_staged_rename() {
 /// Installs a `pre-commit` hook in `root` that refuses every commit.
 fn refused_hook(root: &Path) {
     let hook = root.join(".git/hooks/pre-commit");
-    fs::write(&hook, "#!/bin/sh\nexit 1\n").unwrap();
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").expect("write the test file");
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).expect("set the test file mode");
 }
 
 /// Proves "Refused commit restores the index".

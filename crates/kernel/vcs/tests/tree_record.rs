@@ -28,9 +28,14 @@ fn record_repository(scratch: &Scratch) -> (PathBuf, PathBuf) {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     let _ = scratch.git(&root, &["add", "-A"]);
     let _ = scratch.git(&root, &["commit", "-m", "base"]);
@@ -42,19 +47,24 @@ fn record_repository(scratch: &Scratch) -> (PathBuf, PathBuf) {
             "add",
             "-b",
             "osq/wt",
-            worktree.to_str().unwrap(),
+            worktree.to_str().expect("the test path is UTF-8"),
         ],
     );
-    (root, fs::canonicalize(worktree).unwrap())
+    (
+        root,
+        fs::canonicalize(worktree).expect("canonicalize the test path"),
+    )
 }
 
 /// Writes `#!/bin/sh` that exits 0 and prints nothing, and makes it runnable.
 fn silent_program(scratch: &Scratch) -> PathBuf {
     let path = scratch.path().join("silent-git.sh");
-    fs::write(&path, "#!/bin/sh\nexit 0\n").unwrap();
-    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    fs::write(&path, "#!/bin/sh\nexit 0\n").expect("write the test file");
+    let mut permissions = fs::metadata(&path)
+        .expect("read the test file metadata")
+        .permissions();
     permissions.set_mode(permissions.mode() | EXECUTE_BITS);
-    fs::set_permissions(&path, permissions).unwrap();
+    fs::set_permissions(&path, permissions).expect("set the test file mode");
     path
 }
 

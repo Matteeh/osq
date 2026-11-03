@@ -1,3 +1,5 @@
 # Size limits for the workspace lints (ADR 023). 80 lines matches the
 # TypeScript function budget.
 too-many-lines-threshold = 80
+# unwrap stays allowed inside #[test] functions only; test helpers use expect.
+allow-unwrap-in-tests = true

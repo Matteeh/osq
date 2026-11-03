@@ -27,9 +27,14 @@ fn deletion_repository(scratch: &Scratch) -> DeletionRepo {
     let path = scratch.path().join("repo");
     let _ = scratch.git(
         scratch.path(),
-        &["init", "-b", "main", path.to_str().unwrap()],
+        &[
+            "init",
+            "-b",
+            "main",
+            path.to_str().expect("the test path is UTF-8"),
+        ],
     );
-    let root = fs::canonicalize(path).unwrap();
+    let root = fs::canonicalize(path).expect("canonicalize the test path");
     scratch.write("repo/a.txt", "one\n");
     let _ = scratch.git(&root, &["add", "-A"]);
     let _ = scratch.git(&root, &["commit", "-m", "base"]);
@@ -46,7 +51,12 @@ fn deletion_repository(scratch: &Scratch) -> DeletionRepo {
     let busy = scratch.path().join("repo-busy");
     let _ = scratch.git(
         &root,
-        &["worktree", "add", busy.to_str().unwrap(), "osq/busy"],
+        &[
+            "worktree",
+            "add",
+            busy.to_str().expect("the test path is UTF-8"),
+            "osq/busy",
+        ],
     );
     DeletionRepo {
         root,

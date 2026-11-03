@@ -44,20 +44,20 @@ fn null() -> Value {
 
 /// Reads a table's rows as typed values, in insertion order.
 fn rows(db: &Connection, sql: &str, columns: usize) -> Vec<Vec<Value>> {
-    let mut statement = db.prepare(sql).unwrap();
+    let mut statement = db.prepare(sql).expect("prepare the fixture SQL query");
     let mapped = statement
         .query_map([], |row| {
             (0..columns)
                 .map(|index| row.get::<_, Value>(index))
                 .collect::<rusqlite::Result<Vec<Value>>>()
         })
-        .unwrap();
+        .expect("map the fixture SQL rows");
     mapped.map(Result::unwrap).collect()
 }
 
 /// The three tables of a built database, in insertion order.
 fn read_all(path: &Path) -> Vec<Vec<Vec<Value>>> {
-    let db = Connection::open(path).unwrap();
+    let db = Connection::open(path).expect("open the fixture database");
     vec![
         rows(
             &db,

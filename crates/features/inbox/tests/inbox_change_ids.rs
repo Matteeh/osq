@@ -23,14 +23,15 @@ fn home_for(root: &Path) -> PathBuf {
         .replace(['/', '\\'], "_");
     let home = base.join(format!("{name}_home"));
     let _ = fs::remove_dir_all(&home);
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     home
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file's parent exists"))
+        .expect("the file's parent folders are created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// Runs the inbox command on a root with a scratch home.

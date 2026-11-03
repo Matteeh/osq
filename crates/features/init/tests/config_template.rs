@@ -24,12 +24,12 @@ fn config_template_parses_to_the_defaults() {
         ..Config::default()
     };
     assert_eq!(parse_config(TEMPLATE), Ok(expected.clone()));
-    let uncommented: String = TEMPLATE
+    let joined = TEMPLATE
         .lines()
         .map(|line| line.strip_prefix("# ").unwrap_or(line))
         .collect::<Vec<_>>()
-        .join("\n")
-        + "\n";
+        .join("\n");
+    let uncommented = format!("{joined}\n");
     assert_eq!(parse_config(&uncommented), Ok(expected));
 }
 

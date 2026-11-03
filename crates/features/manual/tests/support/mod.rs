@@ -2,7 +2,10 @@
 //!
 //! Each test binary compiles this module on its own, so some helpers are
 //! unused in a given binary even though another test uses them.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "several test binaries include this module and each uses only some of its items"
+)]
 
 use std::fs::{self, OpenOptions};
 use std::io::Write;
@@ -317,7 +320,7 @@ fn render(case: &Value) -> String {
             out.extend(status.split('\n').map(str::to_owned));
         }
     }
-    out.join("\n") + "\n"
+    format!("{}\n", out.join("\n"))
 }
 
 /// The case named `name` from `cases.json`.

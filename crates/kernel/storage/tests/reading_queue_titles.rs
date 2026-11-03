@@ -17,8 +17,8 @@ fn temp_root(name: &str) -> PathBuf {
 /// Writes the row's `openspec/queue.md`.
 fn write_queue(root: &Path, text: &str) {
     let folder = root.join("openspec");
-    fs::create_dir_all(&folder).unwrap();
-    fs::write(folder.join("queue.md"), text).unwrap();
+    fs::create_dir_all(&folder).expect("create the fixture queue directory");
+    fs::write(folder.join("queue.md"), text).expect("write the fixture queue file");
 }
 
 /// A queue title with its slug and title.

@@ -459,8 +459,14 @@ fn output_bounds() {
     let rows = [
         (long.clone(), long.clone()),
         (format!("{long}a"), format!("{long}…")),
-        ("a".repeat(1999) + "é", "a".repeat(1999) + "é"),
-        ("a".repeat(1999) + "é" + "b", "a".repeat(1999) + "é…"),
+        (
+            format!("{}é", "a".repeat(1999)),
+            format!("{}é", "a".repeat(1999)),
+        ),
+        (
+            format!("{}éb", "a".repeat(1999)),
+            format!("{}é…", "a".repeat(1999)),
+        ),
     ];
     for (index, (output, expected)) in rows.iter().enumerate() {
         let root = scratch(&format!("executor_prompt/output_bound_{index}"));

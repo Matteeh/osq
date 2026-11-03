@@ -14,7 +14,7 @@ const ARCHIVED_EVENT: &str = "{\"type\":\"archived\",\"timestamp\":\"2026-10-21T
 fn scratch(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
+    fs::create_dir_all(&root).expect("the scratch root is created");
     root
 }
 
@@ -28,14 +28,15 @@ fn home_for(root: &Path) -> PathBuf {
         .replace(['/', '\\'], "_");
     let home = base.join(format!("{name}_home"));
     let _ = fs::remove_dir_all(&home);
-    fs::create_dir_all(&home).unwrap();
+    fs::create_dir_all(&home).expect("the scratch home is created");
     home
 }
 
 /// Writes a file, creating its parent folders.
 fn write(path: &Path, text: &str) {
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(path, text).unwrap();
+    fs::create_dir_all(path.parent().expect("the file's parent exists"))
+        .expect("the file's parent folders are created");
+    fs::write(path, text).expect("the file is written");
 }
 
 /// Runs git in a folder, failing with both streams when it refuses.
@@ -114,7 +115,7 @@ fn write_vcs(repo: &Path, worktrees: &Path) {
 /// Builds the scratch repository both worktree scenarios share.
 fn repository(base: &Path) -> PathBuf {
     let repo = base.join("repo");
-    fs::create_dir_all(&repo).unwrap();
+    fs::create_dir_all(&repo).expect("the repository folder is created");
     git(&repo, &["init", "-b", "main"]);
     git(&repo, &["config", "user.name", "osq"]);
     git(&repo, &["config", "user.email", "osq@example.com"]);
@@ -129,9 +130,10 @@ fn repository(base: &Path) -> PathBuf {
 /// Adds one row's worktree on `osq/<folder>` and returns its path.
 fn worktree(base: &Path, repo: &Path, folder: &str) -> PathBuf {
     let path = base.join("trees").join(folder);
-    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    fs::create_dir_all(path.parent().expect("the file's parent exists"))
+        .expect("the file's parent folders are created");
     let branch = format!("osq/{folder}");
-    let target = path.to_str().unwrap();
+    let target = path.to_str().expect("the worktree path is UTF-8");
     git(repo, &["worktree", "add", "-b", &branch, target, "main"]);
     path
 }
@@ -180,7 +182,11 @@ fn rows(base: &Path, repo: &Path) {
 
 /// Writes an active change under a stacked approval root.
 fn stacked_change(worktrees: &Path, repo: &Path, folder: &str) {
-    let repo_name = repo.file_name().unwrap().to_str().unwrap();
+    let repo_name = repo
+        .file_name()
+        .expect("the repository has a folder name")
+        .to_str()
+        .expect("the repository folder name is UTF-8");
     let dir = worktrees
         .join(repo_name)
         .join(".stacked")
@@ -246,11 +252,11 @@ fn worktree_changes_with_vcs_on_and_off() {
     let base = scratch("inbox_worktree_changes_with_vcs_on_and_off");
     let repo = repository(&base);
     let worktrees = base.join("worktrees");
-    fs::create_dir_all(&worktrees).unwrap();
+    fs::create_dir_all(&worktrees).expect("the worktree root is created");
     rows(&base, &repo);
     write_vcs(&repo, &worktrees);
     assert_eq!(inbox_text(&repo), needs_text(&worktree_lines()));
-    fs::remove_file(repo.join("osq.toml")).unwrap();
+    fs::remove_file(repo.join("osq.toml")).expect("the repository config is removed");
     assert_eq!(
         inbox_text(&repo),
         needs_text(&["  001: Draft change — osq approve 001"])
@@ -265,7 +271,7 @@ fn stacked_changes_are_read() {
     let base = scratch("inbox_stacked_changes_are_read");
     let repo = repository(&base);
     let worktrees = base.join("worktrees");
-    fs::create_dir_all(&worktrees).unwrap();
+    fs::create_dir_all(&worktrees).expect("the worktree root is created");
 
     git(&repo, &["checkout", "-b", "work"]);
     let dir = repo.join("openspec/changes/archive/030-root");
@@ -293,7 +299,7 @@ fn archived_worktree_changes() {
     let base = scratch("inbox_archived_worktree_changes");
     let repo = repository(&base);
     let worktrees = base.join("worktrees");
-    fs::create_dir_all(&worktrees).unwrap();
+    fs::create_dir_all(&worktrees).expect("the worktree root is created");
     rows(&base, &repo);
     write_vcs(&repo, &worktrees);
     assert_eq!(inbox_text(&repo), needs_text(&worktree_lines()));
