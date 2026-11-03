@@ -8,6 +8,7 @@ use std::process::Command;
 
 use osq_core::{Feature, FeatureError, Invocation};
 use osq_feature_doctor::DoctorFeature;
+use osq_kernel_vcs::{TrialMergeForm, trial_merge_form};
 
 use support::without_strays;
 
@@ -188,7 +189,11 @@ fn git_line() -> String {
     );
     let version = String::from_utf8_lossy(&output.stdout);
     let first = version.lines().next().unwrap_or("").trim();
-    format!("[ok] git: {first}")
+    let form = match trial_merge_form(first) {
+        TrialMergeForm::WriteTree => "; trial merges use git merge-tree --write-tree",
+        TrialMergeForm::Older => "; trial merges use the older git merge-tree form",
+    };
+    format!("[ok] git: {first}{form}")
 }
 
 /// Runs git in a folder, failing with both streams when it refuses.

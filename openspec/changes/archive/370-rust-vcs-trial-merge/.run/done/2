@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:9a324c8e17485091a88727525f94f6289ee7a3a03db8dfbf27214338a51b3ef5"
+build_stamp: "5ba2768e"
+project_commit: "233b936d"
+exit_code: 0
+scope_files: {"crates/features/doctor/src/doctor/git.rs":"sha256:e5f972dacd7cea9b79d1553ec125088cff11f722b8af34ca3c3647b59b107e88","crates/features/doctor/tests/doctor_changes.rs":"sha256:82a4357fd134f5f2ac23d59419a7e31a414188efa3c07312c63721e3e2db8b0f","crates/features/doctor/tests/doctor_checks.rs":"sha256:f54a1df588beb408d67b3f0a612798d9db8ae187f52ecd7bc1df7358097b2acf","crates/features/doctor/tests/doctor_setup.rs":"sha256:8fe3c94bac94add5cb4f0c45c8436d8724774da55cf1ed346213173e657d1895"}
+---
+2026-11-03T09:16:29.238Z

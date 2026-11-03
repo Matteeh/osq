@@ -109,7 +109,7 @@ tests also run it as the program of the other harnesses, which all probe
 `--version` the same way.
 
 #### Scenario: Doctor checks with a fake pi
-- **WHEN** `doctor` runs with no arguments on a new scratch root that `git init` made a repository. The root holds the managed files that "Doctor managed blocks" names, the row's `osq.toml`, and the row's files, each written with a trailing newline. `<fake>` stands for the absolute path of `crates/features/doctor/tests/fixtures/fake-pi/doctor.sh`. `<pi>` stands for `[ok] harness-containment: nothing confines the agent: no permission prompts, no sandbox, open network`. `<healthy>` stands for `[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n<git>`, where `<git>` is `[ok] git: ` followed by the first line of what `git --version` prints, trimmed. For `--version` the fake exits 1 when `fake-pi-version-once` and `fake-pi-version-ran` both exist. Otherwise it creates `fake-pi-version-ran` when `fake-pi-version-once` exists, sleeps 10 seconds when `fake-pi-version-wait` exists, prints `fake-pi-version` to stdout and `fake-pi-version-stderr` to stderr when each exists, and exits with the code in `fake-pi-version-exit`, else 0. For `auth` it prints `fake-pi-auth` when it exists and exits with the code in `fake-pi-auth-exit`, else 0
+- **WHEN** `doctor` runs with no arguments on a new scratch root that `git init` made a repository. The root holds the managed files that "Doctor managed blocks" names, the row's `osq.toml`, and the row's files, each written with a trailing newline. `<fake>` stands for the absolute path of `crates/features/doctor/tests/fixtures/fake-pi/doctor.sh`. `<pi>` stands for `[ok] harness-containment: nothing confines the agent: no permission prompts, no sandbox, open network`. `<healthy>` stands for `[ok] managed-blocks: managed blocks valid\n[ok] locks: no orphaned locks\n[ok] archives: all archives valid\n[ok] done-markers: all done markers verified\n<git>`, where `<git>` is `[ok] git: ` followed by the first line of what `git --version` prints, trimmed, then the `<form>` suffix that "Doctor git checks" gives for that version. For `--version` the fake exits 1 when `fake-pi-version-once` and `fake-pi-version-ran` both exist. Otherwise it creates `fake-pi-version-ran` when `fake-pi-version-once` exists, sleeps 10 seconds when `fake-pi-version-wait` exists, prints `fake-pi-version` to stdout and `fake-pi-version-stderr` to stderr when each exists, and exits with the code in `fake-pi-version-exit`, else 0. For `auth` it prints `fake-pi-auth` when it exists and exits with the code in `fake-pi-auth-exit`, else 0
 - **THEN** each run returns the row's result, written with `\n` escapes, in under 5 seconds, where an output is `Ok` and a message is a `Failed` error for the command `doctor`:
 
 | osq.toml | Files | Result |
@@ -172,7 +172,7 @@ joined by `/`.
 Rejected folders are never checked.
 
 #### Scenario: Doctor change lines
-- **WHEN** `doctor` runs with no arguments on a new scratch root that `git init` made a repository, holding the managed files that "Doctor managed blocks" names, an `osq.toml` of `[executor]\nharness = "mock"`, and the row's files under `openspec/changes/`. `<dead>` stands for the lock text `{"pid":2147483647,"startedAt":1}` and `<live>` for `{"pid":<the test process's pid>,"startedAt":1}`. `<config>` stands for `[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid`, and `<git>` for `[ok] git: ` followed by the first line of what `git --version` prints, trimmed. Each `.md` file of an archived or rejected folder is written as `x`
+- **WHEN** `doctor` runs with no arguments on a new scratch root that `git init` made a repository, holding the managed files that "Doctor managed blocks" names, an `osq.toml` of `[executor]\nharness = "mock"`, and the row's files under `openspec/changes/`. `<dead>` stands for the lock text `{"pid":2147483647,"startedAt":1}` and `<live>` for `{"pid":<the test process's pid>,"startedAt":1}`. `<config>` stands for `[ok] config: loaded (harness: mock)\n[ok] harness: no external executable required\n[ok] harness-containment: no agent process\n[ok] managed-blocks: managed blocks valid`, and `<git>` for `[ok] git: ` followed by the first line of what `git --version` prints, trimmed, then the `<form>` suffix that "Doctor git checks" gives for that version. Each `.md` file of an archived or rejected folder is written as `x`
 - **THEN** it returns the row's result, written with `\n` escapes, where an output is `Ok` and a message is a `Failed` error for the command `doctor`:
 
 | Files | Result |
@@ -303,7 +303,7 @@ rust-vcs's reads. The first matching case gives the `git` line:
 1. `version()` gives an error or `None`: `[warn] git: git not found; git checks off`.
 2. `root()` gives an error or `None`: `[warn] git: not a git repository; git checks off`.
 3. `root()` differs from the root's real path, from `std::fs::canonicalize` or the root as given when that fails: `[warn] git: not the repository root; git checks off`.
-4. Otherwise: `[ok] git: <the version>`.
+4. Otherwise: `[ok] git: <the version><form>`, where `<form>` is `; trial merges use git merge-tree --write-tree` when rust-vcs `trial_merge_form` gives the write-tree form for the version, else `; trial merges use the older git merge-tree form`, as TypeScript's `checkGit` prints.
 
 Only in case 4 and with `vcs.enabled`, these warnings follow, each only
 when it applies, in this order:
@@ -329,7 +329,7 @@ variables. The test builds each repository with the same three settings,
 and each root holds the managed files that "Doctor managed blocks" names.
 
 #### Scenario: Doctor git lines
-- **WHEN** `doctor` runs with no arguments in the child, on the row's root with the row's `osq.toml` and the row's setup. `<git>` stands for `[ok] git: ` followed by the first line of what `git --version` prints, trimmed. `<vcs>` stands for `[vcs]\nenabled = true\nauthor = "osq <osq@example.com>"`. A repository is made with `git init -b main` and `core.autocrlf` set to `false`, and its listed files are committed
+- **WHEN** `doctor` runs with no arguments in the child, on the row's root with the row's `osq.toml` and the row's setup. `<git>` stands for `[ok] git: ` followed by the first line of what `git --version` prints, trimmed, then the `<form>` suffix that "Doctor git checks" gives for that version. `<vcs>` stands for `[vcs]\nenabled = true\nauthor = "osq <osq@example.com>"`. A repository is made with `git init -b main` and `core.autocrlf` set to `false`, and its listed files are committed
 - **THEN** doctor returns an output or a failure message, and its lines after `[ok] done-markers: all done markers verified` are exactly the row's lines:
 
 | Root | osq.toml | Setup | Lines |

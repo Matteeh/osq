@@ -6,17 +6,22 @@ mod patch_and_discard;
 mod run;
 mod setup;
 mod state;
+mod trial;
 mod write;
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::OnceLock;
 
 use osq_kernel_config::Timeouts;
 
-use crate::port::{DiffStat, FastForward, Head, LineEnding, MergeOutcome, StatusEntry, Worktree};
+use crate::port::{
+    DiffStat, FastForward, Head, LineEnding, MergeOutcome, StatusEntry, TrialMergeForm, Worktree,
+};
 use crate::{Vcs, VcsError};
 
 use run::RunOutput;
+pub use trial::trial_merge_form;
 
 /// Environment variables that would redirect osq's own git reads.
 const GIT_ENV_VARS: [&str; 3] = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"];
@@ -32,6 +37,8 @@ pub struct GitVcs {
     env: Vec<(String, String)>,
     /// The limits that bound every command.
     timeouts: Timeouts,
+    /// The merge-tree form, read on the first trial merge.
+    trial_form: OnceLock<TrialMergeForm>,
 }
 
 impl GitVcs {
@@ -45,6 +52,7 @@ impl GitVcs {
             program: "git".to_owned(),
             env: Vec::new(),
             timeouts: Timeouts::default(),
+            trial_form: OnceLock::new(),
         }
     }
 
@@ -287,6 +295,29 @@ impl Vcs for GitVcs {
     /// Implements: rust-vcs/repository-state-reads
     fn worktree_list(&self) -> Result<Vec<Worktree>, VcsError> {
         state::worktree_list(self)
+    }
+
+    /// The commit a rev names.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/trial-merge
+    fn commit_of(&self, rev: &str) -> Result<Option<String>, VcsError> {
+        trial::commit_of(self, rev)
+    }
+
+    /// The paths a trial merge would leave conflicted, writing nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git exits with an unexpected code,
+    /// and [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/trial-merge
+    fn trial_merge(&self, ours: &str, theirs: &str) -> Result<Vec<String>, VcsError> {
+        trial::trial_merge(self, ours, theirs)
     }
 
     /// The merge base of two revs.

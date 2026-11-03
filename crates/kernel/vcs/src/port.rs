@@ -4,6 +4,17 @@ use std::path::PathBuf;
 
 use crate::VcsError;
 
+/// Which `git merge-tree` form a git version supports.
+///
+/// Implements: rust-vcs/trial-merge
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrialMergeForm {
+    /// The newer `--write-tree` form, from git 2.38.
+    WriteTree,
+    /// The older `<base> <ours> <theirs>` form.
+    Older,
+}
+
 /// HEAD's commit and the branch it points to, each none when git cannot name one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Head {
@@ -191,6 +202,28 @@ pub trait Vcs {
     ///
     /// Implements: rust-vcs/repository-state-reads
     fn worktree_list(&self) -> Result<Vec<Worktree>, VcsError>;
+
+    /// The commit `rev` names, or none when no commit has that name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/trial-merge
+    fn commit_of(&self, rev: &str) -> Result<Option<String>, VcsError>;
+
+    /// The paths that merging `theirs` into `ours` would leave conflicted,
+    /// sorted and each once, or none when it merges cleanly or the two share
+    /// no commit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git exits with an unexpected code,
+    /// holding its output, and [`VcsError::Spawn`] when the git program cannot
+    /// start.
+    ///
+    /// Implements: rust-vcs/trial-merge
+    fn trial_merge(&self, ours: &str, theirs: &str) -> Result<Vec<String>, VcsError>;
 
     /// The merge base of two revs, or none when they share no commit.
     ///

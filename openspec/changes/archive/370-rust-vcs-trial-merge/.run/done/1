@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:b9ecf313b923e93c2b8053eb79a09b660954f6816a5bbd52ac7e14e1cd167102"
+build_stamp: "5ba2768e"
+project_commit: "eee07341"
+exit_code: 0
+scope_files: {"crates/kernel/vcs/src/git.rs":"sha256:6b0b2db95dba30baadb6008760affc82d9327a520f652da956681b96ffe2afbd","crates/kernel/vcs/src/git/trial.rs":"sha256:79860c9441505a960d502bc25fd0ed4b79cca4430c6ebed285e2804ba4205a03","crates/kernel/vcs/src/lib.rs":"sha256:f7e9f15b231fcea740bdfe7e16661ea5c22b022d4d429d792b3a94149fcff1ba","crates/kernel/vcs/src/port.rs":"sha256:6f33118e0f9775c1916e30a13f2d7d21ee63f8cd3e28f4a93d60f4875d5d6cc1","crates/kernel/vcs/tests/fixtures/trial-git.sh":"sha256:d2c72c28c4d974d54b2e7573d1b48b653111dec99724074ea3fcfb101b041bd8","crates/kernel/vcs/tests/trial_merge.rs":"sha256:2698ce509aab08755d26af57fd5f24b69f46a6e933bfd37ea238afb5996ca1b6"}
+---
+2026-11-03T08:14:50.290Z

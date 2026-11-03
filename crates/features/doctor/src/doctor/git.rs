@@ -8,7 +8,7 @@ use std::fs;
 use std::path::Path;
 
 use osq_kernel_config::Config;
-use osq_kernel_vcs::{GitVcs, LineEnding, Vcs};
+use osq_kernel_vcs::{GitVcs, LineEnding, TrialMergeForm, Vcs, trial_merge_form};
 
 /// Environment variables that would redirect osq's own git reads.
 const GIT_ENV_VARS: [&str; 3] = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"];
@@ -37,6 +37,10 @@ const GIT_NOT_FOUND: &str = "[warn] git: git not found; git checks off";
 const NOT_A_REPOSITORY: &str = "[warn] git: not a git repository; git checks off";
 /// The line when the root lies below the repository's top level.
 const NOT_THE_ROOT: &str = "[warn] git: not the repository root; git checks off";
+/// The form suffix git from 2.38 gets on the `git` line.
+const WRITE_TREE_FORM: &str = "; trial merges use git merge-tree --write-tree";
+/// The form suffix any earlier git gets on the `git` line.
+const OLDER_FORM: &str = "; trial merges use the older git merge-tree form";
 
 /// The git check's lines and, when git is usable, its tracked paths.
 pub(super) struct GitLines {
@@ -79,7 +83,14 @@ fn git_line(vcs: &GitVcs, real: &Path) -> (String, bool) {
         return (GIT_NOT_FOUND.to_owned(), false);
     };
     match vcs.root() {
-        Ok(Some(repo)) if repo == real => (format!("[ok] git: {version}"), true),
+        Ok(Some(repo)) if repo == real => {
+            let form = if trial_merge_form(&version) == TrialMergeForm::WriteTree {
+                WRITE_TREE_FORM
+            } else {
+                OLDER_FORM
+            };
+            (format!("[ok] git: {version}{form}"), true)
+        }
         Ok(Some(_)) => (NOT_THE_ROOT.to_owned(), false),
         Ok(None) | Err(_) => (NOT_A_REPOSITORY.to_owned(), false),
     }

@@ -1,0 +1,429 @@
+diff --git a/crates/features/doctor/src/doctor/git.rs b/crates/features/doctor/src/doctor/git.rs
+index 31d2b455..4f39ae58 100644
+--- a/crates/features/doctor/src/doctor/git.rs
++++ b/crates/features/doctor/src/doctor/git.rs
+@@ -8,7 +8,7 @@ use std::fs;
+ use std::path::Path;
+ 
+ use osq_kernel_config::Config;
+-use osq_kernel_vcs::{GitVcs, LineEnding, Vcs};
++use osq_kernel_vcs::{GitVcs, LineEnding, TrialMergeForm, Vcs, trial_merge_form};
+ 
+ /// Environment variables that would redirect osq's own git reads.
+ const GIT_ENV_VARS: [&str; 3] = ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"];
+@@ -37,6 +37,10 @@ const GIT_NOT_FOUND: &str = "[warn] git: git not found; git checks off";
+ const NOT_A_REPOSITORY: &str = "[warn] git: not a git repository; git checks off";
+ /// The line when the root lies below the repository's top level.
+ const NOT_THE_ROOT: &str = "[warn] git: not the repository root; git checks off";
++/// The form suffix for git's newer `merge-tree --write-tree`.
++const WRITE_TREE_FORM: &str = "; trial merges use git merge-tree --write-tree";
++/// The form suffix for git's older `merge-tree` form.
++const OLDER_FORM: &str = "; trial merges use the older git merge-tree form";
+ 
+ /// The git check's lines and, when git is usable, its tracked paths.
+ pub(super) struct GitLines {
+@@ -79,7 +83,13 @@ fn git_line(vcs: &GitVcs, real: &Path) -> (String, bool) {
+         return (GIT_NOT_FOUND.to_owned(), false);
+     };
+     match vcs.root() {
+-        Ok(Some(repo)) if repo == real => (format!("[ok] git: {version}"), true),
++        Ok(Some(repo)) if repo == real => {
++            let form = match trial_merge_form(&version) {
++                TrialMergeForm::WriteTree => WRITE_TREE_FORM,
++                TrialMergeForm::Older => OLDER_FORM,
++            };
++            (format!("[ok] git: {version}{form}"), true)
++        }
+         Ok(Some(_)) => (NOT_THE_ROOT.to_owned(), false),
+         Ok(None) | Err(_) => (NOT_A_REPOSITORY.to_owned(), false),
+     }
+diff --git a/crates/features/doctor/tests/doctor_changes.rs b/crates/features/doctor/tests/doctor_changes.rs
+index 79be59a0..702a5931 100644
+--- a/crates/features/doctor/tests/doctor_changes.rs
++++ b/crates/features/doctor/tests/doctor_changes.rs
+@@ -8,6 +8,7 @@ use std::process::Command;
+ 
+ use osq_core::{Feature, FeatureError, Invocation};
+ use osq_feature_doctor::DoctorFeature;
++use osq_kernel_vcs::{TrialMergeForm, trial_merge_form};
+ 
+ use support::without_strays;
+ 
+@@ -188,7 +189,11 @@ fn git_line() -> String {
+     );
+     let version = String::from_utf8_lossy(&output.stdout);
+     let first = version.lines().next().unwrap_or("").trim();
+-    format!("[ok] git: {first}")
++    let form = match trial_merge_form(first) {
++        TrialMergeForm::WriteTree => "; trial merges use git merge-tree --write-tree",
++        TrialMergeForm::Older => "; trial merges use the older git merge-tree form",
++    };
++    format!("[ok] git: {first}{form}")
+ }
+ 
+ /// Runs git in a folder, failing with both streams when it refuses.
+diff --git a/crates/features/doctor/tests/doctor_checks.rs b/crates/features/doctor/tests/doctor_checks.rs
+index ca409225..f6d9514c 100644
+--- a/crates/features/doctor/tests/doctor_checks.rs
++++ b/crates/features/doctor/tests/doctor_checks.rs
+@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
+ 
+ use osq_core::{Feature, FeatureError, Invocation};
+ use osq_feature_doctor::DoctorFeature;
++use osq_kernel_vcs::{TrialMergeForm, trial_merge_form};
+ 
+ use support::without_strays;
+ 
+@@ -343,7 +344,11 @@ fn git_line() -> String {
+     );
+     let version = String::from_utf8_lossy(&output.stdout);
+     let first = version.lines().next().unwrap_or("").trim();
+-    format!("[ok] git: {first}")
++    let form = match trial_merge_form(first) {
++        TrialMergeForm::WriteTree => "; trial merges use git merge-tree --write-tree",
++        TrialMergeForm::Older => "; trial merges use the older git merge-tree form",
++    };
++    format!("[ok] git: {first}{form}")
+ }
+ 
+ /// Replaces the fake pi and git placeholders with their runtime text.
+diff --git a/crates/features/doctor/tests/doctor_git_form.rs b/crates/features/doctor/tests/doctor_git_form.rs
+new file mode 100644
+index 00000000..c2d8f333
+--- /dev/null
++++ b/crates/features/doctor/tests/doctor_git_form.rs
+@@ -0,0 +1,155 @@
++//! Proves doctor names the trial-merge form its git version gives.
++
++mod support;
++
++use std::fs;
++use std::os::unix::fs::PermissionsExt;
++use std::path::{Path, PathBuf};
++use std::process::{Command, Stdio};
++
++use osq_core::{Feature, Invocation};
++use osq_feature_doctor::DoctorFeature;
++
++use support::without_strays;
++
++/// The marker that tells the child which row to run.
++const ROW_MARKER: &str = "OSQ_DOCTOR_GIT_FORM_ROW";
++/// The test name the child runs.
++const TEST: &str = "doctor_git_form";
++
++/// One row: a git version and the git line it earns.
++struct Row {
++    /// The row's name and scratch folder.
++    name: &'static str,
++    /// The version the fake git reports.
++    version: &'static str,
++    /// The exact `git` line doctor prints.
++    line: &'static str,
++}
++
++/// The rows, one per trial-merge form.
++const ROWS: &[Row] = &[
++    Row {
++        name: "git-form-write-tree",
++        version: "2.40.0",
++        line: "[ok] git: git version 2.40.0; trial merges use git merge-tree --write-tree",
++    },
++    Row {
++        name: "git-form-older",
++        version: "2.34.1",
++        line: "[ok] git: git version 2.34.1; trial merges use the older git merge-tree form",
++    },
++];
++
++/// The managed files doctor checks, paired with their test fixture copies.
++const MANAGED_FILES: [(&str, &str); 3] = [
++    ("AGENTS.md", "agents-block.txt"),
++    ("PLANNER.md", "planner-block.txt"),
++    (".claude/commands/osq-plan.md", "claude-plan-command.txt"),
++];
++
++/// The row's scratch folder without touching its contents.
++fn base(name: &str) -> PathBuf {
++    Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
++}
++
++/// A fresh scratch folder for one row.
++fn scratch(name: &str) -> PathBuf {
++    let base = base(name);
++    let _ = fs::remove_dir_all(&base);
++    fs::create_dir_all(&base).expect("the scratch folder is created");
++    base
++}
++
++/// Writes a file, creating its parent folders.
++fn write(path: &Path, text: &str) {
++    fs::create_dir_all(path.parent().expect("the file has a parent"))
++        .expect("the parent folders are created");
++    fs::write(path, text).expect("the file is written");
++}
++
++/// Writes the managed files every doctor root holds.
++fn managed_files(root: &Path) {
++    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/managed");
++    for (path, fixture) in MANAGED_FILES {
++        let text = fs::read_to_string(fixtures.join(fixture)).expect("the managed fixture reads");
++        write(&root.join(path), &format!("{text}\n"));
++    }
++}
++
++/// Writes a fake `git` that reports `version` and answers the reads doctor makes.
++fn fake_git(bin: &Path, version: &str) {
++    let script = format!(
++        "#!/bin/sh\n\
++         if [ \"$1\" = \"-c\" ] && [ \"$2\" = \"core.quotepath=false\" ]; then shift 2; fi\n\
++         case \"$1\" in\n\
++         --version)\n\
++             printf 'git version {version}\\n'\n\
++             ;;\n\
++         rev-parse)\n\
++             if [ \"$2\" = \"--show-toplevel\" ]; then pwd -P; else exit 1; fi\n\
++             ;;\n\
++         ls-files)\n\
++             exit 0\n\
++             ;;\n\
++         *)\n\
++             exit 1\n\
++             ;;\n\
++         esac\n"
++    );
++    let path = bin.join("git");
++    write(&path, &script);
++    fs::set_permissions(path, fs::Permissions::from_mode(0o755))
++        .expect("the fake git is executable");
++}
++
++/// Runs doctor on a root and returns its text.
++fn doctor_text(root: &Path) -> String {
++    let output = DoctorFeature
++        .run(&Invocation::new(root, "doctor", Vec::new()))
++        .expect("doctor succeeds");
++    without_strays(&output.text)
++}
++
++/// The `git` line of a doctor result.
++fn git_text(text: &str) -> &str {
++    text.lines()
++        .find(|line| line.starts_with("[ok] git: "))
++        .expect("doctor prints the git line")
++}
++
++/// Finds a row by name.
++fn row(name: &str) -> &'static Row {
++    ROWS.iter()
++        .find(|row| row.name == name)
++        .expect("the row is known")
++}
++
++/// Proves both trial-merge forms, each through a fake git of that version.
++///
++/// Covers: rust-doctor/doctor-git-lines
++#[test]
++fn doctor_git_form() {
++    if let Some(name) = std::env::var_os(ROW_MARKER) {
++        let row = row(&name.to_string_lossy());
++        let text = doctor_text(&base(row.name).join("repo"));
++        assert_eq!(row.line, git_text(&text), "row {}", row.name);
++        return;
++    }
++    for row in ROWS {
++        let root = scratch(row.name).join("repo");
++        managed_files(&root);
++        write(&root.join("osq.toml"), "[executor]\nharness = \"mock\"\n");
++        let bin = base(row.name).join("bin");
++        fake_git(&bin, row.version);
++        let status = Command::new(std::env::current_exe().expect("the test binary is known"))
++            .args(["--exact", TEST, "--nocapture"])
++            .stdout(Stdio::inherit())
++            .stderr(Stdio::inherit())
++            .env(ROW_MARKER, row.name)
++            .env("PATH", &bin)
++            .status()
++            .expect("the child starts");
++        assert!(status.success(), "the child for {} fails", row.name);
++    }
++}
+diff --git a/crates/features/doctor/tests/doctor_setup.rs b/crates/features/doctor/tests/doctor_setup.rs
+index 7e57427c..fb37daa0 100644
+--- a/crates/features/doctor/tests/doctor_setup.rs
++++ b/crates/features/doctor/tests/doctor_setup.rs
+@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
+ 
+ use osq_core::{Feature, FeatureError, Invocation};
+ use osq_feature_doctor::DoctorFeature;
++use osq_kernel_vcs::{TrialMergeForm, trial_merge_form};
+ 
+ use support::without_strays;
+ 
+@@ -506,7 +507,11 @@ fn git_line() -> String {
+     );
+     let version = String::from_utf8_lossy(&output.stdout);
+     let first = version.lines().next().unwrap_or("").trim();
+-    format!("[ok] git: {first}")
++    let form = match trial_merge_form(first) {
++        TrialMergeForm::WriteTree => "; trial merges use git merge-tree --write-tree",
++        TrialMergeForm::Older => "; trial merges use the older git merge-tree form",
++    };
++    format!("[ok] git: {first}{form}")
+ }
+ 
+ /// Expands the `<git>` placeholder in a row's expected lines.
+diff --git a/openspec/changes/370-rust-vcs-trial-merge/.run/dead/2.md b/openspec/changes/370-rust-vcs-trial-merge/.run/dead/2.md
+new file mode 100644
+index 00000000..15398532
+--- /dev/null
++++ b/openspec/changes/370-rust-vcs-trial-merge/.run/dead/2.md
+@@ -0,0 +1,5 @@
++---
++reason: scope_violation
++fingerprint: sha256:7666544db437bd7987d44af6d187ca357a7ecf3d23f580455c10476828b3de84
++---
++crates/features/doctor/tests/doctor_git_form.rs
+diff --git a/openspec/changes/370-rust-vcs-trial-merge/.run/events/2.jsonl b/openspec/changes/370-rust-vcs-trial-merge/.run/events/2.jsonl
+new file mode 100644
+index 00000000..053423b2
+--- /dev/null
++++ b/openspec/changes/370-rust-vcs-trial-merge/.run/events/2.jsonl
+@@ -0,0 +1,107 @@
++{"type":"verify_ran","timestamp":"2026-11-03T08:36:42.131Z","data":{"command":"cargo test -p osq-feature-doctor","exitCode":0,"duration":10.29,"log":".run/logs/2-1.log","output":"\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.11s\n\n     Running tests/doctor_strays.rs (target/debug/deps/doctor_strays-28488ceff2e70ce9)\n\nrunning 4 tests\ntest doctor_reads_home_and_tmpdir_child ... ok\ntest doctor_reports_a_stray ... ok\ntest doctor_ignores_a_running_task_s_child ... ok\ntest doctor_reads_home_and_tmpdir ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.03s\n\n     Running tests/doctor_test_output.rs (target/debug/deps/doctor_test_output-60514bae9f440098)\n\nrunning 1 test\ntest stray_line_removed ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/doctor_validator.rs (target/debug/deps/doctor_validator-b58a5e14841cfaf9)\n\nrunning 1 test\ntest doctor_validator_lines ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s\n\n     Running tests/feature.rs (target/debug/deps/feature-06a4d5325e242843)\n\nrunning 2 tests\ntest doctor_feature_commands ... ok\ntest doctor_argument_errors ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_doctor\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s","phase":"pre_spawn","expected":"green","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-03T08:36:42.337Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":4,"scopeLines":1737,"repoFiles":14307,"repoLines":1133442,"importFanIn":0,"proposalWords":501,"taskWords":182,"deltaRequirements":4,"deltaScenarios":10}}
++{"type":"started","timestamp":"2026-11-03T08:36:42.662Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"4dd3a8cd","pid":2215786,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"text","timestamp":"2026-11-03T08:36:44.915Z","data":{"text":"I'll start by reading the task file, proposal, and delta specs."}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:44.915Z","data":{"promptTokens":2599,"candidateTokens":340,"totalTokens":7419,"cachedTokens":4480,"reasoningTokens":0,"cost":0.0012145799999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:44.916Z","data":{"tool":"read","summary":"openspec/changes/370-rust-vcs-trial-merge/tasks/2.md"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:44.917Z","data":{"tool":"read","summary":"openspec/changes/370-rust-vcs-trial-merge/proposal.md"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:44.918Z","data":{"tool":"read","summary":"openspec/changes/370-rust-vcs-trial-merge/specs/rust-doctor/"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:44.919Z","data":{"tool":"read","summary":"openspec/changes/370-rust-vcs-trial-merge/specs/rust-vcs/spe"}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:47.007Z","data":{"promptTokens":9646,"candidateTokens":170,"totalTokens":16984,"cachedTokens":7168,"reasoningTokens":23,"cost":0.003140808,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:47.011Z","data":{"tool":"read","summary":"crates/features/doctor/src/doctor/git.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:47.011Z","data":{"tool":"read","summary":"src/core/vcs/doctor-git.ts"}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:48.390Z","data":{"promptTokens":3992,"candidateTokens":197,"totalTokens":21085,"cachedTokens":16896,"reasoningTokens":18,"cost":0.001535376,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:48.394Z","data":{"tool":"bash","summary":"rg -n \"trial_merge|TrialMergeForm|trial_merge_form\" crates -"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:48.396Z","data":{"tool":"bash","summary":"ls crates/features/doctor/tests/; echo ---; cat crates/featu"}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:50.155Z","data":{"promptTokens":2021,"candidateTokens":189,"totalTokens":23202,"cachedTokens":20992,"reasoningTokens":0,"cost":0.000959052,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:50.159Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_setup.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:50.160Z","data":{"tool":"bash","summary":"grep -n \"git\\|GIT\\|healthy\\|version\" crates/features/doctor/"}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:53.851Z","data":{"promptTokens":4332,"candidateTokens":648,"totalTokens":28148,"cachedTokens":23168,"reasoningTokens":425,"cost":0.002216208,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:53.852Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_setup.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:53.853Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_checks.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:53.854Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:36:56.448Z","data":{"promptTokens":5768,"candidateTokens":255,"totalTokens":34055,"cachedTokens":28032,"reasoningTokens":91,"cost":0.002204592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:56.451Z","data":{"tool":"read","summary":"crates/kernel/vcs/src/git/trial.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:36:56.453Z","data":{"tool":"bash","summary":"sed -n '1,40p' crates/kernel/vcs/src/port.rs; echo ===; sed "}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:02.468Z","data":{"promptTokens":991,"candidateTokens":984,"totalTokens":36023,"cachedTokens":34048,"reasoningTokens":800,"cost":0.0016823879999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:02.471Z","data":{"tool":"bash","summary":"grep -rn \"gitBinary\\|git_binary\\|OSQ_GIT\\|program\" crates/ke"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:02.473Z","data":{"tool":"bash","summary":"grep -rn \"fn version\\|fn root\\|fn new\\|with_timeouts\" crates"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:11.613Z","data":{"promptTokens":1621,"candidateTokens":1297,"totalTokens":38886,"cachedTokens":35968,"reasoningTokens":1095,"cost":0.0022585079999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:11.617Z","data":{"tool":"bash","summary":"ls crates/features/doctor/src crates/features/doctor/src/doc"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:11.618Z","data":{"tool":"bash","summary":"sed -n '160,240p' crates/kernel/vcs/src/git.rs; echo ===; se"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:13.147Z","data":{"promptTokens":1591,"candidateTokens":118,"totalTokens":40365,"cachedTokens":38656,"reasoningTokens":6,"cost":0.000850836,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:13.280Z","data":{"tool":"bash","summary":"grep -n \"fn root\\|fn version\" -A 20 crates/kernel/vcs/src/gi"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:15.196Z","data":{"promptTokens":2151,"candidateTokens":141,"totalTokens":42612,"cachedTokens":40320,"reasoningTokens":73,"cost":0.00105642,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:15.199Z","data":{"tool":"bash","summary":"sed -n '1,240p' scripts/verify-rust.sh"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:16.535Z","data":{"promptTokens":698,"candidateTokens":69,"totalTokens":43135,"cachedTokens":42368,"reasoningTokens":0,"cost":0.000546408,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:16.535Z","data":{"tool":"bash","summary":"sed -n '1,260p' scripts/mutants-rust.sh"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:22.267Z","data":{"promptTokens":537,"candidateTokens":695,"totalTokens":44112,"cachedTokens":42880,"reasoningTokens":581,"cost":0.00125238,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:22.271Z","data":{"tool":"bash","summary":"grep -rn \"struct Vcs\\|enabled\" crates/kernel/config/src/*.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:24.344Z","data":{"promptTokens":1018,"candidateTokens":78,"totalTokens":45000,"cachedTokens":43904,"reasoningTokens":0,"cost":0.000662424,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:24.345Z","data":{"tool":"bash","summary":"grep -rn \"struct VcsConfig\" -A 30 crates/kernel/config/src/ "}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:25.979Z","data":{"promptTokens":879,"candidateTokens":85,"totalTokens":45764,"cachedTokens":44800,"reasoningTokens":0,"cost":0.0006345,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:25.980Z","data":{"tool":"bash","summary":"grep -n \"DEFAULT_VCS_ENABLED\\|DEFAULT_WORKTREE_ROOT\" crates/"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:30.527Z","data":{"promptTokens":188,"candidateTokens":554,"totalTokens":46438,"cachedTokens":45696,"reasoningTokens":465,"cost":0.000995376,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:30.530Z","data":{"tool":"bash","summary":"cat crates/kernel/vcs/tests/fixtures/trial-git.sh; echo ===;"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:34.081Z","data":{"promptTokens":514,"candidateTokens":531,"totalTokens":47253,"cachedTokens":46208,"reasoningTokens":353,"cost":0.001068648,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:34.085Z","data":{"tool":"bash","summary":"grep -rn \"DEFAULT_HARNESS\\|impl Default for ExecutorConfig\" "}}
++{"type":"tool","timestamp":"2026-11-03T08:37:34.087Z","data":{"tool":"bash","summary":"sed -n '1,170p' crates/features/doctor/tests/doctor_changes."}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:43.541Z","data":{"promptTokens":1899,"candidateTokens":1528,"totalTokens":50659,"cachedTokens":47232,"reasoningTokens":1432,"cost":0.0026866919999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:43.544Z","data":{"tool":"bash","summary":"grep -rn \"DEFAULT_EXECUTOR\\|struct ExecutorConfig\\|impl Defa"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:45.593Z","data":{"promptTokens":241,"candidateTokens":95,"totalTokens":50768,"cachedTokens":50432,"reasoningTokens":0,"cost":0.000488892,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:45.596Z","data":{"tool":"bash","summary":"ls crates/kernel/config/src; grep -rn \"struct Executor\\|enum"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:46.869Z","data":{"promptTokens":441,"candidateTokens":99,"totalTokens":51100,"cachedTokens":50560,"reasoningTokens":0,"cost":0.00055446,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:46.870Z","data":{"tool":"bash","summary":"sed -n '1,80p' crates/kernel/config/src/roles/executor.rs; e"}}
++{"type":"tokens","timestamp":"2026-11-03T08:37:55.074Z","data":{"promptTokens":1184,"candidateTokens":1404,"totalTokens":53660,"cachedTokens":51072,"reasoningTokens":1325,"cost":0.0023464320000000003,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:37:55.077Z","data":{"tool":"bash","summary":"ls crates/features/doctor/tests/support; cat crates/features"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:00.928Z","data":{"promptTokens":378,"candidateTokens":833,"totalTokens":54715,"cachedTokens":53504,"reasoningTokens":681,"cost":0.001434024,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:00.928Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_checks.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:00.930Z","data":{"tool":"read","summary":"crates/features/doctor/tests/doctor_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:05.165Z","data":{"promptTokens":1571,"candidateTokens":792,"totalTokens":57019,"cachedTokens":54656,"reasoningTokens":261,"cost":0.001749636,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:05.175Z","data":{"tool":"edit","summary":"crates/features/doctor/src/doctor/git.rs"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:38:05.196Z","data":{"path":"crates/features/doctor/src/doctor/git.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:09.511Z","data":{"promptTokens":220,"candidateTokens":1053,"totalTokens":58105,"cachedTokens":56832,"reasoningTokens":8,"cost":0.001670592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:09.520Z","data":{"tool":"edit","summary":"crates/features/doctor/tests/doctor_setup.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:09.532Z","data":{"tool":"edit","summary":"crates/features/doctor/tests/doctor_checks.rs"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:09.537Z","data":{"tool":"edit","summary":"crates/features/doctor/tests/doctor_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:38:09.544Z","data":{"path":"crates/features/doctor/tests/doctor_setup.rs"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:38:09.545Z","data":{"path":"crates/features/doctor/tests/doctor_checks.rs"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:38:09.546Z","data":{"path":"crates/features/doctor/tests/doctor_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:11.225Z","data":{"promptTokens":343,"candidateTokens":115,"totalTokens":58314,"cachedTokens":57856,"reasoningTokens":43,"cost":0.000588036,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:11.233Z","data":{"tool":"bash","summary":"cargo test -p osq-feature-doctor 2>&1 | tail -60"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:28.334Z","data":{"promptTokens":680,"candidateTokens":244,"totalTokens":59164,"cachedTokens":58240,"reasoningTokens":159,"cost":0.00084624,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:28.339Z","data":{"tool":"bash","summary":"dpkg-query -W -f='${Version}\\n' git 2>/dev/null || rpm -q gi"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:35.970Z","data":{"promptTokens":182,"candidateTokens":1206,"totalTokens":60396,"cachedTokens":59008,"reasoningTokens":1127,"cost":0.0018558479999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:35.970Z","data":{"tool":"bash","summary":"grep -n \"fn parse_version\" -A 30 crates/kernel/vcs/src/git/s"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:51.915Z","data":{"promptTokens":442,"candidateTokens":3988,"totalTokens":64718,"cachedTokens":60288,"reasoningTokens":2526,"cost":0.005279928000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:51.924Z","data":{"tool":"write","summary":"crates/features/doctor/tests/doctor_git_form.rs"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:38:51.926Z","data":{"path":"crates/features/doctor/tests/doctor_git_form.rs"}}
++{"type":"tokens","timestamp":"2026-11-03T08:38:53.975Z","data":{"promptTokens":236,"candidateTokens":76,"totalTokens":64824,"cachedTokens":64512,"reasoningTokens":4,"cost":0.0005490720000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:38:54.007Z","data":{"tool":"bash","summary":"cargo test -p osq-feature-doctor 2>&1 | tail -80"}}
++{"type":"tokens","timestamp":"2026-11-03T08:39:17.179Z","data":{"promptTokens":969,"candidateTokens":102,"totalTokens":65711,"cachedTokens":64640,"reasoningTokens":20,"cost":0.00080094,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:39:17.180Z","data":{"tool":"bash","summary":"cargo test -p osq-feature-doctor --test doctor_git_form -- -"}}
++{"type":"tokens","timestamp":"2026-11-03T08:39:20.756Z","data":{"promptTokens":255,"candidateTokens":182,"totalTokens":66101,"cachedTokens":65664,"reasoningTokens":95,"cost":0.0006888840000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:39:20.773Z","data":{"tool":"bash","summary":"cargo fmt --all && cargo clippy -p osq-feature-doctor --all-"}}
++{"type":"tokens","timestamp":"2026-11-03T08:39:30.594Z","data":{"promptTokens":508,"candidateTokens":97,"totalTokens":66525,"cachedTokens":65920,"reasoningTokens":35,"cost":0.0006643199999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:39:30.596Z","data":{"tool":"bash","summary":"command -v cargo-mutants || true"}}
++{"type":"tokens","timestamp":"2026-11-03T08:39:32.679Z","data":{"promptTokens":247,"candidateTokens":174,"totalTokens":66725,"cachedTokens":66304,"reasoningTokens":69,"cost":0.000680724,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:39:32.689Z","data":{"tool":"bash","summary":"out=$(mktemp -d); cargo mutants -p osq-feature-doctor -f cra"}}
++{"type":"tokens","timestamp":"2026-11-03T08:42:54.205Z","data":{"promptTokens":243,"candidateTokens":200,"totalTokens":67003,"cachedTokens":66560,"reasoningTokens":92,"cost":0.0007122599999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:42:54.209Z","data":{"tool":"bash","summary":"out=$(mktemp -d); cargo mutants -p osq-feature-doctor -f cra"}}
++{"type":"tokens","timestamp":"2026-11-03T08:42:55.950Z","data":{"promptTokens":231,"candidateTokens":152,"totalTokens":67199,"cachedTokens":66816,"reasoningTokens":83,"cost":0.000652596,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:42:55.953Z","data":{"tool":"bash","summary":"sh scripts/verify-rust.sh 2>&1 | tail -80"}}
++{"type":"tokens","timestamp":"2026-11-03T08:44:26.991Z","data":{"promptTokens":1673,"candidateTokens":262,"totalTokens":68879,"cachedTokens":66944,"reasoningTokens":163,"cost":0.001217964,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:44:26.992Z","data":{"tool":"bash","summary":"ls -la openspec/changes/370-rust-vcs-trial-merge/.run/result"}}
++{"type":"tokens","timestamp":"2026-11-03T08:44:29.953Z","data":{"promptTokens":356,"candidateTokens":132,"totalTokens":69224,"cachedTokens":68736,"reasoningTokens":43,"cost":0.000677616,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:44:29.956Z","data":{"tool":"read","summary":"openspec/changes/370-rust-vcs-trial-merge/.run/results/1.md"}}
++{"type":"tokens","timestamp":"2026-11-03T08:44:32.908Z","data":{"promptTokens":657,"candidateTokens":287,"totalTokens":69936,"cachedTokens":68992,"reasoningTokens":195,"cost":0.000955452,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:44:32.915Z","data":{"tool":"bash","summary":"cargo fmt --all --check && cargo test -p osq-feature-doctor "}}
++{"type":"tokens","timestamp":"2026-11-03T08:44:46.309Z","data":{"promptTokens":1182,"candidateTokens":814,"totalTokens":71756,"cachedTokens":69760,"reasoningTokens":335,"cost":0.00174996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-03T08:44:46.309Z","data":{"tool":"write","summary":"openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md"}}
++{"type":"file_changed","timestamp":"2026-11-03T08:44:46.313Z","data":{"path":"openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md"}}
++{"type":"text","timestamp":"2026-11-03T08:44:48.233Z","data":{"text":"Task complete.\n\n- `git.rs` now appends the trial-merge form suffix to the `[ok] git:` line via `osq_kernel_vcs::trial_merge_form`.\n- The three existing test helpers build the same expected suffix; all other assertions remain unchanged.\n- Added `tests/doctor_git_form.rs` to prove both the `WriteTree` and `Older` forms through a fake git.\n- `cargo test -p osq-feature-doctor` passes; clippy and the file-scoped mutation check are clean.\n- Result written to `openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md`, including the proposal-verify link-gate failure caused by task 1's delta-only tags."}}
++{"type":"tokens","timestamp":"2026-11-03T08:44:48.233Z","data":{"promptTokens":241,"candidateTokens":165,"totalTokens":71958,"cachedTokens":71552,"reasoningTokens":0,"cost":0.0006996120000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-03T08:44:48.253Z","data":{"exitCode":0,"pid":2215786,"timedOut":false,"elapsedSeconds":485.6}}
++{"type":"scope_violation","timestamp":"2026-11-03T08:44:48.349Z","data":{"files":["crates/features/doctor/tests/doctor_git_form.rs"]}}
++{"type":"measures","timestamp":"2026-11-03T08:44:48.352Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":4,"scopeLines":1737,"repoFiles":14307,"repoLines":1133442,"importFanIn":0,"proposalWords":501,"taskWords":182,"deltaRequirements":4,"deltaScenarios":10,"changedFiles":4,"changedLines":25,"scopeHashes":{"crates/features/doctor/src/doctor/git.rs":{"before":"sha256:d1510df290295a2336ceddbe6324a7daa74779a22cbef699d6c9379fc9d1e2b5","after":"sha256:81fdf296cff5629749f0eb13023b5e15ba5e6510a8c6d90d26c0ae9215270bcf"},"crates/features/doctor/tests/doctor_changes.rs":{"before":"sha256:916045b1695a9c1971660c5746a670ff45e71b5d2d8fa7486fb625b1ec4a40ee","after":"sha256:82a4357fd134f5f2ac23d59419a7e31a414188efa3c07312c63721e3e2db8b0f"},"crates/features/doctor/tests/doctor_checks.rs":{"before":"sha256:deae92041351e0172d18da6547e27b8d319e8d0090dff1d954527f95c3cdd71c","after":"sha256:f54a1df588beb408d67b3f0a612798d9db8ae187f52ecd7bc1df7358097b2acf"},"crates/features/doctor/tests/doctor_setup.rs":{"before":"sha256:fe93a3c4f33a72da1196c33181c0807a292ef6a844d4021a22a66441b4fd842a","after":"sha256:8fe3c94bac94add5cb4f0c45c8436d8724774da55cf1ed346213173e657d1895"}}}}
++{"type":"dead","timestamp":"2026-11-03T08:44:48.355Z","data":{"task":"2","reason":"scope_violation"}}
+diff --git a/openspec/changes/370-rust-vcs-trial-merge/.run/events/change.jsonl b/openspec/changes/370-rust-vcs-trial-merge/.run/events/change.jsonl
+new file mode 100644
+index 00000000..70377911
+--- /dev/null
++++ b/openspec/changes/370-rust-vcs-trial-merge/.run/events/change.jsonl
+@@ -0,0 +1,2 @@
++{"type":"baseline_ran","timestamp":"2026-11-03T07:44:47.533Z","data":{"outcome":"passed","command":"pnpm verify","commit":"eee073418e248ac03195cbd016b4c285ecdd80f1","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":379.59}}
++{"type":"verify_ran","timestamp":"2026-11-03T08:14:50.270Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":322.81,"log":".run/logs/change-1.log","output":"   Doc-tests osq_kernel_loop\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nFound 69 mutants to test\nok       Unmutated baseline in 5s build + 4s test\n INFO Auto-set test timeout to 23s\n69 mutants tested in 2m: 67 caught, 2 unviable"}}
+diff --git a/openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md b/openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md
+new file mode 100644
+index 00000000..37375e12
+--- /dev/null
++++ b/openspec/changes/370-rust-vcs-trial-merge/.run/results/2.md
+@@ -0,0 +1,16 @@
++## Changed
++
++- `git.rs`: case 4 of the `git` line now appends the `WriteTree` or `Older` suffix from `osq_kernel_vcs::trial_merge_form`; the warning lines are untouched.
++- `doctor_setup.rs`, `doctor_checks.rs` and `doctor_changes.rs`: `git_line()` appends the same suffix to its expected `[ok] git:` line; no other assertion changed.
++- Added `tests/doctor_git_form.rs`, which drives both forms through a fake `git` of the matching version in a child process, so the `WriteTree` branch is proven on this machine's older git.
++- Ran `cargo fmt --all`, `cargo test -p osq-feature-doctor` (green), clippy with `-D warnings` (green), and `cargo mutants` on `git.rs` (44 caught, 1 unviable, none missed).
++
++## Deviated
++
++- Added a new test file rather than extending the three named test files, so every existing assertion there stays unchanged while both form branches are still covered.
++
++## Outside scope
++
++- The proposal verify `sh scripts/verify-rust.sh` fails in `crates/kernel/linter/tests/link_gates_corpus.rs`: task 1's `Implements: rust-vcs/trial-merge` and its test `Covers:` tags name the change's delta requirements and scenarios, which are not in the living rust-vcs spec until the watcher archives the change. Everything else in that run passed.
++
++Touched: crates/features/doctor/src/doctor/git.rs, crates/features/doctor/tests/doctor_setup.rs, crates/features/doctor/tests/doctor_checks.rs, crates/features/doctor/tests/doctor_changes.rs, crates/features/doctor/tests/doctor_git_form.rs
