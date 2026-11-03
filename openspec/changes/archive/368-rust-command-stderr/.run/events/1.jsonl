@@ -1,0 +1,120 @@
+{"type":"verify_ran","timestamp":"2026-11-03T07:44:46.061Z","data":{"command":"cargo test -p osq-core -p osq-cli --test stderr_lines --test stderr_lines_cli","exitCode":101,"duration":0.5,"log":".run/logs/1-1.log","output":"error: no test target named `stderr_lines` in `osq-core`, ... packages\nhelp: available test targets:\n    approve_default_branch\n    approve_steered\n    approved_event\n    binary\n    change_id\n    change_not_found\n    command_reference\n    corpus_marking\n    dispatch\n    dispatch_output_code\n    display\n    edges\n    event_corpus\n    event_values\n    events\n    feature\n    feature_output_code\n    feature_reactions\n    fold\n    fold_props\n    gates\n    graph\n    land_mode\n    managed_blocks\n    manual_command\n    no_io\n    reactions\n    reference_json\n    reference_table\n    refused_values\n    schedule\n    schedule_props\n    scope_audit\n    seal_compute\n    sealed_gates\n    sync_recertification\n","phase":"pre_spawn","expected":"red","mismatch":false}}
+{"type":"measures","timestamp":"2026-11-03T07:44:52.419Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":2,"scopeLines":502,"repoFiles":14304,"repoLines":1132516,"importFanIn":0,"proposalWords":484,"taskWords":212,"deltaRequirements":4,"deltaScenarios":5}}
+{"type":"started","timestamp":"2026-11-03T07:44:52.771Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"72dd58ac","pid":2571185,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
+{"type":"tokens","timestamp":"2026-11-03T07:44:55.205Z","data":{"promptTokens":5768,"candidateTokens":424,"totalTokens":6704,"cachedTokens":512,"reasoningTokens":19,"cost":0.002242272,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:55.205Z","data":{"tool":"read","summary":"ope"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:55.208Z","data":{"tool":"read","summary":"ope"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:55.208Z","data":{"tool":"read","summary":"ope"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:55.208Z","data":{"tool":"read","summary":"ope"}}
+{"type":"tokens","timestamp":"2026-11-03T07:44:57.308Z","data":{"promptTokens":2065,"candidateTokens":317,"totalTokens":9038,"cachedTokens":6656,"reasoningTokens":43,"cost":0.001039836,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:57.308Z","data":{"tool":"read","summary":"cra"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:57.309Z","data":{"tool":"read","summary":"cra"}}
+{"type":"tool","timestamp":"2026-11-03T07:44:57.309Z","data":{"tool":"read","summary":"cra"}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:00.971Z","data":{"promptTokens":6425,"candidateTokens":585,"totalTokens":15842,"cachedTokens":8832,"reasoningTokens":334,"cost":0.002682492,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:00.971Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:00.971Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:03.503Z","data":{"promptTokens":8941,"candidateTokens":325,"totalTokens":25010,"cachedTokens":15744,"reasoningTokens":100,"cost":0.003166764,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:03.504Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:03.504Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:05.700Z","data":{"promptTokens":4330,"candidateTokens":264,"totalTokens":29554,"cachedTokens":24960,"reasoningTokens":21,"cost":0.0017655600000000002,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:05.701Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:05.701Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:09.303Z","data":{"promptTokens":6325,"candidateTokens":430,"totalTokens":36067,"cachedTokens":29312,"reasoningTokens":124,"cost":0.002589372,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:09.303Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:09.304Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:17.504Z","data":{"promptTokens":3282,"candidateTokens":1489,"totalTokens":40739,"cachedTokens":35968,"reasoningTokens":1253,"cost":0.002987208,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:17.505Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:17.505Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:22.175Z","data":{"promptTokens":2357,"candidateTokens":975,"totalTokens":43908,"cachedTokens":40576,"reasoningTokens":757,"cost":0.002120556,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:22.176Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:22.176Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:27.015Z","data":{"promptTokens":3457,"candidateTokens":576,"totalTokens":47809,"cachedTokens":43776,"reasoningTokens":363,"cost":0.001990956,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:27.016Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:45:27.016Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:29.590Z","data":{"promptTokens":788,"candidateTokens":145,"totalTokens":48549,"cachedTokens":47616,"reasoningTokens":14,"cost":0.000696096,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:29.591Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:32.401Z","data":{"promptTokens":1850,"candidateTokens":186,"totalTokens":50420,"cachedTokens":48384,"reasoningTokens":85,"cost":0.001068504,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:32.401Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:41.030Z","data":{"promptTokens":316,"candidateTokens":1880,"totalTokens":52500,"cachedTokens":50304,"reasoningTokens":458,"cost":0.0026526239999999997,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:41.030Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:45:41.045Z","data":{"path":"crates/core/src/feature.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:43.767Z","data":{"promptTokens":197,"candidateTokens":442,"totalTokens":52991,"cachedTokens":52352,"reasoningTokens":52,"cost":0.000903612,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:43.767Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:45:43.768Z","data":{"path":"crates/apps/cli/src/lib.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:46.887Z","data":{"promptTokens":178,"candidateTokens":531,"totalTokens":53573,"cachedTokens":52864,"reasoningTokens":105,"cost":0.0010077839999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:46.888Z","data":{"tool":"write","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:45:46.889Z","data":{"path":"crates/core/tests/stderr_lines.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:54.391Z","data":{"promptTokens":243,"candidateTokens":1294,"totalTokens":54913,"cachedTokens":53376,"reasoningTokens":693,"cost":0.001945956,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:54.392Z","data":{"tool":"write","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:45:54.392Z","data":{"path":"crates/apps/cli/tests/stderr_lines_cli.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:45:56.356Z","data":{"promptTokens":180,"candidateTokens":111,"totalTokens":55075,"cachedTokens":54784,"reasoningTokens":5,"cost":0.000515904,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:45:56.357Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:46:09.049Z","data":{"promptTokens":2188,"candidateTokens":115,"totalTokens":57343,"cachedTokens":55040,"reasoningTokens":31,"cost":0.00112464,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:46:09.050Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:46:19.559Z","data":{"promptTokens":2251,"candidateTokens":425,"totalTokens":59892,"cachedTokens":57216,"reasoningTokens":236,"cost":0.0015285959999999997,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:46:19.559Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:46:19.560Z","data":{"path":"crates/apps/cli/src/lib.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:46:21.200Z","data":{"promptTokens":295,"candidateTokens":95,"totalTokens":60038,"cachedTokens":59648,"reasoningTokens":6,"cost":0.000560388,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:46:21.200Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:46:26.230Z","data":{"promptTokens":624,"candidateTokens":192,"totalTokens":60848,"cachedTokens":60032,"reasoningTokens":58,"cost":0.000777792,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:46:26.231Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:46:26.233Z","data":{"path":"crates/apps/cli/tests/stderr_lines_cli.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:46:27.593Z","data":{"promptTokens":232,"candidateTokens":94,"totalTokens":60998,"cachedTokens":60672,"reasoningTokens":5,"cost":0.0005464319999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:46:27.593Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:37.193Z","data":{"promptTokens":16333,"candidateTokens":963,"totalTokens":78224,"cachedTokens":60928,"reasoningTokens":688,"cost":0.006421067999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:37.194Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:49:37.194Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:39.751Z","data":{"promptTokens":1545,"candidateTokens":295,"totalTokens":80048,"cachedTokens":78208,"reasoningTokens":77,"cost":0.0012867479999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:39.752Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:49:39.753Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:42.996Z","data":{"promptTokens":3551,"candidateTokens":319,"totalTokens":83870,"cachedTokens":80000,"reasoningTokens":188,"cost":0.0019280999999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:42.997Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:46.505Z","data":{"promptTokens":1541,"candidateTokens":404,"totalTokens":85785,"cachedTokens":83840,"reasoningTokens":169,"cost":0.00145014,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:46.505Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:49:46.506Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:49.706Z","data":{"promptTokens":3151,"candidateTokens":365,"totalTokens":89148,"cachedTokens":85632,"reasoningTokens":139,"cost":0.001897092,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:49.707Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T07:49:49.707Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:49:53.659Z","data":{"promptTokens":4262,"candidateTokens":436,"totalTokens":93786,"cachedTokens":89088,"reasoningTokens":300,"cost":0.002336328,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:49:53.660Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:53:44.080Z","data":{"promptTokens":1066,"candidateTokens":369,"totalTokens":95131,"cachedTokens":93696,"reasoningTokens":248,"cost":0.001324776,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:53:44.080Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:53:44.082Z","data":{"path":"crates/core/tests/stderr_lines.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:53:47.341Z","data":{"promptTokens":206,"candidateTokens":286,"totalTokens":95468,"cachedTokens":94976,"reasoningTokens":146,"cost":0.000974856,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:53:47.341Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:53:50.476Z","data":{"promptTokens":477,"candidateTokens":159,"totalTokens":95868,"cachedTokens":95232,"reasoningTokens":23,"cost":0.000905292,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:53:50.477Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:57:48.860Z","data":{"promptTokens":641,"candidateTokens":418,"totalTokens":96803,"cachedTokens":95744,"reasoningTokens":338,"cost":0.001268364,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:57:48.860Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:57:57.808Z","data":{"promptTokens":187,"candidateTokens":1161,"totalTokens":97988,"cachedTokens":96640,"reasoningTokens":981,"cost":0.00202914,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:57:57.808Z","data":{"tool":"edit","summary":"cra"}}
+{"type":"file_changed","timestamp":"2026-11-03T07:57:57.814Z","data":{"path":"crates/core/tests/stderr_lines.rs"}}
+{"type":"tokens","timestamp":"2026-11-03T07:58:03.598Z","data":{"promptTokens":247,"candidateTokens":624,"totalTokens":98663,"cachedTokens":97792,"reasoningTokens":518,"cost":0.001409652,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:58:03.598Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:58:07.493Z","data":{"promptTokens":333,"candidateTokens":177,"totalTokens":99070,"cachedTokens":98560,"reasoningTokens":29,"cost":0.0009036599999999999,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:58:07.493Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T07:58:33.769Z","data":{"promptTokens":318,"candidateTokens":162,"totalTokens":99296,"cachedTokens":98816,"reasoningTokens":9,"cost":0.000882696,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T07:58:33.770Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T08:00:39.282Z","data":{"promptTokens":160,"candidateTokens":164,"totalTokens":99524,"cachedTokens":99200,"reasoningTokens":28,"cost":0.00084,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:00:39.283Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:30.556Z","data":{"promptTokens":463,"candidateTokens":460,"totalTokens":100251,"cachedTokens":99328,"reasoningTokens":241,"cost":0.001286868,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:03:30.557Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tool","timestamp":"2026-11-03T08:03:30.557Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:33.200Z","data":{"promptTokens":2688,"candidateTokens":125,"totalTokens":102909,"cachedTokens":100096,"reasoningTokens":24,"cost":0.0015569759999999998,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:03:33.201Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:37.812Z","data":{"promptTokens":475,"candidateTokens":204,"totalTokens":103335,"cachedTokens":102656,"reasoningTokens":41,"cost":0.001003236,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:03:37.813Z","data":{"tool":"bash","summary":"cd . "}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:42.977Z","data":{"promptTokens":183,"candidateTokens":766,"totalTokens":104117,"cachedTokens":103168,"reasoningTokens":212,"cost":0.001593108,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:03:42.978Z","data":{"tool":"write","summary":"ope"}}
+{"type":"file_changed","timestamp":"2026-11-03T08:03:43.037Z","data":{"path":"openspec/changes/368-rust-command-stderr/.run/results/1.md"}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:47.366Z","data":{"promptTokens":238,"candidateTokens":714,"totalTokens":104888,"cachedTokens":103936,"reasoningTokens":166,"cost":0.0015518160000000001,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"tool","timestamp":"2026-11-03T08:03:47.367Z","data":{"tool":"write","summary":"ope"}}
+{"type":"file_changed","timestamp":"2026-11-03T08:03:47.368Z","data":{"path":"openspec/changes/368-rust-command-stderr/.run/results/1.md"}}
+{"type":"text","timestamp":"2026-11-03T08:03:49.795Z","data":{"text":"Completed task 1.\n\n- Added `Output.stderr`, `Output::with_stderr`, `FeatureError::with_stderr`, and `FeatureError::stderr` in `crates/core/src/feature.rs`.\n- Updated `dispatch` in `crates/apps/cli/src/lib.rs` to print stderr lines before error displays, warnings, and reaction failures.\n- Added scenario tests in `crates/core/tests/stderr_lines.rs` and `crates/apps/cli/tests/stderr_lines_cli.rs`.\n- Task verify and the proposal verify pass. Focused mutation checks found no missed mutants.\n- Wrote the result to `openspec/changes/368-rust-command-stderr/.run/results/1.md`."}}
+{"type":"tokens","timestamp":"2026-11-03T08:03:49.795Z","data":{"promptTokens":241,"candidateTokens":198,"totalTokens":105143,"cachedTokens":104704,"reasoningTokens":42,"cost":0.000938124,"provider":"deepseek","model":"deepseek-flash"}}
+{"type":"exited","timestamp":"2026-11-03T08:03:49.894Z","data":{"exitCode":0,"pid":2571185,"timedOut":false,"elapsedSeconds":1137.1}}
+{"type":"format_ran","timestamp":"2026-11-03T08:03:56.673Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/apps/cli/src/lib.rs' 'crates/apps/cli/tests/stderr_lines_cli.rs' 'crates/core/src/feature.rs' 'crates/core/tests/stderr_lines.rs'","files":["crates/apps/cli/src/lib.rs","crates/apps/cli/tests/stderr_lines_cli.rs","crates/core/src/feature.rs","crates/core/tests/stderr_lines.rs"],"exitCode":0,"duration":1.81,"timedOut":false,"output":"Checked 0 files in 617µs. No fixes applied.\n"}}
+{"type":"verify_ran","timestamp":"2026-11-03T08:04:08.620Z","data":{"command":"cargo test -p osq-core -p osq-cli --test stderr_lines --test stderr_lines_cli","exitCode":0,"duration":2.32,"log":".run/logs/1-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.29s\n     Running tests/stderr_lines_cli.rs (target/debug/deps/stderr_lines_cli-b727f32c976c566d)\n\nrunning 1 test\ntest stderr_lines_through_run_cli ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/stderr_lines.rs (target/debug/deps/stderr_lines-8017715a723561ba)\n\nrunning 1 test\ntest stderr_lines_on_output_and_errors ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"}}
+{"type":"measures","timestamp":"2026-11-03T08:08:58.258Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":2,"scopeLines":502,"repoFiles":14304,"repoLines":1132516,"importFanIn":0,"proposalWords":484,"taskWords":212,"deltaRequirements":4,"deltaScenarios":5,"changedFiles":4,"changedLines":174,"scopeHashes":{"crates/apps/cli/src/lib.rs":{"before":"sha256:e279cbda1085e655ef2917bb2f2a0f1c9f60e1c0988a351918ee58b32b6407b7","after":"sha256:b9f55b888662dae449166f48ef9e59cedabb18bcc2343d43a0356864432eab66"},"crates/apps/cli/tests/stderr_lines_cli.rs":{"before":null,"after":"sha256:5d03398a6273cca5ee01882f1df59b5cd4edaa907aa9fa3d1877341b5b199a12"},"crates/core/src/feature.rs":{"before":"sha256:ec08fe6274628998e73d80008cc125004811331ef3496d28ef861e34241c7366","after":"sha256:dadfbd9dfb485dd3760dabad288af66acb807bba4bb8c957ba8a9eb2f002bbd8"},"crates/core/tests/stderr_lines.rs":{"before":null,"after":"sha256:3f5a4212bb9e5b4f0cb9768659684d06178e86a2f219f94a4f4c8046e2d37c3c"}}}}
+{"type":"done","timestamp":"2026-11-03T08:08:58.267Z","data":{"task":"1"}}
+{"type":"verify_ran","timestamp":"2026-11-03T14:04:30.531Z","data":{"command":"cargo test -p osq-core -p osq-cli --test stderr_lines --test stderr_lines_cli","exitCode":0,"duration":0.4,"log":".run/logs/1-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.13s\n     Running tests/stderr_lines_cli.rs (target/debug/deps/stderr_lines_cli-b727f32c976c566d)\n\nrunning 1 test\ntest stderr_lines_through_run_cli ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/stderr_lines.rs (target/debug/deps/stderr_lines-8017715a723561ba)\n\nrunning 1 test\ntest stderr_lines_on_output_and_errors ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"}}

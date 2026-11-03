@@ -980,3 +980,23 @@ its display. The sync commit of "Land sync" step 6 then holds both files.
 #### Scenario: Sync recertifies a done task
 - **WHEN** `sync` runs the golden row `active-recert-001` as "Active sync equals TypeScript's" runs it, where `main`'s commit adds `src/three.txt` holding `three\n` inside task 1's scope `src/**`
 - **THEN** the branch's tip is the sync commit, the worktree's status is empty, and on that tip the active folder's `.run/done/1` holds `scope_hash: sha256:abd06aad734c595d9ca453314c581dd6103e868facbf06b6a39300d0cb11999a`, `  src/three.txt: sha256:f6936912184481f5edd4c304ce27c5a1a827804fc7f329f43d273b8621870776`, `original_scope_hash: sha256:bcf9ceadb6fd71887cd9924852f82d36b559475e12a0bfcc6992681ed4fbe75d` and `recertification_count: 1`, and `.run/events/1.jsonl` ends with one `recertification` event whose data is `{"task":"1","outcome":"passed","differingPaths":["src/three.txt (added)"],"attribution":[{"path":"src/three.txt (added)","attribution":"sync"}],"command":"echo one","exitCode":0,"timedOut":false,"recordedHash":"sha256:bcf9ceadb6fd71887cd9924852f82d36b559475e12a0bfcc6992681ed4fbe75d","currentHash":"sha256:abd06aad734c595d9ca453314c581dd6103e868facbf06b6a39300d0cb11999a","automatic":true}`
+
+### Requirement: Sync and message stderr lines
+`sync` SHALL sync through `sync_change_reporting` and return the lines it
+reports as stderr lines, on its `Output` when it succeeds and on its
+`FeatureError` through `with_stderr` when the sync stops or fails after
+reporting. `message` SHALL return the stderr line `Branch: osq/<folder>`
+with its land message. Every other stderr line, and each command's stdout,
+exit code and error display, SHALL stay as "Sync command" and "Message
+command" say.
+
+#### Scenario: Sync and message on stderr
+- **WHEN** `LandFeature::new()` runs the row's command with the argument `001` on a scratch repository with git and `vcs.enabled` on, whose archived worktree change `001-orders` has one task and the verify `node verify.cjs`
+- **THEN** the result's stderr lines are the row's, and its stdout or error is what the command gave before this change:
+
+| Command | Repository | Stderr lines |
+|---|---|---|
+| `sync` | `main` gained one commit that touches no file of the change | `main has 1 new commit; merging into osq/001-orders and running verify: node verify.cjs` |
+| `sync` | `main` already merged | none |
+| `sync` | `main` gained one commit that changes `src/one.txt`, which the change's task also changed | `main has 1 new commit; merging into osq/001-orders and running verify: node verify.cjs`, on the error |
+| `message` | `main` already merged | `Branch: osq/001-orders` |

@@ -204,9 +204,11 @@ impl<'a> Reaction<'a> {
     }
 }
 
-/// What a command prints: its text and the code the process exits with.
+/// What a command prints: its text, its stderr lines and the code the process
+/// exits with.
 ///
-/// Build it with [`Output::text`] or [`Output::with_code`].
+/// Build it with [`Output::text`] or [`Output::with_code`], and add stderr
+/// lines with [`Output::with_stderr`].
 ///
 /// Implements: rust-core/feature-trait
 #[non_exhaustive]
@@ -214,31 +216,45 @@ impl<'a> Reaction<'a> {
 pub struct Output {
     /// The text to print.
     pub text: String,
+    /// The lines to print on stderr, each without its line break.
+    pub stderr: Vec<String>,
     /// The process exit code.
     pub code: i32,
 }
 
 impl Output {
-    /// Builds output from its text, with the exit code 0.
+    /// Builds output from its text, with the exit code 0 and no stderr lines.
     ///
     /// Implements: rust-core/feature-constructors
     #[must_use]
     pub fn text(text: impl Into<String>) -> Self {
         Self {
             text: text.into(),
+            stderr: Vec::new(),
             code: 0,
         }
     }
 
-    /// Builds output from its text and the exit code it is given.
+    /// Builds output from its text and the exit code it is given, with no
+    /// stderr lines.
     ///
     /// Implements: rust-core/feature-constructors
     #[must_use]
     pub fn with_code(text: impl Into<String>, code: i32) -> Self {
         Self {
             text: text.into(),
+            stderr: Vec::new(),
             code,
         }
+    }
+
+    /// Sets the lines to print on stderr, keeping the text and exit code.
+    ///
+    /// Implements: rust-core/stderr-lines
+    #[must_use]
+    pub fn with_stderr(mut self, lines: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.stderr = lines.into_iter().map(Into::into).collect();
+        self
     }
 }
 
@@ -269,6 +285,8 @@ pub enum FeatureError {
         command: String,
         /// What went wrong.
         message: String,
+        /// The lines the command printed on stderr before it failed.
+        stderr: Vec<String>,
     },
 }
 
@@ -300,6 +318,38 @@ impl FeatureError {
         Self::Failed {
             command: command.into(),
             message: message.into(),
+            stderr: Vec::new(),
+        }
+    }
+
+    /// Sets the lines a failed command printed on stderr.
+    ///
+    /// Returns any other error unchanged.
+    ///
+    /// Implements: rust-core/stderr-lines
+    #[must_use]
+    pub fn with_stderr(self, lines: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        match self {
+            Self::Failed {
+                command, message, ..
+            } => Self::Failed {
+                command,
+                message,
+                stderr: lines.into_iter().map(Into::into).collect(),
+            },
+            other => other,
+        }
+    }
+
+    /// The lines a failed command printed on stderr, empty for every other
+    /// error.
+    ///
+    /// Implements: rust-core/stderr-lines
+    #[must_use]
+    pub fn stderr(&self) -> &[String] {
+        match self {
+            Self::Failed { stderr, .. } => stderr,
+            _ => &[],
         }
     }
 }
@@ -314,7 +364,9 @@ impl fmt::Display for FeatureError {
             Self::Usage { command, message } => {
                 write!(formatter, "usage of {command}: {message}")
             }
-            Self::Failed { command, message } => write!(formatter, "{command} failed: {message}"),
+            Self::Failed {
+                command, message, ..
+            } => write!(formatter, "{command} failed: {message}"),
         }
     }
 }

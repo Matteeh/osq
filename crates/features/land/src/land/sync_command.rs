@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, Output};
 use osq_kernel_config::load_config;
 use osq_kernel_storage::{read_land_facts, read_now_facts, read_watch_state};
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, append_sync_stopped};
@@ -13,16 +13,16 @@ use super::{checks, failed_in, find, git_vcs, land_default_branch, text, worktre
 /// The command every failure names.
 const SYNC: &str = "sync";
 
-/// Runs `sync` for one query, returning its output text.
+/// Runs `sync` for one query, returning its output and reported stderr lines.
 ///
 /// # Errors
 ///
 /// Returns a `Failed` error with the command `sync` for every failure "Sync
-/// command" names.
+/// command" names, carrying the lines the sync reported before it stopped.
 ///
 /// Implements: rust-land/sync-command
 /// Implements: rust-vcs/project-root-check
-pub(crate) fn run(root: &Path, query: &str) -> Result<String, FeatureError> {
+pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
     let config = load_config(root).map_err(|error| failed_in(SYNC, error.to_string()))?;
     let repo =
         project_git_root(root, &config).map_err(|error| failed_in(SYNC, error.to_string()))?;
@@ -69,12 +69,14 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<String, FeatureError> {
             tasks: None,
         },
     };
-    let synced = sync_change(&request, &folder)?;
-    Ok(if synced.is_some() {
+    let mut reported = Vec::new();
+    let synced = sync_change(&request, &folder, &mut reported)?;
+    let text = if synced.is_some() {
         text::synced(&change.folder, &default_branch)
     } else {
         text::already_has(&change.folder, &default_branch)
-    })
+    };
+    Ok(Output::text(text).with_stderr(reported))
 }
 
 /// The change and kind a query names, archived first and then approved.
@@ -135,19 +137,27 @@ fn running_task(folder: &Path, query: &str) -> Option<String> {
     ))
 }
 
-/// Runs the sync of one kind and records an active sync's failure.
+/// Runs the sync of one kind, collecting its progress lines and recording an
+/// active sync's failure.
 ///
 /// Implements: rust-land/sync-command
 /// Implements: rust-land/active-sync
-fn sync_change(request: &SyncRequest<'_>, change: &Path) -> Result<Option<String>, FeatureError> {
-    match osq_kernel_sync::sync_change(request) {
+fn sync_change(
+    request: &SyncRequest<'_>,
+    change: &Path,
+    reported: &mut Vec<String>,
+) -> Result<Option<String>, FeatureError> {
+    let result = osq_kernel_sync::sync_change_reporting(request, &[], &mut |line| {
+        reported.push(line.to_owned());
+    });
+    match result {
         Ok(SyncOutcome::AlreadySynced) => Ok(None),
         Ok(SyncOutcome::Synced { commit }) => Ok(Some(commit)),
         Err(stop) => {
             if request.kind == SyncKind::Active {
                 append_sync_stopped(change, &stop, request.default_branch);
             }
-            Err(failed_in(SYNC, stop.message))
+            Err(failed_in(SYNC, stop.message).with_stderr(reported.iter().cloned()))
         }
     }
 }

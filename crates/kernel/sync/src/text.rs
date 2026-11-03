@@ -105,6 +105,45 @@ pub(crate) fn rebuild_failed(folder: &str, lockfile: &str, default_branch: &str)
     format!("{folder}: rebuilding {lockfile} failed on osq/{folder} merged with {default_branch}:")
 }
 
+/// TypeScript's one-line announcement of a started merge.
+///
+/// Implements: rust-sync/sync-progress-line
+pub(crate) fn progress_line(
+    default_branch: &str,
+    folder: &str,
+    commits: u64,
+    suffix: &str,
+) -> String {
+    let noun = if commits == 1 { "commit" } else { "commits" };
+    format!("{default_branch} has {commits} new {noun}; merging into osq/{folder}{suffix}")
+}
+
+/// The verify suffix the progress line adds for the change's kind.
+///
+/// Implements: rust-sync/sync-progress-line
+pub(crate) fn verify_suffix(
+    archived: bool,
+    verify: &str,
+    task_ids: &[&str],
+    skip_verify: bool,
+) -> String {
+    if skip_verify {
+        return String::new();
+    }
+    if archived {
+        return if verify.is_empty() {
+            String::new()
+        } else {
+            format!(" and running verify: {verify}")
+        };
+    }
+    if task_ids.is_empty() {
+        String::new()
+    } else {
+        format!(" and re-running verify for tasks {}", task_ids.join(", "))
+    }
+}
+
 /// The last `max_lines` lines after dropping trailing blank lines.
 ///
 /// Implements: rust-land/land-sync

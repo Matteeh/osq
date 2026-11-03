@@ -105,8 +105,12 @@ fn dispatch(features: &[Box<dyn Feature>], root: &Path, name: &str, args: &[Stri
     let invocation = Invocation::new(root, name, args.to_vec());
     let run = osq_kernel_loop::run_command(features, &invocation);
     let (stdout, mut stderr, mut code) = match run.result {
-        Ok(output) => (output.text, String::new(), output.code),
-        Err(error) => (String::new(), format!("{error}\n"), 1),
+        Ok(output) => (output.text, stderr_text(&output.stderr), output.code),
+        Err(error) => (
+            String::new(),
+            format!("{}{error}\n", stderr_text(error.stderr())),
+            1,
+        ),
     };
     for warning in &run.warnings {
         stderr.push_str(warning);
@@ -122,6 +126,16 @@ fn dispatch(features: &[Box<dyn Feature>], root: &Path, name: &str, args: &[Stri
         stderr,
         code,
     }
+}
+
+/// The text of stderr lines, each followed by its newline.
+fn stderr_text(lines: &[String]) -> String {
+    let mut text = String::new();
+    for line in lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
 }
 
 /// Finds the command a name belongs to, in registry and command order.

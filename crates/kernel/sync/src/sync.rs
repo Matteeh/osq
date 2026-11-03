@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use osq_core::event::SyncStopReason;
+use osq_kernel_specs::parse_proposal;
 use osq_kernel_vcs::{GitVcs, MergeOutcome, Vcs};
 
 use crate::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, SyncStop};
@@ -73,7 +74,11 @@ struct Sync<'a> {
 }
 
 /// Syncs one change of either kind, giving the outcome its caller sees.
-pub(crate) fn run(request: &SyncRequest<'_>, paths: &[String]) -> Result<SyncOutcome, SyncStop> {
+pub(crate) fn run(
+    request: &SyncRequest<'_>,
+    paths: &[String],
+    report: &mut dyn FnMut(&str),
+) -> Result<SyncOutcome, SyncStop> {
     let vcs = GitVcs::new(request.worktree).with_timeouts(request.timeouts);
     let head = vcs.head().map_err(|error| failed(error.to_string()))?.sha;
     if let Some(head) = head.as_deref() {
@@ -121,7 +126,32 @@ pub(crate) fn run(request: &SyncRequest<'_>, paths: &[String]) -> Result<SyncOut
             context.picked.retain(|task| ids.contains(&task.id));
         }
     }
+    let verify = match context.kind {
+        SyncKind::Archived => proposal_verify(&context.change),
+        SyncKind::Active => String::new(),
+    };
+    let task_ids: Vec<&str> = context.picked.iter().map(|task| task.id.as_str()).collect();
+    let suffix = text::verify_suffix(
+        context.kind == SyncKind::Archived,
+        &verify,
+        &task_ids,
+        !request.options.verify,
+    );
+    report(&text::progress_line(
+        request.default_branch,
+        request.folder,
+        context.commits,
+        &suffix,
+    ));
     context.run()
+}
+
+/// The archived proposal's verify command, or empty text when it cannot read.
+fn proposal_verify(change: &Path) -> String {
+    std::fs::read_to_string(change.join("proposal.md"))
+        .ok()
+        .and_then(|text| parse_proposal(&text).ok())
+        .map_or_else(String::new, |proposal| proposal.verify)
 }
 
 /// The change folder and its worktree-relative path.

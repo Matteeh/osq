@@ -70,12 +70,8 @@ impl Feature for LandFeature {
             ));
         }
         match command {
-            "sync" => {
-                land::sync_command::run(&invocation.root, &invocation.args[0]).map(Output::text)
-            }
-            "message" => {
-                land::message_command::run(&invocation.root, &invocation.args[0]).map(Output::text)
-            }
+            "sync" => land::sync_command::run(&invocation.root, &invocation.args[0]),
+            "message" => land::message_command::run(&invocation.root, &invocation.args[0]),
             "land" => land::run_land(&invocation.root, &invocation.args[0]).map(Output::text),
             _ => unreachable!("the command was validated above"),
         }

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, Output};
 use osq_kernel_config::load_config;
 use osq_kernel_storage::read_land_facts;
 use osq_kernel_vcs::project_git_root;
@@ -13,7 +13,7 @@ use super::{change_archive, checks, failed_in, find, git_vcs, message, text, wor
 /// The command every failure names.
 const MESSAGE: &str = "message";
 
-/// Runs `message` for one query, returning the land message text.
+/// Runs `message` for one query, returning the land message and branch line.
 ///
 /// # Errors
 ///
@@ -22,7 +22,7 @@ const MESSAGE: &str = "message";
 ///
 /// Implements: rust-land/message-command
 /// Implements: rust-vcs/project-root-check
-pub(crate) fn run(root: &Path, query: &str) -> Result<String, FeatureError> {
+pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
     let config = load_config(root).map_err(|error| failed_in(MESSAGE, error.to_string()))?;
     let repo =
         project_git_root(root, &config).map_err(|error| failed_in(MESSAGE, error.to_string()))?;
@@ -42,9 +42,10 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<String, FeatureError> {
     if let Some(message) = checks::stacked_message(&change.folder, &facts) {
         return Err(failed_in(MESSAGE, message));
     }
-    Ok(message::format(
+    Ok(Output::text(message::format(
         &change.folder,
         &facts,
         change.head.as_deref(),
     ))
+    .with_stderr([format!("Branch: osq/{}", change.folder)]))
 }

@@ -96,8 +96,9 @@ pub struct SyncStop {
 ///
 /// Implements: rust-sync/sync-change
 /// Implements: rust-sync/default-branch-resolution
+/// Implements: rust-sync/sync-progress-line
 pub fn sync_change(request: &SyncRequest<'_>) -> Result<SyncOutcome, SyncStop> {
-    sync_change_taking_default(request, &[])
+    sync_change_reporting(request, &[], &mut |_| {})
 }
 
 /// Takes the default branch in, resolving the listed conflicted paths to it.
@@ -111,11 +112,32 @@ pub fn sync_change(request: &SyncRequest<'_>) -> Result<SyncOutcome, SyncStop> {
 /// sync's own writes.
 ///
 /// Implements: rust-sync/default-branch-resolution
+/// Implements: rust-sync/sync-progress-line
 pub fn sync_change_taking_default(
     request: &SyncRequest<'_>,
     paths: &[String],
 ) -> Result<SyncOutcome, SyncStop> {
-    sync::run(request, paths)
+    sync_change_reporting(request, paths, &mut |_| {})
+}
+
+/// Takes the default branch in, reporting TypeScript's progress line.
+///
+/// `report` is called once when the sync goes past its checks, before it
+/// merges; a sync that is already up to date or stops at its checks reports
+/// nothing.
+///
+/// # Errors
+///
+/// Returns a `SyncStop` for every stop and every other error, after undoing the
+/// sync's own writes.
+///
+/// Implements: rust-sync/sync-progress-line
+pub fn sync_change_reporting(
+    request: &SyncRequest<'_>,
+    paths: &[String],
+    report: &mut dyn FnMut(&str),
+) -> Result<SyncOutcome, SyncStop> {
+    sync::run(request, paths, report)
 }
 
 /// Appends the active sync's uncommitted `sync_stopped` event.
