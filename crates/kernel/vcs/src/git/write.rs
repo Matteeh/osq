@@ -1,5 +1,8 @@
 //! Each branch, worktree, index and commit write's git arguments.
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
 use crate::VcsError;
 
 use super::GitVcs;
@@ -71,6 +74,38 @@ fn add_args<'a>(paths: &[&'a str]) -> Vec<&'a str> {
     args
 }
 
+/// The index file's path, resolved against the repository root.
+fn index_path(vcs: &GitVcs) -> Result<PathBuf, VcsError> {
+    let output = vcs.write(&["rev-parse", "--git-path", "index"], &[], None)?;
+    Ok(vcs.root.join(output.stdout.trim()))
+}
+
+/// The given paths that exist in the working tree.
+fn existing_paths<'a>(vcs: &GitVcs, paths: &[&'a str]) -> Vec<&'a str> {
+    paths
+        .iter()
+        .copied()
+        .filter(|path| vcs.root.join(path).symlink_metadata().is_ok())
+        .collect()
+}
+
+/// The index file's bytes, or none when it is missing.
+fn keep_index(file: &Path) -> Option<Vec<u8>> {
+    fs::read(file).ok()
+}
+
+/// Puts the index file back to `bytes`, or removes it when it held none.
+fn restore_index(file: &Path, bytes: Option<&[u8]>) {
+    match bytes {
+        Some(bytes) => {
+            let _ = fs::write(file, bytes);
+        }
+        None => {
+            let _ = fs::remove_file(file);
+        }
+    }
+}
+
 /// The arguments that commit `paths` only, or the index when there are none.
 fn commit_args<'a>(author: &'a str, paths: &[&'a str]) -> Vec<&'a str> {
     let mut args = vec!["commit", author, "-F", "-"];
@@ -82,6 +117,22 @@ fn commit_args<'a>(author: &'a str, paths: &[&'a str]) -> Vec<&'a str> {
     args
 }
 
+/// Stages the given paths that exist, then commits only every given path.
+fn stage_and_commit(
+    vcs: &GitVcs,
+    paths: &[&str],
+    message: &str,
+    author: &str,
+) -> Result<(), VcsError> {
+    let existing = existing_paths(vcs, paths);
+    if !existing.is_empty() {
+        vcs.write(&add_args(&existing), &[], None)?;
+    }
+    let author_arg = format!("--author={author}");
+    let args = commit_args(&author_arg, paths);
+    vcs.write(&args, &[], Some(message)).map(|_| ())
+}
+
 /// Stages and commits only `paths`, and gives the new commit.
 pub(super) fn commit(
     vcs: &GitVcs,
@@ -89,12 +140,18 @@ pub(super) fn commit(
     message: &str,
     author: &str,
 ) -> Result<String, VcsError> {
-    if !paths.is_empty() {
-        vcs.write(&add_args(paths), &[], None)?;
+    if paths.is_empty() {
+        let author_arg = format!("--author={author}");
+        let args = commit_args(&author_arg, paths);
+        vcs.write(&args, &[], Some(message))?;
+    } else {
+        let index = index_path(vcs)?;
+        let kept = keep_index(&index);
+        if let Err(error) = stage_and_commit(vcs, paths, message, author) {
+            restore_index(&index, kept.as_deref());
+            return Err(error);
+        }
     }
-    let author_arg = format!("--author={author}");
-    let args = commit_args(&author_arg, paths);
-    vcs.write(&args, &[], Some(message))?;
     let head = vcs.write(&["rev-parse", "--verify", "HEAD"], &[], None)?;
     Ok(head.stdout.trim().to_owned())
 }

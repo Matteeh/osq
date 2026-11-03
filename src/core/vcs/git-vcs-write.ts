@@ -140,39 +140,7 @@ export async function worktreePrune(ctx: GitWriteContext): Promise<void> {
   ok(await ctx.run(['worktree', 'prune']));
 }
 
-/** Write the commit message to a temporary file git reads, never an argument. */
-async function commitMessage(
-  ctx: GitWriteContext,
-  author: string,
-  message: string,
-  paths: readonly string[],
-): Promise<void> {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-commit-'));
-  const file = path.join(dir, 'message.txt');
-  try {
-    await fs.writeFile(file, message, 'utf8');
-    const args = ['commit', `--author=${author}`, '-F', file];
-    if (paths.length > 0) args.push('--only', '--', ...paths);
-    ok(await ctx.runCommit(args));
-  } finally {
-    await fs.rm(dir, { recursive: true, force: true });
-  }
-}
-
-/**
- * Stage exactly `paths` and commit only them, leaving anything else staged as
- * it was; with no paths commit the index as it stands.
- */
-export async function commit(
-  ctx: GitWriteContext,
-  paths: readonly string[],
-  message: string,
-  author: string,
-): Promise<string> {
-  if (paths.length > 0) ok(await ctx.run(['add', '--', ...paths]));
-  await commitMessage(ctx, author, message, paths);
-  return ok(await ctx.run(['rev-parse', '--verify', 'HEAD'])).trim();
-}
+export { commit } from './git-vcs-commit.js';
 
 /** A binary diff against `base`, defaulting to HEAD, through a copy of the index.
  * @scenario version-control: Patch with a non-ASCII path */

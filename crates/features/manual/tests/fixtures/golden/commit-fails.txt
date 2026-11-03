@@ -8,5 +8,4 @@ author:
 files:
 records:
 status:
-AD openspec/manual/2026-10-15T20-01-02-123Z.md
-M  src/app.ts
+ M src/app.ts

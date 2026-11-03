@@ -1,12 +1,26 @@
-exit: 1
+exit: 0
 lines:
+Kept src/gone.ts, src/new.ts, src/old.ts as <commit>
 error:
-<commit refused>
-head: unchanged
+head: new
 message:
+osq: manual rename old
 author:
+Ada <ada@example.com>
 files:
+A	openspec/manual/2026-10-15T20-01-02-123Z.md
+D	src/gone.ts
+R100	src/old.ts	src/new.ts
 records:
+== 2026-10-15T20-01-02-123Z.md
+---
+kept_at: 2026-10-15T20:01:02.123Z
+paths:
+  - src/gone.ts
+  - src/new.ts
+  - src/old.ts
+capabilities:
+  - alpha
+---
+rename old
 status:
- D src/gone.ts
-R  src/old.ts -> src/new.ts

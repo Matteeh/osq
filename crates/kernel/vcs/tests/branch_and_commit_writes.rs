@@ -595,7 +595,7 @@ fn commit_writes_with_a_program_that_cannot_start() {
             vcs.stage(&["a.txt"]),
         ),
         (
-            "/nonexistent/osq-missing-git -c core.quotepath=false add -- a.txt",
+            "/nonexistent/osq-missing-git -c core.quotepath=false rev-parse --git-path index",
             vcs.commit(&["a.txt"], "m\n", BOT).map(|_| ()),
         ),
         (

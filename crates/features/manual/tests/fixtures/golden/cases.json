@@ -244,7 +244,7 @@
     ],
     "comment": "rename old",
     "paths": [],
-    "gitRefuses": true
+    "gitRefuses": false
   },
   {
     "name": "multiline",

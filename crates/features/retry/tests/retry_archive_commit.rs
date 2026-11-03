@@ -194,15 +194,25 @@ fn build(name: &str) -> Failed {
     }
 }
 
-/// Every status line the refused retry leaves, with both records staged.
+/// Every status line the refused retry leaves, with the index as retry's own
+/// staging made it after the commit restored it.
 fn refused_status(golden: &BTreeSet<String>) -> BTreeSet<String> {
-    golden
-        .iter()
-        .map(|line| match line.strip_prefix("?? ") {
-            Some(path) => format!("A  {path}"),
-            None => line.clone(),
-        })
-        .collect()
+    let mut lines = BTreeSet::new();
+    for line in golden {
+        if let Some(rest) = line.strip_prefix("R  ")
+            && let Some((from, to)) = rest.split_once(" -> ")
+        {
+            lines.insert(format!(" D {from}"));
+            lines.insert(format!("A  {to}"));
+        } else if let Some(path) = line.strip_prefix("D  ") {
+            lines.insert(format!(" D {path}"));
+        } else if let Some(path) = line.strip_prefix("?? ") {
+            lines.insert(format!("A  {path}"));
+        } else {
+            lines.insert(line.clone());
+        }
+    }
+    lines
 }
 
 /// Proves a `commit_failed` retry makes the archive commit.

@@ -379,13 +379,21 @@ of TypeScript's `GitVcs`, through "Git command", with the words of
   `add -A -- <paths>`, which stages exactly those paths, deletions
   included. `VcsError::Failed` when it fails.
 - `commit(paths, message, author)` gives `String`, the new commit. When
-  `paths` is not empty it first runs `add -- <paths>`. It then runs
-  `commit --author=<author> -F -`, followed by `--only -- <paths>` when
-  `paths` is not empty, with `message` as standard input, never as an
-  argument, so it commits only those paths and leaves anything else staged
-  as it was, or with no paths commits the index as it stands. The answer
-  is the trimmed output of `rev-parse --verify HEAD`. `VcsError::Failed`
-  when any of the three commands fails.
+  `paths` is not empty it first reads the index's path with `rev-parse
+  --git-path index`, resolved against the root, and keeps a copy of that
+  file's bytes, none when it is missing; then runs `add -- <paths>` for
+  the paths whose `symlink_metadata` under the root succeeds, when there
+  are any, so a path git knows only from HEAD or the index, such as a
+  staged rename's source or a deleted file, is left to `--only`. It then
+  runs `commit --author=<author> -F -`, followed by `--only -- <paths>`
+  with every path when `paths` is not empty, with `message` as standard
+  input, never as an argument, so it commits only those paths and leaves
+  anything else staged as it was, or with no paths commits the index as it
+  stands. When the `add` or the `commit` fails, it writes the kept bytes
+  back to the index's path, or removes that file when there were none,
+  before it fails, so the index is as it was before `commit` ran. The
+  answer is the trimmed output of `rev-parse --verify HEAD`.
+  `VcsError::Failed` when any command fails.
 - `commit_tree(source, parent, message, author, extra_parents)` gives
   `String`, the new commit, with `extra_parents` a `&[&str]`. It reads
   `config --type=bool --get commit.gpgSign`, then runs `commit-tree
@@ -446,9 +454,17 @@ names after it, in order, and "the author `Osq Bot`" is `Osq Bot <bot@example.co
 |---|---|
 | `stage(&[])` | `Ok(())` |
 | `stage(&["a.txt"])` | `/nonexistent/osq-missing-git -c core.quotepath=false add -A -- a.txt` |
-| `commit(&["a.txt"], "m\n", "Osq Bot <bot@example.com>")` | `/nonexistent/osq-missing-git -c core.quotepath=false add -- a.txt` |
+| `commit(&["a.txt"], "m\n", "Osq Bot <bot@example.com>")` | `/nonexistent/osq-missing-git -c core.quotepath=false rev-parse --git-path index` |
 | `commit(&[], "m\n", "Osq Bot <bot@example.com>")` | `/nonexistent/osq-missing-git -c core.quotepath=false commit --author=Osq Bot <bot@example.com> -F -` |
 | `commit_tree("feature", "main", "m\n", "Osq Bot <bot@example.com>", &[])` | `/nonexistent/osq-missing-git -c core.quotepath=false config --type=bool --get commit.gpgSign` |
+
+#### Scenario: Commit keeps a staged rename
+- **WHEN** `commit(&["gone.txt", "new.txt", "old.txt", "record.md"], "keep\n", "Osq Bot <bot@example.com>")` runs on a repository made with `git init -b main`, holding a commit `base` with `old.txt` (`a\n`) and `gone.txt` (`g\n`), after `git mv old.txt new.txt`, `gone.txt` deleted from the folder and an untracked `record.md` (`r\n`) written
+- **THEN** it returns the commit `HEAD` names, whose parent is `base` and whose tree holds `new.txt` (`a\n`) and `record.md` and neither `old.txt` nor `gone.txt`, and `status()` gives none
+
+#### Scenario: Refused commit restores the index
+- **WHEN** `commit(&["a.txt", "c.txt"], "keep\n", "Osq Bot <bot@example.com>")` runs on a repository made with `git init -b main`, holding a commit `base` with `a.txt` (`one\n`) and `b.txt` (`b\n`), after `two\n` appended to `a.txt` unstaged, `b2\n` written to `b.txt` and staged, an untracked `c.txt` (`c\n`) written and a `pre-commit` hook `#!/bin/sh\nexit 1\n` installed with mode 755
+- **THEN** it is refused, `HEAD` names `base`, the index file's bytes are the bytes it held before the call, and `status()` gives (` M`, `a.txt`, `None`), (`M `, `b.txt`, `None`), (`??`, `c.txt`, `None`)
 
 ### Requirement: Merge writes
 The `Vcs` trait SHALL also hold the merges below, and `GitVcs` SHALL
