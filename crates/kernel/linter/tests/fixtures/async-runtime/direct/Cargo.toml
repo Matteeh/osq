@@ -1,0 +1,4 @@
+# A fixture workspace whose kernel member depends on tokio. Nothing builds it.
+[workspace]
+resolver = "3"
+members = ["crates/kernel/loop"]

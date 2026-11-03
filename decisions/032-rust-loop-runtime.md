@@ -4,6 +4,7 @@ applies_to: [group:rust]
 rule: Rust core, kernels, features and loop are synchronous, one thread per running change; async stays at the server edge; file events plus a poll wake the loop.
 checks:
   - tests/rust-adrs.test.ts
+  - crates/kernel/linter/tests/async_runtime_corpus.rs
 ---
 # 032. Rust loop runtime
 
@@ -152,12 +153,10 @@ item that ports one adds it to the config kernel.
 
 - `tests/rust-adrs.test.ts` proves ADR 032 is accepted for group `rust`,
   names its checks, and is linked from the index once.
+- `crates/kernel/linter/tests/async_runtime_corpus.rs` proves that no core, kernel or feature crate reaches `tokio`, `async-std` or `smol` through `Cargo.lock`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
-- No async runtime below the server: `rust-async-runtime-gate`, a linter
-  kernel gate that no core, kernel or feature crate depends on an async
-  runtime, directly or through `Cargo.lock`.
 - Lanes as threads with the finished-or-failed channel: the pass skeleton
   item of ADR 031.
 - Waking by `notify`, the poll and timer deadlines: `rust-loop-wake`.

@@ -102,7 +102,7 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '032',
     file: '032-rust-loop-runtime.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: ['tests/rust-adrs.test.ts', 'crates/kernel/linter/tests/async_runtime_corpus.rs'],
   },
 ];
 

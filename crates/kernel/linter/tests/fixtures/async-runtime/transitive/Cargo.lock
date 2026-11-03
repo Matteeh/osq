@@ -1,0 +1,21 @@
+# This file is hand-written for the async runtime gate fixture.
+version = 4
+
+[[package]]
+name = "osq-feature-run"
+version = "0.0.0"
+dependencies = [
+ "helper 0.1.0",
+]
+
+[[package]]
+name = "helper"
+version = "0.1.0"
+dependencies = [
+ "smol",
+]
+
+[[package]]
+name = "smol"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

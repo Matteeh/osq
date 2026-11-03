@@ -1,0 +1,4 @@
+# A fixture workspace whose feature member reaches smol through helper.
+[workspace]
+resolver = "3"
+members = ["crates/features/run"]

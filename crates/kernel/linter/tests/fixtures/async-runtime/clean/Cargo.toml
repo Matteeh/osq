@@ -1,0 +1,7 @@
+# A fixture workspace with no async runtime below the server. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/kernel/vcs",
+]

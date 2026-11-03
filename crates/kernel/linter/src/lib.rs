@@ -2,6 +2,7 @@
 //!
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
+pub mod async_runtimes;
 pub mod children;
 pub mod gates;
 pub mod graph;
@@ -10,6 +11,7 @@ pub mod skips;
 pub mod tags;
 pub mod workspace;
 
+pub use async_runtimes::{AsyncDependency, workspace_async_runtimes};
 pub use children::{UnboundedChild, unbounded_children, workspace_unbounded_children};
 pub use gates::{
     CompleteCapabilities, LiveReferences, OwnedOnce, ScopedCapability, TaggedFunctions,

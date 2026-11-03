@@ -566,8 +566,9 @@ ADR 028, the Feature trait, SHALL also name core's feature test.
 ADR 029, config, SHALL also name the config kernel's file and role tests.
 ADR 030, feature events, SHALL also name core's reaction test, the loop
 kernel's delivery test and the storage kernel's durable write test.
-ADR 031, the loop pass, and ADR 032, the loop runtime, SHALL each name
-only `tests/rust-adrs.test.ts`.
+ADR 031, the loop pass, SHALL name only `tests/rust-adrs.test.ts`.
+ADR 032, the loop runtime, SHALL also name the linter kernel's async
+runtime corpus test.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -587,7 +588,7 @@ not change, since none applies to all.
 | 029 | `029-rust-config.md` | `tests/rust-adrs.test.ts`, `crates/kernel/config/tests/config_file.rs`, `crates/kernel/config/tests/roles.rs` |
 | 030 | `030-rust-feature-events.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature_reactions.rs`, `crates/kernel/loop/tests/delivery.rs`, `crates/kernel/storage/tests/durable_write.rs` |
 | 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts` |
-| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts` |
+| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions
