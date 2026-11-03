@@ -125,6 +125,22 @@ export function isDefaultBranchTrigger(trigger: SteeringTrigger): boolean {
   return trigger.trigger === 'regression' && trigger.reason === 'sync_verify_red';
 }
 
+/**
+ * Whether a trigger is the change-level regression a land records when the
+ * verify goes red on the tree merged with the default branch.
+ *
+ * @scenario status-inspection: Red verify after sync next step
+ * @scenario status-inspection: Red verify after sync row
+ * @scenario version-control: Recorded red verify refuses the next land
+ */
+export function isChangeSyncVerifyRed(trigger: SteeringTrigger): boolean {
+  return (
+    trigger.target === 'change' &&
+    trigger.trigger === 'regression' &&
+    trigger.reason === 'sync_verify_red'
+  );
+}
+
 /** Human-readable label: `task <n> <trigger> (<reason>)` or `change ...`. */
 export function describeTrigger(trigger: SteeringTrigger): string {
   const target = trigger.target === 'change' ? 'change' : `task ${trigger.target}`;

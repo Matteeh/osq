@@ -464,7 +464,10 @@ dependency; `osq land <id>` for `archived`; and null for `landed`.
 `detail` SHALL be `do the steps before approval first` for a
 `ready-for-approval` change with steps before approval, `waiting for <ids>` for
 `blocked`, `needs steering` for a `dead` change whose derived state has
-`steering`, `archive commit failed` for a `dead` archived change
+`steering`, except that it SHALL be `needs steering, or osq retry <id> change
+if the red verify came from outside the change` when that state's first
+trigger targets `change` with trigger `regression` and reason
+`sync_verify_red`, `archive commit failed` for a `dead` archived change
 whose archive commit failed, `not landed` for `archived`, `paused until <time>` for a `running`
 change whose `readActivePause` returns a pause, with `<time>` from
 `formatPauseUntil`, and null otherwise. `formatNextStep`
@@ -490,6 +493,10 @@ then ` — <command>` when set.
 #### Scenario: Passed pause format
 - **WHEN** the same change's `.run/paused.md` holds until `2000-01-01T00:00:00.000Z`
 - **THEN** `formatNextStep` renders `running — osq show 007`
+
+#### Scenario: Red verify after sync next step
+- **WHEN** change 001 archived in its worktree, the default branch then added a file that makes its verify exit 1, and `osq land 001` stopped with `sync_verify_red`
+- **THEN** `readNextStep` for its archived folder is `dead` with command `osq plan 001` and detail `needs steering, or osq retry 001 change if the red verify came from outside the change`, and `formatNextStep` renders `dead (needs steering, or osq retry 001 change if the red verify came from outside the change) — osq plan 001`
 
 ### Requirement: Explicit status with next steps
 `osq status` SHALL keep its task table, archive count, and rejected group, and
@@ -1491,7 +1498,10 @@ other halt item of that change SHALL be left out. Its text row SHALL be
 `<row> — needs steering: <trigger> (<reason>) — osq plan <id>`, where `<row>`
 is the task row for a task target and `  <id>: <title>` for the change target,
 and a blocked trigger adds `: <need>` after `(<reason>)`, with whitespace in the
-need collapsed to single spaces. In `osq inbox`, the item's card SHALL print
+need collapsed to single spaces. When the item has no task, no `autoSteer`,
+and steering trigger `regression` with reason `sync_verify_red`, the row SHALL
+end `— osq plan <id>, or osq retry <id> change if the red verify came from
+outside the change` instead. In `osq inbox`, the item's card SHALL print
 `  needs steering: <describeTrigger>` on the line after `  why:`.
 
 #### Scenario: One item for a change with two triggers
@@ -1505,6 +1515,10 @@ need collapsed to single spaces. In `osq inbox`, the item's card SHALL print
 #### Scenario: Steering card
 - **WHEN** `osq inbox` prints the card of a change whose task 3 is blocked
 - **THEN** the card's line after `  why:` is `  needs steering: task 3 blocked (blocked)`
+
+#### Scenario: Red verify after sync row
+- **WHEN** change 001, titled `Order flow`, archived in its worktree and `osq land 001` stopped with `sync_verify_red`
+- **THEN** `osq --json` holds one needs-you item for it, a `change-regressed` item with `steering: { trigger: "regression", reason: "sync_verify_red" }` and command `osq plan 001`, and its text row is `  001: Order flow — needs steering: regression (sync_verify_red) — osq plan 001, or osq retry 001 change if the red verify came from outside the change`
 
 ### Requirement: Archived change that needs steering
 `findSteeringChange(projectRoot, config, id)` in
@@ -1979,8 +1993,8 @@ print it on their next step lines.
 `canStartPlanner(next, location, config)` in
 `src/core/status/plan-run-eligible.ts` SHALL be true only when `location` is
 `active`, `vcs.enabled` is true, and `next.state` is `unplanned` or
-`ready-for-approval`, or is `dead` with detail `needs steering`. It SHALL read
-nothing else.
+`ready-for-approval`, or is `dead` with a detail that starts with
+`needs steering`. It SHALL read nothing else.
 
 #### Scenario: Who may start a planner
 - **WHEN** `canStartPlanner` reads each next step and location below with `vcs.enabled` on, unless the row says otherwise
@@ -1997,6 +2011,10 @@ nothing else.
 | `running` | `active` | false |
 | `dead`, detail `needs steering` | `archived` | false |
 | `unplanned`, `vcs.enabled` off | `active` | false |
+
+#### Scenario: Planner start after a red verify after sync
+- **WHEN** `canStartPlanner` reads a `dead` next step with detail `needs steering, or osq retry 001 change if the red verify came from outside the change`, with `vcs.enabled` on
+- **THEN** it returns true for location `active` and false for `archived`
 
 ### Requirement: Queue approval record
 `osq queue approve` SHALL write `<openspecRoot>/.run/queue-approval.md`. Its

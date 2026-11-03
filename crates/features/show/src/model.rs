@@ -209,7 +209,9 @@ pub(crate) fn read(
         Vec::new()
     };
     let steering = steering::has(&tasks, change_regressed.as_ref(), approved_hash.is_some())
-        .then_some(Steering);
+        .then_some(Steering {
+            sync_verify_red: steering::is_change_sync_verify_red(change_regressed.as_ref()),
+        });
     let status = status(found.location, &tasks, approved_hash.is_some(), &unmet);
     let id = id(&found.folder);
     let archived_unlanded = found.location == Location::Archived
@@ -603,7 +605,10 @@ struct NextInput<'a> {
 
 /// A marker that an approved change has an active steering trigger.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Steering;
+struct Steering {
+    /// Whether the first trigger is the change-level `sync_verify_red` regression.
+    sync_verify_red: bool,
+}
 
 /// Derives what the change needs next, without planner, auto-steer or pause records.
 fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
@@ -611,9 +616,10 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
         return None;
     }
     if input.location == Location::Archived {
-        return Some(if input.steering.is_some() {
-            NextStep::dead_steering(input.id)
-        } else if input.archived_unlanded {
+        if let Some(steering) = input.steering {
+            return Some(NextStep::dead_steering(input.id, steering.sync_verify_red));
+        }
+        return Some(if input.archived_unlanded {
             NextStep::archived_not_landed(input.id)
         } else {
             NextStep::landed()
@@ -622,8 +628,8 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
     if !input.approved {
         return Some(unapproved_next(input));
     }
-    if input.steering.is_some() {
-        return Some(NextStep::dead_steering(input.id));
+    if let Some(steering) = input.steering {
+        return Some(NextStep::dead_steering(input.id, steering.sync_verify_red));
     }
     let state = next_state_status(input.tasks, input.change_regressed.is_some(), input.unmet);
     if let Some(task) = input

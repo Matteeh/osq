@@ -172,7 +172,11 @@ the default branch does not hold, as "Show land lines" decides landed, is
 `Next:` line. An active change follows `readActiveNextStep` without the
 planner, auto-steer and pause records: `unplanned`, `ready for approval`,
 `dead (needs steering)`, `dead` with a retry command, `blocked`, then
-`running`.
+`running`. For an active or archived change whose first steering trigger
+is its change-level regression marker with reason `sync_verify_red`, the
+detail `needs steering` SHALL read `needs steering, or osq retry <id>
+change if the red verify came from outside the change`, as TypeScript's
+"Next step detail and format" says.
 
 #### Scenario: Status and next step from markers
 - **WHEN** a test runs `show 1` on a scratch root holding only the files `golden/print-status-table.mjs.txt` in the change folder writes for the row: `openspec/changes/001-a/proposal.md` titled `A works` with the row's frontmatter, its `tasks/1.md` titled `When a runs, it works`, and the row's other files, paths relative to the change folder
@@ -198,8 +202,12 @@ planner, auto-steer and pause records: `unplanned`, `ready for approval`,
 | regressed change requirement_changed | `Status: [done]` | `Next: dead (needs steering) — osq plan 001` | `[x] 1. When a runs, it works [done]` |
 | regressed change verify_red | `Status: [done]` | `Next: dead (needs steering) — osq plan 001` | `[x] 1. When a runs, it works [done]` |
 | regressed change verify_path_missing | `Status: [done]` | `Next: dead (needs steering) — osq plan 001` | `[x] 1. When a runs, it works [done]` |
-| regressed change sync_verify_red | `Status: [done]` | `Next: dead (needs steering) — osq plan 001` | `[x] 1. When a runs, it works [done]` |
+| regressed change sync_verify_red | `Status: [done]` | `Next: dead (needs steering, or osq retry 001 change if the red verify came from outside the change) — osq plan 001` | `[x] 1. When a runs, it works [done]` |
 | regressed change other | `Status: [done]` | `Next: dead — osq retry 001 change` | `[x] 1. When a runs, it works [done]` |
+
+#### Scenario: Archived change stopped by a red verify after sync
+- **WHEN** a test runs `show` with the arguments `1` and `openspec/changes/archive/001-a` on a scratch root whose only change is the archived folder `openspec/changes/archive/001-a`, an approved one-task change titled `A works` whose task is done and whose `.run/regressed/change.md` holds `reason: sync_verify_red`
+- **THEN** the output's `Next:` line, trimmed, is `Next: dead (needs steering, or osq retry 001 change if the red verify came from outside the change) — osq plan 001`
 
 ### Requirement: Show dependency readiness
 A dependency of an approved active change SHALL count as met, as

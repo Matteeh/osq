@@ -10,8 +10,9 @@ import { parseFrontmatter } from '../spec/parser.js';
 import { readDependencyState } from '../spec/stack-dependencies.js';
 import { selectVcs } from '../vcs/select.js';
 import { type LocatedChange, locateFolder } from './change-locations.js';
-import { deriveSpecState, readChangeFolder } from './state.js';
+import { type SpecState, deriveSpecState, readChangeFolder } from './state.js';
 import { hasFailedArchiveCommit } from './steering-change.js';
+import { isChangeSyncVerifyRed } from './steering.js';
 
 /** What one change folder needs next. */
 export type NextStepState =
@@ -35,6 +36,15 @@ async function changeHasBrief(folderPath: string): Promise<boolean> {
     .stat(path.join(folderPath, 'brief.md'))
     .then(() => true)
     .catch(() => false);
+}
+
+/** The `needs steering` detail, naming the retry when a sync red verify caused it. */
+function steeringDetail(id: string, state: SpecState): string {
+  const first = state.steering?.[0];
+  if (first !== undefined && isChangeSyncVerifyRed(first)) {
+    return `needs steering, or osq retry ${id} change if the red verify came from outside the change`;
+  }
+  return 'needs steering';
 }
 
 async function readActiveNextStep(projectRoot: string, folderPath: string): Promise<NextStep> {
@@ -71,7 +81,7 @@ async function readActiveNextStep(projectRoot: string, folderPath: string): Prom
     if (record?.outcome === 'ready') {
       return { state: 'dead', command: `osq approve ${id}`, detail: 'revised plan ready' };
     }
-    return { state: 'dead', command: `osq plan ${id}`, detail: 'needs steering' };
+    return { state: 'dead', command: `osq plan ${id}`, detail: steeringDetail(id, state) };
   }
 
   const deadTask = state.tasks.find(
@@ -106,7 +116,11 @@ async function readArchivedNextStep(
 ): Promise<NextStep> {
   const state = deriveSpecState(await readChangeFolder(located.tree.root, located.folderPath));
   if ((state.steering?.length ?? 0) > 0) {
-    return { state: 'dead', command: `osq plan ${state.id}`, detail: 'needs steering' };
+    return {
+      state: 'dead',
+      command: `osq plan ${state.id}`,
+      detail: steeringDetail(state.id, state),
+    };
   }
   if (await hasFailedArchiveCommit(located.folderPath)) {
     return {
@@ -136,6 +150,7 @@ async function readArchivedNextStep(
  * @scenario status-inspection: Archived change the default branch holds
  * @scenario status-inspection: Archived change without version control
  * @scenario status-inspection: Archived change that needs steering
+ * @scenario status-inspection: Red verify after sync next step
  * @scenario status-inspection: Failed archive commit in show and the inbox
  * @scenario status-inspection: Other archived halts unchanged
  * @scenario status-inspection: Ready plan offers approve
@@ -164,6 +179,7 @@ export async function readNextStep(
  * Render a next step with spaces for hyphens, its detail, and its command.
  *
  * @scenario status-inspection: Steering format
+ * @scenario status-inspection: Red verify after sync next step
  * @scenario status-inspection: Failed verification
  * @scenario status-inspection: Not landed format
  * @scenario status-inspection: Failed archive commit in show and the inbox

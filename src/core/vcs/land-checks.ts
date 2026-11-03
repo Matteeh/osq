@@ -6,7 +6,7 @@ import type { LocatedChange } from '../status/change-locations.js';
 import { type LandCandidate, findLandCandidates } from '../status/dispatch-land.js';
 import { deriveSpecState } from '../status/state.js';
 import { hasFailedArchiveCommit } from '../status/steering-change.js';
-import { describeTrigger } from '../status/steering.js';
+import { describeTrigger, isChangeSyncVerifyRed } from '../status/steering.js';
 import { readLandedAt } from '../web/web-data-lifecycle.js';
 import { listDeltaCapabilities } from './sync-specs.js';
 import type { Vcs, VcsHead, VcsStatusEntry } from './vcs.js';
@@ -61,16 +61,19 @@ export async function assertLandableWorktree(
 
 /**
  * Refuse a change whose derived state in its own worktree has a steering
- * trigger, naming the first one.
+ * trigger, naming the first one and whichever command clears it.
+ *
+ * @scenario version-control: Recorded red verify refuses the next land
  */
 export async function assertNoSteering(change: LocatedChange): Promise<void> {
   const state = await deriveSpecState(change.tree.root, change.folderPath);
   const first = state.steering?.[0];
   if (first === undefined) return;
   const id = change.folderName.split('-')[0] ?? change.folderName;
-  throw new Error(
-    `${change.folderName} needs steering: ${describeTrigger(first)}; run osq plan ${id}`,
-  );
+  const next = isChangeSyncVerifyRed(first)
+    ? `run osq retry ${id} change when the red verify came from outside the change, or osq plan ${id} when the change itself must change`
+    : `run osq plan ${id}`;
+  throw new Error(`${change.folderName} needs steering: ${describeTrigger(first)}; ${next}`);
 }
 
 /** The folder names one candidate's archived `.run/stacked-on` names. */

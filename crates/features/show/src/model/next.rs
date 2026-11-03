@@ -34,13 +34,16 @@ impl NextStep {
         )
     }
 
-    /// The next step of a change that needs steering.
-    pub(crate) fn dead_steering(id: &str) -> Self {
-        Self::new(
-            "dead",
-            Some("needs steering".to_owned()),
-            Some(format!("osq plan {id}")),
-        )
+    /// The next step of a change that needs steering, naming the retry after a sync red verify.
+    pub(crate) fn dead_steering(id: &str, sync_verify_red: bool) -> Self {
+        let detail = if sync_verify_red {
+            format!(
+                "needs steering, or osq retry {id} change if the red verify came from outside the change"
+            )
+        } else {
+            "needs steering".to_owned()
+        };
+        Self::new("dead", Some(detail), Some(format!("osq plan {id}")))
     }
 
     /// The next step of a change with a dead or regressed task or change.

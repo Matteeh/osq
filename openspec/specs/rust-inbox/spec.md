@@ -142,6 +142,7 @@ Each item is one line, with `<head>` for `  <id>: <title>`:
 | change-regressed | `<head> — change regressed — <command>` |
 | task-dead or task-regressed | `<head> — task <n>: <task title> — <command>` |
 | change-regressed with a trigger | `<head> — needs steering: <trigger> (<reason>) — <command>` |
+| change-regressed with the trigger `regression` and reason `sync_verify_red` | `<head> — needs steering: regression (sync_verify_red) — <command>, or osq retry <id> change if the red verify came from outside the change` |
 | task item with a trigger | `<head> — task <n>: <task title> — needs steering: <trigger> (<reason>) — <command>` |
 | task item with a trigger and a need | `<head> — task <n>: <task title> — needs steering: <trigger> (<reason>): <need> — <command>` |
 
@@ -183,6 +184,17 @@ Each item is one line, with `<head>` for `  <id>: <title>`:
 #### Scenario: Blocked task without a stated need
 - **WHEN** `InboxFeature::new()` runs `inbox` on a scratch project whose one active change `001-ask`, titled `Ask`, is approved and has one task `1`, titled `When asked, it blocks`, whose event file ends with a `dead` event with the reason `blocked`, whose dead marker has the reason `blocked`, and which has no result file
 - **THEN** its one needs-you line is `  001: Ask — task 1: When asked, it blocks — needs steering: blocked (blocked): (not stated) — osq plan 001`
+
+#### Scenario: Change triggers of each reason
+- **WHEN** `InboxFeature::new()` runs `inbox` on a scratch project whose approved active changes `001-conflict`, `002-requirement`, `003-path` and `004-sync`, titled `Conflict`, `Requirement`, `Path` and `Sync`, each have one task and `.run/regressed/change.md` with the reason `sync_conflict`, `requirement_changed`, `verify_path_missing` and `sync_verify_red`
+- **THEN** its Needs you group is exactly these lines:
+
+| Line |
+|---|
+| `  001: Conflict — needs steering: conflict (sync_conflict) — osq plan 001` |
+| `  002: Requirement — needs steering: requirement_changed (requirement_changed) — osq plan 002` |
+| `  003: Path — needs steering: regression (verify_path_missing) — osq plan 003` |
+| `  004: Sync — needs steering: regression (sync_verify_red) — osq plan 004, or osq retry 004 change if the red verify came from outside the change` |
 
 ### Requirement: Running items
 The Running group SHALL hold, as TypeScript's `projectRunning` does, one
@@ -310,7 +322,10 @@ changes; every other group reads them all.
 Each archived change from a worktree tree SHALL give at most one needs-you
 item, as TypeScript's `readNotLanded` and `archivedSteeringItem` do, sorted
 with the rest by id. With steering, its first trigger prints
-`<head> — needs steering: <trigger> (<reason>) — osq plan <id>`. Without,
+`<head> — needs steering: <trigger> (<reason>) — osq plan <id>`, which
+ends `, or osq retry <id> change if the red verify came from outside the
+change` for the trigger `regression` with reason `sync_verify_red`, as
+"Needs-you items" says. Without,
 `<head> — archived, not landed — osq land <id>` prints when the default
 branch lacks `openspec/changes/archive/<folder>` and `osq/<folder>` holds
 its `.run/approved`. `<head>` is `  <id>: <title, else folder>`.
@@ -322,7 +337,7 @@ its `.run/approved`. `<head>` is `  <id>: <title, else folder>`.
 | Folder | Worktree holds | Line |
 |---|---|---|
 | `002-wait` | approved archived change titled `Waiting change`, with an `archived` event | `  002: Waiting change — archived, not landed — osq land 002` |
-| `003-steer` | approved archived change with no title and `.run/regressed/change.md` with `reason: sync_verify_red` | `  003: 003-steer — needs steering: regression (sync_verify_red) — osq plan 003` |
+| `003-steer` | approved archived change with no title and `.run/regressed/change.md` with `reason: sync_verify_red` | `  003: 003-steer — needs steering: regression (sync_verify_red) — osq plan 003, or osq retry 003 change if the red verify came from outside the change` |
 | `004-noapproved` | archived change with no `.run/approved` | none |
 | `006-blocked` | approved archived change titled `Blocked archive` with `.run/dead/1.md` with `reason: blocked` | `  006: Blocked archive — needs steering: blocked (blocked) — osq plan 006` |
 | `007-merged` | approved archived change titled `Merged change`, its branch merged into `main` | none |

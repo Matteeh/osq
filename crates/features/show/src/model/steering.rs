@@ -13,6 +13,11 @@ pub(crate) fn has(tasks: &[Task], change: Option<&Marker>, approved: bool) -> bo
     tasks.iter().any(task_trigger)
 }
 
+/// Whether a change's regression marker is the red verify a sync records.
+pub(crate) fn is_change_sync_verify_red(change: Option<&Marker>) -> bool {
+    change.is_some_and(|marker| marker.reason == "sync_verify_red")
+}
+
 /// Whether a change-level regression reason is a trigger.
 fn change_trigger(reason: &str) -> bool {
     matches!(

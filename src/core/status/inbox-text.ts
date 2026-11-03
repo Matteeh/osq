@@ -2,6 +2,7 @@ import { formatDuration } from '../report/report.js';
 import { formatPauseUntil } from '../run/usage-pause.js';
 import type { PausedItem } from './inbox-paused.js';
 import type { Inbox, LandedItem, NeedsYouItem, RunningItem } from './inbox.js';
+import { isChangeSyncVerifyRed } from './steering.js';
 
 /**
  * The steering row when the automatic planner revised the plan: `ready` reads
@@ -55,6 +56,10 @@ function needsYouLine(item: NeedsYouItem): string {
   if (item.steering) {
     if (item.autoSteer) return autoSteerRow(row, item);
     const need = item.blocked ? `: ${item.blocked.need.replace(/\s+/g, ' ')}` : '';
+    const target = task ? task.number : 'change';
+    if (isChangeSyncVerifyRed({ target, ...item.steering })) {
+      return `${row} — needs steering: ${item.steering.trigger} (${item.steering.reason})${need} — ${item.command}, or osq retry ${item.change.id} change if the red verify came from outside the change`;
+    }
     return `${row} — needs steering: ${item.steering.trigger} (${item.steering.reason})${need} — ${item.command}`;
   }
   return `${row} — ${item.command}`;
@@ -100,6 +105,7 @@ function landedLine(item: LandedItem): string {
  * @scenario status-inspection: Paused task
  * @scenario status-inspection: Stop with a change in the inbox
  * @scenario status-inspection: Stop before a change in the inbox
+ * @scenario status-inspection: Red verify after sync row
  * @adr 021
  * @adr 018
  * @adr 010

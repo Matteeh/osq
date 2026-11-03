@@ -508,6 +508,10 @@ order:
 - When the change has not landed and its derived state has `steering`, as the
   status-inspection requirement "Steering triggers" defines it: `<folder>
   needs steering: <describeTrigger of its first trigger>; run osq plan <id>`.
+  When that first trigger targets `change` with trigger `regression` and
+  reason `sync_verify_red`, the text after `; ` SHALL instead be `run osq
+  retry <id> change when the red verify came from outside the change, or osq
+  plan <id> when the change itself must change`.
 - When another change that archived in an osq worktree and has not landed has
   an earlier `archived` event than this change, as `readLandedAt` reads it,
   and writes a delta for a capability this change also writes: `<other folder>
@@ -539,6 +543,10 @@ verified tree" stops only for those in files the land writes.
 #### Scenario: Recorded stop refuses the next land
 - **WHEN** an earlier `osq land <id>` recorded a `sync_conflict` stop on the change's branch, and `osq land <id>` runs again
 - **THEN** it refuses with `<folder> needs steering: change conflict (sync_conflict); run osq plan <id>`, and the branch tip is unchanged
+
+#### Scenario: Recorded red verify refuses the next land
+- **WHEN** change 001, in folder `001-order-flow`, archived in its worktree, the default branch then added a file that makes its verify exit 1, `osq land 001` stopped with `sync_verify_red`, and `osq land 001` runs again
+- **THEN** it exits 1 with stderr `001-order-flow needs steering: change regression (sync_verify_red); run osq retry 001 change when the red verify came from outside the change, or osq plan 001 when the change itself must change`, and the branch tip is unchanged
 
 #### Scenario: Earlier change shares a capability
 - **WHEN** `001` and `002` both archived and neither has landed, `001` archived first, both write `orders`, and `osq land 002` runs

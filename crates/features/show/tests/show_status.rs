@@ -303,7 +303,7 @@ const STATUS_ROWS: &[Row<'_>] = &[
             ),
         ],
         status: "Status: [done]",
-        next: "Next: dead (needs steering) — osq plan 001",
+        next: "Next: dead (needs steering, or osq retry 001 change if the red verify came from outside the change) — osq plan 001",
         task: "[x] 1. When a runs, it works [done]",
     },
     Row {
