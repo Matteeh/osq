@@ -9,7 +9,14 @@ use crate::blocks::{
     OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
 };
 use crate::error::ConfigError;
-use crate::roles::{self, ExecutorConfig, PlannerConfig, ValidatorConfig};
+use crate::roles::{ExecutorConfig, PlannerConfig, ValidatorConfig};
+
+mod checks;
+mod harnesses;
+mod lists;
+mod roles;
+mod run;
+mod table;
 
 /// TypeScript's default for `maxConcurrency`.
 const DEFAULT_MAX_CONCURRENCY: u64 = 1;
@@ -127,84 +134,33 @@ pub fn load_config(root: &Path) -> Result<Config, ConfigError> {
 /// unknown key, wrong type or refused value in reading order otherwise.
 ///
 /// Implements: rust-config/config-file
+/// Implements: rust-config/config-reading-steps
 pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
     let table = parse_table(text)?;
     blocks::value::check_keys(&table, TOP_LEVEL_KEYS, "")?;
-    let max_concurrency = blocks::value::positive_integer(&table, "maxConcurrency")?
-        .unwrap_or(DEFAULT_MAX_CONCURRENCY);
-    let timeouts = match blocks::value::table(&table, "timeouts")? {
-        Some(table) => blocks::timeouts::read_timeouts(table)?,
-        None => Timeouts::default(),
-    };
-    let vcs = match blocks::value::table(&table, "vcs")? {
-        Some(table) => blocks::vcs::read_vcs(table)?,
-        None => VcsConfig::default(),
-    };
-    let executor = match blocks::value::table(&table, "executor")? {
-        Some(table) => roles::executor::read_executor(table)?,
-        None => ExecutorConfig::default(),
-    };
-    let planner = match blocks::value::table(&table, "planner")? {
-        Some(table) => roles::planner::read_planner(table)?,
-        None => PlannerConfig::following(&executor),
-    };
-    let validator = match blocks::value::table(&table, "validator")? {
-        Some(table) => Some(roles::validator::read_validator(table)?),
-        None => None,
-    };
-    let pi = match blocks::value::table(&table, "pi")? {
-        Some(table) => blocks::pi::read_pi(table)?,
-        None => PiConfig::default(),
-    };
-    let agy = match blocks::value::table(&table, "agy")? {
-        Some(table) => blocks::harnesses::read_agy(table)?,
-        None => AgyConfig::default(),
-    };
-    let opencode = match blocks::value::table(&table, "opencode")? {
-        Some(table) => blocks::harnesses::read_opencode(table)?,
-        None => OpencodeConfig::default(),
-    };
-    let codex = match blocks::value::table(&table, "codex")? {
-        Some(table) => blocks::harnesses::read_codex(table)?,
-        None => CodexConfig::default(),
-    };
-    let claude = match blocks::value::table(&table, "claude")? {
-        Some(table) => blocks::harnesses::read_claude(table)?,
-        None => ClaudeConfig::default(),
-    };
-    let limits = match blocks::value::table(&table, "limits")? {
-        Some(table) => blocks::limits::read_limits(table)?,
-        None => Limits::default(),
-    };
-    let gates = match blocks::value::table(&table, "gates")? {
-        Some(table) => blocks::gates::read_gates(table)?,
-        None => Gates::default(),
-    };
-    let planning = match blocks::value::table(&table, "planning")? {
-        Some(table) => blocks::planning::read_planning(table)?,
-        None => Planning::default(),
-    };
-    let banned_words = blocks::banned_words::read_banned_words(table.get("bannedWords"))?;
-    let traceability = blocks::traceability::read_traceability(table.get("traceability"))?;
-    let land = blocks::land::read_land(table.get("land"))?;
+    let run = run::read_run_settings(&table)?;
+    let roles = roles::read_roles(&table)?;
+    let harnesses = harnesses::read_harnesses(&table)?;
+    let checks = checks::read_checks(&table)?;
+    let lists = lists::read_lists(&table)?;
     Ok(Config {
-        max_concurrency,
-        timeouts,
-        vcs,
-        executor,
-        planner,
-        validator,
-        pi,
-        agy,
-        opencode,
-        codex,
-        claude,
-        limits,
-        gates,
-        planning,
-        banned_words,
-        traceability,
-        land,
+        max_concurrency: run.max_concurrency,
+        timeouts: run.timeouts,
+        vcs: run.vcs,
+        executor: roles.executor,
+        planner: roles.planner,
+        validator: roles.validator,
+        pi: harnesses.pi,
+        agy: harnesses.agy,
+        opencode: harnesses.opencode,
+        codex: harnesses.codex,
+        claude: harnesses.claude,
+        limits: checks.limits,
+        gates: checks.gates,
+        planning: checks.planning,
+        banned_words: lists.banned_words,
+        traceability: lists.traceability,
+        land: lists.land,
     })
 }
 

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:2c54145994e26e448a4c24fc5cc1bd4d019e8256b168682b061362e6e48829f8"
+build_stamp: "5ba2768e"
+project_commit: "73be442a"
+exit_code: 0
+scope_files: {"crates/kernel/config/src/config.rs":"sha256:49f5eafdefe1674c0911f4833e45946acbac289344efb540c343da21abfe4286","crates/kernel/config/src/config/checks.rs":"sha256:a74e34ff87c58a3295a3d24bd71409d96c3f125aed52b2dc3e40a6ab9db420b4","crates/kernel/config/src/config/harnesses.rs":"sha256:218fb8347da1e16614968192a59161301c17c1816484907ee2cde25898fdc875","crates/kernel/config/src/config/lists.rs":"sha256:ba76eb99a90e030bfc696395696dd7d0ba7627e000c79922691dda3540da40c3","crates/kernel/config/src/config/roles.rs":"sha256:24e575ec1cae85c00b862523653b3c5918f8f0e14514cbd32b191f3ec3ea4477","crates/kernel/config/src/config/run.rs":"sha256:ba39abb792b47f82b35f3fd81f09f4c0e6ebd5bcee96133cc76f2c89d7433911","crates/kernel/config/src/config/table.rs":"sha256:07e454b42be80baf7565ebfe8f98309128fc4ac303daf89df2baacd1ae95bf35","crates/kernel/config/tests/config_steps.rs":"sha256:ad65146f527554acb2df01f1de11f5d665d30fcfabb574f5e929ae999d85b4a4"}
+---
+2026-11-03T08:30:17.705Z
