@@ -29,7 +29,11 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '023',
     file: '023-rust-code-style.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: [
+      'tests/rust-adrs.test.ts',
+      'tests/rust-workspace-lints.test.ts',
+      'tests/rust-clippy-settings.test.ts',
+    ],
   },
   {
     number: '024',

@@ -4,6 +4,8 @@ applies_to: [group:rust]
 rule: "Code reads like a book: small named functions in layers, pure leaves, thin orchestrators holding the IO, and a doc comment on every function, enforced by lints."
 checks:
   - tests/rust-adrs.test.ts
+  - tests/rust-workspace-lints.test.ts
+  - tests/rust-clippy-settings.test.ts
 ---
 # 023. Rust code style, layered named functions and required docs
 
@@ -90,6 +92,9 @@ with chosen lints at deny, `unsafe_code = "forbid"`, and size limits such as
 
 - `cargo clippy --workspace -- -D warnings` runs in every verify and at
   archive. A failure kills the task like any other verify failure.
+- `tests/rust-workspace-lints.test.ts` and `tests/rust-clippy-settings.test.ts`
+  pin the lint levels in `Cargo.toml` and `allow-unwrap-in-tests` in
+  `clippy.toml` that the 2026-11-03 amendment adds.
 - An osq lint gate checks that every crate's `Cargo.toml` has
   `lints.workspace = true` and no local `[lints]` that weakens a workspace
   entry, and that no file uses `#[allow(...)]` for a denied lint without a
