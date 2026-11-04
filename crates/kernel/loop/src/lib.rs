@@ -5,6 +5,8 @@
 mod active;
 mod change_lock;
 mod delivery;
+mod pass;
+mod pass_input;
 mod scope;
 
 pub use active::{ActiveChange, ActiveSchedule, ActiveState, LoopError, active_schedule};
@@ -12,4 +14,11 @@ pub use change_lock::{
     ChangeLock, ChangeLockError, HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock,
 };
 pub use delivery::{CommandRun, ReactionFailure, run_command};
+pub use pass::{
+    LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
+};
+pub use pass_input::{
+    Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,
+    read_holds,
+};
 pub use scope::scope_files;

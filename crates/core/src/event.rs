@@ -24,13 +24,14 @@ pub use outcomes::{
     ValidatorOutcome, VerificationOutcome,
 };
 pub use payload::{
-    ApprovedData, ArchivedData, AutoSteerRanData, BaselineRanData, ChangeVerifyRerunData, DeadData,
-    DependenciesAddedData, DoneData, DoneManualData, ExitContinuedData, ExitedData,
-    FileChangedData, FocusedRanData, FormatRanData, HarnessRetryData, InstructionsChangedData,
-    MeasuresData, MutationRanData, Nullable, PausedData, RecertificationData, RegressedData,
-    RejectedData, ResultWrittenData, RetryData, ScopeViolationData, StartedData, StuckData,
-    SyncStoppedData, SyncedData, TextData, TokensData, ToolData, UsageLimitData, ValidatorRanData,
-    VcsViolationData, VerificationRecordedData, VerifyRanData,
+    ApprovedData, ArchivedData, AutoSteerRanData, BaselineRanData, ChangeVerifyRerunData,
+    ConflictFoundData, DeadData, DependenciesAddedData, DoneData, DoneManualData,
+    ExitContinuedData, ExitedData, FileChangedData, FocusedRanData, FormatRanData,
+    HarnessRetryData, InstructionsChangedData, LaneFailedData, MeasuresData, MutationRanData,
+    Nullable, PausedData, RecertificationData, RegressedData, RejectedData, ResultWrittenData,
+    RetryData, ScopeViolationData, StartedData, StuckData, SyncStoppedData, SyncedData, TextData,
+    TokensData, ToolData, UsageLimitData, ValidatorRanData, VcsViolationData,
+    VerificationRecordedData, VerifyRanData,
 };
 pub use reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -114,6 +115,10 @@ pub enum Event {
     VerificationRecorded(VerificationRecordedData),
     /// An `approved` event.
     Approved(ApprovedData),
+    /// A `conflict_found` event.
+    ConflictFound(ConflictFoundData),
+    /// A `lane_failed` event.
+    LaneFailed(LaneFailedData),
 }
 
 impl Event {
@@ -160,6 +165,8 @@ impl Event {
             Self::SyncStopped(_) => EventKind::SyncStopped,
             Self::VerificationRecorded(_) => EventKind::VerificationRecorded,
             Self::Approved(_) => EventKind::Approved,
+            Self::ConflictFound(_) => EventKind::ConflictFound,
+            Self::LaneFailed(_) => EventKind::LaneFailed,
         }
     }
 
@@ -208,6 +215,8 @@ impl Event {
             Self::SyncStopped(data) => payload_value(data),
             Self::VerificationRecorded(data) => payload_value(data),
             Self::Approved(data) => payload_value(data),
+            Self::ConflictFound(data) => payload_value(data),
+            Self::LaneFailed(data) => payload_value(data),
         }
     }
 }
@@ -350,6 +359,8 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
         "sync_stopped" => Event::SyncStopped(parse_data(kind, data)?),
         "verification_recorded" => Event::VerificationRecorded(parse_data(kind, data)?),
         "approved" => Event::Approved(parse_data(kind, data)?),
+        "conflict_found" => Event::ConflictFound(parse_data(kind, data)?),
+        "lane_failed" => Event::LaneFailed(parse_data(kind, data)?),
         other => {
             return Err(EventError::UnknownType {
                 kind: other.to_owned(),

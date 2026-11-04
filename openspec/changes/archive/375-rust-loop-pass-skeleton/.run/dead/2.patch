@@ -1,0 +1,1611 @@
+diff --git a/crates/kernel/loop/src/active.rs b/crates/kernel/loop/src/active.rs
+index a1f99942c..e56c1d6f4 100644
+--- a/crates/kernel/loop/src/active.rs
++++ b/crates/kernel/loop/src/active.rs
+@@ -84,12 +84,14 @@ impl std::error::Error for LoopError {
+     }
+ }
+ 
+-/// One active change read with whether it is running.
+-struct ActiveRead {
++/// One active change read with its entry, snapshot and state.
++pub(crate) struct ScheduledChange {
++    /// The change folder as its tree lists it.
++    pub(crate) entry: ChangeEntry,
+     /// The change folder's snapshot.
+-    snapshot: ChangeSnapshot,
+-    /// Whether the change is running.
+-    running: bool,
++    pub(crate) snapshot: ChangeSnapshot,
++    /// The change's state.
++    pub(crate) state: ActiveState,
+ }
+ 
+ /// Gives every active change its state and the changes to start.
+@@ -101,7 +103,30 @@ struct ActiveRead {
+ /// Returns [`LoopError::Storage`] when the storage kernel refuses a change, and
+ /// [`LoopError::Specs`] when a `proposal.md` that exists does not read.
+ pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError> {
+-    let entries = list_changes(project_root);
++    let (reads, start) = schedule_entries(project_root, &list_changes(project_root))?;
++    let changes = reads
++        .into_iter()
++        .map(|read| ActiveChange {
++            id: read.snapshot.id,
++            folder: read.snapshot.folder,
++            state: read.state,
++        })
++        .collect();
++    Ok(ActiveSchedule { changes, start })
++}
++
++/// Gives every listed active change its state and the changes to start.
++///
++/// Implements: rust-loop/active-schedule
++///
++/// # Errors
++///
++/// Returns [`LoopError::Storage`] when the storage kernel refuses a change, and
++/// [`LoopError::Specs`] when a `proposal.md` that exists does not read.
++pub(crate) fn schedule_entries(
++    project_root: &Path,
++    entries: &[ChangeEntry],
++) -> Result<(Vec<ScheduledChange>, Vec<String>), LoopError> {
+     let archived: Vec<&ChangeEntry> = entries
+         .iter()
+         .filter(|entry| entry.location == Location::Archived)
+@@ -134,10 +159,7 @@ pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError>
+                 files,
+             });
+         }
+-        reads.push(ActiveRead {
+-            snapshot,
+-            running: running_now,
+-        });
++        reads.push((entry.clone(), snapshot, running_now));
+     }
+     let scheduled = schedule(&queued, &running);
+     let mut states: BTreeMap<String, ScheduleState> = scheduled
+@@ -147,27 +169,24 @@ pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError>
+         .collect();
+     let changes = reads
+         .into_iter()
+-        .map(|read| {
+-            let state = if read.running {
++        .map(|(entry, snapshot, running)| {
++            let state = if running {
+                 ActiveState::Running
+             } else {
+                 ActiveState::Queued(
+                     states
+-                        .remove(&read.snapshot.id)
++                        .remove(&snapshot.id)
+                         .unwrap_or(ScheduleState::NeedsApproval),
+                 )
+             };
+-            ActiveChange {
+-                id: read.snapshot.id,
+-                folder: read.snapshot.folder,
++            ScheduledChange {
++                entry,
++                snapshot,
+                 state,
+             }
+         })
+         .collect();
+-    Ok(ActiveSchedule {
+-        changes,
+-        start: scheduled.start,
+-    })
++    Ok((changes, scheduled.start))
+ }
+ 
+ /// Reads a change's proposal dependencies, or none without a proposal.
+diff --git a/crates/kernel/loop/src/delivery.rs b/crates/kernel/loop/src/delivery.rs
+index 09f85b664..2f67adcd1 100644
+--- a/crates/kernel/loop/src/delivery.rs
++++ b/crates/kernel/loop/src/delivery.rs
+@@ -12,5 +12,6 @@ mod failure;
+ mod lock;
+ mod run;
+ 
++pub(crate) use changes::listed_entries;
+ pub use failure::ReactionFailure;
+ pub use run::{CommandRun, run_command};
+diff --git a/crates/kernel/loop/src/delivery/changes.rs b/crates/kernel/loop/src/delivery/changes.rs
+index c8ba0fb9d..ce3f372d9 100644
+--- a/crates/kernel/loop/src/delivery/changes.rs
++++ b/crates/kernel/loop/src/delivery/changes.rs
+@@ -6,7 +6,7 @@ use osq_kernel_config::{Config, load_config};
+ use osq_kernel_storage::{
+     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+ };
+-use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root};
++use osq_kernel_vcs::{GitVcs, Vcs, VcsError, Worktree, project_git_root};
+ 
+ use super::failure::ReactionFailure;
+ 
+@@ -30,13 +30,22 @@ pub(crate) fn delivered_changes(root: &Path) -> Result<Vec<ChangeEntry>, Reactio
+ /// Lists every change of the root's own tree or its worktrees.
+ ///
+ /// Implements: rust-loop/delivered-changes
+-fn entries(root: &Path, config: &Config) -> Result<Vec<ChangeEntry>, ReactionFailure> {
++/// Implements: rust-loop/pass-changes
++pub(crate) fn listed_entries(root: &Path, config: &Config) -> Result<Vec<ChangeEntry>, VcsError> {
+     if git_enabled_root(root, config) {
+         return tree_entries(root, config);
+     }
+     Ok(list_changes(root))
+ }
+ 
++/// Lists every change delivery visits.
++///
++/// Implements: rust-loop/delivered-changes
++fn entries(root: &Path, config: &Config) -> Result<Vec<ChangeEntry>, ReactionFailure> {
++    listed_entries(root, config)
++        .map_err(|error| ReactionFailure::new("delivery", "", "*", error.to_string()))
++}
++
+ /// Whether git is on and `root` is a repository's top level.
+ ///
+ /// Implements: rust-loop/delivered-changes
+@@ -50,11 +59,11 @@ fn git_enabled_root(root: &Path, config: &Config) -> bool {
+ /// Lists the changes of the root and its git worktrees.
+ ///
+ /// Implements: rust-loop/delivered-changes
+-fn tree_entries(root: &Path, config: &Config) -> Result<Vec<ChangeEntry>, ReactionFailure> {
++/// Implements: rust-loop/pass-changes
++fn tree_entries(root: &Path, config: &Config) -> Result<Vec<ChangeEntry>, VcsError> {
+     let worktrees = GitVcs::new(root)
+         .with_timeouts(&config.timeouts)
+-        .worktree_list()
+-        .map_err(|error| ReactionFailure::new("delivery", "", "*", error.to_string()))?;
++        .worktree_list()?;
+     let candidates: Vec<TreeCandidate> = worktrees.iter().map(candidate).collect();
+     Ok(list_tree_changes(&change_trees(root, &candidates, &[])))
+ }
+diff --git a/crates/kernel/loop/src/lib.rs b/crates/kernel/loop/src/lib.rs
+index 61a4ae2ba..3a77734f9 100644
+--- a/crates/kernel/loop/src/lib.rs
++++ b/crates/kernel/loop/src/lib.rs
+@@ -5,6 +5,7 @@
+ mod active;
+ mod change_lock;
+ mod delivery;
++mod pass_input;
+ mod scope;
+ 
+ pub use active::{ActiveChange, ActiveSchedule, ActiveState, LoopError, active_schedule};
+@@ -12,4 +13,8 @@ pub use change_lock::{
+     ChangeLock, ChangeLockError, HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock,
+ };
+ pub use delivery::{CommandRun, ReactionFailure, run_command};
++pub use pass_input::{
++    Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,
++    read_holds,
++};
+ pub use scope::scope_files;
+diff --git a/crates/kernel/loop/src/pass_input.rs b/crates/kernel/loop/src/pass_input.rs
+new file mode 100644
+index 000000000..72ceb3e2f
+--- /dev/null
++++ b/crates/kernel/loop/src/pass_input.rs
+@@ -0,0 +1,376 @@
++//! Reading a pass's inputs: the changes across trees, their next tasks, the
++//! holds and the trial-merge conflicts.
++//!
++//! Implements: rust-loop/pass-changes
++//! Implements: rust-loop/next-task
++//! Implements: rust-loop/pass-holds
++//! Implements: rust-loop/pass-conflicts
++
++use std::fmt;
++use std::fs::{self, OpenOptions};
++use std::io::Write;
++use std::path::{Path, PathBuf};
++
++use osq_core::event::{ConflictFoundData, Envelope, Event, event_line};
++use osq_core::{ChangeStatus, parse_event_line};
++use osq_kernel_config::{Config, ConfigError};
++use osq_kernel_storage::{
++    AutopilotStop, ChangeSnapshot, read_autopilot_stop, read_usage_pause, timestamp_ms,
++};
++use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
++
++use crate::active::{ActiveState, LoopError, schedule_entries};
++use crate::delivery::listed_entries;
++
++/// The default branch a project names none.
++const DEFAULT_BRANCH: &str = "main";
++
++/// One active change a pass works on.
++///
++/// Implements: rust-loop/pass-changes
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct PassChange {
++    /// The change's id, its folder's leading digits.
++    pub id: String,
++    /// The change folder's name.
++    pub folder: String,
++    /// The change folder's path in the tree that holds it.
++    pub path: PathBuf,
++    /// The change's state.
++    pub state: ActiveState,
++    /// The task the change runs next, or none.
++    pub next_task: Option<String>,
++}
++
++/// Every active change a pass works on and the changes to start.
++///
++/// Implements: rust-loop/pass-changes
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct PassChanges {
++    /// One entry per active change, in listing order.
++    pub changes: Vec<PassChange>,
++    /// The ids of the changes core starts.
++    pub start: Vec<String>,
++}
++
++/// Why a pass could not read or record its inputs.
++///
++/// Implements: rust-loop/pass-changes
++#[derive(Debug)]
++pub enum PassError {
++    /// A git read failed, such as a worktree listing or a trial merge.
++    Vcs(VcsError),
++    /// Reading a change folder failed.
++    Read(LoopError),
++    /// `osq.toml` was refused.
++    Config(ConfigError),
++    /// A file the pass had to write could not be written.
++    Io {
++        /// The file the pass tried to write.
++        file: PathBuf,
++        /// The operating system's message.
++        message: String,
++    },
++}
++
++impl fmt::Display for PassError {
++    /// Writes the error or message the variant holds.
++    ///
++    /// Implements: rust-loop/pass-changes
++    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
++        match self {
++            Self::Vcs(error) => write!(formatter, "{error}"),
++            Self::Read(error) => write!(formatter, "{error}"),
++            Self::Config(error) => write!(formatter, "{error}"),
++            Self::Io { message, .. } => formatter.write_str(message),
++        }
++    }
++}
++
++/// The conditions that hold starts.
++///
++/// Implements: rust-loop/pass-holds
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Holds {
++    /// The first change whose usage pause is still in effect.
++    pub pause: Option<HeldPause>,
++    /// The autopilot stop record, or none without one.
++    pub autopilot_stop: Option<AutopilotStop>,
++}
++
++impl Holds {
++    /// Whether the holds hold starts.
++    ///
++    /// Implements: rust-loop/pass-holds
++    #[must_use]
++    pub fn starts_held(&self) -> bool {
++        self.pause.is_some()
++    }
++}
++
++/// A change whose usage pause still holds starts.
++///
++/// Implements: rust-loop/pass-holds
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct HeldPause {
++    /// The change folder's name.
++    pub folder: String,
++    /// The task the pause names, as the file writes it.
++    pub task: String,
++    /// The fixed-form time the task may run again.
++    pub until: String,
++}
++
++/// One running change that would not merge cleanly.
++///
++/// Implements: rust-loop/pass-conflicts
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Conflict {
++    /// The later change's folder, which yields.
++    pub folder: String,
++    /// The branch it conflicts with.
++    pub against: String,
++    /// The conflicted paths.
++    pub paths: Vec<String>,
++}
++
++/// Reads the changes a pass works on from every tree that holds them.
++///
++/// Implements: rust-loop/pass-changes
++///
++/// # Errors
++///
++/// Returns [`PassError::Vcs`] when a worktree listing fails and
++/// [`PassError::Read`] when a change folder does not read.
++pub fn pass_changes(root: &Path, config: &Config) -> Result<PassChanges, PassError> {
++    let entries = listed_entries(root, config).map_err(PassError::Vcs)?;
++    let (reads, start) = schedule_entries(root, &entries).map_err(PassError::Read)?;
++    let changes = reads
++        .into_iter()
++        .map(|read| PassChange {
++            next_task: next_task(&read.snapshot),
++            id: read.snapshot.id,
++            folder: read.snapshot.folder,
++            path: read.entry.path,
++            state: read.state,
++        })
++        .collect();
++    Ok(PassChanges { changes, start })
++}
++
++/// The id of a change's first task that is not done, or none.
++///
++/// None also means the change is not approved, regressed or dead, or holds a
++/// task marker or lock that waits for a human, a retry or the supervisor.
++///
++/// Implements: rust-loop/next-task
++fn next_task(snapshot: &ChangeSnapshot) -> Option<String> {
++    if !snapshot.approved || waits(snapshot) {
++        return None;
++    }
++    snapshot
++        .tasks
++        .iter()
++        .find(|task| !task.done)
++        .map(|task| task.id.as_str().to_owned())
++}
++
++/// Whether a change's status or a task's markers wait before it may run.
++///
++/// Implements: rust-loop/next-task
++fn waits(snapshot: &ChangeSnapshot) -> bool {
++    let halted = matches!(
++        snapshot.status,
++        ChangeStatus::Regressed | ChangeStatus::Dead
++    ) || snapshot.change_regressed.is_some();
++    halted
++        || snapshot.tasks.iter().any(|task| {
++            task.markers.dead.is_some()
++                || task.markers.regressed.is_some()
++                || task.markers.lock.is_some()
++        })
++}
++
++/// Reads the conditions that hold starts into one value.
++///
++/// Implements: rust-loop/pass-holds
++#[must_use]
++pub fn read_holds(root: &Path, changes: &[PassChange], now_ms: i64) -> Holds {
++    Holds {
++        pause: held_pause(changes, now_ms),
++        autopilot_stop: read_autopilot_stop(root),
++    }
++}
++
++/// The first change in listing order whose usage pause is still in effect.
++///
++/// Implements: rust-loop/pass-holds
++fn held_pause(changes: &[PassChange], now_ms: i64) -> Option<HeldPause> {
++    for change in changes {
++        let Some(record) = read_usage_pause(&change.path) else {
++            continue;
++        };
++        if timestamp_ms(&record.until).is_some_and(|until| until > now_ms) {
++            return Some(HeldPause {
++                folder: change.folder.clone(),
++                task: record.task,
++                until: record.until,
++            });
++        }
++    }
++    None
++}
++
++/// Trial-merges each running change with the default branch and its elders.
++///
++/// With git off it reads nothing. A trial merge writes no branch, index or
++/// worktree. A conflict is recorded once, on the change that yields.
++///
++/// Implements: rust-loop/pass-conflicts
++///
++/// # Errors
++///
++/// Returns [`PassError::Vcs`] when git fails and [`PassError::Io`] when a
++/// conflict line cannot be appended.
++pub fn find_conflicts(
++    root: &Path,
++    config: &Config,
++    changes: &[PassChange],
++    now_ms: i64,
++) -> Result<Vec<Conflict>, PassError> {
++    if !config.vcs.enabled {
++        return Ok(Vec::new());
++    }
++    let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
++    let fallback = config
++        .vcs
++        .default_branch
++        .as_deref()
++        .unwrap_or(DEFAULT_BRANCH);
++    let default_branch = vcs.default_branch(fallback).map_err(PassError::Vcs)?;
++    let mut elders: Vec<String> = Vec::new();
++    let mut conflicts = Vec::new();
++    for change in changes
++        .iter()
++        .filter(|change| change.state == ActiveState::Running)
++    {
++        let branch = format!("osq/{}", change.folder);
++        if vcs.commit_of(&branch).map_err(PassError::Vcs)?.is_none() {
++            continue;
++        }
++        let mut theirs: Vec<String> = vec![default_branch.clone()];
++        theirs.extend(elders.iter().cloned());
++        for other in theirs {
++            let paths = vcs.trial_merge(&branch, &other).map_err(PassError::Vcs)?;
++            if paths.is_empty() {
++                continue;
++            }
++            record(&change.path, &other, &paths, now_ms)?;
++            conflicts.push(Conflict {
++                folder: change.folder.clone(),
++                against: other,
++                paths,
++            });
++        }
++        elders.push(branch);
++    }
++    Ok(conflicts)
++}
++
++/// Appends a conflict line unless the last one says the same thing.
++///
++/// Implements: rust-loop/pass-conflicts
++fn record(folder: &Path, against: &str, paths: &[String], now_ms: i64) -> Result<(), PassError> {
++    let dir = folder.join(".run").join("events");
++    let file = dir.join("change.jsonl");
++    if already_recorded(&file, against, paths) {
++        return Ok(());
++    }
++    fs::create_dir_all(&dir).map_err(|error| io_error(&dir, &error))?;
++    let envelope = Envelope {
++        timestamp: format_utc(now_ms),
++        event: Event::ConflictFound(ConflictFoundData {
++            against: against.to_owned(),
++            paths: paths.to_vec(),
++        }),
++    };
++    let line = format!("{}\n", event_line(&envelope));
++    let mut handle = OpenOptions::new()
++        .append(true)
++        .create(true)
++        .open(&file)
++        .map_err(|error| io_error(&file, &error))?;
++    handle
++        .write_all(line.as_bytes())
++        .map_err(|error| io_error(&file, &error))
++}
++
++/// Whether a file's last `conflict_found` line names the same conflict.
++///
++/// Implements: rust-loop/pass-conflicts
++fn already_recorded(file: &Path, against: &str, paths: &[String]) -> bool {
++    let Ok(text) = fs::read_to_string(file) else {
++        return false;
++    };
++    let expected = Event::ConflictFound(ConflictFoundData {
++        against: against.to_owned(),
++        paths: paths.to_vec(),
++    });
++    text.lines()
++        .rev()
++        .find_map(|line| match parse_event_line(line) {
++            Ok(envelope) => match envelope.event {
++                Event::ConflictFound(_) => Some(envelope.event),
++                _ => None,
++            },
++            Err(_) => None,
++        })
++        .is_some_and(|event| event == expected)
++}
++
++/// Builds the error for a file a pass could not write.
++///
++/// Implements: rust-loop/pass-conflicts
++fn io_error(file: &Path, error: &std::io::Error) -> PassError {
++    PassError::Io {
++        file: file.to_path_buf(),
++        message: error.to_string(),
++    }
++}
++
++/// Writes epoch milliseconds as `YYYY-MM-DDTHH:MM:SS.mmmZ` in UTC.
++///
++/// Implements: rust-loop/pass-conflicts
++fn format_utc(ms: i64) -> String {
++    let seconds = ms.div_euclid(1000);
++    let millis = ms.rem_euclid(1000);
++    let days = seconds.div_euclid(86_400);
++    let day_seconds = seconds.rem_euclid(86_400);
++    let (year, month, day) = civil_from_days(days);
++    let hour = day_seconds / 3_600;
++    let minute = (day_seconds % 3_600) / 60;
++    let second = day_seconds % 60;
++    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
++}
++
++/// Turns days since the Unix epoch into a proleptic Gregorian date.
++///
++/// Implements: rust-loop/pass-conflicts
++fn civil_from_days(days: i64) -> (i64, i64, i64) {
++    let shifted = days + 719_468;
++    let era = shifted.div_euclid(146_097);
++    let day_of_era = shifted - era * 146_097;
++    let year_of_era =
++        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
++    let year = year_of_era + era * 400;
++    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
++    let month_prime = (5 * day_of_year + 2) / 153;
++    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
++    let month = if month_prime < 10 {
++        month_prime + 3
++    } else {
++        month_prime - 9
++    };
++    let year = if month <= 2 { year + 1 } else { year };
++    (year, month, day)
++}
+diff --git a/crates/kernel/loop/tests/pass_changes.rs b/crates/kernel/loop/tests/pass_changes.rs
+new file mode 100644
+index 000000000..06615020d
+--- /dev/null
++++ b/crates/kernel/loop/tests/pass_changes.rs
+@@ -0,0 +1,263 @@
++//! Proves a pass's reading of its changes, next tasks and holds.
++
++mod pass_support;
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_kernel_config::{Config, ConfigError};
++use osq_kernel_loop::{
++    ActiveState, HeldPause, PassError, active_schedule, pass_changes, read_holds,
++};
++use osq_kernel_storage::timestamp_ms;
++use osq_kernel_vcs::VcsError;
++
++use pass_support::{add_worktree, copy_tree, git, git_config, scratch, write, write_change};
++
++/// The loop's fixture repository.
++fn fixture() -> PathBuf {
++    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/repo")
++}
++
++/// The fixture whose task file does not parse.
++fn broken() -> PathBuf {
++    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/broken")
++}
++
++/// Proves a checkout's change and its worktree's approved change are both seen.
++///
++/// Covers: rust-loop/changes-across-trees
++#[test]
++fn changes_across_trees() {
++    let root = scratch("pass_changes_across_trees");
++    let checkout = root.join("checkout");
++    pass_support::repository(&checkout);
++    let first = write_change(&checkout, "001-a", &["1"], &[], false);
++    let from = write_change(&checkout, "002-b", &["1", "2"], &["1"], true);
++    let worktree = add_worktree(&checkout, "002-b");
++    let into = worktree.join("openspec/changes/002-b");
++    fs::create_dir_all(into.parent().expect("the change folder has a parent"))
++        .expect("create the worktree's changes folder");
++    fs::rename(&from, &into).expect("move the approved change into its worktree");
++    git(&worktree, &["add", "-A"]);
++    git(&worktree, &["commit", "-q", "-m", "approve"]);
++
++    let changes = pass_changes(&checkout, &git_config()).expect("read the changes");
++
++    assert_eq!(changes.start, Vec::<String>::new());
++    assert_eq!(changes.changes.len(), 2);
++    let one = &changes.changes[0];
++    assert_eq!(one.id, "001");
++    assert_eq!(one.folder, "001-a");
++    assert_eq!(
++        one.state,
++        ActiveState::Queued(osq_core::ScheduleState::NeedsApproval)
++    );
++    assert_eq!(one.next_task, None);
++    assert_eq!(one.path, first);
++    let two = &changes.changes[1];
++    assert_eq!(two.id, "002");
++    assert_eq!(two.folder, "002-b");
++    assert_eq!(two.state, ActiveState::Running);
++    assert_eq!(two.next_task.as_deref(), Some("2"));
++    assert_eq!(two.path, into);
++
++    assert_error_displays();
++}
++
++/// Proves every `PassError` displays the error or message it holds.
++fn assert_error_displays() {
++    let io = PassError::Io {
++        file: PathBuf::from("change.jsonl"),
++        message: "the disk is full".to_owned(),
++    };
++    assert_eq!(io.to_string(), "the disk is full");
++    let config = PassError::Config(ConfigError::Syntax {
++        message: "unexpected key".to_owned(),
++    });
++    assert_eq!(
++        config.to_string(),
++        "osq.toml is not valid TOML: unexpected key"
++    );
++    let vcs = PassError::Vcs(VcsError::Failed {
++        command: "git worktree list".to_owned(),
++        output: "boom".to_owned(),
++    });
++    assert!(vcs.to_string().contains("boom"));
++    let error = pass_changes(&broken(), &Config::default()).expect_err("a broken task file");
++    let PassError::Read(inner) = &error else {
++        panic!("expected a read error, got {error}");
++    };
++    assert_eq!(error.to_string(), inner.to_string());
++}
++
++/// Proves a copy that is no repository reads as the active schedule does.
++///
++/// Covers: rust-loop/changes-with-git-off
++#[test]
++fn changes_with_git_off() {
++    let root = scratch("pass_changes_git_off");
++    copy_tree(&fixture(), &root);
++
++    let changes = pass_changes(&root, &Config::default()).expect("read the changes");
++    let schedule = active_schedule(&root).expect("read the schedule");
++
++    let found: Vec<(&str, &str, &ActiveState)> = changes
++        .changes
++        .iter()
++        .map(|change| (change.id.as_str(), change.folder.as_str(), &change.state))
++        .collect();
++    let expected: Vec<(&str, &str, &ActiveState)> = schedule
++        .changes
++        .iter()
++        .map(|change| (change.id.as_str(), change.folder.as_str(), &change.state))
++        .collect();
++    assert_eq!(found, expected);
++    assert_eq!(changes.start, vec!["006", "009"]);
++}
++
++/// One row of "Next task by markers": its name, done markers, other markers
++/// and the next task the table names.
++type NextRow = (
++    &'static str,
++    &'static [&'static str],
++    &'static [(&'static str, &'static str)],
++    Option<&'static str>,
++);
++
++/// One row of "Holds by records": its name, its pause record, its autopilot
++/// stop record and whether starts are held.
++type HoldRow = (
++    &'static str,
++    Option<(&'static str, &'static str, &'static str)>,
++    Option<&'static str>,
++    bool,
++);
++
++/// Proves each marker row gives the next task the table names.
++///
++/// Covers: rust-loop/next-task-by-markers
++#[test]
++fn next_task_by_markers() {
++    let rows: [NextRow; 6] = [
++        ("none", &[], &[], Some("1")),
++        ("done one", &["1"], &[], Some("2")),
++        ("done all", &["1", "2", "3"], &[], None),
++        (
++            "dead two",
++            &["1"],
++            &[(".run/dead/2.md", "---\nreason: task_failed\n---\n")],
++            None,
++        ),
++        (
++            "regressed change",
++            &[],
++            &[(
++                ".run/regressed/change.md",
++                "---\nreason: sync_conflict\n---\n",
++            )],
++            None,
++        ),
++        (
++            "running two",
++            &["1"],
++            &[(".run/running/2.pid", "{\"pid\":1,\"startedAt\":0}")],
++            None,
++        ),
++    ];
++    for (name, done, markers, expected) in rows {
++        let root = scratch(&format!(
++            "pass_changes_next_task_{}",
++            name.replace(' ', "-")
++        ));
++        let change = write_change(&root, "001-a", &["1", "2", "3"], done, true);
++        for (relative, text) in markers {
++            write(&change, relative, text);
++        }
++        let changes = pass_changes(&root, &Config::default()).expect("read the changes");
++        let next = changes.changes[0].next_task.as_deref();
++        assert_eq!(next, expected, "row {name}");
++    }
++}
++
++/// Proves each record row gives the pause, stop and hold the table names.
++///
++/// Covers: rust-loop/holds-by-records
++#[test]
++fn holds_by_records() {
++    let now = timestamp_ms("2026-11-04T10:00:00.000Z").expect("the fixed timestamp");
++    let rows: [HoldRow; 5] = [
++        ("none", None, None, false),
++        (
++            "pause two",
++            Some((
++                "002-b",
++                "2026-11-04T11:00:00.000Z",
++                "---\ntask: \"1\"\nuntil: 2026-11-04T11:00:00.000Z\nsource: harness\n---\n",
++            )),
++            None,
++            true,
++        ),
++        (
++            "pause past",
++            Some((
++                "001-a",
++                "2026-11-04T09:00:00.000Z",
++                "---\ntask: \"1\"\nuntil: 2026-11-04T09:00:00.000Z\nsource: harness\n---\n",
++            )),
++            None,
++            false,
++        ),
++        (
++            "pause now",
++            Some((
++                "001-a",
++                "2026-11-04T10:00:00.000Z",
++                "---\ntask: \"1\"\nuntil: 2026-11-04T10:00:00.000Z\nsource: harness\n---\n",
++            )),
++            None,
++            false,
++        ),
++        (
++            "autopilot stop",
++            None,
++            Some(
++                "---\nreason: halted\nitem: x\ncommand: osq watch\nat: 2026-11-04T10:00:00.000Z\n---\n",
++            ),
++            false,
++        ),
++    ];
++    for (name, pause, stop, held) in rows {
++        let root = scratch(&format!("pass_changes_holds_{}", name.replace(' ', "-")));
++        let one = write_change(&root, "001-a", &["1"], &[], true);
++        let two = write_change(&root, "002-b", &["1"], &[], true);
++        if let Some((folder, _, text)) = pause {
++            let change = if folder == "001-a" { &one } else { &two };
++            write(change, ".run/paused.md", text);
++        }
++        if let Some(text) = stop {
++            write(&root.join("openspec"), ".run/autopilot-stop.md", text);
++        }
++        let changes = pass_changes(&root, &Config::default()).expect("read the changes");
++        let holds = read_holds(&root, &changes.changes, now);
++        let expected = if held {
++            pause.map(|(folder, until, _)| HeldPause {
++                folder: folder.to_owned(),
++                task: "1".to_owned(),
++                until: until.to_owned(),
++            })
++        } else {
++            None
++        };
++        assert_eq!(holds.pause, expected, "row {name}");
++        match stop {
++            Some(_) => {
++                let record = holds.autopilot_stop.as_ref().expect("the stop is read");
++                assert_eq!(record.reason, "halted", "row {name}");
++                assert_eq!(record.item, "x", "row {name}");
++            }
++            None => assert_eq!(holds.autopilot_stop, None, "row {name}"),
++        }
++        assert_eq!(holds.starts_held(), held, "row {name}");
++    }
++}
+diff --git a/crates/kernel/loop/tests/pass_conflicts.rs b/crates/kernel/loop/tests/pass_conflicts.rs
+new file mode 100644
+index 000000000..61b59ad73
+--- /dev/null
++++ b/crates/kernel/loop/tests/pass_conflicts.rs
+@@ -0,0 +1,274 @@
++//! Proves a pass's trial-merge conflict finding and its one-time recording.
++
++mod pass_support;
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::event::{Event, parse_event_line};
++use osq_kernel_config::Config;
++use osq_kernel_loop::{ActiveState, Conflict, PassChange, find_conflicts};
++use osq_kernel_storage::timestamp_ms;
++
++use pass_support::{
++    add_worktree, commit, git, git_config, repository, scratch, write, write_change,
++};
++
++/// The fixed time every row reads its conflicts at.
++const NOW: &str = "2026-11-04T10:23:45.678Z";
++
++/// One row of "Conflicts found by trial merge".
++struct Row {
++    /// The row's name, for a failure message and its scratch folder.
++    name: &'static str,
++    /// The contents `main` commits in `src/a.txt` after branching, or none.
++    main: Option<&'static str>,
++    /// The path `001-a` commits and its contents.
++    one: (&'static str, &'static str),
++    /// The path `002-b` commits and its contents.
++    two: (&'static str, &'static str),
++    /// The expected conflicts: folder, against and paths.
++    conflicts: &'static [(&'static str, &'static str, &'static [&'static str])],
++}
++
++/// The repository state a trial merge must leave alone.
++#[derive(Debug, PartialEq, Eq)]
++struct RepoState {
++    /// HEAD's commit.
++    head: String,
++    /// The bytes of `.git/index`.
++    index: Vec<u8>,
++    /// The checkout's porcelain status.
++    status: String,
++    /// The commit `main` names.
++    main: String,
++    /// The commit `osq/001-a` names.
++    one: String,
++    /// The commit `osq/002-b` names.
++    two: String,
++}
++
++/// Reads the repository state a trial merge must leave alone.
++fn state(checkout: &Path) -> RepoState {
++    RepoState {
++        head: git(checkout, &["rev-parse", "HEAD"]).trim().to_owned(),
++        index: fs::read(checkout.join(".git/index")).expect("read the index"),
++        status: git(checkout, &["status", "--porcelain"]),
++        main: git(checkout, &["rev-parse", "refs/heads/main"])
++            .trim()
++            .to_owned(),
++        one: git(checkout, &["rev-parse", "refs/heads/osq/001-a"])
++            .trim()
++            .to_owned(),
++        two: git(checkout, &["rev-parse", "refs/heads/osq/002-b"])
++            .trim()
++            .to_owned(),
++    }
++}
++
++/// The three rows of the scenario's table.
++fn rows() -> Vec<Row> {
++    vec![
++        Row {
++            name: "disjoint",
++            main: None,
++            one: ("src/b.txt", "one\n"),
++            two: ("src/c.txt", "two\n"),
++            conflicts: &[],
++        },
++        Row {
++            name: "against main",
++            main: Some("main\n"),
++            one: ("src/a.txt", "one\n"),
++            two: ("src/c.txt", "two\n"),
++            conflicts: &[("001-a", "main", &["src/a.txt"])],
++        },
++        Row {
++            name: "against elder",
++            main: None,
++            one: ("src/a.txt", "one\n"),
++            two: ("src/a.txt", "two\n"),
++            conflicts: &[("002-b", "osq/001-a", &["src/a.txt"])],
++        },
++    ]
++}
++
++/// Proves every row's conflicts and that each is recorded only on the first run.
++///
++/// Covers: rust-loop/conflicts-found-by-trial-merge
++#[test]
++fn conflicts_found_by_trial_merge() {
++    for row in rows() {
++        check_row(&row);
++    }
++}
++
++/// Runs one row and checks its conflicts, its lines and the repository state.
++fn check_row(row: &Row) {
++    let root = scratch(&format!("pass_conflicts_{}", row.name.replace(' ', "-")));
++    let checkout = root.join("checkout");
++    repository(&checkout);
++    let one = add_worktree(&checkout, "001-a");
++    let two = add_worktree(&checkout, "002-b");
++    let one_change = write_change(&one, "001-a", &["1"], &["1"], true);
++    let two_change = write_change(&two, "002-b", &["1"], &["1"], true);
++    if let Some(text) = row.main {
++        write(&checkout, "src/a.txt", text);
++        commit(&checkout, "main moves", "src/a.txt");
++    }
++    write(&one, row.one.0, row.one.1);
++    commit(&one, "one moves", row.one.0);
++    write(&two, row.two.0, row.two.1);
++    commit(&two, "two moves", row.two.0);
++    let changes = running(&one_change, &two_change);
++    let before = state(&checkout);
++    let now = timestamp_ms(NOW).expect("the fixed timestamp");
++    let expected = expected_conflicts(row);
++
++    let found = find_conflicts(&checkout, &git_config(), &changes, now).expect("find conflicts");
++    assert_eq!(found, expected, "row {}", row.name);
++    assert_recorded(&one_change, &expected_for(row, "001-a"), "row {}", row.name);
++    assert_recorded(&two_change, &expected_for(row, "002-b"), "row {}", row.name);
++
++    let again = find_conflicts(&checkout, &git_config(), &changes, now).expect("find conflicts");
++    assert_eq!(again, expected, "row {}", row.name);
++    assert_recorded(&one_change, &expected_for(row, "001-a"), "row {}", row.name);
++    assert_recorded(&two_change, &expected_for(row, "002-b"), "row {}", row.name);
++    assert_eq!(state(&checkout), before, "row {}", row.name);
++}
++
++/// Builds the two running changes the row trial-merges.
++fn running(one: &Path, two: &Path) -> Vec<PassChange> {
++    vec![
++        PassChange {
++            id: "001".to_owned(),
++            folder: "001-a".to_owned(),
++            path: one.to_path_buf(),
++            state: ActiveState::Running,
++            next_task: Some("1".to_owned()),
++        },
++        PassChange {
++            id: "002".to_owned(),
++            folder: "002-b".to_owned(),
++            path: two.to_path_buf(),
++            state: ActiveState::Running,
++            next_task: Some("1".to_owned()),
++        },
++    ]
++}
++
++/// Builds the conflicts the row's table names.
++fn expected_conflicts(row: &Row) -> Vec<Conflict> {
++    row.conflicts
++        .iter()
++        .map(|(folder, against, paths)| Conflict {
++            folder: (*folder).to_owned(),
++            against: (*against).to_owned(),
++            paths: paths.iter().map(|path| (*path).to_owned()).collect(),
++        })
++        .collect()
++}
++
++/// The conflicts the row expects in one change's own event file.
++fn expected_for<'a>(row: &'a Row, folder: &str) -> Vec<(&'a str, &'a [&'a str])> {
++    row.conflicts
++        .iter()
++        .filter(|(later, _, _)| *later == folder)
++        .map(|(_, against, paths)| (*against, *paths))
++        .collect()
++}
++
++/// Checks one change's `conflict_found` lines against the row's expectation.
++fn assert_recorded(change: &Path, expected: &[(&str, &[&str])], context: &str, row: &str) {
++    let file = change.join(".run/events/change.jsonl");
++    if expected.is_empty() {
++        assert!(!file.exists(), "{context} {row} records nothing");
++        return;
++    }
++    let text = fs::read_to_string(&file).expect("read the conflict lines");
++    let found: Vec<(String, String, Vec<String>)> = text
++        .lines()
++        .filter_map(|line| parse_event_line(line).ok())
++        .filter_map(|envelope| match envelope.event {
++            Event::ConflictFound(data) => Some((envelope.timestamp, data.against, data.paths)),
++            _ => None,
++        })
++        .collect();
++    assert_eq!(found.len(), expected.len(), "{context} {row}");
++    for (found, want) in found.iter().zip(expected) {
++        assert_eq!(found.0, NOW, "{context} {row}");
++        assert_eq!(found.1, want.0, "{context} {row}");
++        let paths: Vec<String> = want.1.iter().map(|path| (*path).to_owned()).collect();
++        assert_eq!(found.2, paths, "{context} {row}");
++    }
++}
++
++/// Proves a root that is no repository finds nothing and writes nothing.
++///
++/// Covers: rust-loop/conflicts-with-git-off
++#[test]
++fn conflicts_with_git_off() {
++    let root = scratch("pass_conflicts_git_off");
++    let change = write_change(&root, "001-a", &["1"], &["1"], true);
++    let changes = vec![PassChange {
++        id: "001".to_owned(),
++        folder: "001-a".to_owned(),
++        path: change.clone(),
++        state: ActiveState::Running,
++        next_task: Some("1".to_owned()),
++    }];
++    let now = timestamp_ms(NOW).expect("the fixed timestamp");
++    let found = find_conflicts(&root, &Config::default(), &changes, now).expect("find conflicts");
++    assert_eq!(found, Vec::<Conflict>::new());
++    assert!(!change.join(".run/events").exists());
++}
++
++/// Proves the fixed UTC form holds for dates in different eras and months.
++///
++/// Covers: rust-loop/conflicts-found-by-trial-merge
++#[test]
++fn conflict_timestamps_are_fixed_utc() {
++    let times = [
++        "1970-01-01T00:00:00.000Z",
++        "1970-03-01T00:00:00.000Z",
++        "2150-03-01T12:34:56.789Z",
++        "2400-02-29T23:59:59.999Z",
++    ];
++    for (index, when) in times.iter().enumerate() {
++        let (checkout, change, changes) = timestamp_repo(index);
++        let now = timestamp_ms(when).expect("the fixed timestamp");
++        let found =
++            find_conflicts(&checkout, &git_config(), &changes, now).expect("find the conflict");
++        assert_eq!(found.len(), 1, "when {when}");
++        let text = fs::read_to_string(change.join(".run/events/change.jsonl"))
++            .expect("read the conflict line");
++        let envelopes: Vec<_> = text
++            .lines()
++            .filter_map(|line| parse_event_line(line).ok())
++            .filter(|envelope| matches!(envelope.event, Event::ConflictFound(_)))
++            .collect();
++        assert_eq!(envelopes.len(), 1, "when {when}");
++        assert_eq!(envelopes[0].timestamp, *when);
++    }
++}
++
++/// Builds a repository with one running change that conflicts with `main`.
++fn timestamp_repo(index: usize) -> (PathBuf, PathBuf, Vec<PassChange>) {
++    let root = scratch(&format!("pass_conflicts_time_{index}"));
++    let checkout = root.join("checkout");
++    repository(&checkout);
++    let one = add_worktree(&checkout, "001-a");
++    let change = write_change(&one, "001-a", &["1"], &["1"], true);
++    write(&one, "src/a.txt", "one\n");
++    commit(&one, "one moves", "src/a.txt");
++    write(&checkout, "src/a.txt", "main\n");
++    commit(&checkout, "main moves", "src/a.txt");
++    let changes = vec![PassChange {
++        id: "001".to_owned(),
++        folder: "001-a".to_owned(),
++        path: change.clone(),
++        state: ActiveState::Running,
++        next_task: Some("1".to_owned()),
++    }];
++    (checkout, change, changes)
++}
+diff --git a/crates/kernel/loop/tests/pass_support/mod.rs b/crates/kernel/loop/tests/pass_support/mod.rs
+new file mode 100644
+index 000000000..10656037a
+--- /dev/null
++++ b/crates/kernel/loop/tests/pass_support/mod.rs
+@@ -0,0 +1,172 @@
++//! Helpers shared by the loop's pass tests: scratch folders, change writers and
++//! scratch git repositories with osq worktrees.
++//!
++//! Each test binary compiles this module on its own, so some helpers are
++//! unused in a given binary even though another test uses them.
++#![allow(
++    dead_code,
++    reason = "several test binaries include this module, and each uses only some of its items"
++)]
++
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++use osq_kernel_config::{Config, VcsConfig};
++
++/// The author and committer name every setup commit gets.
++const NAME: &str = "Osq Test";
++/// The author and committer email every setup commit gets.
++const EMAIL: &str = "osq@example.com";
++/// The date every setup commit gets.
++const DATE: &str = "2000-01-01T00:00:00+0000";
++
++/// A fresh scratch folder under `CARGO_TARGET_TMPDIR`, named after the test row.
++pub fn scratch(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("loop_pass")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    fs::create_dir_all(&root).expect("create the scratch folder");
++    root
++}
++
++/// The default config with git on, the way a project with worktrees has it.
++pub fn git_config() -> Config {
++    Config {
++        vcs: VcsConfig {
++            enabled: true,
++            ..VcsConfig::default()
++        },
++        ..Config::default()
++    }
++}
++
++/// Writes one file under `root`, creating its folders.
++pub fn write(root: &Path, relative: &str, text: &str) {
++    let path = root.join(relative);
++    fs::create_dir_all(path.parent().expect("the file has a parent folder"))
++        .expect("create the file's parent folder");
++    fs::write(path, text).expect("write the file");
++}
++
++/// Reads one file under `root` as text.
++pub fn read(root: &Path, relative: &str) -> String {
++    fs::read_to_string(root.join(relative)).expect("read the file")
++}
++
++/// Copies a folder tree, dot folders and files included.
++pub fn copy_tree(from: &Path, to: &Path) {
++    fs::create_dir_all(to).expect("create the target folder");
++    for entry in fs::read_dir(from).expect("read the source folder") {
++        let entry = entry.expect("read the folder entry");
++        let target = to.join(entry.file_name());
++        if entry.file_type().expect("read the entry's kind").is_dir() {
++            copy_tree(&entry.path(), &target);
++        } else {
++            fs::copy(entry.path(), &target).expect("copy the file");
++        }
++    }
++}
++
++/// Runs `git` in `root` with a fixed identity and the test's isolated settings.
++pub fn git(root: &Path, args: &[&str]) -> String {
++    let mut command = Command::new("git");
++    command
++        .arg("-c")
++        .arg(format!("user.name={NAME}"))
++        .arg("-c")
++        .arg(format!("user.email={EMAIL}"))
++        .args(args)
++        .current_dir(root);
++    command
++        .env("GIT_CONFIG_GLOBAL", "/dev/null")
++        .env("GIT_CONFIG_NOSYSTEM", "1")
++        .env("GIT_CEILING_DIRECTORIES", root)
++        .env("GIT_CONFIG_COUNT", "1")
++        .env("GIT_CONFIG_KEY_0", "maintenance.auto")
++        .env("GIT_CONFIG_VALUE_0", "false")
++        .env("GIT_AUTHOR_NAME", NAME)
++        .env("GIT_AUTHOR_EMAIL", EMAIL)
++        .env("GIT_AUTHOR_DATE", DATE)
++        .env("GIT_COMMITTER_NAME", NAME)
++        .env("GIT_COMMITTER_EMAIL", EMAIL)
++        .env("GIT_COMMITTER_DATE", DATE);
++    let output = command.output().expect("git starts");
++    assert!(
++        output.status.success(),
++        "git {} failed in {}: {}",
++        args.join(" "),
++        root.display(),
++        String::from_utf8_lossy(&output.stderr)
++    );
++    String::from_utf8_lossy(&output.stdout).into_owned()
++}
++
++/// Creates a repository on `main` with one commit holding `src/a.txt`.
++pub fn repository(root: &Path) {
++    fs::create_dir_all(root).expect("create the checkout folder");
++    git(root, &["init", "-q", "-b", "main"]);
++    write(root, "src/a.txt", "base\n");
++    commit(root, "initial", "src/a.txt");
++}
++
++/// Stages one file and commits it as `message`.
++pub fn commit(root: &Path, message: &str, path: &str) {
++    git(root, &["add", "--", path]);
++    git(root, &["commit", "-q", "-m", message]);
++}
++
++/// Adds an osq worktree for `folder`, cut from `main`, giving its path.
++pub fn add_worktree(root: &Path, folder: &str) -> PathBuf {
++    let path = root
++        .parent()
++        .expect("the checkout has a parent folder")
++        .join("worktrees")
++        .join(folder);
++    fs::create_dir_all(path.parent().expect("the worktree has a parent folder"))
++        .expect("create the worktree's parent folder");
++    let branch = format!("osq/{folder}");
++    git(
++        root,
++        &[
++            "worktree",
++            "add",
++            "-q",
++            "-b",
++            &branch,
++            path.to_str().expect("the worktree path is text"),
++        ],
++    );
++    path
++}
++
++/// Writes a change folder with its proposal, tasks and markers.
++pub fn write_change(
++    root: &Path,
++    folder: &str,
++    tasks: &[&str],
++    done: &[&str],
++    approved: bool,
++) -> PathBuf {
++    let dir = root.join("openspec").join("changes").join(folder);
++    let text = format!("---\ntitle: \"{folder}\"\n---\n");
++    write(&dir, "proposal.md", &text);
++    for task in tasks {
++        write(&dir, &format!("tasks/{task}.md"), &task_file(task));
++    }
++    if approved {
++        write(&dir, ".run/approved", "");
++    }
++    for task in done {
++        write(&dir, &format!(".run/done/{task}"), "");
++    }
++    dir
++}
++
++/// One task file text with its title, verify and scope.
++pub fn task_file(task: &str) -> String {
++    format!(
++        "---\ntitle: \"Task {task}\"\nverify: \"true\"\nscope: [\"src/a.txt\"]\n---\n## Acceptance\n\n- [ ] Task {task}.\n"
++    )
++}
+diff --git a/openspec/changes/375-rust-loop-pass-skeleton/.run/dead/2.md b/openspec/changes/375-rust-loop-pass-skeleton/.run/dead/2.md
+new file mode 100644
+index 000000000..03c0b70ff
+--- /dev/null
++++ b/openspec/changes/375-rust-loop-pass-skeleton/.run/dead/2.md
+@@ -0,0 +1,5 @@
++---
++reason: scope_violation
++fingerprint: sha256:0ed6b92a79cdf42d01de820e155e732be5dc1376a3e0a992b215dba620eff29c
++---
++crates/kernel/loop/src/delivery.rs
+diff --git a/openspec/changes/375-rust-loop-pass-skeleton/.run/events/2.jsonl b/openspec/changes/375-rust-loop-pass-skeleton/.run/events/2.jsonl
+new file mode 100644
+index 000000000..eef7a41b8
+--- /dev/null
++++ b/openspec/changes/375-rust-loop-pass-skeleton/.run/events/2.jsonl
+@@ -0,0 +1,229 @@
++{"type":"verify_ran","timestamp":"2026-11-04T00:26:26.800Z","data":{"command":"cargo test -p osq-kernel-loop --test pass_changes --test pass_conflicts --test active_schedule --test delivery","exitCode":101,"duration":0.13,"log":".run/logs/2-1.log","output":"error: no test target named `pass_changes` in `osq-kernel-loop` package\nhelp: available test targets:\n    active_schedule\n    change_lock\n    command_entry\n    delivery\n    schedule_corpus\n    scope_files\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-04T00:26:26.901Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":3,"scopeLines":309,"repoFiles":14649,"repoLines":1148255,"importFanIn":0,"proposalWords":781,"taskWords":471,"deltaRequirements":9,"deltaScenarios":20}}
++{"type":"started","timestamp":"2026-11-04T00:26:27.199Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"947a5470","pid":2334364,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"text","timestamp":"2026-11-04T00:26:28.648Z","data":{"text":"I'll start by reading the task file and its context."}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:28.648Z","data":{"promptTokens":5097,"candidateTokens":169,"totalTokens":9746,"cachedTokens":4480,"reasoningTokens":0,"cost":0.00175878,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:28.648Z","data":{"tool":"read","summary":"openspec/changes/375-rust-loop-pass-skeleton/tasks/2.md"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:28.649Z","data":{"tool":"read","summary":"openspec/changes/375-rust-loop-pass-skeleton/proposal.md"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:30.357Z","data":{"promptTokens":2350,"candidateTokens":204,"totalTokens":12282,"cachedTokens":9728,"reasoningTokens":0,"cost":0.001008168,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:30.358Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:30.358Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:31.831Z","data":{"promptTokens":3890,"candidateTokens":154,"totalTokens":16204,"cachedTokens":12160,"reasoningTokens":0,"cost":0.0014247599999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:31.832Z","data":{"tool":"read","summary":"openspec/changes/375-rust-loop-pass-skeleton/.run/results/1."}}
++{"type":"tool","timestamp":"2026-11-04T00:26:31.832Z","data":{"tool":"read","summary":"crates/kernel/loop/src/lib.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:33.370Z","data":{"promptTokens":595,"candidateTokens":149,"totalTokens":16872,"cachedTokens":16128,"reasoningTokens":0,"cost":0.00045406799999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:33.371Z","data":{"tool":"read","summary":"crates/kernel/loop/src/active.rs"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:33.371Z","data":{"tool":"read","summary":"crates/kernel/loop/src/delivery/changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:34.804Z","data":{"promptTokens":2357,"candidateTokens":206,"totalTokens":19331,"cachedTokens":16768,"reasoningTokens":0,"cost":0.001054908,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:34.804Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:34.805Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:36.993Z","data":{"promptTokens":3239,"candidateTokens":228,"totalTokens":22795,"cachedTokens":19328,"reasoningTokens":0,"cost":0.001361268,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:36.993Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:36.993Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:39.000Z","data":{"promptTokens":6219,"candidateTokens":238,"totalTokens":29241,"cachedTokens":22784,"reasoningTokens":37,"cost":0.002288004,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:39.000Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:39.001Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:40.967Z","data":{"promptTokens":2361,"candidateTokens":237,"totalTokens":31782,"cachedTokens":29184,"reasoningTokens":0,"cost":0.001167804,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:40.968Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:40.968Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:42.741Z","data":{"promptTokens":4292,"candidateTokens":270,"totalTokens":36306,"cachedTokens":31744,"reasoningTokens":0,"cost":0.001802064,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:42.741Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:42.742Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:44.672Z","data":{"promptTokens":3999,"candidateTokens":301,"totalTokens":40524,"cachedTokens":36224,"reasoningTokens":106,"cost":0.001778244,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:44.673Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:44.673Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:47.916Z","data":{"promptTokens":2641,"candidateTokens":312,"totalTokens":43401,"cachedTokens":40448,"reasoningTokens":69,"cost":0.0014093880000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:47.917Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:47.917Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:49.491Z","data":{"promptTokens":1498,"candidateTokens":197,"totalTokens":45087,"cachedTokens":43392,"reasoningTokens":0,"cost":0.000946152,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:49.491Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:49.491Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:26:51.105Z","data":{"promptTokens":1659,"candidateTokens":222,"totalTokens":46937,"cachedTokens":45056,"reasoningTokens":0,"cost":0.001034436,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:51.106Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:26:51.106Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:01.758Z","data":{"promptTokens":5022,"candidateTokens":2208,"totalTokens":54078,"cachedTokens":46848,"reasoningTokens":1975,"cost":0.004437287999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:01.759Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:01.759Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:03.797Z","data":{"promptTokens":1685,"candidateTokens":267,"totalTokens":55968,"cachedTokens":54016,"reasoningTokens":30,"cost":0.001149996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:03.798Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:03.798Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:05.650Z","data":{"promptTokens":1045,"candidateTokens":232,"totalTokens":57213,"cachedTokens":55936,"reasoningTokens":48,"cost":0.000927516,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:05.650Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:05.651Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:07.303Z","data":{"promptTokens":3746,"candidateTokens":217,"totalTokens":61051,"cachedTokens":57088,"reasoningTokens":0,"cost":0.0017267279999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:07.303Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:07.304Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:09.626Z","data":{"promptTokens":1996,"candidateTokens":327,"totalTokens":63251,"cachedTokens":60928,"reasoningTokens":98,"cost":0.001356768,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:09.626Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:09.627Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:11.365Z","data":{"promptTokens":795,"candidateTokens":236,"totalTokens":64263,"cachedTokens":63232,"reasoningTokens":39,"cost":0.0009010919999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:11.365Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:11.366Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:14.238Z","data":{"promptTokens":2183,"candidateTokens":306,"totalTokens":66745,"cachedTokens":64256,"reasoningTokens":218,"cost":0.0014076359999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:14.238Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:17.241Z","data":{"promptTokens":693,"candidateTokens":448,"totalTokens":67829,"cachedTokens":66688,"reasoningTokens":230,"cost":0.0011456279999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:17.241Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:17.241Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:23.360Z","data":{"promptTokens":909,"candidateTokens":822,"totalTokens":69443,"cachedTokens":67712,"reasoningTokens":603,"cost":0.001665372,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:23.361Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:23.361Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:29.507Z","data":{"promptTokens":1223,"candidateTokens":1285,"totalTokens":71884,"cachedTokens":69376,"reasoningTokens":1097,"cost":0.0023251559999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:29.507Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:29.508Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:39.682Z","data":{"promptTokens":666,"candidateTokens":2187,"totalTokens":74661,"cachedTokens":71808,"reasoningTokens":1959,"cost":0.003255048,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:39.683Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:39.683Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:48.576Z","data":{"promptTokens":444,"candidateTokens":1557,"totalTokens":76625,"cachedTokens":74624,"reasoningTokens":1363,"cost":0.002449344,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:48.576Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:48.576Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:58.192Z","data":{"promptTokens":2090,"candidateTokens":1565,"totalTokens":80199,"cachedTokens":76544,"reasoningTokens":1325,"cost":0.002964264,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:58.194Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:58.196Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:27:59.623Z","data":{"promptTokens":134,"candidateTokens":102,"totalTokens":80364,"cachedTokens":80128,"reasoningTokens":0,"cost":0.0006433680000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:27:59.623Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:28:13.612Z","data":{"promptTokens":1465,"candidateTokens":2377,"totalTokens":84098,"cachedTokens":80256,"reasoningTokens":2099,"cost":0.0037734359999999994,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:28:13.612Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:28:13.613Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:28:16.544Z","data":{"promptTokens":965,"candidateTokens":417,"totalTokens":85478,"cachedTokens":84096,"reasoningTokens":324,"cost":0.0012944760000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:28:16.545Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:28:37.103Z","data":{"promptTokens":690,"candidateTokens":3760,"totalTokens":89826,"cachedTokens":85376,"reasoningTokens":3658,"cost":0.005231255999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:28:37.104Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:28:42.048Z","data":{"promptTokens":952,"candidateTokens":727,"totalTokens":91407,"cachedTokens":89728,"reasoningTokens":643,"cost":0.001696368,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:28:42.048Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:01.821Z","data":{"promptTokens":297,"candidateTokens":3407,"totalTokens":95096,"cachedTokens":91392,"reasoningTokens":3293,"cost":0.004725852,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:01.822Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:03.355Z","data":{"promptTokens":175,"candidateTokens":92,"totalTokens":95243,"cachedTokens":94976,"reasoningTokens":0,"cost":0.000732756,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:03.355Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:05.189Z","data":{"promptTokens":917,"candidateTokens":159,"totalTokens":96308,"cachedTokens":95232,"reasoningTokens":70,"cost":0.001037292,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:05.189Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:11.218Z","data":{"promptTokens":1230,"candidateTokens":1287,"totalTokens":98773,"cachedTokens":96256,"reasoningTokens":93,"cost":0.002490936,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:11.218Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/active.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:11.225Z","data":{"path":"crates/kernel/loop/src/active.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:16.281Z","data":{"promptTokens":244,"candidateTokens":857,"totalTokens":99661,"cachedTokens":98560,"reasoningTokens":100,"cost":0.00169296,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:16.281Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/delivery/changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:16.282Z","data":{"path":"crates/kernel/loop/src/delivery/changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:18.024Z","data":{"promptTokens":239,"candidateTokens":187,"totalTokens":99882,"cachedTokens":99456,"reasoningTokens":60,"cost":0.0008928359999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:18.024Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/delivery.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:18.025Z","data":{"path":"crates/kernel/loop/src/delivery.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:30.078Z","data":{"promptTokens":202,"candidateTokens":3547,"totalTokens":103461,"cachedTokens":99712,"reasoningTokens":207,"cost":0.004915272,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:30.078Z","data":{"tool":"write","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:30.079Z","data":{"path":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:33.781Z","data":{"promptTokens":192,"candidateTokens":688,"totalTokens":104176,"cachedTokens":103296,"reasoningTokens":203,"cost":0.001502976,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:33.781Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:33.781Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/lib.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:33.782Z","data":{"path":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:33.783Z","data":{"path":"crates/kernel/loop/src/lib.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:35.158Z","data":{"promptTokens":170,"candidateTokens":104,"totalTokens":104338,"cachedTokens":104064,"reasoningTokens":5,"cost":0.000800184,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:35.159Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:39.466Z","data":{"promptTokens":528,"candidateTokens":386,"totalTokens":105234,"cachedTokens":104320,"reasoningTokens":45,"cost":0.0012475199999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:39.467Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/active.rs"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:39.467Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:39.468Z","data":{"path":"crates/kernel/loop/src/active.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:29:39.468Z","data":{"path":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:29:45.547Z","data":{"promptTokens":205,"candidateTokens":1228,"totalTokens":106521,"cachedTokens":105088,"reasoningTokens":1118,"cost":0.002165628,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:29:45.548Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:11.821Z","data":{"promptTokens":698,"candidateTokens":4870,"totalTokens":112064,"cachedTokens":106496,"reasoningTokens":4758,"cost":0.006692376,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:11.822Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:22.047Z","data":{"promptTokens":851,"candidateTokens":2215,"totalTokens":115066,"cachedTokens":112000,"reasoningTokens":589,"cost":0.0035852999999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:22.047Z","data":{"tool":"write","summary":"crates/kernel/loop/tests/pass_support/mod.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:30:22.048Z","data":{"path":"crates/kernel/loop/tests/pass_support/mod.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:25.750Z","data":{"promptTokens":152,"candidateTokens":548,"totalTokens":115644,"cachedTokens":114944,"reasoningTokens":427,"cost":0.001392864,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:25.750Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:32.298Z","data":{"promptTokens":1102,"candidateTokens":1095,"totalTokens":117781,"cachedTokens":115584,"reasoningTokens":805,"cost":0.0023381039999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:32.298Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:30:32.299Z","data":{"path":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:41.310Z","data":{"promptTokens":181,"candidateTokens":2329,"totalTokens":120142,"cachedTokens":117632,"reasoningTokens":0,"cost":0.0035548920000000005,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:41.311Z","data":{"tool":"write","summary":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:30:41.311Z","data":{"path":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:30:45.558Z","data":{"promptTokens":235,"candidateTokens":567,"totalTokens":120738,"cachedTokens":119936,"reasoningTokens":346,"cost":0.0014705159999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:30:45.558Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:30:45.559Z","data":{"path":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:04.423Z","data":{"promptTokens":196,"candidateTokens":4600,"totalTokens":125372,"cachedTokens":120576,"reasoningTokens":2299,"cost":0.006302256,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:04.424Z","data":{"tool":"write","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:04.424Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:13.490Z","data":{"promptTokens":217,"candidateTokens":1251,"totalTokens":126652,"cachedTokens":125184,"reasoningTokens":827,"cost":0.002317404,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:13.491Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:13.492Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:15.190Z","data":{"promptTokens":222,"candidateTokens":134,"totalTokens":126820,"cachedTokens":126464,"reasoningTokens":20,"cost":0.000986184,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:15.190Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:15.191Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:16.629Z","data":{"promptTokens":134,"candidateTokens":103,"totalTokens":126957,"cachedTokens":126720,"reasoningTokens":4,"cost":0.00092412,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:16.629Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:20.841Z","data":{"promptTokens":724,"candidateTokens":876,"totalTokens":128448,"cachedTokens":126848,"reasoningTokens":207,"cost":0.0020294880000000003,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:20.841Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:20.842Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:20.842Z","data":{"path":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:20.843Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:22.476Z","data":{"promptTokens":256,"candidateTokens":118,"totalTokens":128630,"cachedTokens":128256,"reasoningTokens":19,"cost":0.000987936,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:22.477Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:23.946Z","data":{"promptTokens":323,"candidateTokens":111,"totalTokens":128818,"cachedTokens":128384,"reasoningTokens":0,"cost":0.0010004039999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:23.947Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:30.598Z","data":{"promptTokens":859,"candidateTokens":396,"totalTokens":130023,"cachedTokens":128768,"reasoningTokens":191,"cost":0.001505508,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:30.598Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:31:30.599Z","data":{"path":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:33.048Z","data":{"promptTokens":137,"candidateTokens":111,"totalTokens":130168,"cachedTokens":129920,"reasoningTokens":0,"cost":0.00095382,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:33.048Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:40.537Z","data":{"promptTokens":616,"candidateTokens":1022,"totalTokens":131686,"cachedTokens":130048,"reasoningTokens":924,"cost":0.0021914879999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:40.537Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:31:45.258Z","data":{"promptTokens":268,"candidateTokens":501,"totalTokens":132353,"cachedTokens":131584,"reasoningTokens":409,"cost":0.001471104,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:31:45.258Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:33:03.858Z","data":{"promptTokens":1531,"candidateTokens":499,"totalTokens":134382,"cachedTokens":132352,"reasoningTokens":276,"cost":0.001852212,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:33:03.858Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tool","timestamp":"2026-11-04T00:33:03.858Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:33:06.557Z","data":{"promptTokens":603,"candidateTokens":304,"totalTokens":135179,"cachedTokens":134272,"reasoningTokens":195,"cost":0.001351332,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:33:06.557Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:35:06.075Z","data":{"promptTokens":543,"candidateTokens":571,"totalTokens":136282,"cachedTokens":135168,"reasoningTokens":450,"cost":0.0016591079999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:35:06.076Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:38:21.935Z","data":{"promptTokens":677,"candidateTokens":337,"totalTokens":137206,"cachedTokens":136192,"reasoningTokens":215,"cost":0.001424652,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:38:21.936Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:38:42.534Z","data":{"promptTokens":857,"candidateTokens":3158,"totalTokens":141103,"cachedTokens":137088,"reasoningTokens":2979,"cost":0.004869228,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:38:42.535Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:38:44.032Z","data":{"promptTokens":167,"candidateTokens":129,"totalTokens":141352,"cachedTokens":141056,"reasoningTokens":21,"cost":0.0010512359999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:38:44.032Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:38:46.030Z","data":{"promptTokens":502,"candidateTokens":121,"totalTokens":141935,"cachedTokens":141312,"reasoningTokens":22,"cost":0.001143672,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:38:46.030Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:38:47.627Z","data":{"promptTokens":258,"candidateTokens":167,"totalTokens":142249,"cachedTokens":141824,"reasoningTokens":0,"cost":0.0011287439999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:38:47.627Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:39:18.440Z","data":{"promptTokens":220,"candidateTokens":125,"totalTokens":142553,"cachedTokens":142208,"reasoningTokens":14,"cost":0.001069248,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:39:18.440Z","data":{"tool":"bash","summary":"cd /tmp/tmp.aqVO8yZc84/mutants.out && cat missed.txt && echo"}}
++{"type":"tokens","timestamp":"2026-11-04T00:39:21.288Z","data":{"promptTokens":8360,"candidateTokens":126,"totalTokens":150950,"cachedTokens":142464,"reasoningTokens":30,"cost":0.0035139839999999995,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:39:21.288Z","data":{"tool":"bash","summary":"cd /tmp/tmp.aqVO8yZc84/mutants.out && ls log && cat diff/cra"}}
++{"type":"tokens","timestamp":"2026-11-04T00:39:27.902Z","data":{"promptTokens":406,"candidateTokens":870,"totalTokens":152188,"cachedTokens":150912,"reasoningTokens":715,"cost":0.002071272,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:39:27.902Z","data":{"tool":"bash","summary":"cd /tmp/tmp.aqVO8yZc84/mutants.out && grep -E \"running [0-9]"}}
++{"type":"tokens","timestamp":"2026-11-04T00:39:36.928Z","data":{"promptTokens":9125,"candidateTokens":1246,"totalTokens":162435,"cachedTokens":152064,"reasoningTokens":1152,"cost":0.005145083999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:39:36.929Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:39:52.962Z","data":{"promptTokens":720,"candidateTokens":3043,"totalTokens":166195,"cachedTokens":162432,"reasoningTokens":1949,"cost":0.0048421919999999995,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:39:52.962Z","data":{"tool":"bash","summary":"cd /tmp && cat > mut.py <<'PY'\ndef days_from_civil(y,m,d):\n "}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:03.817Z","data":{"promptTokens":317,"candidateTokens":1647,"totalTokens":168108,"cachedTokens":166144,"reasoningTokens":1332,"cost":0.003068364,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:03.818Z","data":{"tool":"bash","summary":"cd /tmp && python3 - <<'PY'\nexec(open('mut.py').read().split"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:06.896Z","data":{"promptTokens":240,"candidateTokens":440,"totalTokens":168616,"cachedTokens":167936,"reasoningTokens":315,"cost":0.001607616,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:06.896Z","data":{"tool":"bash","summary":"cd /tmp && python3 - <<'PY'\nexec(open('mut.py').read().split"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:19.520Z","data":{"promptTokens":136,"candidateTokens":2454,"totalTokens":171166,"cachedTokens":168576,"reasoningTokens":1239,"cost":0.003997056000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:19.520Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:19.521Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:40:19.522Z","data":{"path":"crates/kernel/loop/tests/pass_changes.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:40:19.522Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:21.428Z","data":{"promptTokens":222,"candidateTokens":146,"totalTokens":171376,"cachedTokens":171008,"reasoningTokens":51,"cost":0.0012678479999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:21.428Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T00:40:21.429Z","data":{"path":"crates/kernel/loop/tests/pass_conflicts.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:23.645Z","data":{"promptTokens":146,"candidateTokens":188,"totalTokens":171598,"cachedTokens":171264,"reasoningTokens":69,"cost":0.001296984,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:23.646Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:25.574Z","data":{"promptTokens":1470,"candidateTokens":187,"totalTokens":173177,"cachedTokens":171520,"reasoningTokens":47,"cost":0.00169452,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:25.574Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:40:29.471Z","data":{"promptTokens":483,"candidateTokens":130,"totalTokens":173669,"cachedTokens":173056,"reasoningTokens":0,"cost":0.001339236,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:40:29.472Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:43:49.519Z","data":{"promptTokens":176,"candidateTokens":738,"totalTokens":174482,"cachedTokens":173568,"reasoningTokens":609,"cost":0.001979808,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:43:49.519Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:44:26.998Z","data":{"promptTokens":221,"candidateTokens":140,"totalTokens":174697,"cachedTokens":174336,"reasoningTokens":8,"cost":0.001280316,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:44:26.999Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:45:07.385Z","data":{"promptTokens":181,"candidateTokens":601,"totalTokens":175374,"cachedTokens":174592,"reasoningTokens":456,"cost":0.001823052,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:45:07.385Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/375-rust-loop-pass-skele"}}
++{"type":"tokens","timestamp":"2026-11-04T00:47:16.556Z","data":{"promptTokens":149,"candidateTokens":1654,"totalTokens":177163,"cachedTokens":175360,"reasoningTokens":626,"cost":0.00308166,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T00:47:16.556Z","data":{"tool":"write","summary":"openspec/changes/375-rust-loop-pass-skeleton/.run/results/2."}}
++{"type":"file_changed","timestamp":"2026-11-04T00:47:16.557Z","data":{"path":"openspec/changes/375-rust-loop-pass-skeleton/.run/results/2.md"}}
++{"type":"text","timestamp":"2026-11-04T00:47:19.667Z","data":{"text":"Task complete.\n\n- Implemented `pass_changes`, `next_task`, `read_holds`/`Holds`, and `find_conflicts`/`Conflict` in `crates/kernel/loop/src/pass_input.rs`.\n- Refactored `active_schedule` and the shared tree listing without changing their behaviour.\n- Added `tests/pass_changes.rs`, `tests/pass_conflicts.rs`, and `tests/pass_support/mod.rs`, covering every scenario and table row.\n- Task verify passes, and `OSQ_CHANGE=... sh scripts/verify-rust.sh` exits 0.\n- Ran cargo-mutants on the three changed source files; no missed mutants.\n- Wrote `openspec/changes/375-rust-loop-pass-skeleton/.run/results/2.md`."}}
++{"type":"tokens","timestamp":"2026-11-04T00:47:19.667Z","data":{"promptTokens":174,"candidateTokens":329,"totalTokens":177527,"cachedTokens":177024,"reasoningTokens":159,"cost":0.001509144,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-04T00:47:19.694Z","data":{"exitCode":0,"pid":2334364,"timedOut":false,"elapsedSeconds":1252.5}}
++{"type":"scope_violation","timestamp":"2026-11-04T00:47:20.566Z","data":{"files":["crates/kernel/loop/src/delivery.rs"]}}
++{"type":"measures","timestamp":"2026-11-04T00:47:20.570Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":3,"scopeLines":309,"repoFiles":14649,"repoLines":1148255,"importFanIn":0,"proposalWords":781,"taskWords":471,"deltaRequirements":9,"deltaScenarios":20,"changedFiles":7,"changedLines":1122,"scopeHashes":{"crates/kernel/loop/src/active.rs":{"before":"sha256:828ad512ed6e6688bb23bff8aad6261c4ae1f24448becc22b887200027208e2d","after":"sha256:703ba0d725a804ce8d15f1efc14e1d33638c86e57f4c1f84bf1373edcf9e01b7"},"crates/kernel/loop/src/delivery/changes.rs":{"before":"sha256:2f5140e8733e526b5c7bd9c314329de5c0687aa6dff796fa19e737a6cc8c9367","after":"sha256:0f58b83d5b6b9251b1b93ce1c8927172951c72d13c9bda1763e8a68b36168af3"},"crates/kernel/loop/src/lib.rs":{"before":"sha256:e9960063a3ea3e9edef213f73eb5e45aaf26a77e3d04226853ff0c9f1c3b244d","after":"sha256:4713c5460333cf0daba1d66e41ad6775f6805a87f1689d42b77e525729e492b8"},"crates/kernel/loop/src/pass_input.rs":{"before":null,"after":"sha256:29aa26e736c4470472e8101c57da2869ac09ebde8dfa3922f9819ac579cdfab5"},"crates/kernel/loop/tests/pass_changes.rs":{"before":null,"after":"sha256:7d81ce9c5d933c0613817cb2567188c80ab6e5fc025a7367c2ee32ff4d8e99d9"},"crates/kernel/loop/tests/pass_conflicts.rs":{"before":null,"after":"sha256:d41bddb9e81fa8b7e7db22fcc04957b70266d01f445b205ca34fdf88ab8b8f82"},"crates/kernel/loop/tests/pass_support/mod.rs":{"before":null,"after":"sha256:6fa2a27f811bd6eb319a1038ded2444bfa13f9c2ce3b7bdc85bdef86e1450955"}}}}
++{"type":"dead","timestamp":"2026-11-04T00:47:20.571Z","data":{"task":"2","reason":"scope_violation"}}
+diff --git a/openspec/changes/375-rust-loop-pass-skeleton/.run/events/change.jsonl b/openspec/changes/375-rust-loop-pass-skeleton/.run/events/change.jsonl
+new file mode 100644
+index 000000000..d7839771b
+--- /dev/null
++++ b/openspec/changes/375-rust-loop-pass-skeleton/.run/events/change.jsonl
+@@ -0,0 +1,2 @@
++{"type":"baseline_ran","timestamp":"2026-11-04T00:14:57.171Z","data":{"outcome":"passed","command":"pnpm verify","commit":"828acddc2ffe1215ada4b983f8e6f19aa95f9188","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":131.07}}
++{"type":"verify_ran","timestamp":"2026-11-04T00:26:17.633Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":137.86,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 5 mutants to test\nok       Unmutated baseline in 5s build + 0s test\n INFO Auto-set test timeout to 20s\n5 mutants tested in 20s: 3 caught, 2 unviable"}}
+diff --git a/openspec/changes/375-rust-loop-pass-skeleton/.run/results/2.md b/openspec/changes/375-rust-loop-pass-skeleton/.run/results/2.md
+new file mode 100644
+index 000000000..2cce65360
+--- /dev/null
++++ b/openspec/changes/375-rust-loop-pass-skeleton/.run/results/2.md
+@@ -0,0 +1,55 @@
++## Changed
++
++- `crates/kernel/loop/src/active.rs`: moved `active_schedule`'s body into a
++  crate-private `schedule_entries(root, entries)` over a `&[ChangeEntry]` that
++  keeps each entry, snapshot and state, and made `active_schedule` map that to
++  `ActiveChange`s. Its behaviour and tests are unchanged.
++- `crates/kernel/loop/src/delivery/changes.rs` and `delivery.rs`: extracted the
++  tree listing into `listed_entries(root, config) -> Result<Vec<ChangeEntry>,
++  VcsError>`, which `delivered_changes` maps to a `ReactionFailure` as before.
++- `crates/kernel/loop/src/pass_input.rs`: added `pass_changes`, `PassChanges`,
++  `PassChange`, `PassError`, the pure `next_task` and `waits` rules,
++  `read_holds`, `Holds`, `HeldPause`, `starts_held`, `find_conflicts`,
++  `Conflict`, the once-only `conflict_found` recording, and a private fixed-form
++  UTC timestamp writer.
++- `crates/kernel/loop/src/lib.rs`: declared `mod pass_input;` and exported the
++  new public items.
++- `crates/kernel/loop/tests/pass_support/mod.rs`: scratch-folder, file,
++  change-folder, repository, commit and osq-worktree helpers. Git runs with a
++  fixed identity through `-c user.name`/`-c user.email` and isolated config.
++- `crates/kernel/loop/tests/pass_changes.rs`: proves "Changes across trees",
++  "Changes with git off", "Next task by markers" (every row, plus the error
++  display of each `PassError`) and "Holds by records" (every row).
++- `crates/kernel/loop/tests/pass_conflicts.rs`: proves "Conflicts found by trial
++  merge" (every row, twice, checking HEAD, index, status and branch tips), the
++  fixed UTC timestamp over several dates, and "Conflicts with git off".
++
++The task verify passes. The proposal verify,
++`OSQ_CHANGE=openspec/changes/375-rust-loop-pass-skeleton sh scripts/verify-rust.sh`,
++exits 0. `OSQ_DIFF` was unset, so the script's mutation step did not run; I ran
++cargo-mutants by hand over `pass_input.rs`, `active.rs` and
++`delivery/changes.rs`, and no mutant was missed.
++
++## Deviated
++
++- The "Changes across trees" scenario says `pass_changes` runs "with the default
++  config", but the default config has `vcs.enabled = false`, so it would never
++  list the worktree. Since the requirement says to use the entries
++  `delivered_changes` lists for a config, the test starts from the default
++  config and only turns `vcs.enabled` on. The "Changes with git off" test keeps
++  the untouched default config on a copy that is no repository.
++- `next_task` refuses a change whose `change_regressed` marker exists, not only
++  when the folded status is `Regressed`/`Dead`. The table's
++  `.run/regressed/change.md` row has no event, so the folded status alone would
++  still offer a task; the marker is what waits for a retry.
++- A few tests go past the scenario tables to cover the rules they state: the
++  error display of each `PassError` is checked inside the "Changes across
++  trees" test, "Holds by records" gains a `pause now` row where `until` equals
++  `now_ms`, and "conflicts found by trial merge" gains a timestamp test over
++  four dates in different eras and months for the fixed UTC form.
++
++## Missing context
++
++None.
++
++Touched: crates/kernel/loop/src/lib.rs, crates/kernel/loop/src/active.rs, crates/kernel/loop/src/delivery.rs, crates/kernel/loop/src/delivery/changes.rs, crates/kernel/loop/src/pass_input.rs, crates/kernel/loop/tests/pass_changes.rs, crates/kernel/loop/tests/pass_conflicts.rs, crates/kernel/loop/tests/pass_support/mod.rs

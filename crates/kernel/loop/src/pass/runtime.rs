@@ -1,0 +1,210 @@
+//! The loop: one pass of housekeeping, holds, schedule and delivery, and the
+//! lanes it starts.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use osq_core::Output;
+use osq_kernel_config::load_config;
+
+use super::housekeeping::record_lane_failures;
+use super::lane::{self, LaneJob};
+use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
+use crate::active::ActiveState;
+use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
+use crate::delivery::{CommandRun, ReactionFailure, deliver};
+use crate::pass_input::{PassChanges, PassError, find_conflicts, pass_changes, read_holds};
+
+/// The loop's live lanes, its report channel and its setup.
+///
+/// Implements: rust-loop/loop-pass
+pub struct Loop {
+    /// The project root lanes and delivery work in.
+    root: PathBuf,
+    /// The function each lane and delivery calls for features.
+    registry: Registry,
+    /// How many commands each lane runs.
+    lane_mode: LaneMode,
+    /// The loop's report channel's sender, cloned into each lane.
+    sender: Sender<LaneReport>,
+    /// The loop's report channel's receiver.
+    receiver: Receiver<LaneReport>,
+    /// The live lanes, keyed by change folder.
+    lanes: BTreeMap<String, JoinHandle<()>>,
+    /// Reports received and kept for the next pass's housekeeping.
+    reports: Vec<LaneReport>,
+}
+
+impl Loop {
+    /// Builds a loop from its root, registry and lane mode.
+    ///
+    /// Implements: rust-loop/loop-pass
+    #[must_use]
+    pub fn new(setup: LoopSetup) -> Self {
+        let (sender, receiver) = mpsc::channel();
+        Self {
+            root: setup.root,
+            registry: setup.registry,
+            lane_mode: setup.lane_mode,
+            sender,
+            receiver,
+            lanes: BTreeMap::new(),
+            reports: Vec::new(),
+        }
+    }
+
+    /// Runs one pass: housekeeping, holds, schedule and delivery.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PassError`] when the config is refused, a change does not
+    /// read, a conflict cannot be recorded, or a lane cannot start.
+    ///
+    /// Implements: rust-loop/loop-pass
+    pub fn pass(&mut self, now_ms: i64) -> Result<PassReport, PassError> {
+        let mut steps = Vec::new();
+        steps.push(PassStep::Housekeeping);
+        let lanes = self.take_lanes();
+        let config = load_config(&self.root).map_err(PassError::Config)?;
+        let changes = pass_changes(&self.root, &config)?;
+        record_lane_failures(&changes.changes, &lanes, now_ms)?;
+        let conflicts = find_conflicts(&self.root, &config, &changes.changes, now_ms)?;
+
+        steps.push(PassStep::Holds);
+        let holds = read_holds(&self.root, &changes.changes, now_ms);
+
+        steps.push(PassStep::Schedule);
+        let (started, busy) = if holds.starts_held() {
+            (Vec::new(), Vec::new())
+        } else {
+            self.schedule(&changes)?
+        };
+
+        steps.push(PassStep::Deliver);
+        let (failures, warnings) = self.deliver();
+        Ok(PassReport {
+            steps,
+            holds,
+            conflicts,
+            started,
+            busy,
+            lanes,
+            failures,
+            warnings,
+        })
+    }
+
+    /// Waits until every live lane has reported, keeping its reports.
+    ///
+    /// Implements: rust-loop/loop-pass
+    pub fn wait_lanes(&mut self, timeout: Duration) -> bool {
+        let start = Instant::now();
+        loop {
+            self.drain_reports();
+            if self.all_reported() {
+                return true;
+            }
+            let Some(remaining) = timeout.checked_sub(start.elapsed()) else {
+                return false;
+            };
+            if remaining.is_zero() {
+                return self.all_reported();
+            }
+            match self.receiver.recv_timeout(remaining) {
+                Ok(report) => self.reports.push(report),
+                Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => {
+                    self.drain_reports();
+                    return self.all_reported();
+                }
+            }
+        }
+    }
+
+    /// Starts a lane for each change the schedule may run.
+    fn schedule(&mut self, changes: &PassChanges) -> Result<(Vec<String>, Vec<String>), PassError> {
+        let mut started = Vec::new();
+        let mut busy = Vec::new();
+        for change in &changes.changes {
+            let selected =
+                changes.start.contains(&change.id) || change.state == ActiveState::Running;
+            if !selected || change.next_task.is_none() || self.lanes.contains_key(&change.folder) {
+                continue;
+            }
+            let holder = LockHolder::now(HolderKind::Command);
+            match take_change_lock(&change.path, &change.folder, &holder, WhenBusy::Skip) {
+                Ok(LockOutcome::Held(lock)) => {
+                    drop(lock);
+                    self.start_lane(change)?;
+                    started.push(change.folder.clone());
+                }
+                Ok(LockOutcome::Skipped) => busy.push(change.folder.clone()),
+                Err(error) => {
+                    return Err(PassError::Io {
+                        file: change.path.join(".run").join("delivery.lock"),
+                        message: error.to_string(),
+                    });
+                }
+            }
+        }
+        Ok((started, busy))
+    }
+
+    /// Starts one lane thread for a change.
+    fn start_lane(&mut self, change: &crate::pass_input::PassChange) -> Result<(), PassError> {
+        let handle = lane::spawn(LaneJob {
+            root: self.root.clone(),
+            registry: self.registry,
+            id: change.id.clone(),
+            folder: change.folder.clone(),
+            mode: self.lane_mode,
+            sender: self.sender.clone(),
+        })
+        .map_err(|error| PassError::Io {
+            file: change.path.clone(),
+            message: error.to_string(),
+        })?;
+        self.lanes.insert(change.folder.clone(), handle);
+        Ok(())
+    }
+
+    /// Delivers the root's new events with a fresh registry.
+    fn deliver(&self) -> (Vec<ReactionFailure>, Vec<String>) {
+        let features = (self.registry)();
+        let mut run = CommandRun {
+            result: Ok(Output::text("")),
+            failures: Vec::new(),
+            warnings: Vec::new(),
+        };
+        deliver(&features, &self.root, &mut run);
+        (run.failures, run.warnings)
+    }
+
+    /// Takes every report sent since the last pass and ends its lane.
+    fn take_lanes(&mut self) -> Vec<LaneReport> {
+        self.drain_reports();
+        let reports = std::mem::take(&mut self.reports);
+        for report in &reports {
+            if let Some(handle) = self.lanes.remove(&report.folder) {
+                let _ = handle.join();
+            }
+        }
+        reports
+    }
+
+    /// Appends every report the channel holds without blocking.
+    fn drain_reports(&mut self) {
+        while let Ok(report) = self.receiver.try_recv() {
+            self.reports.push(report);
+        }
+    }
+
+    /// Whether every live lane has sent a report.
+    fn all_reported(&self) -> bool {
+        self.lanes
+            .keys()
+            .all(|folder| self.reports.iter().any(|report| &report.folder == folder))
+    }
+}

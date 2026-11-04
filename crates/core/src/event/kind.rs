@@ -88,6 +88,10 @@ pub enum EventKind {
     VerificationRecorded,
     /// An `approved` event.
     Approved,
+    /// A `conflict_found` event.
+    ConflictFound,
+    /// A `lane_failed` event.
+    LaneFailed,
 }
 
 impl EventKind {
@@ -134,6 +138,8 @@ impl EventKind {
             Self::SyncStopped => "sync_stopped",
             Self::VerificationRecorded => "verification_recorded",
             Self::Approved => "approved",
+            Self::ConflictFound => "conflict_found",
+            Self::LaneFailed => "lane_failed",
         }
     }
 }

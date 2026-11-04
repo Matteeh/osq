@@ -4,6 +4,9 @@ applies_to: [group:rust]
 rule: The Rust loop only does housekeeping, reads holds, schedules and delivers; features own gates and reactions, and one writer at a time holds a change's lock.
 checks:
   - tests/rust-adrs.test.ts
+  - crates/kernel/loop/tests/loop_dependencies.rs
+  - crates/kernel/loop/tests/pass_steps.rs
+  - crates/kernel/loop/tests/pass_conflicts.rs
 ---
 # 031. Rust loop pass
 
@@ -188,12 +191,17 @@ the sync's, which stepped on each other in change 326.
 
 - `tests/rust-adrs.test.ts` proves ADR 031 is accepted for group `rust`,
   names its checks, and is linked from the index once.
+- `crates/kernel/loop/tests/loop_dependencies.rs` proves the loop kernel
+  depends on no feature crate.
+- `crates/kernel/loop/tests/pass_steps.rs` proves a pass runs housekeeping,
+  holds, schedule and deliver in that order.
+- `crates/kernel/loop/tests/pass_conflicts.rs` proves each pass
+  trial-merges running changes and records a conflict once.
+- Trial merges: `rust-vcs-trial-merge`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
 - The lock holder and the waits by holder: `rust-change-lock-holder`.
-- Trial merges: `rust-vcs-trial-merge`, then a housekeeping step in the
-  pass skeleton.
 - Syncs as gates: `rust-run-sync-before-spawn` and
   `rust-archive-sync-before-archive`.
 - The scope-audit gate: `rust-run-done-task-audit`.
@@ -201,9 +209,6 @@ Not enforced yet; each queue item adds its tests to this ADR's `checks`:
   and the ready-to-try state.
 - Findings and the gate rule: `rust-gate-findings`, then the hook points,
   overrides and the validator as a gate.
-- A thin loop: the pass skeleton item adds a loop kernel test that the loop
-  kernel depends on no feature crate and that a pass runs only the five
-  steps of section 2.
 - The reactions, one item each: retry, archive, plan, validator, autopilot.
 
 ## Consequences

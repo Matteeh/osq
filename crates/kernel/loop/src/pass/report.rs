@@ -1,0 +1,97 @@
+//! The pass's public values: its steps, its report and its lane outcomes.
+
+use std::path::PathBuf;
+
+use osq_core::Feature;
+
+use crate::delivery::ReactionFailure;
+use crate::pass_input::{Conflict, Holds};
+
+/// The function a loop calls to build a fresh set of features.
+///
+/// Implements: rust-loop/lanes
+pub type Registry = fn() -> Vec<Box<dyn Feature>>;
+
+/// How many commands a lane runs.
+///
+/// Implements: rust-loop/lanes
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LaneMode {
+    /// Run one command and stop.
+    OneTask,
+    /// Run task after task until the change waits or its next task stays.
+    UntilStopped,
+}
+
+/// What one lane's commands gave.
+///
+/// Implements: rust-loop/lanes
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LaneOutcome {
+    /// The lane's commands returned.
+    Finished,
+    /// The lane panicked with this message.
+    Failed(String),
+}
+
+/// One lane's report to the loop.
+///
+/// Implements: rust-loop/lanes
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaneReport {
+    /// The change folder's name.
+    pub folder: String,
+    /// What the lane's commands gave.
+    pub outcome: LaneOutcome,
+}
+
+/// The steps a pass runs, in order.
+///
+/// Implements: rust-loop/loop-pass
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PassStep {
+    /// Take lane reports and record failed lanes.
+    Housekeeping,
+    /// Read the holds.
+    Holds,
+    /// Start a lane for each change that may run.
+    Schedule,
+    /// Deliver new events.
+    Deliver,
+}
+
+/// What one pass did.
+///
+/// Implements: rust-loop/loop-pass
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PassReport {
+    /// The steps run, in order.
+    pub steps: Vec<PassStep>,
+    /// The conditions that hold starts.
+    pub holds: Holds,
+    /// The conflicts trial merges found.
+    pub conflicts: Vec<Conflict>,
+    /// The folders whose lanes started.
+    pub started: Vec<String>,
+    /// The folders a held change lock left for a later pass.
+    pub busy: Vec<String>,
+    /// The lane reports taken in housekeeping.
+    pub lanes: Vec<LaneReport>,
+    /// Delivery failures, in the order they happened.
+    pub failures: Vec<ReactionFailure>,
+    /// Delivery warnings, in the order they happened.
+    pub warnings: Vec<String>,
+}
+
+/// The project root, registry and lane mode a loop runs with.
+///
+/// Implements: rust-loop/loop-pass
+#[derive(Clone, Debug)]
+pub struct LoopSetup {
+    /// The project root lanes and delivery work in.
+    pub root: PathBuf,
+    /// The function each lane and delivery calls for features.
+    pub registry: Registry,
+    /// How many commands each lane runs.
+    pub lane_mode: LaneMode,
+}

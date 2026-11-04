@@ -58,7 +58,8 @@ or an array of objects, SHALL keep its JSON value as written. Only Rust osq
 writes `approved`, to `change.jsonl`, when it approves a steered change; its
 `hash` is the new seal and its `targets` are the steering triggers' targets
 in order, each a task id or `change`, as rust-approve "Steered approval"
-says.
+says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
+`change.jsonl`, as rust-loop "Pass conflicts" and "Loop pass" say.
 
 | Type | Required data fields | Optional data fields |
 |---|---|---|
@@ -99,6 +100,8 @@ says.
 | `sync_stopped` | `reason`, `message`, `defaultBranch` | |
 | `verification_recorded` | `outcome` | `note` (or null) |
 | `approved` | `hash`, `targets` | |
+| `conflict_found` | `against`, `paths` | |
+| `lane_failed` | `message` | |
 
 Each field below SHALL hold its enum, not a string. The enum's variants are
 exactly the values in the table of "Reason and outcome values", the codes
@@ -198,6 +201,19 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `{"hash":"sha256:ab"}` | `EventError` |
 | `{"targets":["1"]}` | `EventError` |
 | `{"hash":"sha256:ab","targets":["1"],"extra":1}` | `EventError` |
+
+#### Scenario: Loop event lines
+- **WHEN** the line `{"type":<type>,"timestamp":"2026-11-04T10:00:00.000Z","data":<data>}` is parsed for each row below
+- **THEN** it gives the row's result; for an event, its `kind()` is the row's kind, named as the line's `type`, and writing it back gives a JSON value equal to the line:
+
+| Type | Data | Result |
+|---|---|---|
+| `conflict_found` | `{"against":"main","paths":["src/a.rs"]}` | `Event::ConflictFound` with `against` `main` and `paths` `src/a.rs`, kind `EventKind::ConflictFound` |
+| `conflict_found` | `{"against":"osq/001-a","paths":[]}` | `Event::ConflictFound` with `against` `osq/001-a` and no paths, kind `EventKind::ConflictFound` |
+| `conflict_found` | `{"against":"main"}` | `EventError` |
+| `conflict_found` | `{"against":"main","paths":["a"],"extra":1}` | `EventError` |
+| `lane_failed` | `{"message":"lane panicked: boom"}` | `Event::LaneFailed` with `message` `lane panicked: boom`, kind `EventKind::LaneFailed` |
+| `lane_failed` | `{}` | `EventError` |
 
 ### Requirement: Event lines round-trip
 `parse_event_line` SHALL read one JSON line with exactly the keys `type`,
@@ -570,9 +586,10 @@ ADR 028, the Feature trait, SHALL also name core's feature test.
 ADR 029, config, SHALL also name the config kernel's file and role tests.
 ADR 030, feature events, SHALL also name core's reaction test, the loop
 kernel's delivery test and the storage kernel's durable write test.
-ADR 031, the loop pass, SHALL name only `tests/rust-adrs.test.ts`.
+ADR 031, the loop pass, SHALL also name the loop kernel's dependency, pass
+step and pass conflict tests.
 ADR 032, the loop runtime, SHALL also name the linter kernel's async
-runtime corpus test.
+runtime corpus test and the loop kernel's lane test.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -591,8 +608,8 @@ not change, since none applies to all.
 | 028 | `028-rust-feature-trait.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature.rs` |
 | 029 | `029-rust-config.md` | `tests/rust-adrs.test.ts`, `crates/kernel/config/tests/config_file.rs`, `crates/kernel/config/tests/roles.rs` |
 | 030 | `030-rust-feature-events.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature_reactions.rs`, `crates/kernel/loop/tests/delivery.rs`, `crates/kernel/storage/tests/durable_write.rs` |
-| 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts` |
-| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs` |
+| 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts`, `crates/kernel/loop/tests/loop_dependencies.rs`, `crates/kernel/loop/tests/pass_steps.rs`, `crates/kernel/loop/tests/pass_conflicts.rs` |
+| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions

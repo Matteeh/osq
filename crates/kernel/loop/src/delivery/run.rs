@@ -60,7 +60,7 @@ fn lists(feature: &dyn Feature, name: &str) -> bool {
 /// Delivers the root's active changes when any feature reacts.
 ///
 /// Implements: rust-loop/event-delivery
-fn deliver(features: &[Box<dyn Feature>], root: &Path, run: &mut CommandRun) {
+pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path, run: &mut CommandRun) {
     let reacting: Vec<(&dyn Feature, Vec<EventKind>)> = features
         .iter()
         .filter_map(|feature| {

@@ -101,12 +101,21 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '031',
     file: '031-rust-loop-pass.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: [
+      'tests/rust-adrs.test.ts',
+      'crates/kernel/loop/tests/loop_dependencies.rs',
+      'crates/kernel/loop/tests/pass_steps.rs',
+      'crates/kernel/loop/tests/pass_conflicts.rs',
+    ],
   },
   {
     number: '032',
     file: '032-rust-loop-runtime.md',
-    checks: ['tests/rust-adrs.test.ts', 'crates/kernel/linter/tests/async_runtime_corpus.rs'],
+    checks: [
+      'tests/rust-adrs.test.ts',
+      'crates/kernel/linter/tests/async_runtime_corpus.rs',
+      'crates/kernel/loop/tests/pass_lanes.rs',
+    ],
   },
 ];
 

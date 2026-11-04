@@ -488,6 +488,28 @@ pub struct ApprovedData {
     pub targets: Vec<String>,
 }
 
+/// Payload of a `conflict_found` event.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ConflictFoundData {
+    /// The branch the change conflicts with.
+    pub against: String,
+    /// The conflicted paths.
+    pub paths: Vec<String>,
+}
+
+/// Payload of a `lane_failed` event.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LaneFailedData {
+    /// The failure's message.
+    pub message: String,
+}
+
 /// Payload of an `instructions_changed` event.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

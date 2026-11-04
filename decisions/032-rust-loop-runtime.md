@@ -5,6 +5,7 @@ rule: Rust core, kernels, features and loop are synchronous, one thread per runn
 checks:
   - tests/rust-adrs.test.ts
   - crates/kernel/linter/tests/async_runtime_corpus.rs
+  - crates/kernel/loop/tests/pass_lanes.rs
 ---
 # 032. Rust loop runtime
 
@@ -154,11 +155,10 @@ item that ports one adds it to the config kernel.
 - `tests/rust-adrs.test.ts` proves ADR 032 is accepted for group `rust`,
   names its checks, and is linked from the index once.
 - `crates/kernel/linter/tests/async_runtime_corpus.rs` proves that no core, kernel or feature crate reaches `tokio`, `async-std` or `smol` through `Cargo.lock`.
+- `crates/kernel/loop/tests/pass_lanes.rs` proves each running change runs on its own lane thread that reports only finished or failed, and that a panic fails only its lane.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
-- Lanes as threads with the finished-or-failed channel: the pass skeleton
-  item of ADR 031.
 - Waking by `notify`, the poll and timer deadlines: `rust-loop-wake`.
 - Adoption, stall detection, hard caps and group kills: `rust-loop-supervise`.
 - Reaping by records: `rust-loop-reap`, after 352's stray report.

@@ -13,4 +13,5 @@ mod lock;
 mod run;
 
 pub use failure::ReactionFailure;
+pub(crate) use run::deliver;
 pub use run::{CommandRun, run_command};

@@ -1,0 +1,19 @@
+---
+scope_resolver: 2
+scope_hash: sha256:996b8284f4a119204879d72262ee0e36ee873fc397824ee27a8532549372621d
+build_stamp: 5ba2768e
+project_commit: 3d737565
+exit_code: 0
+scope_files:
+  crates/kernel/loop/src/active.rs: sha256:2ae0aaf68756579ecb4570118d36ad64731733ec6f5f10e8ed696ed532fef5dd
+  crates/kernel/loop/src/delivery/changes.rs: sha256:46715fea9f02ee70779f2be5d60ec5766c20ba3a76ad32ba8836d91c5063ca68
+  crates/kernel/loop/src/lib.rs: sha256:6f7dee41303807e42513ebace44e73b402ea97cdaba16b55c07014c2d99af74e
+  crates/kernel/loop/src/pass_input.rs: sha256:cb3da7752c6e7a5d5196747e647b68eff6ef20e76a77f6e3459c790f963535b4
+  crates/kernel/loop/tests/pass_changes.rs: sha256:a78a6192184be79be02e3d89bbf7caa6986197c4cfd2dfc8b706e164266bab49
+  crates/kernel/loop/tests/pass_conflicts.rs: sha256:1dbf0e6d0ad81ab13a9a6d48e2703ab0a04df3c90f7f5d49d2dd47e99590cc1d
+  crates/kernel/loop/tests/pass_support/mod.rs: sha256:fe4fba951d7646bd5d9726804325a4c03c5a3dbb5f65feda71b6aee831b8c69c
+original_scope_hash: sha256:bb1e08a05f3537ea0d9eb201d4509b0b0a4028e7ed7acc440ff9aaaffbcb59c8
+recertified_at: 2026-11-04T01:49:18.684Z
+recertification_count: 1
+---
+2026-11-04T01:18:51.339Z

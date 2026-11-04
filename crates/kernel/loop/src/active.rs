@@ -92,6 +92,14 @@ struct ActiveRead {
     running: bool,
 }
 
+/// A schedule and the active snapshots it was built from.
+pub(crate) struct ScheduledEntries {
+    /// Every active change's state and the changes to start.
+    pub(crate) schedule: ActiveSchedule,
+    /// The active snapshots, in listing order.
+    pub(crate) snapshots: Vec<ChangeSnapshot>,
+}
+
 /// Gives every active change its state and the changes to start.
 ///
 /// Implements: rust-loop/active-schedule
@@ -102,6 +110,19 @@ struct ActiveRead {
 /// [`LoopError::Specs`] when a `proposal.md` that exists does not read.
 pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError> {
     let entries = list_changes(project_root);
+    Ok(schedule_entries(project_root, &entries)?.schedule)
+}
+
+/// Schedules active changes drawn from a list of entries.
+///
+/// # Errors
+///
+/// Returns [`LoopError::Storage`] when the storage kernel refuses a change, and
+/// [`LoopError::Specs`] when a `proposal.md` that exists does not read.
+pub(crate) fn schedule_entries(
+    project_root: &Path,
+    entries: &[ChangeEntry],
+) -> Result<ScheduledEntries, LoopError> {
     let archived: Vec<&ChangeEntry> = entries
         .iter()
         .filter(|entry| entry.location == Location::Archived)
@@ -145,6 +166,7 @@ pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError>
         .into_iter()
         .map(|change| (change.id, change.state))
         .collect();
+    let snapshots = reads.iter().map(|read| read.snapshot.clone()).collect();
     let changes = reads
         .into_iter()
         .map(|read| {
@@ -164,9 +186,12 @@ pub fn active_schedule(project_root: &Path) -> Result<ActiveSchedule, LoopError>
             }
         })
         .collect();
-    Ok(ActiveSchedule {
-        changes,
-        start: scheduled.start,
+    Ok(ScheduledEntries {
+        schedule: ActiveSchedule {
+            changes,
+            start: scheduled.start,
+        },
+        snapshots,
     })
 }
 
