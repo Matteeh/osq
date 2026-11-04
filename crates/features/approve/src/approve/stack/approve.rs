@@ -1,11 +1,10 @@
 //! Recording a stacked approval as TypeScript's `recordStackedApproval` does.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, write_durable};
 use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
 
 use super::super::{failed, worktree};
@@ -20,6 +19,7 @@ use super::{Awaited, text};
 ///
 /// Implements: rust-approve/stacked-approval
 /// Implements: rust-approve/rejected-branch-claim
+/// Implements: rust-storage/marker-writes
 pub(crate) fn approve(
     root: &Path,
     entry: &ChangeEntry,
@@ -36,7 +36,8 @@ pub(crate) fn approve(
     worktree::copy::remove(&stacked).map_err(|error| failed(&error.to_string()))?;
     worktree::copy::replace(&entry.path, &target).map_err(|error| failed(&error.to_string()))?;
     worktree::markers::write_stacked(&target, seal, &checkout).map_err(|error| failed(&error))?;
-    fs::write(target.join(".run/stacked-on"), text::stacked_on(awaited))
+    let stacked_on = target.join(".run/stacked-on");
+    write_durable(&stacked_on, text::stacked_on(awaited).as_bytes())
         .map_err(|error| failed(&error.to_string()))?;
     remove_checkout(&checkout, &entry.path, &entry.folder)?;
     Ok(text::approved(&entry.folder, seal, kept, awaited, &stacked))

@@ -5,6 +5,7 @@ use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
+use osq_kernel_storage::write_durable;
 
 use super::json;
 use super::label::Attribution;
@@ -44,11 +45,13 @@ pub(crate) struct Stale<'a> {
 }
 
 /// Writes `.run/regressed/<task>.md` for one stale task.
+///
+/// Implements: rust-storage/marker-writes
 pub(crate) fn write(folder: &Path, config: &Config, stale: &Stale<'_>) -> Result<(), FeatureError> {
     let dir = folder.join(".run").join("regressed");
     fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
     let path = dir.join(format!("{}.md", stale.task));
-    fs::write(&path, content(stale, config)).map_err(|error| failed(&path, &error))
+    write_durable(&path, content(stale, config).as_bytes()).map_err(|error| failed(&path, &error))
 }
 
 /// The marker's full text, with its excerpt and resolver fields.

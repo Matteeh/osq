@@ -1,13 +1,13 @@
 //! Appending the typed events a run writes to `.run/events`.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::{DoneData, Envelope, Event, ScopeViolationData, VerifyRanData, event_line};
 use osq_kernel_config::Config;
 use osq_kernel_harnesses::VerifyOutcome;
+use osq_kernel_storage::append_line;
 
 use super::{output, pre_spawn, time};
 
@@ -57,14 +57,7 @@ pub(crate) fn append(folder: &Path, stream: &str, event: Event) -> Result<(), Fe
         timestamp: time::format_utc(time::now_ms()),
         event,
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| failed(&path, &error))?;
-    file.write_all(line.as_bytes())
-        .map_err(|error| failed(&path, &error))
+    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&path, &error))
 }
 
 /// One verify event's stream and run fields.

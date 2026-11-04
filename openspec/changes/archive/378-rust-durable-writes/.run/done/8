@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:70d741034725f482ba3fa5f0c0546d5d9f0f6ae0508af7a6f73c32fa991b0b5f"
+build_stamp: "5ba2768e"
+project_commit: "c88c88ef"
+exit_code: 0
+scope_files: {"crates/kernel/loop/src/pass/housekeeping.rs":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d","crates/kernel/loop/src/pass/lane.rs":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04","crates/kernel/loop/src/pass/report.rs":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8","crates/kernel/loop/src/pass/runtime.rs":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e","crates/kernel/loop/src/pass/time.rs":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","crates/kernel/loop/src/pass_input.rs":"sha256:41413f7c7340c22f8863cbfb6bf545918e380582e40c305a2fa8464c46c0587e"}
+---
+2026-11-04T12:25:47.194Z

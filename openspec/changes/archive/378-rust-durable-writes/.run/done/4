@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:d4f1d5a2d9bcfed194393d85bf825e20640b150f8df6e64064c0fb3250d6d5f6"
+build_stamp: "5ba2768e"
+project_commit: "ace5256b"
+exit_code: 0
+scope_files: {"crates/features/retry/src/retry/record.rs":"sha256:c6abd5be618606a3b55e6857e97c7515c2402c8bd739ff8ad9689d6784fba29e"}
+---
+2026-11-04T08:25:55.506Z

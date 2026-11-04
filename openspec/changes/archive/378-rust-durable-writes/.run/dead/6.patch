@@ -1,0 +1,392 @@
+diff --git a/crates/kernel/sync/src/event.rs b/crates/kernel/sync/src/event.rs
+index b6309170f..0251598f4 100644
+--- a/crates/kernel/sync/src/event.rs
++++ b/crates/kernel/sync/src/event.rs
+@@ -1,11 +1,11 @@
+ //! Appending the sync's `synced` event.
+ 
+-use std::fs::{self, OpenOptions};
+-use std::io::Write as _;
++use std::fs;
+ use std::path::Path;
+ use std::time::Instant;
+ 
+ use osq_core::event::{Envelope, Event, SyncedData, event_line};
++use osq_kernel_storage::append_line;
+ use osq_kernel_vcs::{GitVcs, Vcs};
+ 
+ use super::{stop::Stop, time};
+@@ -40,14 +40,7 @@ pub(crate) fn synced(
+     if let Some(parent) = path.parent() {
+         fs::create_dir_all(parent).map_err(|error| Stop::failed(error.to_string()))?;
+     }
+-    let mut file = OpenOptions::new()
+-        .append(true)
+-        .create(true)
+-        .open(path)
+-        .map_err(|error| Stop::failed(error.to_string()))?;
+-    let line = format!("{}\n", event_line(&envelope));
+-    file.write_all(line.as_bytes())
+-        .map_err(|error| Stop::failed(error.to_string()))?;
++    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))?;
+     let relative = format!("{change_rel}/.run/events/change.jsonl");
+     vcs.stage(&[relative.as_str()])
+         .map_err(|error| Stop::vcs(&error))
+diff --git a/crates/kernel/sync/src/lib.rs b/crates/kernel/sync/src/lib.rs
+index bb71041fc..c04a3f2d5 100644
+--- a/crates/kernel/sync/src/lib.rs
++++ b/crates/kernel/sync/src/lib.rs
+@@ -17,12 +17,12 @@ mod text;
+ mod time;
+ mod verify;
+ 
+-use std::fs::{self, OpenOptions};
+-use std::io::Write as _;
++use std::fs;
+ use std::path::Path;
+ 
+ use osq_core::event::{Envelope, Event, SyncStopReason, SyncStoppedData, event_line};
+ use osq_kernel_config::{Limits, Timeouts, VcsConfig};
++use osq_kernel_storage::append_line;
+ 
+ /// The kind of change a sync takes the default branch into.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -157,8 +157,5 @@ pub fn append_sync_stopped(change: &Path, stop: &SyncStop, default_branch: &str)
+         timestamp: time::format_utc(time::now_ms()),
+         event: Event::SyncStopped(data),
+     };
+-    let line = format!("{}\n", event_line(&envelope));
+-    if let Ok(mut file) = OpenOptions::new().append(true).create(true).open(path) {
+-        let _ = file.write_all(line.as_bytes());
+-    }
++    let _ = append_line(&path, &event_line(&envelope));
+ }
+diff --git a/crates/kernel/sync/src/recertify.rs b/crates/kernel/sync/src/recertify.rs
+index 7d2e20cc1..1b41e82fe 100644
+--- a/crates/kernel/sync/src/recertify.rs
++++ b/crates/kernel/sync/src/recertify.rs
+@@ -1,11 +1,12 @@
+ //! Rewriting and staging the done markers an active sync recertifies.
+ 
+-use std::fs::{self, OpenOptions};
+-use std::io::Write as _;
++use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+ use osq_core::event::{Envelope, Event, RecertificationData, RecertificationOutcome, event_line};
+-use osq_kernel_storage::{differing_scope_paths, refresh_done_marker, task_scope_hash};
++use osq_kernel_storage::{
++    append_line, differing_scope_paths, refresh_done_marker, task_scope_hash,
++};
+ use osq_kernel_vcs::{GitVcs, Vcs};
+ use serde_json::json;
+ 
+@@ -106,12 +107,5 @@ fn append_event(
+         timestamp: time::format_utc(time::now_ms()),
+         event: Event::Recertification(data),
+     };
+-    let line = format!("{}\n", event_line(&envelope));
+-    let mut file = OpenOptions::new()
+-        .append(true)
+-        .create(true)
+-        .open(path)
+-        .map_err(|error| Stop::failed(error.to_string()))?;
+-    file.write_all(line.as_bytes())
+-        .map_err(|error| Stop::failed(error.to_string()))
++    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))
+ }
+diff --git a/crates/kernel/sync/src/stop.rs b/crates/kernel/sync/src/stop.rs
+index decac4a53..00541be12 100644
+--- a/crates/kernel/sync/src/stop.rs
++++ b/crates/kernel/sync/src/stop.rs
+@@ -1,12 +1,12 @@
+ //! The stop value and the record a land commits on the change's branch.
+ 
+ use std::fs;
+-use std::io::Write as _;
+ use std::path::Path;
+ 
+ use osq_core::event::{
+     Envelope, Event, RegressedData, RegressionReason, SyncStopReason, event_line,
+ };
++use osq_kernel_storage::{append_line, write_durable};
+ use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
+ 
+ use super::{files, text, time};
+@@ -116,6 +116,7 @@ pub(crate) fn record(
+ /// Writes `.run/regressed/change.md` for the stop.
+ ///
+ /// Implements: rust-land/land-stop-record
++/// Implements: rust-storage/marker-writes
+ fn write_marker(path: &Path, folder: &str, stop: &Stop) -> Result<(), String> {
+     let text = format!(
+         "---\nreason: {}\n---\n{}\n",
+@@ -126,7 +127,7 @@ fn write_marker(path: &Path, folder: &str, stop: &Stop) -> Result<(), String> {
+         fs::create_dir_all(parent)
+             .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))?;
+     }
+-    fs::write(path, text)
++    write_durable(path, text.as_bytes())
+         .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))
+ }
+ 
+@@ -146,13 +147,7 @@ fn append_event(path: &Path, stop: &Stop) -> Result<(), String> {
+         timestamp: time::format_utc(time::now_ms()),
+         event: Event::Regressed(data(stop)),
+     };
+-    let line = format!("{}\n", event_line(&envelope));
+-    let mut file = fs::OpenOptions::new()
+-        .append(true)
+-        .create(true)
+-        .open(path)
+-        .map_err(|error| format!("osq could not record the stop: {error}"))?;
+-    file.write_all(line.as_bytes())
++    append_line(path, &event_line(&envelope))
+         .map_err(|error| format!("osq could not record the stop: {error}"))
+ }
+ 
+diff --git a/crates/kernel/sync/src/verify.rs b/crates/kernel/sync/src/verify.rs
+index 177bf30f0..e944ad388 100644
+--- a/crates/kernel/sync/src/verify.rs
++++ b/crates/kernel/sync/src/verify.rs
+@@ -1,13 +1,13 @@
+ //! Step 5's proposal verify and check commands.
+ 
+-use std::fs::{self, OpenOptions};
+-use std::io::Write as _;
++use std::fs;
+ use std::path::Path;
+ use std::time::Duration;
+ 
+ use osq_core::event::{Envelope, Event, SyncStopReason, VerifyRanData, event_line};
+ use osq_kernel_config::{Limits, Timeouts};
+ use osq_kernel_specs::{Frontmatter, js_trim, parse_frontmatter, parse_proposal};
++use osq_kernel_storage::append_line;
+ 
+ use super::{active::Picked, command, stop::Stop, text, time};
+ 
+@@ -281,14 +281,7 @@ fn append_event(
+         timestamp: time::format_utc(time::now_ms()),
+         event: Event::VerifyRan(data),
+     };
+-    let line = format!("{}\n", event_line(&envelope));
+-    let mut file = OpenOptions::new()
+-        .append(true)
+-        .create(true)
+-        .open(path)
+-        .map_err(|error| Stop::failed(error.to_string()))?;
+-    file.write_all(line.as_bytes())
+-        .map_err(|error| Stop::failed(error.to_string()))
++    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))
+ }
+ 
+ /// The tail a `verify_ran` event keeps of a command's output.
+diff --git a/crates/kernel/sync/tests/event_appends.rs b/crates/kernel/sync/tests/event_appends.rs
+new file mode 100644
+index 000000000..a264cf7b3
+--- /dev/null
++++ b/crates/kernel/sync/tests/event_appends.rs
+@@ -0,0 +1,74 @@
++//! Proves the sync appends its synced, verify and recertification events.
++
++mod support;
++
++use osq_kernel_storage::task_scope_hash;
++use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome};
++use support::SyncRepo;
++
++/// The active change's folder.
++const ACTIVE: &str = "openspec/changes/001-alpha-orders";
++
++/// The options the append tests use.
++fn options() -> SyncOptions {
++    SyncOptions {
++        records: false,
++        verify: true,
++        tasks: None,
++    }
++}
++
++/// Proves an archived sync leaves its verify and synced events in the stream.
++///
++/// Covers: rust-sync/sync-outcomes
++#[test]
++fn synced_appends_the_verify_and_synced_events() {
++    let repo = SyncRepo::new("event-appends-synced");
++    let change = repo.add_archived_change("001-alpha-orders", "true");
++    repo.main_file("other.txt", "other\n", "main adds other");
++
++    let result = SyncRepo::sync(&change, SyncKind::Archived, options());
++
++    assert!(
++        matches!(result, Ok(SyncOutcome::Synced { .. })),
++        "{result:?}"
++    );
++    let events = repo.read(
++        &change.path,
++        "openspec/changes/archive/001-alpha-orders/.run/events/change.jsonl",
++    );
++    assert!(events.contains("\"verify_ran\""), "{events}");
++    assert!(events.contains("\"synced\""), "{events}");
++}
++
++/// Proves an active sync leaves the recertification event in the task stream.
++///
++/// Covers: rust-land/sync-recertifies-a-done-task
++#[test]
++fn active_sync_appends_the_recertification_event() {
++    let repo = SyncRepo::new("event-appends-recertification");
++    let change = repo.add_active_change("001-alpha-orders", &[(1, "true")]);
++    repo.write(
++        &change.path,
++        &format!("{ACTIVE}/tasks/1.md"),
++        "---\ntitle: Task 1\nverify: \"true\"\nscope:\n  - src/**\n---\n## Acceptance\n\n- [ ] Task 1 works.\n",
++    );
++    let _ = std::fs::remove_file(change.path.join(format!("{ACTIVE}/.run/done/1")));
++    repo.commit_all(&change.path, "record task one's scope");
++    let hash = task_scope_hash(&change.path, &["src/**".to_owned()]);
++    let marker = format!(
++        "---\nscope_hash: {}\n---\n2026-10-20T08:00:00.000Z\n",
++        hash.hash
++    );
++    repo.write(&change.path, &format!("{ACTIVE}/.run/done/1"), &marker);
++    repo.main_file("src/three.txt", "three\n", "main adds three");
++
++    let result = SyncRepo::sync(&change, SyncKind::Active, options());
++
++    assert!(
++        matches!(result, Ok(SyncOutcome::Synced { .. })),
++        "{result:?}"
++    );
++    let events = repo.read(&change.path, &format!("{ACTIVE}/.run/events/1.jsonl"));
++    assert!(events.contains("\"recertification\""), "{events}");
++}
+diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/6.md b/openspec/changes/378-rust-durable-writes/.run/dead/6.md
+new file mode 100644
+index 000000000..b49d79b88
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/dead/6.md
+@@ -0,0 +1,5 @@
++---
++reason: scope_violation
++fingerprint: sha256:7cacb71d68bc534517e655526337dce64205a5a25f520e725473a4e37d6bf817
++---
++crates/kernel/sync/tests/event_appends.rs
+diff --git a/openspec/changes/378-rust-durable-writes/.run/events/6.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/6.jsonl
+new file mode 100644
+index 000000000..fe7cae0ed
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/events/6.jsonl
+@@ -0,0 +1,81 @@
++{"type":"verify_ran","timestamp":"2026-11-04T08:35:58.466Z","data":{"command":"cargo test -p osq-kernel-sync","exitCode":0,"duration":1.4,"log":".run/logs/6-1.log","output":"test stopped_event_is_appended_uncommitted ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/sync_outcomes.rs (target/debug/deps/sync_outcomes-3d3c71333c2017f3)\n\nrunning 3 tests\ntest already_synced_writes_nothing ... ok\ntest conflict_returns_its_paths_and_leaves_the_branch ... ok\ntest synced_returns_the_merge_commit ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s\n\n     Running tests/sync_progress.rs (target/debug/deps/sync_progress-a9c3df78580ccad8)\n\nrunning 9 tests\ntest already_merged_reports_nothing ... ok\ntest conflict_reports_before_stopping ... ok\ntest archived_without_a_verify_has_no_suffix ... ok\ntest active_without_tasks_has_no_suffix ... ok\ntest archived_verify_off_has_no_suffix ... ok\ntest active_one_task_reports_its_id ... ok\ntest archived_one_commit_reports_its_verify ... ok\ntest archived_two_commits_use_the_plural ... ok\ntest active_tasks_are_joined_in_order ... ok\n\ntest result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s\n\n     Running tests/time.rs (target/debug/deps/time-592e206933eea126)\n\nrunning 1 test\ntest utc_text_for_fixed_times ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s","phase":"pre_spawn","expected":"green","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-04T08:35:58.616Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":5,"scopeLines":879,"repoFiles":14709,"repoLines":1154378,"importFanIn":0,"proposalWords":527,"taskWords":141,"deltaRequirements":5,"deltaScenarios":6}}
++{"type":"started","timestamp":"2026-11-04T08:35:58.966Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"f251c3ad","pid":1230274,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:01.138Z","data":{"promptTokens":1734,"candidateTokens":332,"totalTokens":6546,"cachedTokens":4480,"reasoningTokens":15,"cost":0.0009454799999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:01.139Z","data":{"tool":"bash","summary":"cat openspec/changes/378-rust-durable-writes/tasks/6.md; ech"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:01.139Z","data":{"tool":"bash","summary":"ls crates/kernel/sync/src/ crates/kernel/storage/src/; echo "}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:03.079Z","data":{"promptTokens":4827,"candidateTokens":253,"totalTokens":11608,"cachedTokens":6528,"reasoningTokens":22,"cost":0.001790868,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:03.080Z","data":{"tool":"bash","summary":"echo '=== recertify ==='; cat crates/kernel/sync/src/recerti"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:03.080Z","data":{"tool":"bash","summary":"cat crates/kernel/sync/Cargo.toml; echo '=== tests ==='; ls "}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:05.884Z","data":{"promptTokens":8248,"candidateTokens":397,"totalTokens":20165,"cachedTokens":11520,"reasoningTokens":94,"cost":0.00301992,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:05.884Z","data":{"tool":"bash","summary":"cd .;"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:05.884Z","data":{"tool":"bash","summary":"cd .;"}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:09.067Z","data":{"promptTokens":4678,"candidateTokens":353,"totalTokens":25127,"cachedTokens":20096,"reasoningTokens":92,"cost":0.0019475760000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:09.068Z","data":{"tool":"bash","summary":"cd .;"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:09.068Z","data":{"tool":"bash","summary":"cd .;"}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:18.775Z","data":{"promptTokens":4174,"candidateTokens":2658,"totalTokens":31920,"cachedTokens":25088,"reasoningTokens":560,"cost":0.004592328,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:18.775Z","data":{"tool":"edit","summary":"crates/kernel/sync/src/event.rs"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:18.778Z","data":{"tool":"edit","summary":"crates/kernel/sync/src/recertify.rs"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:18.779Z","data":{"tool":"edit","summary":"crates/kernel/sync/src/stop.rs"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:18.779Z","data":{"tool":"edit","summary":"crates/kernel/sync/src/verify.rs"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:18.780Z","data":{"tool":"edit","summary":"crates/kernel/sync/src/lib.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:36:18.784Z","data":{"path":"crates/kernel/sync/src/event.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:36:18.784Z","data":{"path":"crates/kernel/sync/src/recertify.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:36:18.786Z","data":{"path":"crates/kernel/sync/src/stop.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:36:18.787Z","data":{"path":"crates/kernel/sync/src/verify.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:36:18.787Z","data":{"path":"crates/kernel/sync/src/lib.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:21.235Z","data":{"promptTokens":188,"candidateTokens":160,"totalTokens":32220,"cachedTokens":31872,"reasoningTokens":61,"cost":0.000439632,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:21.236Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:25.993Z","data":{"promptTokens":803,"candidateTokens":301,"totalTokens":33232,"cachedTokens":32128,"reasoningTokens":92,"cost":0.000794868,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:25.994Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tool","timestamp":"2026-11-04T08:36:25.994Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:36:28.950Z","data":{"promptTokens":952,"candidateTokens":317,"totalTokens":34421,"cachedTokens":33152,"reasoningTokens":208,"cost":0.0008649119999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:36:28.951Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:39:00.331Z","data":{"promptTokens":810,"candidateTokens":263,"totalTokens":35377,"cachedTokens":34304,"reasoningTokens":97,"cost":0.000764424,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:39:00.331Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:04.946Z","data":{"promptTokens":1312,"candidateTokens":236,"totalTokens":36876,"cachedTokens":35328,"reasoningTokens":152,"cost":0.000888768,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:04.946Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:07.235Z","data":{"promptTokens":294,"candidateTokens":147,"totalTokens":37305,"cachedTokens":36864,"reasoningTokens":31,"cost":0.00048578400000000006,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:07.235Z","data":{"tool":"bash","summary":"env | grep -i OSQ || true; ls -la .run 2>/dev/null; ls opens"}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:15.142Z","data":{"promptTokens":187,"candidateTokens":1011,"totalTokens":38446,"cachedTokens":37248,"reasoningTokens":847,"cost":0.0014927879999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:15.142Z","data":{"tool":"bash","summary":"cargo mutants --help 2>&1 | grep -A6 -i 'diff'; cat /tmp/sto"}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:18.164Z","data":{"promptTokens":850,"candidateTokens":423,"totalTokens":39673,"cachedTokens":38400,"reasoningTokens":245,"cost":0.000993,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:18.165Z","data":{"tool":"bash","summary":"for f in crates/kernel/sync/src/event.rs crates/kernel/sync/"}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:20.792Z","data":{"promptTokens":473,"candidateTokens":277,"totalTokens":40302,"cachedTokens":39552,"reasoningTokens":108,"cost":0.0007116119999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:20.792Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:23.091Z","data":{"promptTokens":1959,"candidateTokens":261,"totalTokens":42412,"cachedTokens":40192,"reasoningTokens":54,"cost":0.0011420519999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:23.092Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:56.133Z","data":{"promptTokens":237,"candidateTokens":658,"totalTokens":43263,"cachedTokens":42368,"reasoningTokens":535,"cost":0.001114908,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:56.134Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:40:57.835Z","data":{"promptTokens":4891,"candidateTokens":140,"totalTokens":48167,"cachedTokens":43136,"reasoningTokens":16,"cost":0.001894116,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:40:57.836Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:01.648Z","data":{"promptTokens":784,"candidateTokens":444,"totalTokens":49356,"cachedTokens":48128,"reasoningTokens":306,"cost":0.001056768,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:01.649Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:19.345Z","data":{"promptTokens":2682,"candidateTokens":2580,"totalTokens":54542,"cachedTokens":49280,"reasoningTokens":2426,"cost":0.00419628,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:19.345Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:28.041Z","data":{"promptTokens":897,"candidateTokens":1292,"totalTokens":56717,"cachedTokens":54528,"reasoningTokens":1101,"cost":0.002146668,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:28.041Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:33.959Z","data":{"promptTokens":2217,"candidateTokens":845,"totalTokens":59766,"cachedTokens":56704,"reasoningTokens":687,"cost":0.002019324,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:33.959Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:44.300Z","data":{"promptTokens":2890,"candidateTokens":2101,"totalTokens":64639,"cachedTokens":59648,"reasoningTokens":1287,"cost":0.003746088,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:44.301Z","data":{"tool":"write","summary":"cra"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:41:44.312Z","data":{"path":"crates/kernel/sync/tests/event_appends.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:45.908Z","data":{"promptTokens":177,"candidateTokens":111,"totalTokens":64800,"cachedTokens":64512,"reasoningTokens":7,"cost":0.0005733719999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:45.908Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:41:49.441Z","data":{"promptTokens":209,"candidateTokens":137,"totalTokens":65114,"cachedTokens":64768,"reasoningTokens":37,"cost":0.000615708,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:41:49.441Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:42:21.153Z","data":{"promptTokens":148,"candidateTokens":414,"totalTokens":65586,"cachedTokens":65024,"reasoningTokens":202,"cost":0.000931344,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:42:21.153Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:42:24.776Z","data":{"promptTokens":280,"candidateTokens":290,"totalTokens":66106,"cachedTokens":65536,"reasoningTokens":150,"cost":0.0008252159999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:42:24.777Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:44:42.373Z","data":{"promptTokens":255,"candidateTokens":112,"totalTokens":66415,"cachedTokens":66048,"reasoningTokens":12,"cost":0.000607188,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:44:42.373Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T08:45:15.074Z","data":{"promptTokens":169,"candidateTokens":797,"totalTokens":67270,"cachedTokens":66304,"reasoningTokens":243,"cost":0.0014049239999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T08:45:15.075Z","data":{"tool":"write","summary":"ope"}}
++{"type":"file_changed","timestamp":"2026-11-04T08:45:15.087Z","data":{"path":"openspec/changes/378-rust-durable-writes/.run/results/6.md"}}
++{"type":"text","timestamp":"2026-11-04T08:45:17.247Z","data":{"text":"Implemented task 6.\n\n- All sync event appends now go through `osq_kernel_storage::append_line`.\n- `stop.rs` writes its regressed marker through `write_durable`.\n- Added `crates/kernel/sync/tests/event_appends.rs` to cover the appended events and kill the otherwise-missed mutants.\n- `cargo test -p osq-kernel-sync` passes.\n- Full proposal verify (`OSQ_CHANGE=... sh scripts/verify-rust.sh`) passes.\n- Mutation check over the task's diff: 6 mutants, all caught.\n\nResult written to `openspec/changes/378-rust-durable-writes/.run/results/6.md`."}}
++{"type":"tokens","timestamp":"2026-11-04T08:45:17.247Z","data":{"promptTokens":255,"candidateTokens":151,"totalTokens":67478,"cachedTokens":67072,"reasoningTokens":0,"cost":0.0006601319999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-04T08:45:17.270Z","data":{"exitCode":0,"pid":1230274,"timedOut":false,"elapsedSeconds":558.3}}
++{"type":"scope_violation","timestamp":"2026-11-04T08:45:18.271Z","data":{"files":["crates/kernel/sync/tests/event_appends.rs"]}}
++{"type":"measures","timestamp":"2026-11-04T08:45:18.276Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":5,"scopeLines":879,"repoFiles":14709,"repoLines":1154378,"importFanIn":0,"proposalWords":527,"taskWords":141,"deltaRequirements":5,"deltaScenarios":6,"changedFiles":5,"changedLines":28,"scopeHashes":{"crates/kernel/sync/src/event.rs":{"before":"sha256:cc91adf1110b33b7531fd189139a6babfd6026883b99d9ffe82a0995e9a83566","after":"sha256:a50db006895aad4676805cf9051ecc4a6f0a7faad0171073cda706e671fc33f5"},"crates/kernel/sync/src/lib.rs":{"before":"sha256:5764d89fc391cd186a5cf66e70b60600fbbf7fd7f1ec4f860e86fbd4383f5cfb","after":"sha256:b6382dfac3e5d8f6ce61702477a2e011b7ec701b038fa646aafbd9bae7d490fd"},"crates/kernel/sync/src/recertify.rs":{"before":"sha256:4e80e2053bcc3fbbb6848179a5197eee55b9088e620669042277d38128ed16d0","after":"sha256:bd06dc3276f29fb21f263c8d6e64c40d60c84238d4cb7e4d1c8994b85431a26a"},"crates/kernel/sync/src/stop.rs":{"before":"sha256:ba33e5b88cbbfc2a327ffaa81f4e9c9737872572668d87740d40ce76c321d63c","after":"sha256:8da91cf35d5db8929e7ba3514b81be8ffea12afaec226da63fb3c445680adcf4"},"crates/kernel/sync/src/verify.rs":{"before":"sha256:213969097a3425a86ccf12496e83ac7be7c4c2cd4b03110e9a394950563e5f53","after":"sha256:63d9475b8cba9683690555bb55b7b44055883754ffbce95a28a904dfcfb8b382"}}}}
++{"type":"dead","timestamp":"2026-11-04T08:45:18.277Z","data":{"task":"6","reason":"scope_violation"}}
+diff --git a/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+new file mode 100644
+index 000000000..182ca996a
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+@@ -0,0 +1,6 @@
++{"type":"baseline_ran","timestamp":"2026-11-04T07:36:41.719Z","data":{"outcome":"passed","command":"pnpm verify","commit":"4022dddf3f09823e96b8cfb154e888cc3f41f03f","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":139.95}}
++{"type":"verify_ran","timestamp":"2026-11-04T07:50:54.304Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":171.8,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 4 mutants to test\nok       Unmutated baseline in 9s build + 5s test\n INFO Auto-set test timeout to 26s\n4 mutants tested in 41s: 4 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:00:07.833Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":201.74,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 10 mutants to test\nok       Unmutated baseline in 11s build + 12s test\n INFO Auto-set test timeout to 63s\n10 mutants tested in 62s: 10 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:17:52.719Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.41,"log":".run/logs/change-3.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 21 mutants to test\nok       Unmutated baseline in 14s build + 23s test\n INFO Auto-set test timeout to 118s\n21 mutants tested in 2m: 21 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:25:55.493Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.07,"log":".run/logs/change-4.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 22 mutants to test\nok       Unmutated baseline in 14s build + 25s test\n INFO Auto-set test timeout to 130s\n22 mutants tested in 2m: 22 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:35:38.756Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":245.77,"log":".run/logs/change-5.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 25 mutants to test\nok       Unmutated baseline in 15s build + 20s test\n INFO Auto-set test timeout to 101s\n25 mutants tested in 2m: 25 caught"}}
+diff --git a/openspec/changes/378-rust-durable-writes/.run/results/6.md b/openspec/changes/378-rust-durable-writes/.run/results/6.md
+new file mode 100644
+index 000000000..9362927ec
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/results/6.md
+@@ -0,0 +1,13 @@
++## Changed
++
++- `event.rs`, `recertify.rs`, `stop.rs`, `verify.rs` and `lib.rs` now append their `synced`, `recertification`, `regressed`, `verify_ran` and `sync_stopped` events through `osq_kernel_storage::append_line`, passing the line without its trailing `\n`. Each writer keeps its existing folder creation, error mapping and ignored-failure behaviour, and the direct `OpenOptions`/`Write` imports are gone.
++- `stop.rs`'s `write_marker` now writes `.run/regressed/change.md` through `write_durable`, still creating the marker's folder first and keeping the same bytes and error text. It gained `Implements: rust-storage/marker-writes`.
++- `verify.rs` keeps its log and spec-file writes unchanged.
++- Added `crates/kernel/sync/tests/event_appends.rs`, which proves an archived sync leaves both its `verify_ran` and `synced` events and an active sync leaves its `recertification` event. These tests are needed because the mutation check found the three whole-function mutants in `synced`, `verify::append_event` and `recertify::append_event` missed by the sync kernel's existing tests.
++
++## Missing context
++
++- The proposal's mutation step needs `OSQ_DIFF`. Since the harness did not pass one, I built the task's diff against the base checkout at `/home/mathias/projects/osq` and ran `sh scripts/mutants-rust.sh` on it: 6 mutants, all caught.
++- `sh scripts/verify-rust.sh` needs `OSQ_CHANGE=openspec/changes/378-rust-durable-writes` so the link-gate corpus finds the change's delta tags before archive.
++
++Touched: crates/kernel/sync/src/event.rs, crates/kernel/sync/src/recertify.rs, crates/kernel/sync/src/stop.rs, crates/kernel/sync/src/verify.rs, crates/kernel/sync/src/lib.rs, crates/kernel/sync/tests/event_appends.rs

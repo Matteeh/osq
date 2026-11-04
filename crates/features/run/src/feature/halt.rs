@@ -7,6 +7,7 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_core::event::{Event, RegressedData, RegressionReason};
 use osq_kernel_config::Config;
+use osq_kernel_storage::write_durable;
 
 use super::{events, output, text};
 
@@ -42,12 +43,14 @@ pub(crate) fn failure(folder: &str, reason: RegressionReason) -> FeatureError {
 }
 
 /// Writes the change's regressed marker with `reason` and the kept `detail`.
+///
+/// Implements: rust-storage/marker-writes
 fn write_marker(folder: &Path, reason: RegressionReason, detail: &str) -> Result<(), FeatureError> {
     let dir = folder.join(".run").join("regressed");
     fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
     let path = dir.join("change.md");
     let content = format!("---\nreason: {}\n---\n{detail}\n", reason.as_str());
-    fs::write(&path, content).map_err(|error| failed(&path, &error))
+    write_durable(&path, content.as_bytes()).map_err(|error| failed(&path, &error))
 }
 
 /// Appends the halt event to the change's `.run/events/change.jsonl`.

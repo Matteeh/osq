@@ -7,8 +7,8 @@
 //! Implements: rust-loop/pass-conflicts
 
 use std::fmt;
-use std::fs::{self, OpenOptions};
-use std::io::{ErrorKind, Write as _};
+use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use osq_core::event::{ConflictFoundData, Envelope, Event, event_line};
@@ -352,7 +352,7 @@ fn record_conflicts(
                 paths: conflict.paths.clone(),
             }),
         };
-        append_line(&file, &format!("{}\n", event_line(&envelope)))?;
+        append_event_line(&file, &event_line(&envelope))?;
     }
     Ok(())
 }
@@ -376,19 +376,12 @@ fn last_conflict(file: &Path) -> Result<Option<(String, Vec<String>)>, PassError
         .next_back())
 }
 
-/// Appends one line to a file, creating its folder.
-fn append_line(file: &Path, line: &str) -> Result<(), PassError> {
+/// Appends one line to a file through storage, creating its folder.
+fn append_event_line(file: &Path, line: &str) -> Result<(), PassError> {
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
     }
-    let mut handle = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(file)
-        .map_err(|error| io_error(file, &error))?;
-    handle
-        .write_all(line.as_bytes())
-        .map_err(|error| io_error(file, &error))
+    osq_kernel_storage::append_line(file, line).map_err(|error| io_error(file, &error))
 }
 
 /// Builds an I/O error for a file.

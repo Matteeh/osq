@@ -1,12 +1,12 @@
 //! Recording a task that died: its marker and its `dead` event.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::{DeadData, DeadReason, Envelope, Event, RegressionReason, event_line};
 use osq_kernel_config::Config;
+use osq_kernel_storage::{append_line, write_durable};
 
 use super::{commit, halt, text, time};
 
@@ -74,11 +74,13 @@ pub(crate) fn kill<T>(
 }
 
 /// Writes `.run/dead/<task>.md` with `marker`.
+///
+/// Implements: rust-storage/marker-writes
 fn write_marker(folder: &Path, task: &str, marker: &str) -> Result<(), FeatureError> {
     let dir = folder.join(".run").join("dead");
     fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
     let path = dir.join(format!("{task}.md"));
-    fs::write(&path, marker).map_err(|error| failed(&path, &error))
+    write_durable(&path, marker.as_bytes()).map_err(|error| failed(&path, &error))
 }
 
 /// Appends one `dead` event to `.run/events/<task>.jsonl`.
@@ -93,14 +95,7 @@ fn append_event(folder: &Path, task: &str, reason: DeadReason) -> Result<(), Fea
             reason,
         }),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| failed(&path, &error))?;
-    file.write_all(line.as_bytes())
-        .map_err(|error| failed(&path, &error))
+    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&path, &error))
 }
 
 /// Builds the failed error for a path that could not be written.

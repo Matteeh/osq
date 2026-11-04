@@ -1,10 +1,10 @@
 //! Recording the lanes that failed since the last pass.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::Path;
 
 use osq_core::event::{Envelope, Event, LaneFailedData, event_line};
+use osq_kernel_storage::append_line;
 
 use super::report::{LaneOutcome, LaneReport};
 use super::time::format_utc;
@@ -46,12 +46,7 @@ fn append_lane_failed(file: &Path, message: &str, now_ms: i64) -> Result<(), Pas
     if let Some(parent) = file.parent() {
         fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
     }
-    let mut handle = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(file)
-        .map_err(|error| io_error(file, &error))?;
-    writeln!(handle, "{}", event_line(&envelope)).map_err(|error| io_error(file, &error))
+    append_line(file, &event_line(&envelope)).map_err(|error| io_error(file, &error))
 }
 
 /// Builds an I/O error for a file.

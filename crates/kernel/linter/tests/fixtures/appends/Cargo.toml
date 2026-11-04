@@ -1,0 +1,8 @@
+# A fixture workspace for the append-call gates. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    # The storage kernel owns append_line, so its own files may append.
+    "crates/kernel/storage",
+    "crates/other",
+]

@@ -11,6 +11,7 @@ use yaml_rust2::yaml::Hash;
 
 use super::ScopeHash;
 use super::yaml;
+use crate::write::write_durable;
 
 /// The resolver version the recertified marker records.
 const SCOPE_RESOLVER: i64 = 2;
@@ -95,6 +96,7 @@ pub fn differing_scope_paths(
 /// written.
 ///
 /// Implements: rust-storage/done-marker-refresh
+/// Implements: rust-storage/marker-writes
 pub fn refresh_done_marker(
     folder: &Path,
     task: &str,
@@ -118,7 +120,7 @@ pub fn refresh_done_marker(
         Yaml::Integer(recertification_count),
     );
     let rewritten = format!("---\n{}---\n{}", yaml::write(&data), frontmatter.body);
-    fs::write(&path, rewritten).map_err(|error| write_error(&path, &error))
+    write_durable(&path, rewritten.as_bytes()).map_err(|error| write_error(&path, &error))
 }
 
 /// A top-level key's non-empty string value, or none.

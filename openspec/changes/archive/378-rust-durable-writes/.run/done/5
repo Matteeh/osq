@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:69f5a92d87e2437265301a32e252754c7cbdea369b8744afb04cf64ae68b4a93"
+build_stamp: "5ba2768e"
+project_commit: "18b0c53c"
+exit_code: 0
+scope_files: {"crates/features/archive/src/record.rs":"sha256:6d8211daef0bbce02ef7d46420ff071871a6fe1c78112811ce846a9895886fe9","crates/features/archive/src/regress.rs":"sha256:7d70b351ee514f55985f2ee0c05b05742c68a05f953e665765785629a5cc618a"}
+---
+2026-11-04T08:35:38.778Z

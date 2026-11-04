@@ -1,8 +1,8 @@
 //! The tree record: one JSON line for each write that can change a tree.
 
-use std::fs;
-use std::io::Write as _;
 use std::path::Path;
+
+use osq_kernel_storage::append_line;
 
 /// The record file's name inside the repository's common git directory.
 pub(crate) const TREE_RECORD_FILE: &str = "osq-trees.jsonl";
@@ -12,10 +12,10 @@ fn quoted(text: &str) -> String {
     serde_json::Value::String(text.to_owned()).to_string()
 }
 
-/// The one line written for `at`, `op` and `root`.
+/// The one line written for `at`, `op` and `root`, without its newline.
 fn record_line(at: &str, op: &str, root: &Path) -> String {
     format!(
-        "{{\"at\":{},\"op\":{},\"root\":{}}}\n",
+        "{{\"at\":{},\"op\":{},\"root\":{}}}",
         quoted(at),
         quoted(op),
         quoted(&root.display().to_string()),
@@ -27,9 +27,5 @@ fn record_line(at: &str, op: &str, root: &Path) -> String {
 /// Implements: rust-vcs/tree-record
 pub fn append_tree_record(path: &Path, at: &str, op: &str, root: &Path) {
     let line = record_line(at, op, root);
-    let _ = fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)
-        .and_then(|mut file| file.write_all(line.as_bytes()));
+    let _ = append_line(path, &line);
 }

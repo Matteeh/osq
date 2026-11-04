@@ -605,6 +605,7 @@ version = "0.0.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
+ "osq-kernel-storage",
  "serde_json",
 ]
 

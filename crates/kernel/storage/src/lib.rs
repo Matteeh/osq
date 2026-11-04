@@ -34,4 +34,4 @@ pub use scope::{
     differing_scope_paths, read_done_scope, refresh_done_marker, task_scope_hash,
     write_done_marker,
 };
-pub use write::write_durable;
+pub use write::{append_line, write_durable};

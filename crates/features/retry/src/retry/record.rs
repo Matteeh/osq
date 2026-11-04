@@ -1,7 +1,6 @@
 //! Renaming the active markers into history and recording the retry.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
@@ -246,12 +245,7 @@ pub(crate) fn append_line(folder: &Path, target: &str, event: Event) -> Result<(
         event,
     };
     let path = dir.join(format!("{target}.jsonl"));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| write_error(&path, &error))?;
-    file.write_all(format!("{}\n", event_line(&envelope)).as_bytes())
+    osq_kernel_storage::append_line(&path, &event_line(&envelope))
         .map_err(|error| write_error(&path, &error))
 }
 

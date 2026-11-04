@@ -18,7 +18,7 @@ use osq_kernel_config::load_config;
 use osq_kernel_specs::{SpecFinding, validate_change, validate_merged_change};
 use osq_kernel_storage::{
     ChangeEntry, Location, StorageError, change_folder_seal, changes_named, find_change,
-    read_change,
+    read_change, write_durable,
 };
 use osq_kernel_vcs::project_git_root;
 
@@ -228,6 +228,7 @@ fn failed(message: &str) -> FeatureError {
 /// created or written.
 ///
 /// Implements: rust-approve/approval-marker
+/// Implements: rust-storage/marker-writes
 fn write_marker(folder: &Path, seal: &str) -> Result<(), StorageError> {
     let run = folder.join(".run");
     fs::create_dir_all(&run).map_err(|source| StorageError::Read {
@@ -235,5 +236,6 @@ fn write_marker(folder: &Path, seal: &str) -> Result<(), StorageError> {
         source,
     })?;
     let path = run.join("approved");
-    fs::write(&path, format!("{seal}\n")).map_err(|source| StorageError::Read { path, source })
+    write_durable(&path, format!("{seal}\n").as_bytes())
+        .map_err(|source| StorageError::Read { path, source })
 }

@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:a875201b41fab5146fea5a0a0130dd5c9cfa92821b5e34d0d55f9278b156f008"
+build_stamp: "5ba2768e"
+project_commit: "f61f9187"
+exit_code: 0
+scope_files: {"crates/kernel/linter/src/appends.rs":"sha256:dec873858db08e215b0ec83c3d8b2623310fe735795dbfd79c8833d1de4d143d","crates/kernel/linter/src/lib.rs":"sha256:dd7d1404d4cbb2e8b02f4eede2f934c89770e44838e026a747c7d2541d274f96","crates/kernel/linter/src/workspace.rs":"sha256:e7534da5b6e93bff2748790614ed40d1029613c1754775f86e13cc6dd89ff385","crates/kernel/linter/tests/append_calls.rs":"sha256:b581c44fdbd373dfebd5b361da4d39db97f11a0bf1f0e070a0017e40feeef828","crates/kernel/linter/tests/append_calls_corpus.rs":"sha256:b0952358688c1dee1c2a37188253b4b32c4544bb1ac5d6d656b3aefe6486086c","crates/kernel/linter/tests/fixtures/appends/Cargo.toml":"sha256:deafe172a2cce74e4c3e3f9f55043eb3ba32e4f646a833b3e535731accd22d12","crates/kernel/linter/tests/fixtures/appends/crates/kernel/storage/Cargo.toml":"sha256:57b50239576da94bd914942b95308a1b68ba4eb30b2443a2491dd8d42aa1ea1c","crates/kernel/linter/tests/fixtures/appends/crates/kernel/storage/src/lib.rs":"sha256:de3c5683dc79dd670b0d6be42f3b191b6673e7d5854f861252d327085f4e8943","crates/kernel/linter/tests/fixtures/appends/crates/other/Cargo.toml":"sha256:a23c20c66fdb12b014df9cfcc4a523c8ad08f37b60cae5661bb8549e382e91d8","crates/kernel/linter/tests/fixtures/appends/crates/other/src/lib.rs":"sha256:1c13b60a290538054caf79335c8c708a382f80a9d1ccd54a20f429463b415fd2"}
+---
+2026-11-04T12:36:37.325Z

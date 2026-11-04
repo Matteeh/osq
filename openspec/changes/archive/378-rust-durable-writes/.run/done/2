@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:425da90590af3948297352eccd967425e48b9c701678317fa6d271e3e28928ef"
+build_stamp: "5ba2768e"
+project_commit: "395d7292"
+exit_code: 0
+scope_files: {"crates/features/run/src/feature/audit/marker.rs":"sha256:118cc377ec8c40fb68ed9c5439c56d7042e795041d232ee5d860fb0b2d347afa","crates/features/run/src/feature/dead.rs":"sha256:e3dc98f4043f6b52e3730297659aeb78305d585e16c0fc5a9bc8047ea3780d4a","crates/features/run/src/feature/events.rs":"sha256:825297b940e524ee69dd3f2853e57a0a8e463776059df62e91128acbdfb672bd","crates/features/run/src/feature/halt.rs":"sha256:9679365c257474a692a67a2f3a57f570b612666afdbecbc614d297a186e39d5d","crates/features/run/src/feature/pause.rs":"sha256:c2387277aa66287f0991b1727d354043107508219490e6fc97b84270d31754fc"}
+---
+2026-11-04T08:00:07.848Z

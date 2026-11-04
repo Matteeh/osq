@@ -1,10 +1,11 @@
 //! The record a failed worktree archive write leaves behind.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io;
 use std::path::Path;
 
 use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, event_line};
+use osq_kernel_storage::{append_line, write_durable};
 use osq_kernel_vcs::VcsError;
 
 use crate::time;
@@ -56,13 +57,14 @@ pub(crate) fn record_reason(
 ///
 /// Implements: rust-archive/worktree-archive
 /// Implements: rust-archive/archive-sync
+/// Implements: rust-storage/marker-writes
 fn write_marker(path: &Path, reason: RegressionReason, detail: &str) -> io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
-    fs::write(
+    write_durable(
         path,
-        format!("---\nreason: {}\n---\n{detail}\n", reason.as_str()),
+        format!("---\nreason: {}\n---\n{detail}\n", reason.as_str()).as_bytes(),
     )
 }
 
@@ -78,12 +80,7 @@ fn append_event(path: &Path, reason: RegressionReason, detail: &str) -> io::Resu
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Regressed(data(reason, detail)),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)?;
-    file.write_all(line.as_bytes())
+    append_line(path, &event_line(&envelope))
 }
 
 /// The `regressed` payload for a failed archive write.

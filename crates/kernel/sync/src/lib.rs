@@ -17,12 +17,12 @@ mod text;
 mod time;
 mod verify;
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::Path;
 
 use osq_core::event::{Envelope, Event, SyncStopReason, SyncStoppedData, event_line};
 use osq_kernel_config::{Limits, Timeouts, VcsConfig};
+use osq_kernel_storage::append_line;
 
 /// The kind of change a sync takes the default branch into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -157,8 +157,5 @@ pub fn append_sync_stopped(change: &Path, stop: &SyncStop, default_branch: &str)
         timestamp: time::format_utc(time::now_ms()),
         event: Event::SyncStopped(data),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    if let Ok(mut file) = OpenOptions::new().append(true).create(true).open(path) {
-        let _ = file.write_all(line.as_bytes());
-    }
+    let _ = append_line(&path, &event_line(&envelope));
 }

@@ -1,13 +1,13 @@
 //! Step 5's proposal verify and check commands.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
 use osq_core::event::{Envelope, Event, SyncStopReason, VerifyRanData, event_line};
 use osq_kernel_config::{Limits, Timeouts};
 use osq_kernel_specs::{Frontmatter, js_trim, parse_frontmatter, parse_proposal};
+use osq_kernel_storage::append_line;
 
 use super::{active::Picked, command, stop::Stop, text, time};
 
@@ -281,14 +281,7 @@ fn append_event(
         timestamp: time::format_utc(time::now_ms()),
         event: Event::VerifyRan(data),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)
-        .map_err(|error| Stop::failed(error.to_string()))?;
-    file.write_all(line.as_bytes())
-        .map_err(|error| Stop::failed(error.to_string()))
+    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))
 }
 
 /// The tail a `verify_ran` event keeps of a command's output.
@@ -337,4 +330,41 @@ fn check_field(frontmatter: &Frontmatter) -> Option<String> {
         .map(js_trim)
         .filter(|value| !value.is_empty())
         .map(str::to_owned)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::Duration;
+
+    /// Proves a recorded verify appends its `verify_ran` event.
+    ///
+    /// Covers: rust-sync/options-chosen-by-the-caller
+    #[test]
+    fn appends_the_verify_ran_event() {
+        let folder = std::env::temp_dir().join(format!("osq-sync-verify-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the scratch folder is created");
+        let path = folder.join(".run/events/change.jsonl");
+        let run = (0, String::new(), Duration::ZERO);
+        let tails = super::Tails {
+            output: 1,
+            marker: 1,
+            chars: 1,
+        };
+
+        super::append_event(
+            &path,
+            "true",
+            &run,
+            ".run/logs/change-1.log".to_owned(),
+            &tails,
+            Some("1"),
+        )
+        .expect("the event is appended");
+
+        let text = fs::read_to_string(&path).expect("the event file reads");
+        assert!(text.contains("\"type\":\"verify_ran\""), "{text}");
+        let _ = fs::remove_dir_all(&folder);
+    }
 }

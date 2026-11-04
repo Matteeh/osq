@@ -1,13 +1,14 @@
 //! Sealing a steered change, appending its `approved` event and committing it.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::{ApprovedData, Envelope, Event, event_line};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeEntry, ChangeSnapshot, ChangeTree, change_folder_seal};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeSnapshot, ChangeTree, append_line, change_folder_seal,
+};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::steering::Trigger;
@@ -157,13 +158,7 @@ pub(super) fn append_event(
                 .collect(),
         }),
     };
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| write_error(&path, &error))?;
-    file.write_all(format!("{}\n", event_line(&envelope)).as_bytes())
-        .map_err(|error| write_error(&path, &error))
+    append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
 }
 
 /// The failed error for a path that could not be written.

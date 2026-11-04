@@ -1,12 +1,12 @@
 //! The stop value and the record a land commits on the change's branch.
 
 use std::fs;
-use std::io::Write as _;
 use std::path::Path;
 
 use osq_core::event::{
     Envelope, Event, RegressedData, RegressionReason, SyncStopReason, event_line,
 };
+use osq_kernel_storage::{append_line, write_durable};
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
 
 use super::{files, text, time};
@@ -116,6 +116,7 @@ pub(crate) fn record(
 /// Writes `.run/regressed/change.md` for the stop.
 ///
 /// Implements: rust-land/land-stop-record
+/// Implements: rust-storage/marker-writes
 fn write_marker(path: &Path, folder: &str, stop: &Stop) -> Result<(), String> {
     let text = format!(
         "---\nreason: {}\n---\n{}\n",
@@ -126,7 +127,7 @@ fn write_marker(path: &Path, folder: &str, stop: &Stop) -> Result<(), String> {
         fs::create_dir_all(parent)
             .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))?;
     }
-    fs::write(path, text)
+    write_durable(path, text.as_bytes())
         .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))
 }
 
@@ -146,13 +147,7 @@ fn append_event(path: &Path, stop: &Stop) -> Result<(), String> {
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Regressed(data(stop)),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = fs::OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)
-        .map_err(|error| format!("osq could not record the stop: {error}"))?;
-    file.write_all(line.as_bytes())
+    append_line(path, &event_line(&envelope))
         .map_err(|error| format!("osq could not record the stop: {error}"))
 }
 

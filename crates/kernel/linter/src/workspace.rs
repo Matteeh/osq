@@ -1,5 +1,6 @@
 //! Scanning a Cargo workspace's runtime code for calls and mutating attributes.
 
+use crate::appends::{AppendCall, append_calls};
 use crate::scan::{NodeSpawn, ScanError, node_spawns};
 use crate::skips::{MutantSkip, mutant_skips};
 use std::fs;
@@ -11,6 +12,8 @@ const MANIFEST: &str = "Cargo.toml";
 const WORKSPACE_TABLE: &str = "[workspace]";
 /// The key naming the workspace's members.
 const MEMBERS_KEY: &str = "members";
+/// The storage kernel's source folder, whose files may append.
+const STORAGE_SRC: &str = "crates/kernel/storage/src/";
 
 /// Returns every Node spawn in the runtime code of the workspace at `root`.
 ///
@@ -34,6 +37,22 @@ pub fn workspace_node_spawns(root: &Path) -> Result<Vec<NodeSpawn>, ScanError> {
 /// Implements: rust-linter/workspace-mutant-skips
 pub fn workspace_mutant_skips(root: &Path) -> Result<Vec<MutantSkip>, ScanError> {
     scan_workspace(root, mutant_skips)
+}
+
+/// Returns every append call in the workspace at `root` outside the storage kernel.
+///
+/// # Errors
+///
+/// Returns `ScanError::Manifest` for an unusable members array, and
+/// `ScanError::Read` or `ScanError::Parse` for a file it cannot scan.
+///
+/// Implements: rust-linter/workspace-append-calls
+pub fn workspace_append_calls(root: &Path) -> Result<Vec<AppendCall>, ScanError> {
+    let calls = scan_workspace(root, append_calls)?;
+    Ok(calls
+        .into_iter()
+        .filter(|call| !call.file.starts_with(STORAGE_SRC))
+        .collect())
 }
 
 /// Returns what `scan` finds in every member's `src/` folder, in file order.

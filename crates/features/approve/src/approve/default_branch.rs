@@ -3,8 +3,7 @@
 mod conflict;
 
 use std::collections::BTreeSet;
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
@@ -13,8 +12,8 @@ use osq_core::event::{
 };
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeSnapshot, ChangeTree, change_folder_seal, read_change, read_done_scope,
-    refresh_done_marker, task_scope_hash,
+    ChangeEntry, ChangeSnapshot, ChangeTree, append_line, change_folder_seal, read_change,
+    read_done_scope, refresh_done_marker, task_scope_hash, write_durable,
 };
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, SyncStop, sync_change};
 use osq_kernel_vcs::{GitVcs, Vcs};
@@ -234,6 +233,7 @@ fn write_or_remove(target: &Path, content: Option<&str>) -> Result<(), FeatureEr
 /// Writes the root's HEAD commit, or nothing, to the change's requirements base.
 ///
 /// Implements: rust-approve/default-branch-approval
+/// Implements: rust-storage/marker-writes
 fn write_requirements_base(
     root: &Path,
     folder: &Path,
@@ -247,8 +247,11 @@ fn write_requirements_base(
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| failed(&error.to_string()))?;
     }
-    fs::write(&path, format!("{}\n", head.sha.unwrap_or_default()))
-        .map_err(|error| failed(&error.to_string()))
+    write_durable(
+        &path,
+        format!("{}\n", head.sha.unwrap_or_default()).as_bytes(),
+    )
+    .map_err(|error| failed(&error.to_string()))
 }
 
 /// Stages the moved folder and commits the approval index.
@@ -345,13 +348,17 @@ fn marker_reason(snapshot: &ChangeSnapshot, reason: SyncStopReason) -> String {
 /// Writes `.run/regressed/change.md` for the stop.
 ///
 /// Implements: rust-approve/default-branch-approval
+/// Implements: rust-storage/marker-writes
 fn write_regressed(change: &Path, reason: &str, message: &str) -> Result<(), FeatureError> {
     let path = change.join(".run").join("regressed").join("change.md");
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| failed(&error.to_string()))?;
     }
-    fs::write(&path, format!("---\nreason: {reason}\n---\n{message}\n"))
-        .map_err(|error| failed(&error.to_string()))
+    write_durable(
+        &path,
+        format!("---\nreason: {reason}\n---\n{message}\n").as_bytes(),
+    )
+    .map_err(|error| failed(&error.to_string()))
 }
 
 /// Appends the stop's `regressed` event.
@@ -386,13 +393,7 @@ fn append_regressed_event(
             verification_passed: None,
         }),
     };
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| failed(&error.to_string()))?;
-    file.write_all(format!("{}\n", event_line(&envelope)).as_bytes())
-        .map_err(|error| failed(&error.to_string()))
+    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&error.to_string()))
 }
 
 /// The regression reason that carries a sync stop reason.

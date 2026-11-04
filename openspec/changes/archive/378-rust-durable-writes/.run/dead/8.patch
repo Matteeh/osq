@@ -1,0 +1,399 @@
+diff --git a/crates/kernel/loop/src/pass/housekeeping.rs b/crates/kernel/loop/src/pass/housekeeping.rs
+index 38dfdecb4..d8fc7616c 100644
+--- a/crates/kernel/loop/src/pass/housekeeping.rs
++++ b/crates/kernel/loop/src/pass/housekeeping.rs
+@@ -1,10 +1,10 @@
+ //! Recording the lanes that failed since the last pass.
+ 
+-use std::fs::{self, OpenOptions};
+-use std::io::Write as _;
++use std::fs;
+ use std::path::Path;
+ 
+ use osq_core::event::{Envelope, Event, LaneFailedData, event_line};
++use osq_kernel_storage::append_line;
+ 
+ use super::report::{LaneOutcome, LaneReport};
+ use super::time::format_utc;
+@@ -46,12 +46,7 @@ fn append_lane_failed(file: &Path, message: &str, now_ms: i64) -> Result<(), Pas
+     if let Some(parent) = file.parent() {
+         fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
+     }
+-    let mut handle = OpenOptions::new()
+-        .create(true)
+-        .append(true)
+-        .open(file)
+-        .map_err(|error| io_error(file, &error))?;
+-    writeln!(handle, "{}", event_line(&envelope)).map_err(|error| io_error(file, &error))
++    append_line(file, &event_line(&envelope)).map_err(|error| io_error(file, &error))
+ }
+ 
+ /// Builds an I/O error for a file.
+diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/6.md b/openspec/changes/378-rust-durable-writes/.run/dead/6.1.md
+similarity index 100%
+rename from openspec/changes/378-rust-durable-writes/.run/dead/6.md
+rename to openspec/changes/378-rust-durable-writes/.run/dead/6.1.md
+diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/8.1.md b/openspec/changes/378-rust-durable-writes/.run/dead/8.1.md
+new file mode 100644
+index 000000000..751d8c987
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/dead/8.1.md
+@@ -0,0 +1,5 @@
++---
++reason: scope_violation
++fingerprint: sha256:35e258888e881b3fa004e0d1d24a719f7446f769c0a5e3ded8e7a90c3f0dd42e
++---
++crates/kernel/loop/src/pass_input.rs
+diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/8.md b/openspec/changes/378-rust-durable-writes/.run/dead/8.md
+index 751d8c987..c13572d24 100644
+--- a/openspec/changes/378-rust-durable-writes/.run/dead/8.md
++++ b/openspec/changes/378-rust-durable-writes/.run/dead/8.md
+@@ -1,5 +1,17 @@
+ ---
+-reason: scope_violation
+-fingerprint: sha256:35e258888e881b3fa004e0d1d24a719f7446f769c0a5e3ded8e7a90c3f0dd42e
++reason: blocked
++fingerprint: sha256:867308bbfce0d88073bf1e400244c7d523a85b7375700d7d350c7d425ad617fb
+ ---
+-crates/kernel/loop/src/pass_input.rs
++- The `conflict_found` append is in `crates/kernel/loop/src/pass_input.rs`
++  (`record_conflicts` and its private `append_line` helper, lines 355 and 380),
++  not under a `src/pass_input/` folder. This task's scope names
++  `crates/kernel/loop/src/pass_input/**`, which a file does not match, so per
++  the task's Details I left it alone instead of moving it. The prior attempt on
++  this task edited that file and died as `scope_violation` naming exactly
++  `crates/kernel/loop/src/pass_input.rs`.
++- To finish that acceptance line, the scope needs to be
++  `crates/kernel/loop/src/pass_input.rs` (the file), or the planner needs to
++  split the file into a `pass_input/` folder. Until then task 9's
++  "Appends go through storage" gate will fail on
++  `crates/kernel/loop/src/pass_input.rs`, since its `OpenOptions::new().append(true)`
++  is still a direct append.
+diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/8.patch b/openspec/changes/378-rust-durable-writes/.run/dead/8.patch
+deleted file mode 100644
+index 2a61290f3..000000000
+--- a/openspec/changes/378-rust-durable-writes/.run/dead/8.patch
++++ /dev/null
+@@ -1,197 +0,0 @@
+-diff --git a/crates/kernel/loop/src/pass/housekeeping.rs b/crates/kernel/loop/src/pass/housekeeping.rs
+-index 38dfdecb..d8fc7616 100644
+---- a/crates/kernel/loop/src/pass/housekeeping.rs
+-+++ b/crates/kernel/loop/src/pass/housekeeping.rs
+-@@ -1,10 +1,10 @@
+- //! Recording the lanes that failed since the last pass.
+- 
+--use std::fs::{self, OpenOptions};
+--use std::io::Write as _;
+-+use std::fs;
+- use std::path::Path;
+- 
+- use osq_core::event::{Envelope, Event, LaneFailedData, event_line};
+-+use osq_kernel_storage::append_line;
+- 
+- use super::report::{LaneOutcome, LaneReport};
+- use super::time::format_utc;
+-@@ -46,12 +46,7 @@ fn append_lane_failed(file: &Path, message: &str, now_ms: i64) -> Result<(), Pas
+-     if let Some(parent) = file.parent() {
+-         fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
+-     }
+--    let mut handle = OpenOptions::new()
+--        .create(true)
+--        .append(true)
+--        .open(file)
+--        .map_err(|error| io_error(file, &error))?;
+--    writeln!(handle, "{}", event_line(&envelope)).map_err(|error| io_error(file, &error))
+-+    append_line(file, &event_line(&envelope)).map_err(|error| io_error(file, &error))
+- }
+- 
+- /// Builds an I/O error for a file.
+-diff --git a/crates/kernel/loop/src/pass_input.rs b/crates/kernel/loop/src/pass_input.rs
+-index 136e28b2..2c5ad7a5 100644
+---- a/crates/kernel/loop/src/pass_input.rs
+-+++ b/crates/kernel/loop/src/pass_input.rs
+-@@ -7,15 +7,15 @@
+- //! Implements: rust-loop/pass-conflicts
+- 
+- use std::fmt;
+--use std::fs::{self, OpenOptions};
+--use std::io::{ErrorKind, Write as _};
+-+use std::fs;
+-+use std::io::ErrorKind;
+- use std::path::{Path, PathBuf};
+- 
+- use osq_core::event::{ConflictFoundData, Envelope, Event, event_line};
+- use osq_core::{ChangeStatus, parse_event_line};
+- use osq_kernel_config::{Config, ConfigError};
+- use osq_kernel_storage::{
+--    AutopilotStop, ChangeEntry, ChangeSnapshot, Location, TreeCandidate, change_trees,
+-+    AutopilotStop, ChangeEntry, ChangeSnapshot, Location, TreeCandidate, append_line, change_trees,
+-     list_changes, list_tree_changes, read_autopilot_stop, read_usage_pause, timestamp_ms,
+- };
+- use osq_kernel_vcs::{GitVcs, Vcs, VcsError, Worktree, project_git_root};
+-@@ -352,7 +352,7 @@ fn record_conflicts(
+-                 paths: conflict.paths.clone(),
+-             }),
+-         };
+--        append_line(&file, &format!("{}\n", event_line(&envelope)))?;
+-+        append_event_line(&file, &event_line(&envelope))?;
+-     }
+-     Ok(())
+- }
+-@@ -377,18 +377,11 @@ fn last_conflict(file: &Path) -> Result<Option<(String, Vec<String>)>, PassError
+- }
+- 
+- /// Appends one line to a file, creating its folder.
+--fn append_line(file: &Path, line: &str) -> Result<(), PassError> {
+-+fn append_event_line(file: &Path, line: &str) -> Result<(), PassError> {
+-     if let Some(parent) = file.parent() {
+-         fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
+-     }
+--    let mut handle = OpenOptions::new()
+--        .create(true)
+--        .append(true)
+--        .open(file)
+--        .map_err(|error| io_error(file, &error))?;
+--    handle
+--        .write_all(line.as_bytes())
+--        .map_err(|error| io_error(file, &error))
+-+    append_line(file, line).map_err(|error| io_error(file, &error))
+- }
+- 
+- /// Builds an I/O error for a file.
+-diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/6.md b/openspec/changes/378-rust-durable-writes/.run/dead/6.1.md
+-similarity index 100%
+-rename from openspec/changes/378-rust-durable-writes/.run/dead/6.md
+-rename to openspec/changes/378-rust-durable-writes/.run/dead/6.1.md
+-diff --git a/openspec/changes/378-rust-durable-writes/.run/dead/8.md b/openspec/changes/378-rust-durable-writes/.run/dead/8.md
+-new file mode 100644
+-index 00000000..751d8c98
+---- /dev/null
+-+++ b/openspec/changes/378-rust-durable-writes/.run/dead/8.md
+-@@ -0,0 +1,5 @@
+-+---
+-+reason: scope_violation
+-+fingerprint: sha256:35e258888e881b3fa004e0d1d24a719f7446f769c0a5e3ded8e7a90c3f0dd42e
+-+---
+-+crates/kernel/loop/src/pass_input.rs
+-diff --git a/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl
+-new file mode 100644
+-index 00000000..ab567d9a
+---- /dev/null
+-+++ b/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl
+-@@ -0,0 +1,62 @@
+-+{"type":"verify_ran","timestamp":"2026-11-04T09:11:12.734Z","data":{"command":"cargo test -p osq-kernel-loop --test pass_conflicts --test pass_steps --test pass_lanes","exitCode":0,"duration":1.79,"log":".run/logs/8-1.log","output":"   Compiling osq-kernel-loop v0.0.0 (crates/kernel/loop)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.23s\n     Running tests/pass_conflicts.rs (target/debug/deps/pass_conflicts-bb41f7204f5ddc83)\n\nrunning 2 tests\ntest conflicts_with_git_off ... ok\ntest conflicts_found_by_trial_merge ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s\n\n     Running tests/pass_lanes.rs (target/debug/deps/pass_lanes-cf7dd1e45f1ea4b8)\n\nrunning 4 tests\ntest lane_continues_after_an_expired_pause ... ok\ntest lane_stops_when_a_task_does_not_finish ... ok\ntest panicking_lane ... ok\ntest lanes_by_mode ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/pass_steps.rs (target/debug/deps/pass_steps-ddf7d5cd615dae6a)\n\nrunning 5 tests\ntest pass_records_a_failed_lane ... ok\ntest pass_takes_reports_without_waiting ... ok\ntest pass_steps ... ok\ntest failed_lane_timestamps ... ok\ntest pass_delivers_while_held ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n","phase":"pre_spawn","expected":"green","mismatch":false}}
+-+{"type":"measures","timestamp":"2026-11-04T09:11:12.875Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":5,"scopeLines":549,"repoFiles":14716,"repoLines":1155134,"importFanIn":0,"proposalWords":527,"taskWords":129,"deltaRequirements":5,"deltaScenarios":6}}
+-+{"type":"started","timestamp":"2026-11-04T09:11:13.190Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"46d8db06","pid":2076477,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
+-+{"type":"text","timestamp":"2026-11-04T09:11:15.869Z","data":{"text":"I'll start by reading the task file, proposal, and named specs."}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:15.869Z","data":{"promptTokens":1707,"candidateTokens":197,"totalTokens":6384,"cachedTokens":4480,"reasoningTokens":0,"cost":0.0007753799999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:15.870Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/tasks/8.md"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:15.870Z","data":{"tool":"bash","summary":"ls openspec/changes/378-rust-durable-writes/.run/results/ 2>"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:17.429Z","data":{"promptTokens":465,"candidateTokens":167,"totalTokens":6904,"cachedTokens":6272,"reasoningTokens":9,"cost":0.000377532,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:17.429Z","data":{"tool":"bash","summary":"cd crates/kernel/loop && find src -type f | sort && echo \"--"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:17.429Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/proposal.md"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:19.937Z","data":{"promptTokens":1146,"candidateTokens":396,"totalTokens":8326,"cachedTokens":6784,"reasoningTokens":98,"cost":0.0008597040000000001,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:19.938Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/specs/rust-storage/"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:19.938Z","data":{"tool":"read","summary":"crates/kernel/storage/src/write.rs"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:19.938Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass_input.rs"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:19.939Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass/housekeeping.rs"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:22.386Z","data":{"promptTokens":3129,"candidateTokens":229,"totalTokens":11678,"cachedTokens":8320,"reasoningTokens":27,"cost":0.00126342,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:22.386Z","data":{"tool":"bash","summary":"cd crates/kernel/loop && sed -n '1,40p' src/pass_input.rs &&"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:22.386Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/.run/results/7.md"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:24.560Z","data":{"promptTokens":1114,"candidateTokens":258,"totalTokens":13020,"cachedTokens":11648,"reasoningTokens":63,"cost":0.000713688,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:24.561Z","data":{"tool":"bash","summary":"cd crates/kernel/loop && timeout 600 cargo test -p osq-kerne"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:24.561Z","data":{"tool":"bash","summary":"cd crates/kernel/loop && grep -rn \"conflict_found\\|lane_fail"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:29.039Z","data":{"promptTokens":684,"candidateTokens":609,"totalTokens":14221,"cachedTokens":12928,"reasoningTokens":520,"cost":0.001013568,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:29.040Z","data":{"tool":"bash","summary":"cd crates/kernel/loop && grep -n \"OpenOptions\\|Write\\|append"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:32.636Z","data":{"promptTokens":285,"candidateTokens":841,"totalTokens":15334,"cachedTokens":14208,"reasoningTokens":3,"cost":0.001179948,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:32.636Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass_input.rs"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:32.636Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass/housekeeping.rs"}}
+-+{"type":"file_changed","timestamp":"2026-11-04T09:11:32.642Z","data":{"path":"crates/kernel/loop/src/pass_input.rs"}}
+-+{"type":"file_changed","timestamp":"2026-11-04T09:11:32.642Z","data":{"path":"crates/kernel/loop/src/pass/housekeeping.rs"}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:34.817Z","data":{"promptTokens":164,"candidateTokens":230,"totalTokens":15626,"cachedTokens":15232,"reasoningTokens":117,"cost":0.00041659199999999997,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:34.817Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:38.737Z","data":{"promptTokens":422,"candidateTokens":164,"totalTokens":16202,"cachedTokens":15616,"reasoningTokens":73,"cost":0.00041709599999999994,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:38.737Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:11:40.761Z","data":{"promptTokens":889,"candidateTokens":313,"totalTokens":17330,"cachedTokens":16128,"reasoningTokens":88,"cost":0.000739068,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:40.762Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tool","timestamp":"2026-11-04T09:11:40.762Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:13:09.328Z","data":{"promptTokens":1598,"candidateTokens":357,"totalTokens":19235,"cachedTokens":17280,"reasoningTokens":173,"cost":0.0010114800000000001,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:13:09.328Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:13:11.503Z","data":{"promptTokens":1202,"candidateTokens":287,"totalTokens":20689,"cachedTokens":19200,"reasoningTokens":203,"cost":0.0008201999999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:13:11.503Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:13:14.487Z","data":{"promptTokens":363,"candidateTokens":333,"totalTokens":21304,"cachedTokens":20608,"reasoningTokens":220,"cost":0.0006321479999999999,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:13:14.488Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:15:19.857Z","data":{"promptTokens":500,"candidateTokens":202,"totalTokens":21950,"cachedTokens":21248,"reasoningTokens":67,"cost":0.000519888,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:15:19.858Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:15:21.641Z","data":{"promptTokens":1042,"candidateTokens":152,"totalTokens":23082,"cachedTokens":21888,"reasoningTokens":46,"cost":0.000626328,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:15:21.642Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:15:23.201Z","data":{"promptTokens":191,"candidateTokens":103,"totalTokens":23206,"cachedTokens":22912,"reasoningTokens":0,"cost":0.00031837200000000003,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:15:23.201Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:15:24.736Z","data":{"promptTokens":628,"candidateTokens":107,"totalTokens":23903,"cachedTokens":23168,"reasoningTokens":11,"cost":0.00045580800000000004,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:15:24.737Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:15:27.053Z","data":{"promptTokens":250,"candidateTokens":309,"totalTokens":24367,"cachedTokens":23808,"reasoningTokens":87,"cost":0.000588648,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:15:27.053Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:18:04.124Z","data":{"promptTokens":913,"candidateTokens":192,"totalTokens":25425,"cachedTokens":24320,"reasoningTokens":48,"cost":0.00065022,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:18:04.125Z","data":{"tool":"bash","summary":"cd . "}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:18:08.025Z","data":{"promptTokens":314,"candidateTokens":448,"totalTokens":26106,"cachedTokens":25344,"reasoningTokens":76,"cost":0.000783864,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"tool","timestamp":"2026-11-04T09:18:08.025Z","data":{"tool":"write","summary":"openspec/changes/378-rust-durable-writes/.run/results/8.md"}}
+-+{"type":"file_changed","timestamp":"2026-11-04T09:18:08.027Z","data":{"path":"openspec/changes/378-rust-durable-writes/.run/results/8.md"}}
+-+{"type":"text","timestamp":"2026-11-04T09:18:10.078Z","data":{"text":"Task complete.\n\n- `crates/kernel/loop/src/pass_input.rs`: `conflict_found` now appends through `osq_kernel_storage::append_line` without the trailing newline, keeping folder creation and `PassError::Io` mapping.\n- `crates/kernel/loop/src/pass/housekeeping.rs`: `lane_failed` now does the same.\n- Task verify passed (11 tests across `pass_conflicts`, `pass_steps`, `pass_lanes`).\n- Proposal verify (`sh scripts/verify-rust.sh`) passed with `OSQ_CHANGE` and a base-checkout diff in `OSQ_DIFF`: 3 mutants tested, 3 caught.\n- Result written to `openspec/changes/378-rust-durable-writes/.run/results/8.md`."}}
+-+{"type":"tokens","timestamp":"2026-11-04T09:18:10.078Z","data":{"promptTokens":157,"candidateTokens":180,"totalTokens":26321,"cachedTokens":25984,"reasoningTokens":5,"cost":0.000419004,"provider":"deepseek","model":"deepseek-flash"}}
+-+{"type":"exited","timestamp":"2026-11-04T09:18:10.090Z","data":{"exitCode":0,"pid":2076477,"timedOut":false,"elapsedSeconds":416.9}}
+-+{"type":"scope_violation","timestamp":"2026-11-04T09:18:10.151Z","data":{"files":["crates/kernel/loop/src/pass_input.rs"]}}
+-+{"type":"measures","timestamp":"2026-11-04T09:18:10.156Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":5,"scopeLines":549,"repoFiles":14716,"repoLines":1155134,"importFanIn":0,"proposalWords":527,"taskWords":129,"deltaRequirements":5,"deltaScenarios":6,"changedFiles":1,"changedLines":5,"scopeHashes":{"crates/kernel/loop/src/pass/housekeeping.rs":{"before":"sha256:a71c1c7be30f7dbab0e51a96ccdeaf3b421eb910b171bd36f088d58c27e43b56","after":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d"},"crates/kernel/loop/src/pass/lane.rs":{"before":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04","after":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04"},"crates/kernel/loop/src/pass/report.rs":{"before":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8","after":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8"},"crates/kernel/loop/src/pass/runtime.rs":{"before":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e","after":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e"},"crates/kernel/loop/src/pass/time.rs":{"before":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","after":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533"}}}}
+-+{"type":"dead","timestamp":"2026-11-04T09:18:10.157Z","data":{"task":"8","reason":"scope_violation"}}
+-diff --git a/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+-new file mode 100644
+-index 00000000..54477d23
+---- /dev/null
+-+++ b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+-@@ -0,0 +1,8 @@
+-+{"type":"baseline_ran","timestamp":"2026-11-04T07:36:41.719Z","data":{"outcome":"passed","command":"pnpm verify","commit":"4022dddf3f09823e96b8cfb154e888cc3f41f03f","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":139.95}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T07:50:54.304Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":171.8,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 4 mutants to test\nok       Unmutated baseline in 9s build + 5s test\n INFO Auto-set test timeout to 26s\n4 mutants tested in 41s: 4 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T08:00:07.833Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":201.74,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 10 mutants to test\nok       Unmutated baseline in 11s build + 12s test\n INFO Auto-set test timeout to 63s\n10 mutants tested in 62s: 10 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T08:17:52.719Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.41,"log":".run/logs/change-3.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 21 mutants to test\nok       Unmutated baseline in 14s build + 23s test\n INFO Auto-set test timeout to 118s\n21 mutants tested in 2m: 21 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T08:25:55.493Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.07,"log":".run/logs/change-4.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 22 mutants to test\nok       Unmutated baseline in 14s build + 25s test\n INFO Auto-set test timeout to 130s\n22 mutants tested in 2m: 22 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T08:35:38.756Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":245.77,"log":".run/logs/change-5.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 25 mutants to test\nok       Unmutated baseline in 15s build + 20s test\n INFO Auto-set test timeout to 101s\n25 mutants tested in 2m: 25 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T08:59:37.902Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":249.94,"log":".run/logs/change-6.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 31 mutants to test\nok       Unmutated baseline in 16s build + 20s test\n INFO Auto-set test timeout to 102s\n31 mutants tested in 2m: 31 caught"}}
+-+{"type":"verify_ran","timestamp":"2026-11-04T09:10:52.309Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":250.89,"log":".run/logs/change-7.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 34 mutants to test\nok       Unmutated baseline in 14s build + 32s test\n INFO Auto-set test timeout to 161s\n34 mutants tested in 2m: 34 caught"}}
+-diff --git a/openspec/changes/378-rust-durable-writes/.run/results/8.md b/openspec/changes/378-rust-durable-writes/.run/results/8.md
+-new file mode 100644
+-index 00000000..34d8080c
+---- /dev/null
+-+++ b/openspec/changes/378-rust-durable-writes/.run/results/8.md
+-@@ -0,0 +1,10 @@
+-+## Changed
+-+
+-+- `crates/kernel/loop/src/pass_input.rs`'s `conflict_found` append now calls `osq_kernel_storage::append_line` with `event_line(&envelope)` without the trailing `\n`. Its private helper is renamed `append_event_line`; it still creates the parent folder and maps every failure to the same `PassError::Io`, and the `OpenOptions`/`Write` imports are gone.
+-+- `crates/kernel/loop/src/pass/housekeeping.rs`'s `lane_failed` append now calls `append_line(file, &event_line(&envelope))`, keeping the folder creation and the same `PassError::Io` mapping; its `OpenOptions`/`Write` imports are gone.
+-+
+-+## Missing context
+-+
+-+- The proposal's verify needs `OSQ_CHANGE=openspec/changes/378-rust-durable-writes` for the link-gate corpus to see the change's new tags before archive. The harness set neither `OSQ_CHANGE` nor `OSQ_DIFF`, so I generated the two-file diff against the base checkout at `/home/mathias/projects/osq` and ran the full verify with both variables set. It passed, with 3 mutants tested and 3 caught.
+-+
+-+Touched: crates/kernel/loop/src/pass_input.rs, crates/kernel/loop/src/pass/housekeeping.rs
+diff --git a/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl
+index ab567d9a1..0aa0a55b9 100644
+--- a/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl
++++ b/openspec/changes/378-rust-durable-writes/.run/events/8.jsonl
+@@ -60,3 +60,60 @@
+ {"type":"scope_violation","timestamp":"2026-11-04T09:18:10.151Z","data":{"files":["crates/kernel/loop/src/pass_input.rs"]}}
+ {"type":"measures","timestamp":"2026-11-04T09:18:10.156Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":5,"scopeLines":549,"repoFiles":14716,"repoLines":1155134,"importFanIn":0,"proposalWords":527,"taskWords":129,"deltaRequirements":5,"deltaScenarios":6,"changedFiles":1,"changedLines":5,"scopeHashes":{"crates/kernel/loop/src/pass/housekeeping.rs":{"before":"sha256:a71c1c7be30f7dbab0e51a96ccdeaf3b421eb910b171bd36f088d58c27e43b56","after":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d"},"crates/kernel/loop/src/pass/lane.rs":{"before":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04","after":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04"},"crates/kernel/loop/src/pass/report.rs":{"before":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8","after":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8"},"crates/kernel/loop/src/pass/runtime.rs":{"before":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e","after":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e"},"crates/kernel/loop/src/pass/time.rs":{"before":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","after":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533"}}}}
+ {"type":"dead","timestamp":"2026-11-04T09:18:10.157Z","data":{"task":"8","reason":"scope_violation"}}
++{"type":"retry","data":{"target":"8","reason":"scope_violation","attempt":2,"automatic":true},"timestamp":"2026-11-04T09:18:11.306Z"}
++{"type":"measures","timestamp":"2026-11-04T09:18:13.831Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":5,"scopeLines":549,"repoFiles":14718,"repoLines":1155396,"importFanIn":0,"proposalWords":527,"taskWords":129,"deltaRequirements":5,"deltaScenarios":6}}
++{"type":"started","timestamp":"2026-11-04T09:18:14.051Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":2,"projectCommit":"18c09265","pid":2209063,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"text","timestamp":"2026-11-04T09:18:16.203Z","data":{"text":"I'll start by reading the task file, proposal, delta specs, and prior result."}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:16.203Z","data":{"promptTokens":1640,"candidateTokens":332,"totalTokens":6580,"cachedTokens":4608,"reasoningTokens":0,"cost":0.000918048,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:16.205Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/tasks/8.md"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:16.207Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/proposal.md"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:16.207Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/.run/results/8.md"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:16.209Z","data":{"tool":"read","summary":"openspec/changes/378-rust-durable-writes/specs/rust-storage/"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:18.762Z","data":{"promptTokens":2183,"candidateTokens":395,"totalTokens":9106,"cachedTokens":6528,"reasoningTokens":219,"cost":0.001168068,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:18.763Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tool","timestamp":"2026-11-04T09:18:18.763Z","data":{"tool":"read","summary":"crates/kernel/storage/src/write.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:22.452Z","data":{"promptTokens":2310,"candidateTokens":575,"totalTokens":11973,"cachedTokens":9088,"reasoningTokens":425,"cost":0.001437528,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:22.453Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass/housekeeping.rs"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:22.453Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:25.027Z","data":{"promptTokens":1480,"candidateTokens":353,"totalTokens":13737,"cachedTokens":11904,"reasoningTokens":170,"cost":0.0009390240000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:25.028Z","data":{"tool":"read","summary":"crates/kernel/loop/Cargo.toml"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:25.028Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:27.595Z","data":{"promptTokens":864,"candidateTokens":351,"totalTokens":14911,"cachedTokens":13696,"reasoningTokens":171,"cost":0.000762576,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:27.596Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass_input.rs"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:27.596Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:30.995Z","data":{"promptTokens":1382,"candidateTokens":554,"totalTokens":16784,"cachedTokens":14848,"reasoningTokens":317,"cost":0.0011684879999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:30.995Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tool","timestamp":"2026-11-04T09:18:30.996Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:34.606Z","data":{"promptTokens":1704,"candidateTokens":573,"totalTokens":19045,"cachedTokens":16768,"reasoningTokens":385,"cost":0.001299408,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:34.606Z","data":{"tool":"read","summary":"crates/kernel/vcs/src/record.rs"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:34.606Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:36.839Z","data":{"promptTokens":712,"candidateTokens":246,"totalTokens":19902,"cachedTokens":18944,"reasoningTokens":67,"cost":0.000622464,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:36.839Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tool","timestamp":"2026-11-04T09:18:36.840Z","data":{"tool":"read","summary":"crates/kernel/loop/tests/pass_steps.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:41.144Z","data":{"promptTokens":1690,"candidateTokens":385,"totalTokens":21915,"cachedTokens":19840,"reasoningTokens":311,"cost":0.00108804,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:41.144Z","data":{"tool":"read","summary":"scripts/verify-rust.sh"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:46.312Z","data":{"promptTokens":842,"candidateTokens":919,"totalTokens":23649,"cachedTokens":21888,"reasoningTokens":626,"cost":0.0014867279999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:46.312Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass/housekeeping.rs"}}
++{"type":"file_changed","timestamp":"2026-11-04T09:18:46.317Z","data":{"path":"crates/kernel/loop/src/pass/housekeeping.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:47.969Z","data":{"promptTokens":259,"candidateTokens":81,"totalTokens":23764,"cachedTokens":23424,"reasoningTokens":0,"cost":0.00031544399999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:47.970Z","data":{"tool":"read","summary":"crates/kernel/loop/src/pass/housekeeping.rs"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:50.287Z","data":{"promptTokens":591,"candidateTokens":335,"totalTokens":24606,"cachedTokens":23680,"reasoningTokens":191,"cost":0.00072138,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:50.288Z","data":{"tool":"read","summary":"scripts/mutants-rust.sh"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:50.289Z","data":{"tool":"bash","summary":"ls /home/mathias/projects/osq/crates/kernel/loop/src/pass/ 2"}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:52.064Z","data":{"promptTokens":336,"candidateTokens":213,"totalTokens":25125,"cachedTokens":24576,"reasoningTokens":98,"cost":0.000503856,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:52.064Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:18:57.278Z","data":{"promptTokens":260,"candidateTokens":395,"totalTokens":25743,"cachedTokens":25088,"reasoningTokens":192,"cost":0.000702528,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:18:57.279Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tool","timestamp":"2026-11-04T09:18:57.279Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:19:03.882Z","data":{"promptTokens":581,"candidateTokens":633,"totalTokens":26942,"cachedTokens":25728,"reasoningTokens":385,"cost":0.0010882679999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:19:03.882Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:19:05.474Z","data":{"promptTokens":426,"candidateTokens":129,"totalTokens":27435,"cachedTokens":26880,"reasoningTokens":0,"cost":0.00044388,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:19:05.474Z","data":{"tool":"bash","summary":"cd . "}}
++{"type":"tokens","timestamp":"2026-11-04T09:22:06.117Z","data":{"promptTokens":410,"candidateTokens":901,"totalTokens":28703,"cachedTokens":27392,"reasoningTokens":219,"cost":0.001368552,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T09:22:06.117Z","data":{"tool":"write","summary":"openspec/changes/378-rust-durable-writes/.run/results/8.md"}}
++{"type":"file_changed","timestamp":"2026-11-04T09:22:06.118Z","data":{"path":"openspec/changes/378-rust-durable-writes/.run/results/8.md"}}
++{"type":"text","timestamp":"2026-11-04T09:22:08.688Z","data":{"text":"Task attempted.\n\n**Summary**\n\n- Changed `crates/kernel/loop/src/pass/housekeeping.rs`: the `lane_failed` append now goes through `osq_kernel_storage::append_line` (line without trailing `\\n`), keeping the folder creation and the same `PassError::Io` mapping. Direct `OpenOptions`/`Write` imports removed.\n- `cargo test -p osq-kernel-loop --test pass_conflicts --test pass_steps --test pass_lanes` passes, and the proposal verify (`scripts/verify-rust.sh`, with `OSQ_DIFF`/`OSQ_CHANGE` supplied) passes: fmt, clippy `-D warnings`, rustdoc, all workspace + corpus tests, and 1 mutant tested, 1 caught.\n- **Blocked**: the `conflict_found` append lives in `crates/kernel/loop/src/pass_input.rs`, a file the scope `crates/kernel/loop/src/pass_input/**` cannot match (the prior attempt's scope violation was exactly this file). Per the task's Details I left it untouched and recorded it under `## Blocked` in the result file, noting task 9's append gate will fail on it until the scope is widened to the file."}}
++{"type":"tokens","timestamp":"2026-11-04T09:22:08.688Z","data":{"promptTokens":194,"candidateTokens":273,"totalTokens":29011,"cachedTokens":28544,"reasoningTokens":0,"cost":0.000557064,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-04T09:22:08.700Z","data":{"exitCode":0,"pid":2209063,"timedOut":false,"elapsedSeconds":234.7}}
++{"type":"measures","timestamp":"2026-11-04T09:22:10.485Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":5,"scopeLines":549,"repoFiles":14718,"repoLines":1155396,"importFanIn":0,"proposalWords":527,"taskWords":129,"deltaRequirements":5,"deltaScenarios":6,"changedFiles":1,"changedLines":5,"scopeHashes":{"crates/kernel/loop/src/pass/housekeeping.rs":{"before":"sha256:a71c1c7be30f7dbab0e51a96ccdeaf3b421eb910b171bd36f088d58c27e43b56","after":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d"},"crates/kernel/loop/src/pass/lane.rs":{"before":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04","after":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04"},"crates/kernel/loop/src/pass/report.rs":{"before":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8","after":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8"},"crates/kernel/loop/src/pass/runtime.rs":{"before":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e","after":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e"},"crates/kernel/loop/src/pass/time.rs":{"before":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","after":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533"}}}}
++{"type":"dead","timestamp":"2026-11-04T09:22:10.486Z","data":{"task":"8","reason":"blocked"}}
+diff --git a/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+new file mode 100644
+index 000000000..54477d233
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/events/change.jsonl
+@@ -0,0 +1,8 @@
++{"type":"baseline_ran","timestamp":"2026-11-04T07:36:41.719Z","data":{"outcome":"passed","command":"pnpm verify","commit":"4022dddf3f09823e96b8cfb154e888cc3f41f03f","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":139.95}}
++{"type":"verify_ran","timestamp":"2026-11-04T07:50:54.304Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":171.8,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 4 mutants to test\nok       Unmutated baseline in 9s build + 5s test\n INFO Auto-set test timeout to 26s\n4 mutants tested in 41s: 4 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:00:07.833Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":201.74,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 10 mutants to test\nok       Unmutated baseline in 11s build + 12s test\n INFO Auto-set test timeout to 63s\n10 mutants tested in 62s: 10 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:17:52.719Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.41,"log":".run/logs/change-3.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 21 mutants to test\nok       Unmutated baseline in 14s build + 23s test\n INFO Auto-set test timeout to 118s\n21 mutants tested in 2m: 21 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:25:55.493Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":247.07,"log":".run/logs/change-4.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 22 mutants to test\nok       Unmutated baseline in 14s build + 25s test\n INFO Auto-set test timeout to 130s\n22 mutants tested in 2m: 22 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:35:38.756Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":245.77,"log":".run/logs/change-5.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 25 mutants to test\nok       Unmutated baseline in 15s build + 20s test\n INFO Auto-set test timeout to 101s\n25 mutants tested in 2m: 25 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T08:59:37.902Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":249.94,"log":".run/logs/change-6.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 31 mutants to test\nok       Unmutated baseline in 16s build + 20s test\n INFO Auto-set test timeout to 102s\n31 mutants tested in 2m: 31 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-04T09:10:52.309Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":250.89,"log":".run/logs/change-7.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 34 mutants to test\nok       Unmutated baseline in 14s build + 32s test\n INFO Auto-set test timeout to 161s\n34 mutants tested in 2m: 34 caught"}}
+diff --git a/openspec/changes/378-rust-durable-writes/.run/results/8.md b/openspec/changes/378-rust-durable-writes/.run/results/8.md
+new file mode 100644
+index 000000000..db9f3a1f9
+--- /dev/null
++++ b/openspec/changes/378-rust-durable-writes/.run/results/8.md
+@@ -0,0 +1,40 @@
++## Changed
++
++- `crates/kernel/loop/src/pass/housekeeping.rs`'s `lane_failed` append now calls
++  `osq_kernel_storage::append_line(file, &event_line(&envelope))` with the line
++  without its trailing `\n`. It still creates the parent folder first and maps
++  every failure to the same `PassError::Io`; only the last step changed, so the
++  bytes written are unchanged. The `OpenOptions` and `Write as _` imports are
++  gone.
++
++## Blocked
++
++- The `conflict_found` append is in `crates/kernel/loop/src/pass_input.rs`
++  (`record_conflicts` and its private `append_line` helper, lines 355 and 380),
++  not under a `src/pass_input/` folder. This task's scope names
++  `crates/kernel/loop/src/pass_input/**`, which a file does not match, so per
++  the task's Details I left it alone instead of moving it. The prior attempt on
++  this task edited that file and died as `scope_violation` naming exactly
++  `crates/kernel/loop/src/pass_input.rs`.
++- To finish that acceptance line, the scope needs to be
++  `crates/kernel/loop/src/pass_input.rs` (the file), or the planner needs to
++  split the file into a `pass_input/` folder. Until then task 9's
++  "Appends go through storage" gate will fail on
++  `crates/kernel/loop/src/pass_input.rs`, since its `OpenOptions::new().append(true)`
++  is still a direct append.
++
++## Missing context
++
++- The scope entry `crates/kernel/loop/src/pass_input/**` has no file to match:
++  the module is `pass_input.rs`. The Details section ("If one sits outside this
++  task's scope...") describes the right handling, but the acceptance line still
++  asks for it, so the two disagree.
++- The harness passed neither `OSQ_DIFF` nor `OSQ_CHANGE`, so to run the
++  proposal's verify I generated the change's diff against the base checkout at
++  `/home/mathias/projects/osq` with `diff -u`, wrote it in git-diff form, and
++  ran `OSQ_DIFF=<that file> OSQ_CHANGE=openspec/changes/378-rust-durable-writes
++  sh scripts/verify-rust.sh`. It passed: `cargo fmt --all --check`, clippy with
++  `-D warnings`, rustdoc with `-D warnings`, every workspace test including the
++  corpus ones, and 1 mutant tested, 1 caught.
++
++Touched: crates/kernel/loop/src/pass/housekeeping.rs

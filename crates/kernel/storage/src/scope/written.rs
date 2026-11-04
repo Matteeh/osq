@@ -9,6 +9,7 @@ use yaml_rust2::yaml::Hash;
 
 use super::ScopeHash;
 use super::yaml;
+use crate::write::write_durable;
 
 /// The resolver version a freshly written marker records.
 const SCOPE_RESOLVER: i64 = 2;
@@ -36,6 +37,7 @@ impl std::error::Error for DoneMarkerError {}
 /// written.
 ///
 /// Implements: rust-storage/done-marker-write
+/// Implements: rust-storage/marker-writes
 pub fn write_done_marker(
     folder: &Path,
     task: &str,
@@ -57,7 +59,7 @@ pub fn write_done_marker(
     data.insert(Yaml::String(String::from("exit_code")), Yaml::Integer(0));
     data.insert(Yaml::String(String::from("scope_files")), files(current));
     let marker = format!("---\n{}---\n{now}\n", yaml::write(&data));
-    fs::write(&path, marker).map_err(|error| write_error(&path, &error))
+    write_durable(&path, marker.as_bytes()).map_err(|error| write_error(&path, &error))
 }
 
 /// The mapping of each resolved path to its hash or `null`.

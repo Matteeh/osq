@@ -5,6 +5,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use osq_kernel_storage::write_durable;
+
 /// The living specs folder under the project root.
 const SPECS: &str = "openspec/specs";
 
@@ -41,10 +43,11 @@ pub(crate) fn exists(change: &Path) -> bool {
 /// Returns the operating system's error when the record cannot be written.
 ///
 /// Implements: rust-archive/archive-record
+/// Implements: rust-storage/marker-writes
 pub(crate) fn write(root: &Path, change: &Path) -> io::Result<()> {
     let record = collect(root, change);
     let text = serde_json::to_string(&record).map_err(io::Error::other)?;
-    fs::write(path(change), text)
+    write_durable(&path(change), text.as_bytes())
 }
 
 /// Puts every recorded living file back, ignoring every failure.

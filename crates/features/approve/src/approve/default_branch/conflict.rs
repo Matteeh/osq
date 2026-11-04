@@ -1,8 +1,7 @@
 //! Reopening the tasks a default-branch conflict touches.
 
 use std::fmt::Write as _;
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
@@ -10,7 +9,7 @@ use osq_core::event::{Envelope, Event, FailureReason, RetryData, event_line};
 use osq_core::scope_covers_path;
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_task_file;
-use osq_kernel_storage::ChangeSnapshot;
+use osq_kernel_storage::{ChangeSnapshot, append_line};
 use osq_kernel_sync::{SyncOutcome, SyncRequest, SyncStop, sync_change_taking_default};
 
 use super::{failed, is_at_or_under, record_commit, record_stop};
@@ -281,13 +280,7 @@ fn append_retry(change: &Path, id: &str, ordinal: u64) -> Result<(), FeatureErro
         }),
     };
     let path = dir.join(format!("{id}.jsonl"));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(&path)
-        .map_err(|error| write_error(&path, &error))?;
-    file.write_all(format!("{}\n", event_line(&envelope)).as_bytes())
-        .map_err(|error| write_error(&path, &error))
+    append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
 }
 
 /// The failed error for a path that could not be written.

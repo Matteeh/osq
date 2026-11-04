@@ -1,11 +1,12 @@
 //! Rewriting and staging the done markers an active sync recertifies.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::event::{Envelope, Event, RecertificationData, RecertificationOutcome, event_line};
-use osq_kernel_storage::{differing_scope_paths, refresh_done_marker, task_scope_hash};
+use osq_kernel_storage::{
+    append_line, differing_scope_paths, refresh_done_marker, task_scope_hash,
+};
 use osq_kernel_vcs::{GitVcs, Vcs};
 use serde_json::json;
 
@@ -106,12 +107,45 @@ fn append_event(
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Recertification(data),
     };
-    let line = format!("{}\n", event_line(&envelope));
-    let mut file = OpenOptions::new()
-        .append(true)
-        .create(true)
-        .open(path)
-        .map_err(|error| Stop::failed(error.to_string()))?;
-    file.write_all(line.as_bytes())
-        .map_err(|error| Stop::failed(error.to_string()))
+    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+    use std::fs;
+
+    use osq_kernel_storage::{DoneScope, ScopeHash};
+
+    /// Proves a recertification appends its automatic event.
+    ///
+    /// Covers: rust-sync/options-chosen-by-the-caller
+    #[test]
+    fn appends_the_recertification_event() {
+        let folder =
+            std::env::temp_dir().join(format!("osq-sync-recertify-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the scratch folder is created");
+        let path = folder.join(".run/events/1.jsonl");
+        let task = super::Picked {
+            id: "1".to_owned(),
+            verify: "true".to_owned(),
+            scope: Vec::new(),
+            recorded: None,
+        };
+        let recorded = DoneScope {
+            scope_hash: "sha256:a".to_owned(),
+            scope_files: BTreeMap::new(),
+        };
+        let current = ScopeHash {
+            hash: "sha256:b".to_owned(),
+            files: Vec::new(),
+        };
+
+        super::append_event(&path, &task, &recorded, &current).expect("the event is appended");
+
+        let text = fs::read_to_string(&path).expect("the event file reads");
+        assert!(text.contains("\"type\":\"recertification\""), "{text}");
+        let _ = fs::remove_dir_all(&folder);
+    }
 }
