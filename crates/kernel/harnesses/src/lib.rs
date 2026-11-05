@@ -12,7 +12,10 @@ pub use pi::{
     PiVersionAssessment, PiVersionRange, assess_pi_version, pi_args, pi_line_events, preflight_pi,
     resolve_pi_binary,
 };
-pub use process::{ProcessError, ProcessOutcome, ProcessSpec, run_process, run_process_until};
+pub use process::{
+    ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch, process_record_alive,
+    read_process_record, run_process, run_process_until, run_process_watched,
+};
 pub use strays::{
     ProcessEntry, ProcessTable, Stray, StrayCheck, StrayRules, find_strays, read_processes,
     stray_check,

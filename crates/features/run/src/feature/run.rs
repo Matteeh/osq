@@ -103,11 +103,15 @@ fn after_lock(
                 } else {
                     DeadReason::Crashed
                 };
-                let marker = format!(
-                    "---\nreason: {}\n---\nTask execution ended abnormally (exit code {}).\n",
-                    reason.as_str(),
-                    exit.code
-                );
+                let marker = if exit.stalled {
+                    stall_marker(config)
+                } else {
+                    format!(
+                        "---\nreason: {}\n---\nTask execution ended abnormally (exit code {}).\n",
+                        reason.as_str(),
+                        exit.code
+                    )
+                };
                 return dead::kill(&entry.path, &entry.folder, task, reason, &marker, &death);
             }
             start::exit_continued(&entry.path, task, exit.code)?;
@@ -123,6 +127,14 @@ fn after_lock(
         commit::verified(root, entry, task, &task_file, config)?;
     }
     Ok(text::done(task, &entry.folder))
+}
+
+/// Builds the dead marker for a task whose harness wrote no output for the stall.
+fn stall_marker(config: &Config) -> String {
+    format!(
+        "---\nreason: timeout\n---\nTask stalled: no output for {} seconds; osq stopped its process group.\n",
+        config.timeouts.task_stall.as_secs()
+    )
 }
 
 /// Whether the result file was written at or after the start, within one second.

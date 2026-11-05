@@ -64,6 +64,12 @@ pub struct StartRequest {
     pub env: BTreeMap<String, String>,
     /// The task timeout, absent when the harness has none.
     pub timeout: Option<Duration>,
+    /// How long the harness may write no output before it is stopped, absent
+    /// when no stall is watched.
+    pub stall: Option<Duration>,
+    /// The file where the harness records its process, absent when it records
+    /// none.
+    pub record: Option<PathBuf>,
 }
 
 /// One task the caller asks the runner to start.
@@ -81,6 +87,9 @@ pub struct TaskRequest {
     pub source_env: BTreeMap<String, String>,
     /// The environment the caller sets last.
     pub extra_env: BTreeMap<String, String>,
+    /// The file where the harness records its process, absent when it records
+    /// none.
+    pub record: Option<PathBuf>,
 }
 
 /// How one harness process ended.
@@ -90,6 +99,8 @@ pub struct HarnessExit {
     pub exit_code: i32,
     /// Whether the process hit its timeout.
     pub timed_out: bool,
+    /// Whether the harness stopped the process because it stalled.
+    pub stalled: bool,
     /// The start's error text, absent when the harness reported none.
     pub error: Option<String>,
 }
@@ -203,6 +214,8 @@ fn start_request(
         cwd: request.cwd.clone(),
         env,
         timeout: role_settings.timeout,
+        stall: settings.stall,
+        record: request.record.clone(),
     }
 }
 

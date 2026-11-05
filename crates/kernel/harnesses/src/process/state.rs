@@ -6,7 +6,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use super::readers::Message;
-use super::runner::signal;
+use super::runner::signal_group;
+
+/// The limit that already ended a run, if one did.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Limit {
+    /// The run passed its timeout.
+    TimedOut,
+    /// The run passed its stall.
+    Stalled,
+}
 
 /// The state the calling thread keeps while it receives run messages.
 pub(super) struct RunState {
@@ -16,15 +25,19 @@ pub(super) struct RunState {
     stdout_closed: bool,
     /// All of stderr once its reader finished.
     stderr: Option<String>,
-    /// Whether the run counts as timed out.
-    timed_out: bool,
+    /// The limit that already ended the run, if one did.
+    limit: Option<Limit>,
     /// Whether a line already asked the program to stop.
     stop_requested: bool,
+    /// How long the program may write no stdout line.
+    stall: Option<Duration>,
     /// When the runner asks the program to stop after its timeout.
     timeout_at: Option<Instant>,
+    /// When the runner asks the program to stop after it stalled.
+    stall_at: Option<Instant>,
     /// When the runner asks the program to stop after a line asked it to.
     stop_at: Option<Instant>,
-    /// When the runner kills the program.
+    /// When the runner kills the program's group.
     kill_at: Option<Instant>,
     /// When the runner stops waiting for stdout to close.
     stdout_at: Option<Instant>,
@@ -34,14 +47,21 @@ pub(super) struct RunState {
 
 impl RunState {
     /// Creates the state for a run with the given limits.
-    pub(super) fn new(timeout: Option<Duration>, kill_grace: Duration) -> Self {
+    pub(super) fn new(
+        timeout: Option<Duration>,
+        kill_grace: Duration,
+        stall: Option<Duration>,
+    ) -> Self {
+        let now = Instant::now();
         Self {
             exit: None,
             stdout_closed: false,
             stderr: None,
-            timed_out: false,
+            limit: None,
             stop_requested: false,
-            timeout_at: timeout.map(|limit| Instant::now() + limit),
+            stall,
+            timeout_at: timeout.map(|limit| now + limit),
+            stall_at: stall.map(|limit| now + limit),
             stop_at: None,
             kill_at: None,
             stdout_at: None,
@@ -56,10 +76,16 @@ impl RunState {
 
     /// The earliest deadline still waiting, if any.
     pub(super) fn deadline(&self) -> Option<Instant> {
-        [self.timeout_at, self.stop_at, self.kill_at, self.stdout_at]
-            .into_iter()
-            .flatten()
-            .min()
+        [
+            self.timeout_at,
+            self.stall_at,
+            self.stop_at,
+            self.kill_at,
+            self.stdout_at,
+        ]
+        .into_iter()
+        .flatten()
+        .min()
     }
 
     /// Acts on every deadline that has passed.
@@ -67,27 +93,32 @@ impl RunState {
         let now = Instant::now();
         if self.timeout_at.is_some_and(|deadline| now >= deadline) {
             self.timeout_at = None;
+            if !exited.load(Ordering::SeqCst) && self.limit.is_none() {
+                self.limit = Some(Limit::TimedOut);
+                self.stall_at = None;
+                self.arm_kill(now);
+                signal_group(pid, "TERM");
+            }
+        }
+        if self.stall_at.is_some_and(|deadline| now >= deadline) {
+            self.stall_at = None;
             if !exited.load(Ordering::SeqCst) {
-                self.timed_out = true;
-                if self.kill_at.is_none() {
-                    self.kill_at = Some(now + self.kill_grace);
-                }
-                signal(pid, "TERM");
+                self.limit = Some(Limit::Stalled);
+                self.arm_kill(now);
+                signal_group(pid, "TERM");
             }
         }
         if self.stop_at.is_some_and(|deadline| now >= deadline) {
             self.stop_at = None;
             if !exited.load(Ordering::SeqCst) {
-                if self.kill_at.is_none() {
-                    self.kill_at = Some(now + self.kill_grace);
-                }
-                signal(pid, "TERM");
+                self.arm_kill(now);
+                signal_group(pid, "TERM");
             }
         }
         if self.kill_at.is_some_and(|deadline| now >= deadline) {
             self.kill_at = None;
             if !exited.load(Ordering::SeqCst) {
-                signal(pid, "KILL");
+                signal_group(pid, "KILL");
             }
         }
         if self.stdout_at.is_some_and(|deadline| now >= deadline) {
@@ -99,6 +130,13 @@ impl RunState {
         }
     }
 
+    /// Arms the group kill for `kill_grace` from now unless it is already armed.
+    fn arm_kill(&mut self, now: Instant) {
+        if self.kill_at.is_none() {
+            self.kill_at = Some(now + self.kill_grace);
+        }
+    }
+
     /// Folds one message from a helper thread into the state.
     pub(super) fn apply(&mut self, message: Message, on_line: &mut dyn FnMut(&str) -> bool) {
         match message {
@@ -106,6 +144,7 @@ impl RunState {
             Message::Exited(status) => {
                 self.exit = Some(status);
                 self.timeout_at = None;
+                self.stall_at = None;
                 self.stop_at = None;
                 self.kill_at = None;
                 if !self.stdout_closed {
@@ -120,10 +159,15 @@ impl RunState {
         }
     }
 
-    /// Gives one stdout line to the caller and arms a stop on the first `true`.
+    /// Resets the stall clock for one line, and gives a non-blank one to the caller.
     fn line(&mut self, line: &str, on_line: &mut dyn FnMut(&str) -> bool) {
+        self.stall_at = self.stall.map(|stall| Instant::now() + stall);
+        if line.trim().is_empty() {
+            return;
+        }
         if on_line(line) && !self.stop_requested {
             self.stop_requested = true;
+            self.stall_at = None;
             self.stop_at = Some(Instant::now() + self.kill_grace);
         }
     }
@@ -131,7 +175,7 @@ impl RunState {
     /// The exit code after mapping signals and timeouts.
     pub(super) fn exit_code(&self) -> i32 {
         let code = self.exit.and_then(|status| status.code());
-        if self.timed_out {
+        if self.timed_out() {
             match code {
                 Some(code) if code != 0 => code,
                 _ => 124,
@@ -148,6 +192,11 @@ impl RunState {
 
     /// Whether the runner stopped the program after its timeout.
     pub(super) fn timed_out(&self) -> bool {
-        self.timed_out
+        self.limit == Some(Limit::TimedOut)
+    }
+
+    /// Whether the runner stopped the program because it stalled.
+    pub(super) fn stalled(&self) -> bool {
+        self.limit == Some(Limit::Stalled)
     }
 }

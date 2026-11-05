@@ -43,6 +43,7 @@ fn role_test_settings() -> RunnerSettings {
         start_retries: 2,
         retry_delay: RETRY_DELAY,
         usage_limit_wait: USAGE_WAIT,
+        stall: None,
     }
 }
 
@@ -56,6 +57,7 @@ fn retry_settings() -> RunnerSettings {
         start_retries: 2,
         retry_delay: RETRY_DELAY,
         usage_limit_wait: USAGE_WAIT,
+        stall: None,
     }
 }
 
@@ -68,6 +70,7 @@ fn start_request_task() -> TaskRequest {
         cwd: PathBuf::from("/work/project"),
         source_env: env_map(&[("PATH", "/bin"), ("PI_KEY", "k"), ("SECRET_PROBE", "s")]),
         extra_env: env_map(&[("OSQ_TASK_NUMBER", "1")]),
+        record: None,
     }
 }
 
@@ -80,6 +83,7 @@ fn task(role: Role) -> TaskRequest {
         cwd: PathBuf::from("/work/project"),
         source_env: BTreeMap::new(),
         extra_env: BTreeMap::new(),
+        record: None,
     }
 }
 
@@ -256,6 +260,41 @@ fn each_role_gets_its_harness_and_model() {
         assert_eq!(request.harness, harness);
         assert_eq!(request.model.as_deref(), model);
         assert_eq!(request.timeout, timeout);
+    }
+}
+
+/// Proves the stall and the process record reach every start of a task.
+///
+/// Covers: rust-runners/stall-and-record-reach-each-start
+#[test]
+fn stall_and_record_reach_each_start() {
+    let mut settings = retry_settings();
+    settings.start_retries = 1;
+    settings.stall = Some(Duration::from_secs(900));
+    let record_path = PathBuf::from("/x/.run/running/1.process.json");
+    let mut request = task(Role::Executor);
+    request.record = Some(record_path.clone());
+    let pi = FakeHarness::new(
+        vec![
+            StartScript::Error("cannot start pi".to_owned()),
+            run_script(Vec::new(), 0, false),
+        ],
+        &[],
+    );
+    let record = pi.record();
+    let mut map: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
+    map.insert("pi".to_owned(), Box::new(pi));
+    let mut clock = FakeClock::new(NOW_MS);
+    let mut events = Vec::new();
+    let outcome = run_task(&settings, &request, &mut map, &mut clock, &mut |event| {
+        events.push(event);
+    });
+    assert_eq!(outcome, Ok(RunOutcome::Exited(exit(0, false))));
+    let record = record.borrow();
+    assert_eq!(record.requests.len(), 2);
+    for request in &record.requests {
+        assert_eq!(request.stall, Some(Duration::from_secs(900)));
+        assert_eq!(request.record.as_ref(), Some(&record_path));
     }
 }
 
@@ -629,6 +668,7 @@ fn exit_with_error(exit_code: i32, error: Option<&str>) -> HarnessExit {
     HarnessExit {
         exit_code,
         timed_out: false,
+        stalled: false,
         error: error.map(str::to_owned),
     }
 }
@@ -667,6 +707,7 @@ fn exit_error_and_harness_version() {
         let expected = HarnessExit {
             exit_code,
             timed_out: false,
+            stalled: false,
             error: error.map(str::to_owned),
         };
         assert_eq!(Ok(RunOutcome::Exited(expected)), outcome, "row {name}");

@@ -54,6 +54,8 @@ fn real_pi_run() {
         cwd: folder,
         env,
         timeout: Some(Duration::from_secs(300)),
+        stall: None,
+        record: None,
     };
     let mut events = Vec::new();
     let exit = harness

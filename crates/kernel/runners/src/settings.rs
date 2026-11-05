@@ -44,6 +44,9 @@ pub struct RunnerSettings {
     pub retry_delay: Duration,
     /// How long a pause lasts when the harness gives no future reset time.
     pub usage_limit_wait: Duration,
+    /// How long a harness may write no output before it is stopped, absent
+    /// when no stall is watched.
+    pub stall: Option<Duration>,
 }
 
 impl RunnerSettings {

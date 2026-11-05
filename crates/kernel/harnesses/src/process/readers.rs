@@ -12,7 +12,7 @@ const NEWLINE: u8 = b'\n';
 
 /// One message from a helper thread to the calling thread.
 pub(super) enum Message {
-    /// One non-blank stdout line, without its newline.
+    /// One stdout line, without its newline, blank or not.
     Line(String),
     /// The program's exit status.
     Exited(ExitStatus),
@@ -34,9 +34,7 @@ pub(super) fn spawn_stdout_reader(stdout: ChildStdout, sender: Sender<Message>) 
                 Ok(_) => {
                     let text = String::from_utf8_lossy(&buffer);
                     let line = text.strip_suffix('\n').unwrap_or(&text);
-                    if !line.trim().is_empty()
-                        && sender.send(Message::Line(line.to_owned())).is_err()
-                    {
+                    if sender.send(Message::Line(line.to_owned())).is_err() {
                         return;
                     }
                 }

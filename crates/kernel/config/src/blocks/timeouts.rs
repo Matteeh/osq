@@ -20,6 +20,7 @@ const KEYS: &[&str] = &[
     "gitRemoteSeconds",
     "changeLockWaitSeconds",
     "changeLockRetryMs",
+    "taskStallSeconds",
 ];
 
 /// TypeScript's default for `timeouts.staleLockSeconds`, in seconds.
@@ -44,6 +45,9 @@ const DEFAULT_CHANGE_LOCK_WAIT_SECONDS: u64 = 30;
 /// How often a waiting command retries a change lock, in milliseconds. It has
 /// no TypeScript counterpart.
 const DEFAULT_CHANGE_LOCK_RETRY_MILLIS: u64 = 100;
+/// How long a task's harness may write no output before osq stops it, in
+/// seconds. It has no TypeScript counterpart.
+const DEFAULT_TASK_STALL_SECONDS: u64 = 900;
 
 /// Every timeout osq applies, as `osq.toml`'s `[timeouts]` table holds them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,6 +72,8 @@ pub struct Timeouts {
     pub change_lock_wait: Duration,
     /// How often a waiting command retries a change lock.
     pub change_lock_retry: Duration,
+    /// How long a task's harness may write no output before osq stops it.
+    pub task_stall: Duration,
 }
 
 impl Default for Timeouts {
@@ -83,6 +89,7 @@ impl Default for Timeouts {
             git_remote: Duration::from_secs(DEFAULT_GIT_REMOTE_SECONDS),
             change_lock_wait: Duration::from_secs(DEFAULT_CHANGE_LOCK_WAIT_SECONDS),
             change_lock_retry: Duration::from_millis(DEFAULT_CHANGE_LOCK_RETRY_MILLIS),
+            task_stall: Duration::from_secs(DEFAULT_TASK_STALL_SECONDS),
         }
     }
 }
@@ -128,6 +135,7 @@ pub(crate) fn read_timeouts(table: &Table) -> Result<Timeouts, ConfigError> {
             "timeouts.changeLockRetryMs",
             defaults.change_lock_retry,
         )?,
+        task_stall: seconds(table, "timeouts.taskStallSeconds", defaults.task_stall)?,
     })
 }
 

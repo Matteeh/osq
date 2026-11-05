@@ -146,6 +146,7 @@ pub fn exit(exit_code: i32, timed_out: bool) -> HarnessExit {
     HarnessExit {
         exit_code,
         timed_out,
+        stalled: false,
         error: None,
     }
 }

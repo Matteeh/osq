@@ -9,6 +9,10 @@ checks:
   - crates/kernel/loop/tests/loop_wake.rs
   - crates/kernel/loop/tests/loop_wake_files.rs
   - crates/kernel/linter/tests/notify_users_corpus.rs
+  - crates/kernel/harnesses/tests/process_groups.rs
+  - crates/kernel/harnesses/tests/process_stall.rs
+  - crates/kernel/harnesses/tests/process_records.rs
+  - crates/features/run/tests/run_stall.rs
 ---
 # 032. Rust loop runtime
 
@@ -162,10 +166,14 @@ item that ports one adds it to the config kernel.
 - `crates/kernel/loop/tests/loop_wake.rs` proves the loop sleeps until a signal, the poll or the pass's next deadline, and runs one more pass for the signals of a pass.
 - `crates/kernel/loop/tests/loop_wake_files.rs` proves a file write under `openspec/` or a watched `.run/` wakes the loop and the loop's own lock and cursor writes do not.
 - `crates/kernel/linter/tests/notify_users_corpus.rs` proves only the loop kernel depends on `notify`.
+- `crates/kernel/harnesses/tests/process_groups.rs` proves every program runs in its own process group and dies with it.
+- `crates/kernel/harnesses/tests/process_stall.rs` proves a program that writes nothing for the stall time is stopped by group with `TERM`, then `KILL` after the grace.
+- `crates/kernel/harnesses/tests/process_records.rs` proves each run is recorded with its pid, group and start ticks and that a reused pid counts as gone.
+- `crates/features/run/tests/run_stall.rs` proves a stalled task dies as `timeout` with a marker naming the stall.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
-- Adoption, stall detection, hard caps and group kills: `rust-loop-supervise`.
+- Adoption of a running task or verify after a loop restart: `rust-task-adoption`.
 - Reaping by records: `rust-loop-reap`, after 352's stray report.
 - The Rust watch service: `rust-watch-service`.
 

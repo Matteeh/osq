@@ -1,6 +1,11 @@
 //! Starting pi through the process runner and translating its stream.
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, channel};
+use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use osq_core::event::Event;
@@ -9,7 +14,13 @@ use osq_kernel_runners::{Harness, HarnessExit, StartError, StartRequest};
 
 use super::preflight::{PiReady, resolve_pi_binary};
 use super::{PiSettings, PiStreamState, pi_args, pi_line_events};
-use crate::process::{ProcessOutcome, ProcessSpec, run_process_until};
+use crate::process::{
+    ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch, read_process_record,
+    run_process_watched,
+};
+
+/// A counter that keeps each internal process record apart.
+static NEXT_RECORD: AtomicU64 = AtomicU64::new(0);
 
 /// The names pi reads for its model and credentials, in TypeScript's order.
 const AGENT_ENV: &[&str] = &[
@@ -48,6 +59,37 @@ const DEFAULT_PROVIDER: &str = "default";
 
 /// The error text used when a task run times out.
 const TIMEOUT_ERROR: &str = "Task execution timed out";
+
+/// Names the internal record used when the request names none.
+fn internal_record() -> PathBuf {
+    let number = NEXT_RECORD.fetch_add(1, Ordering::SeqCst);
+    std::env::temp_dir().join(format!(
+        "osq-pi-{}-{number}.process.json",
+        std::process::id()
+    ))
+}
+
+/// Stops a pi group `kill_grace` after it settles, then kills it a grace later.
+fn stop_settled_group(receiver: &Receiver<ProcessRecord>, kill_grace: Duration) {
+    let Ok(record) = receiver.recv() else {
+        return;
+    };
+    sleep(kill_grace);
+    signal_group(record.pgid, "TERM");
+    sleep(kill_grace);
+    signal_group(record.pgid, "KILL");
+}
+
+/// Asks one whole process group to stop or die through `kill`.
+fn signal_group(pgid: u32, name: &str) {
+    let _ = Command::new("kill")
+        .arg(format!("-{name}"))
+        .arg("--")
+        .arg(format!("-{pgid}"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
 
 /// The pi adapter for the runners kernel's harness port.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -115,6 +157,11 @@ impl PiHarness {
         }
     }
 
+    /// Names the error a stalled start gives, with the stall in whole seconds.
+    fn stall_error(stall: Duration) -> String {
+        format!("stalled: no output for {} seconds", stall.as_secs())
+    }
+
     /// Builds the process request for one pi start.
     ///
     /// Implements: rust-harnesses/pi-harness
@@ -178,6 +225,7 @@ impl Harness for PiHarness {
     /// Starts one pi task and gives each translated stdout line to `on_event`.
     ///
     /// Implements: rust-harnesses/pi-harness
+    /// Implements: rust-harnesses/pi-stall
     fn start(
         &mut self,
         request: &StartRequest,
@@ -186,29 +234,54 @@ impl Harness for PiHarness {
         let mut state = PiStreamState::default();
         let project_root = request.cwd.to_string_lossy().into_owned();
         let spec = self.process_spec(request);
-        let outcome = run_process_until(&spec, &mut |line| {
+        let record = request.record.clone().unwrap_or_else(internal_record);
+        let watch = ProcessWatch {
+            stall: request.stall,
+            record: Some(record.clone()),
+        };
+        let (settle_sender, settle_receiver) = channel();
+        let kill_grace = self.kill_grace;
+        let settle_stop = spawn(move || stop_settled_group(&settle_receiver, kill_grace));
+        let mut settle_sender = Some(settle_sender);
+        let mut on_line = |line: &str| {
             for event in pi_line_events(line, &project_root, &mut state) {
                 on_event(event);
             }
-            state.settled()
-        });
+            if state.settled()
+                && let Some(sender) = settle_sender.take()
+                && let Some(process) = read_process_record(&record)
+            {
+                let _ = sender.send(process);
+            }
+        };
+        let outcome = run_process_watched(&spec, &watch, &mut on_line);
+        drop(on_line);
+        drop(settle_sender);
+        let _ = settle_stop.join();
         match outcome {
             Err(error) => Err(StartError {
                 message: error.to_string(),
             }),
             Ok(outcome) => {
                 let settled = state.settled();
-                let error = self.failure(&outcome, settled);
+                let stalled = outcome.stalled;
+                let error = if stalled {
+                    Some(Self::stall_error(request.stall.unwrap_or_default()))
+                } else {
+                    self.failure(&outcome, settled)
+                };
                 if settled {
                     Ok(HarnessExit {
                         exit_code: 0,
                         timed_out: false,
+                        stalled: false,
                         error,
                     })
                 } else {
                     Ok(HarnessExit {
                         exit_code: outcome.exit_code,
-                        timed_out: outcome.timed_out,
+                        timed_out: outcome.timed_out || stalled,
+                        stalled,
                         error,
                     })
                 }

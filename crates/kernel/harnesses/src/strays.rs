@@ -176,12 +176,17 @@ fn read_entry(folder: &Path, pid: u64, uptime_seconds: f64) -> Option<ProcessEnt
 }
 
 /// Reads a process's parent and start time from the fields after its last `)`.
-fn parse_stat(stat: &str) -> Option<(u64, u64)> {
+pub(crate) fn parse_stat(stat: &str) -> Option<(u64, u64)> {
     let mut fields = stat.rsplit_once(')')?.1.split_whitespace();
     fields.next()?;
     let ppid = fields.next()?.parse().ok()?;
     let start_ticks = fields.nth(17)?.parse().ok()?;
     Some((ppid, start_ticks))
+}
+
+/// Reads a process's start time, field 22, from its stat text.
+pub(crate) fn stat_start_ticks(stat: &str) -> Option<u64> {
+    parse_stat(stat).map(|(_, start_ticks)| start_ticks)
 }
 
 /// Reads a process's working folder, without the deleted suffix.

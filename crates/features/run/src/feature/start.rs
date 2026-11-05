@@ -53,6 +53,8 @@ pub(crate) struct Exit {
     pub(crate) code: i32,
     /// Whether the process hit its timeout.
     pub(crate) timed_out: bool,
+    /// Whether the harness stopped the process because it stalled.
+    pub(crate) stalled: bool,
 }
 
 /// Starts pi once as the executor, appending its events to the task's stream.
@@ -73,6 +75,13 @@ pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
         cwd: start.root.to_path_buf(),
         source_env: source_env.clone(),
         extra_env: BTreeMap::new(),
+        record: Some(
+            start
+                .folder
+                .join(".run")
+                .join("running")
+                .join(format!("{}.process.json", start.task)),
+        ),
     };
     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
     harnesses.insert(
@@ -114,6 +123,7 @@ pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
                 exit: Some(Exit {
                     code: exit.exit_code,
                     timed_out: exit.timed_out,
+                    stalled: exit.stalled,
                 }),
             })
         }
@@ -168,6 +178,7 @@ fn runner_settings(config: &Config) -> RunnerSettings {
         start_retries: 0,
         retry_delay: Duration::ZERO,
         usage_limit_wait: USAGE_LIMIT_WAIT,
+        stall: Some(config.timeouts.task_stall),
     }
 }
 

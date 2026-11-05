@@ -196,6 +196,8 @@ fn request(
         cwd: folder.to_path_buf(),
         env,
         timeout,
+        stall: None,
+        record: None,
     }
 }
 
