@@ -6,6 +6,9 @@ checks:
   - tests/rust-adrs.test.ts
   - crates/kernel/linter/tests/async_runtime_corpus.rs
   - crates/kernel/loop/tests/pass_lanes.rs
+  - crates/kernel/loop/tests/loop_wake.rs
+  - crates/kernel/loop/tests/loop_wake_files.rs
+  - crates/kernel/linter/tests/notify_users_corpus.rs
 ---
 # 032. Rust loop runtime
 
@@ -156,10 +159,12 @@ item that ports one adds it to the config kernel.
   names its checks, and is linked from the index once.
 - `crates/kernel/linter/tests/async_runtime_corpus.rs` proves that no core, kernel or feature crate reaches `tokio`, `async-std` or `smol` through `Cargo.lock`.
 - `crates/kernel/loop/tests/pass_lanes.rs` proves each running change runs on its own lane thread that reports only finished or failed, and that a panic fails only its lane.
+- `crates/kernel/loop/tests/loop_wake.rs` proves the loop sleeps until a signal, the poll or the pass's next deadline, and runs one more pass for the signals of a pass.
+- `crates/kernel/loop/tests/loop_wake_files.rs` proves a file write under `openspec/` or a watched `.run/` wakes the loop and the loop's own lock and cursor writes do not.
+- `crates/kernel/linter/tests/notify_users_corpus.rs` proves only the loop kernel depends on `notify`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
-- Waking by `notify`, the poll and timer deadlines: `rust-loop-wake`.
 - Adoption, stall detection, hard caps and group kills: `rust-loop-supervise`.
 - Reaping by records: `rust-loop-reap`, after 352's stray report.
 - The Rust watch service: `rust-watch-service`.

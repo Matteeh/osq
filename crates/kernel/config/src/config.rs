@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::blocks::{
     self, AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig, Limits,
-    OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
+    OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig, WatchConfig,
 };
 use crate::error::ConfigError;
 use crate::roles::{ExecutorConfig, PlannerConfig, ValidatorConfig};
@@ -40,6 +40,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "bannedWords",
     "traceability",
     "land",
+    "watch",
 ];
 
 /// The settings `osq.toml` holds.
@@ -79,6 +80,8 @@ pub struct Config {
     pub traceability: TraceabilityConfig,
     /// The land settings.
     pub land: LandConfig,
+    /// The watch settings.
+    pub watch: WatchConfig,
 }
 
 impl Default for Config {
@@ -102,6 +105,7 @@ impl Default for Config {
             banned_words: Vec::new(),
             traceability: TraceabilityConfig::default(),
             land: LandConfig::default(),
+            watch: WatchConfig::default(),
         }
     }
 }
@@ -161,6 +165,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         banned_words: lists.banned_words,
         traceability: lists.traceability,
         land: lists.land,
+        watch: lists.watch,
     })
 }
 

@@ -115,6 +115,9 @@ const ROWS: readonly RustAdrRow[] = [
       'tests/rust-adrs.test.ts',
       'crates/kernel/linter/tests/async_runtime_corpus.rs',
       'crates/kernel/loop/tests/pass_lanes.rs',
+      'crates/kernel/loop/tests/loop_wake.rs',
+      'crates/kernel/loop/tests/loop_wake_files.rs',
+      'crates/kernel/linter/tests/notify_users_corpus.rs',
     ],
   },
 ];

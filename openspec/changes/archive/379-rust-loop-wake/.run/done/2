@@ -1,0 +1,17 @@
+---
+scope_resolver: 2
+scope_hash: sha256:64f26cb471bef477f10550edef5e47fdb6121bd953d4ab46b6ec135f64535a09
+build_stamp: 5ba2768e
+project_commit: 73862a91
+exit_code: 0
+scope_files:
+  Cargo.toml: sha256:b2a185bb37f99ebac31385a5180b2d6ee9a662ede145895d8d3d939790dfff26
+  crates/kernel/loop/Cargo.toml: sha256:dff5b939d9f81da7ea170fee79a4de5a39bbcba2dbe6c708a4b701748b0826cb
+  crates/kernel/loop/src/lib.rs: sha256:f6d7b2ee933f24cac891ef24e79c6acc9a335cd6f208174710c130ba99eead7f
+  crates/kernel/loop/src/wake.rs: sha256:7b33947844b8ca8727b79fa6df2c810b62ec2929cd96e17de5c119c19bb2aa7e
+  crates/kernel/loop/tests/loop_wake_files.rs: sha256:9fb78847b66d7cc7a389605c92af4cc712c4aa107c8e9bf8a4c25cb0f1746d9a
+original_scope_hash: sha256:dd80ca5409dbedda393a8bf340f7c795de5d811c760ed9852c3585b2d685f015
+recertified_at: 2026-11-04T14:01:48.007Z
+recertification_count: 1
+---
+2026-11-04T13:29:31.462Z

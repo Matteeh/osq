@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 /// The lock file's name.
-const LOCK: &str = "Cargo.lock";
+pub(crate) const LOCK: &str = "Cargo.lock";
 /// A member manifest's name.
-const MANIFEST: &str = "Cargo.toml";
+pub(crate) const MANIFEST: &str = "Cargo.toml";
 /// The `[package]` table header.
 const PACKAGE_TABLE: &str = "[package]";
 /// A `Cargo.lock` package entry header.
@@ -68,7 +68,7 @@ fn is_guarded(member: &str) -> bool {
 }
 
 /// Returns the member's package name, naming its manifest when it cannot.
-fn member_package_name(path: &Path) -> Result<String, ScanError> {
+pub(crate) fn member_package_name(path: &Path) -> Result<String, ScanError> {
     let manifest = read_text(path)?;
     package_name(&manifest).map_err(|message| ScanError::Manifest {
         path: path.to_path_buf(),
@@ -94,7 +94,7 @@ fn package_name(manifest: &str) -> Result<String, String> {
 }
 
 /// Reads a lock's package graph, keyed by package name.
-fn parse_lock(lock: &str) -> BTreeMap<String, Vec<String>> {
+pub(crate) fn parse_lock(lock: &str) -> BTreeMap<String, Vec<String>> {
     let packages = lock
         .split_once(LOCK_PACKAGE)
         .map_or("", |(_, packages)| packages);

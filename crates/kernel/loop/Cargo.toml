@@ -11,6 +11,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+notify.workspace = true
 osq-core.workspace = true
 osq-kernel-config.workspace = true
 osq-kernel-specs.workspace = true

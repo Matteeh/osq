@@ -106,3 +106,7 @@ harness = "pi"
 ## [land] says how a change lands when its proposal names no land mode.
 # [land]
 # default = "auto"
+
+## [watch] says how often the loop wakes when no file changes.
+# [watch]
+# pollSeconds = 30

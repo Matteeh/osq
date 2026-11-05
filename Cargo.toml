@@ -77,6 +77,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 proptest = "1"
 insta = "1"
 toml = { version = "1", default-features = false, features = ["parse", "std", "serde"] }
+notify = "8.2.1"
 
 # The rulebook (ADR 023). Every crate inherits it with `[lints] workspace = true`
 # and may not loosen an entry. The 2026-11-03 amendment adds the restriction

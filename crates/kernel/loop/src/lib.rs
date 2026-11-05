@@ -8,6 +8,7 @@ mod delivery;
 mod pass;
 mod pass_input;
 mod scope;
+mod wake;
 
 pub use active::{ActiveChange, ActiveSchedule, ActiveState, LoopError, active_schedule};
 pub use change_lock::{
@@ -15,10 +16,12 @@ pub use change_lock::{
 };
 pub use delivery::{CommandRun, ReactionFailure, run_command};
 pub use pass::{
-    LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
+    Clock, LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
+    SystemClock, wake_after,
 };
 pub use pass_input::{
     Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,
     read_holds,
 };
 pub use scope::scope_files;
+pub use wake::{Wake, WakeError, WakeSender, Woke};

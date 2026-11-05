@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:d4e6d2868659ae2ff4a300081e6af6907df4d01e92dd04b7b1e072af1a847328"
+build_stamp: "5ba2768e"
+project_commit: "8ad91bb3"
+exit_code: 0
+scope_files: {"crates/kernel/linter/src/async_runtimes.rs":"sha256:fa609c3aee4cfdb54b6ae6839552df2906c1894865955d10d5eaa6d0dad66b27","crates/kernel/linter/src/dependents.rs":"sha256:23400cde13e42d50950728872037908556ff65607dda88393c9741be1d1d5e84","crates/kernel/linter/src/lib.rs":"sha256:83673acb2d2b5cf59280be624884b20a4c211ed504cc4fdc1dd829ec8cc95486","crates/kernel/linter/tests/direct_dependents.rs":"sha256:14c61d5157a05e0cb28c0eb40f995a44435c8fc9199a421d43df2a3a69440fa2","crates/kernel/linter/tests/notify_users_corpus.rs":"sha256:f1f1720dc17f2a38c20cda870e67118b7cb97bfcaaf36c473d82b091c729da56"}
+---
+2026-11-04T14:09:49.201Z

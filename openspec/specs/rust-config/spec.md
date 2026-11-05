@@ -29,12 +29,13 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 `ConfigError::Syntax` with the parser's display text as `message`. It then
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
-`limits`, `gates`, `planning`, `bannedWords`, `traceability` and `land`
-into
+`limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land` and
+`watch` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
-`gates`, `planning`, `banned_words`, `traceability` and `land`, as the
+`gates`, `planning`, `banned_words`, `traceability`, `land` and `watch`,
+as the
 requirements of each key
 say. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
@@ -724,3 +725,30 @@ returned, across step boundaries.
 | `claude = 1` and `limits = 1` | `claude` |
 | `planning = 1` and `bannedWords = 1` | `planning` |
 | `traceability = 1` and `land = 1` | `traceability` |
+
+### Requirement: Watch settings
+`parse_config` SHALL read the `[watch]` table, whose one key
+`pollSeconds` is how long the Rust loop sleeps at most between passes, as
+ADR 032 section 4 decides: a positive integer of seconds, 30 when absent.
+`Config.watch` SHALL be a `WatchConfig` with the field `poll`, a
+`std::time::Duration`, exported from the crate root and deriving `Debug`,
+`Clone`, `Copy`, `PartialEq` and `Eq`. The key has no TypeScript
+counterpart, since the TypeScript watcher polls every second; the table
+takes ADR 012's name so the Rust watch service adds its keys to it. Zero or
+a negative value SHALL be `InvalidValue` with the key `watch.pollSeconds`
+and the reason `must be a positive integer`, and the table's other errors
+are those every table gives.
+
+#### Scenario: Watch poll
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table
+
+| Text | Result |
+|---|---|
+| empty | `watch.poll` is `Duration::from_secs(30)` |
+| `[watch]` | `watch.poll` is `Duration::from_secs(30)` |
+| `[watch]\npollSeconds = 5` | `watch.poll` is `Duration::from_secs(5)` |
+| `[watch]\npollSeconds = 0` | `InvalidValue { key: "watch.pollSeconds", reason: "must be a positive integer" }` |
+| `[watch]\npollSeconds = "5"` | `WrongType { key: "watch.pollSeconds", expected: "an integer" }` |
+| `[watch]\npoll = 5` | `UnknownKey { key: "watch.poll" }` |
+| `watch = 5` | `WrongType { key: "watch", expected: "a table" }` |

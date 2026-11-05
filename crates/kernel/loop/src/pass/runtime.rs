@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 use osq_core::Output;
 use osq_kernel_config::load_config;
+use osq_kernel_storage::timestamp_ms;
 
 use super::housekeeping::record_lane_failures;
 use super::lane::{self, LaneJob};
@@ -85,6 +86,18 @@ impl Loop {
 
         steps.push(PassStep::Deliver);
         let (failures, warnings) = self.deliver();
+        let deadline_ms = holds
+            .pause
+            .as_ref()
+            .and_then(|pause| timestamp_ms(&pause.until));
+        let runs = changes
+            .changes
+            .iter()
+            .filter(|change| {
+                change.state == ActiveState::Running || started.contains(&change.folder)
+            })
+            .map(|change| change.path.join(".run"))
+            .collect();
         Ok(PassReport {
             steps,
             holds,
@@ -94,6 +107,9 @@ impl Loop {
             lanes,
             failures,
             warnings,
+            poll: config.watch.poll,
+            deadline_ms,
+            runs,
         })
     }
 

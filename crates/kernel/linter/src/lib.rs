@@ -5,6 +5,7 @@
 pub mod appends;
 pub mod async_runtimes;
 pub mod children;
+pub mod dependents;
 pub mod gates;
 pub mod graph;
 pub mod scan;
@@ -15,6 +16,7 @@ pub mod workspace;
 pub use appends::{AppendCall, append_calls};
 pub use async_runtimes::{AsyncDependency, workspace_async_runtimes};
 pub use children::{UnboundedChild, unbounded_children, workspace_unbounded_children};
+pub use dependents::workspace_direct_dependents;
 pub use gates::{
     CompleteCapabilities, LiveReferences, OwnedOnce, ScopedCapability, TaggedFunctions,
     change_link_gates, link_gates,

@@ -11,6 +11,7 @@ pub(crate) mod timeouts;
 pub(crate) mod traceability;
 pub(crate) mod value;
 pub(crate) mod vcs;
+pub(crate) mod watch;
 
 pub use banned_words::BannedWord;
 pub use gates::Gates;
@@ -24,3 +25,4 @@ pub use traceability::{
     MutationConfig, TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode,
 };
 pub use vcs::{ManualEdits, VcsConfig};
+pub use watch::WatchConfig;

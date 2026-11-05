@@ -1,0 +1,610 @@
+diff --git a/crates/kernel/loop/src/lib.rs b/crates/kernel/loop/src/lib.rs
+index aeea5b549..108b4d426 100644
+--- a/crates/kernel/loop/src/lib.rs
++++ b/crates/kernel/loop/src/lib.rs
+@@ -16,7 +16,8 @@ pub use change_lock::{
+ };
+ pub use delivery::{CommandRun, ReactionFailure, run_command};
+ pub use pass::{
+-    LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
++    Clock, LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
++    SystemClock, wake_after,
+ };
+ pub use pass_input::{
+     Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,
+diff --git a/crates/kernel/loop/src/pass.rs b/crates/kernel/loop/src/pass.rs
+index 9e5666f20..67464edb6 100644
+--- a/crates/kernel/loop/src/pass.rs
++++ b/crates/kernel/loop/src/pass.rs
+@@ -7,8 +7,10 @@
+ mod housekeeping;
+ mod lane;
+ mod report;
++mod run;
+ mod runtime;
+ mod time;
+ 
+ pub use report::{LaneMode, LaneOutcome, LaneReport, LoopSetup, PassReport, PassStep, Registry};
++pub use run::{Clock, SystemClock, wake_after};
+ pub use runtime::Loop;
+diff --git a/crates/kernel/loop/src/pass/report.rs b/crates/kernel/loop/src/pass/report.rs
+index 0fd42a9a5..c99f8795d 100644
+--- a/crates/kernel/loop/src/pass/report.rs
++++ b/crates/kernel/loop/src/pass/report.rs
+@@ -1,6 +1,7 @@
+ //! The pass's public values: its steps, its report and its lane outcomes.
+ 
+ use std::path::PathBuf;
++use std::time::Duration;
+ 
+ use osq_core::Feature;
+ 
+@@ -81,6 +82,12 @@ pub struct PassReport {
+     pub failures: Vec<ReactionFailure>,
+     /// Delivery warnings, in the order they happened.
+     pub warnings: Vec<String>,
++    /// How long the loop sleeps at most before its next pass.
++    pub poll: Duration,
++    /// The earliest deadline the pass knows, in epoch milliseconds.
++    pub deadline_ms: Option<i64>,
++    /// The `.run` folders of the running and newly started changes.
++    pub runs: Vec<PathBuf>,
+ }
+ 
+ /// The project root, registry and lane mode a loop runs with.
+diff --git a/crates/kernel/loop/src/pass/run.rs b/crates/kernel/loop/src/pass/run.rs
+new file mode 100644
+index 000000000..516644e61
+--- /dev/null
++++ b/crates/kernel/loop/src/pass/run.rs
+@@ -0,0 +1,85 @@
++//! The loop's run: a pass, then a sleep until a signal, the poll or the
++//! pass's next deadline, repeated until the caller says stop.
++//!
++//! Implements: rust-loop/wake-timing
++//! Implements: rust-loop/loop-run
++
++use std::time::Duration;
++
++use super::report::PassReport;
++use super::runtime::Loop;
++use super::time::now_ms;
++use crate::pass_input::PassError;
++use crate::wake::Wake;
++
++/// Gives how long the loop sleeps before its next pass: the shorter of the
++/// poll and the time to the deadline, and zero for a deadline at or before
++/// now.
++///
++/// Implements: rust-loop/wake-timing
++#[must_use]
++pub fn wake_after(now_ms: i64, poll: Duration, deadline_ms: Option<i64>) -> Duration {
++    let Some(deadline_ms) = deadline_ms else {
++        return poll;
++    };
++    let remaining = u64::try_from(deadline_ms - now_ms).unwrap_or_default();
++    poll.min(Duration::from_millis(remaining))
++}
++
++/// Reads the current epoch time in milliseconds.
++///
++/// Implements: rust-loop/loop-run
++pub trait Clock {
++    /// The current epoch time in milliseconds.
++    ///
++    /// Implements: rust-loop/loop-run
++    fn now_ms(&self) -> i64;
++}
++
++/// The clock that reads the system time.
++///
++/// Implements: rust-loop/loop-run
++#[derive(Clone, Copy, Debug, Default)]
++pub struct SystemClock;
++
++impl Clock for SystemClock {
++    /// Reads the current epoch time in milliseconds.
++    ///
++    /// Implements: rust-loop/loop-run
++    fn now_ms(&self) -> i64 {
++        now_ms()
++    }
++}
++
++impl Loop {
++    /// Runs a pass at the clock's time, watches its run folders, and sleeps
++    /// until a wake signal, the poll or the pass's next deadline, until the
++    /// caller's `until` gives true for a report.
++    ///
++    /// # Errors
++    ///
++    /// Returns a pass error as it is, and a wake error as [`PassError::Io`]
++    /// with its folder and message.
++    ///
++    /// Implements: rust-loop/loop-run
++    pub fn run(
++        &mut self,
++        wake: &mut Wake,
++        clock: &dyn Clock,
++        until: &mut dyn FnMut(&PassReport) -> bool,
++    ) -> Result<(), PassError> {
++        loop {
++            let report = self.pass(clock.now_ms())?;
++            wake.watch_runs(&report.runs)
++                .map_err(|error| PassError::Io {
++                    file: error.path,
++                    message: error.message,
++                })?;
++            if until(&report) {
++                return Ok(());
++            }
++            let timeout = wake_after(clock.now_ms(), report.poll, report.deadline_ms);
++            let _ = wake.wait(timeout);
++        }
++    }
++}
+diff --git a/crates/kernel/loop/src/pass/runtime.rs b/crates/kernel/loop/src/pass/runtime.rs
+index c2e363cb9..a28ed4707 100644
+--- a/crates/kernel/loop/src/pass/runtime.rs
++++ b/crates/kernel/loop/src/pass/runtime.rs
+@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
+ 
+ use osq_core::Output;
+ use osq_kernel_config::load_config;
++use osq_kernel_storage::timestamp_ms;
+ 
+ use super::housekeeping::record_lane_failures;
+ use super::lane::{self, LaneJob};
+@@ -85,6 +86,18 @@ impl Loop {
+ 
+         steps.push(PassStep::Deliver);
+         let (failures, warnings) = self.deliver();
++        let deadline_ms = holds
++            .pause
++            .as_ref()
++            .and_then(|pause| timestamp_ms(&pause.until));
++        let runs = changes
++            .changes
++            .iter()
++            .filter(|change| {
++                change.state == ActiveState::Running || started.contains(&change.folder)
++            })
++            .map(|change| change.path.join(".run"))
++            .collect();
+         Ok(PassReport {
+             steps,
+             holds,
+@@ -94,6 +107,9 @@ impl Loop {
+             lanes,
+             failures,
+             warnings,
++            poll: config.watch.poll,
++            deadline_ms,
++            runs,
+         })
+     }
+ 
+diff --git a/crates/kernel/loop/tests/loop_wake.rs b/crates/kernel/loop/tests/loop_wake.rs
+new file mode 100644
+index 000000000..3d95700c6
+--- /dev/null
++++ b/crates/kernel/loop/tests/loop_wake.rs
+@@ -0,0 +1,221 @@
++//! Proves the pass's wake inputs, the sleep length and the loop's run.
++
++mod pass_support;
++
++use std::path::{Path, PathBuf};
++use std::time::{Duration, Instant};
++
++use osq_core::Feature;
++use osq_kernel_loop::{
++    Clock, LaneMode, Loop, LoopSetup, PassReport, SystemClock, Wake, wake_after,
++};
++use osq_kernel_storage::timestamp_ms;
++use pass_support::{approved, change_with_tasks, done, pause, scratch, write_file};
++
++/// A fixed time the tests pass at.
++fn now() -> i64 {
++    timestamp_ms("2026-11-04T10:00:00.000Z").expect("the test time is fixed-form")
++}
++
++/// A time after the fixed test time, so a pause holds starts.
++const LATER: &str = "2026-11-04T11:00:00.000Z";
++
++/// The registry of a loop whose lanes do no work.
++fn empty_registry() -> Vec<Box<dyn Feature>> {
++    Vec::new()
++}
++
++/// A loop over one root with one-task lanes and no features.
++fn loop_for(root: &Path) -> Loop {
++    Loop::new(LoopSetup {
++        root: root.to_path_buf(),
++        registry: empty_registry,
++        lane_mode: LaneMode::OneTask,
++    })
++}
++
++/// Writes a root's `osq.toml` with one watch poll.
++fn watch_config(root: &Path, seconds: u64) {
++    write_file(
++        root,
++        "osq.toml",
++        &format!("[watch]\npollSeconds = {seconds}\n"),
++    );
++}
++
++/// A clock fixed at one epoch time.
++struct FixedClock {
++    /// The time every read gives.
++    now: i64,
++}
++
++impl Clock for FixedClock {
++    /// Gives the fixed time.
++    fn now_ms(&self) -> i64 {
++        self.now
++    }
++}
++
++/// Proves every row of "Wake inputs of a pass".
++///
++/// Covers: rust-loop/wake-inputs-of-a-pass
++#[test]
++fn wake_inputs_of_a_pass() {
++    let rows = [
++        ("ready", false, false),
++        ("paused", true, false),
++        ("running", false, true),
++    ];
++    for (row, paused, running) in rows {
++        let root = scratch("loop_wake", row);
++        let change = change_with_tasks(&root, "001-a", if running { 2 } else { 1 });
++        approved(&change);
++        if running {
++            done(&change, "1");
++        }
++        let deadline = if paused {
++            let other = change_with_tasks(&root, "002-b", 1);
++            approved(&other);
++            pause(&other, "1", LATER);
++            Some(timestamp_ms(LATER).expect("the pause time is fixed-form"))
++        } else {
++            None
++        };
++        watch_config(&root, 7);
++        let mut loop_ = loop_for(&root);
++
++        let report = loop_.pass(now()).expect("the pass runs");
++
++        assert_eq!(report.poll, Duration::from_secs(7), "{row}");
++        assert_eq!(report.deadline_ms, deadline, "{row}");
++        let runs: Vec<PathBuf> = if paused {
++            Vec::new()
++        } else {
++            vec![change.join(".run")]
++        };
++        assert_eq!(report.runs, runs, "{row}");
++    }
++}
++
++/// Proves every row of "Sleep length".
++///
++/// Covers: rust-loop/sleep-length
++#[test]
++fn sleep_length() {
++    let poll = Duration::from_secs(30);
++    let rows = [
++        (1000, None, Duration::from_secs(30)),
++        (1000, Some(6000), Duration::from_secs(5)),
++        (1000, Some(1000), Duration::ZERO),
++        (1000, Some(500), Duration::ZERO),
++        (1000, Some(61_000), Duration::from_secs(30)),
++    ];
++    for (now, deadline, expected) in rows {
++        assert_eq!(
++            wake_after(now, poll, deadline),
++            expected,
++            "now {now}, deadline {deadline:?}"
++        );
++    }
++}
++
++/// Proves every row of "Run until".
++///
++/// Covers: rust-loop/run-until
++#[test]
++fn run_until() {
++    let rows = [
++        ("stops", 1_usize, 0_u32, false),
++        ("three", 2, 3, false),
++        ("one-each", 3, 1, true),
++    ];
++    for (row, expected, first_signals, each) in rows {
++        let root = scratch("loop_wake", &format!("until-{row}"));
++        watch_config(&root, 30);
++        let mut loop_ = loop_for(&root);
++        let mut wake = Wake::new();
++        let sender = wake.sender();
++        let clock = FixedClock { now: now() };
++        let mut calls = 0_usize;
++        let mut until = |_: &PassReport| {
++            calls += 1;
++            if calls == 1 {
++                for _ in 0..first_signals {
++                    sender.wake();
++                }
++            } else if each {
++                sender.wake();
++            }
++            calls >= expected
++        };
++
++        let started = Instant::now();
++        loop_
++            .run(&mut wake, &clock, &mut until)
++            .expect("the run returns");
++        let elapsed = started.elapsed();
++
++        assert_eq!(calls, expected, "{row}");
++        assert!(
++            elapsed < Duration::from_secs(5),
++            "{row} returned in {elapsed:?}"
++        );
++    }
++}
++
++/// Proves "Run sleeps to the deadline".
++///
++/// Covers: rust-loop/run-sleeps-to-the-deadline
++#[test]
++fn run_sleeps_to_the_deadline() {
++    let root = scratch("loop_wake", "deadline");
++    let change = change_with_tasks(&root, "002-b", 1);
++    approved(&change);
++    pause(&change, "1", "2026-11-04T10:00:00.200Z");
++    watch_config(&root, 30);
++    let mut loop_ = loop_for(&root);
++    let mut wake = Wake::new();
++    let guard = wake.sender();
++    std::thread::spawn(move || {
++        std::thread::sleep(Duration::from_secs(3));
++        guard.wake();
++    });
++    let clock = FixedClock { now: now() };
++    let mut calls = 0_usize;
++    let mut until = |_: &PassReport| {
++        calls += 1;
++        calls >= 2
++    };
++
++    let started = Instant::now();
++    loop_
++        .run(&mut wake, &clock, &mut until)
++        .expect("the run returns");
++    let elapsed = started.elapsed();
++
++    assert_eq!(calls, 2);
++    assert!(
++        elapsed >= Duration::from_millis(150),
++        "the run slept to the deadline, not {elapsed:?}"
++    );
++    assert!(
++        elapsed < Duration::from_millis(1_500),
++        "the run did not sleep to the poll, {elapsed:?}"
++    );
++    assert!(
++        elapsed < Duration::from_secs(5),
++        "the run returned in {elapsed:?}"
++    );
++}
++
++/// Proves the system clock reads the system time.
++///
++/// Covers: rust-loop/run-until
++#[test]
++fn system_clock_reads_the_system_time() {
++    let before = SystemClock.now_ms();
++    let after = SystemClock.now_ms();
++
++    assert!(before > 1_700_000_000_000, "the clock reads after 2023");
++    assert!(after >= before, "the clock moves forward");
++}
+diff --git a/openspec/changes/379-rust-loop-wake/.run/dead/3.md b/openspec/changes/379-rust-loop-wake/.run/dead/3.md
+new file mode 100644
+index 000000000..fc692ce81
+--- /dev/null
++++ b/openspec/changes/379-rust-loop-wake/.run/dead/3.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 3
++fingerprint: sha256:63466d16b1976a479995bd9acc714355c7fb6248808be4d8a9e555528bb44993
++---
++Change-level verification failed after task verification passed.
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_runners
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_specs
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_storage
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_sync
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_vcs
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++OpenSpec parity not run: the diff touches nothing under crates/kernel/specs/
++Found 35 mutants to test
++ok       Unmutated baseline in 7s build + 6s test
++ INFO Auto-set test timeout to 31s
++TIMEOUT  crates/kernel/loop/src/wake.rs:52:9: replace WakeSender::wake with () in 11s build + 31s test
++35 mutants tested in 2m: 28 caught, 6 unviable, 1 timeouts
++Full output: .run/logs/change-3.log
+diff --git a/openspec/changes/379-rust-loop-wake/.run/events/3.jsonl b/openspec/changes/379-rust-loop-wake/.run/events/3.jsonl
+new file mode 100644
+index 000000000..4376d68f4
+--- /dev/null
++++ b/openspec/changes/379-rust-loop-wake/.run/events/3.jsonl
+@@ -0,0 +1,86 @@
++{"type":"verify_ran","timestamp":"2026-11-04T13:29:40.775Z","data":{"command":"cargo test -p osq-kernel-loop --test loop_wake --test pass_steps --test pass_lanes","exitCode":101,"duration":0.12,"log":".run/logs/3-1.log","output":"error: no test target named `loop_wake` in `osq-kernel-loop` package\nhelp: available test targets:\n    active_schedule\n    change_lock\n    command_entry\n    delivery\n    loop_dependencies\n    loop_wake_files\n    pass_changes\n    pass_conflicts\n    pass_lanes\n    pass_steps\n    schedule_corpus\n    scope_files\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-04T13:29:40.875Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":586,"repoFiles":14764,"repoLines":1158314,"importFanIn":0,"proposalWords":706,"taskWords":352,"deltaRequirements":9,"deltaScenarios":19}}
++{"type":"started","timestamp":"2026-11-04T13:29:41.134Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"77ba223b","pid":110248,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:42.970Z","data":{"promptTokens":3416,"candidateTokens":206,"totalTokens":8102,"cachedTokens":4480,"reasoningTokens":15,"cost":0.0012988799999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:42.970Z","data":{"tool":"bash","summary":"cat openspec/changes/379-rust-loop-wake/tasks/3.md; echo \"=="}}
++{"type":"tool","timestamp":"2026-11-04T13:29:42.971Z","data":{"tool":"bash","summary":"cat openspec/changes/379-rust-loop-wake/specs/rust-loop/spec"}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:44.334Z","data":{"promptTokens":5527,"candidateTokens":194,"totalTokens":13785,"cachedTokens":8064,"reasoningTokens":19,"cost":0.001939284,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:44.335Z","data":{"tool":"bash","summary":"find crates/kernel/loop -type f | sort; echo \"=== LIB ===\"; "}}
++{"type":"tool","timestamp":"2026-11-04T13:29:44.335Z","data":{"tool":"bash","summary":"for f in crates/kernel/loop/src/pass/*.rs; do echo \"=== $f ="}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:46.215Z","data":{"promptTokens":6474,"candidateTokens":252,"totalTokens":20422,"cachedTokens":13696,"reasoningTokens":31,"cost":0.002326776,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:46.215Z","data":{"tool":"bash","summary":"cat crates/kernel/loop/src/wake.rs; echo \"=== CARGO ===\"; ca"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:46.225Z","data":{"tool":"bash","summary":"cat crates/kernel/loop/src/pass_input.rs; echo \"=== support "}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:48.012Z","data":{"promptTokens":8165,"candidateTokens":196,"totalTokens":28713,"cachedTokens":20352,"reasoningTokens":22,"cost":0.002806812,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:48.012Z","data":{"tool":"bash","summary":"cat crates/kernel/loop/tests/pass_steps.rs; echo \"=== LANES "}}
++{"type":"tool","timestamp":"2026-11-04T13:29:48.013Z","data":{"tool":"bash","summary":"cat crates/kernel/loop/tests/loop_wake_files.rs; echo \"=== D"}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:50.313Z","data":{"promptTokens":8524,"candidateTokens":261,"totalTokens":37457,"cachedTokens":28672,"reasoningTokens":51,"cost":0.003042432,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:50.313Z","data":{"tool":"bash","summary":"ls -la openspec/changes/379-rust-loop-wake/.run/results/ 2>/"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:50.313Z","data":{"tool":"bash","summary":"cat crates/kernel/loop/src/active.rs | sed -n '1,160p'; echo"}}
++{"type":"tokens","timestamp":"2026-11-04T13:29:58.592Z","data":{"promptTokens":3163,"candidateTokens":1321,"totalTokens":41860,"cachedTokens":37376,"reasoningTokens":1122,"cost":0.002758356,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:58.593Z","data":{"tool":"bash","summary":"cat crates/kernel/config/src/blocks/watch.rs; sed -n '1,220p"}}
++{"type":"tool","timestamp":"2026-11-04T13:29:58.593Z","data":{"tool":"bash","summary":"cat decisions/032* 2>/dev/null | head -200; ls decisions | t"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:19.221Z","data":{"promptTokens":3948,"candidateTokens":3534,"totalTokens":49338,"cachedTokens":41856,"reasoningTokens":3331,"cost":0.005676336,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:19.221Z","data":{"tool":"bash","summary":"grep -rn \"pub fn list_changes\" -A60 crates/kernel/storage/sr"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:19.221Z","data":{"tool":"bash","summary":"grep -rn \"pub fn deliver\\|pub fn run_command\" -A40 crates/ke"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:24.386Z","data":{"promptTokens":3933,"candidateTokens":697,"totalTokens":53910,"cachedTokens":49280,"reasoningTokens":577,"cost":0.00231198,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:24.387Z","data":{"tool":"bash","summary":"grep -rn \"PassReport\" crates/kernel/loop/tests crates --incl"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:27.197Z","data":{"promptTokens":1189,"candidateTokens":257,"totalTokens":55334,"cachedTokens":53888,"reasoningTokens":134,"cost":0.000988428,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:27.197Z","data":{"tool":"bash","summary":"grep -rn \"direct_dependents\\|notify\" crates/kernel/linter --"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:30.199Z","data":{"promptTokens":681,"candidateTokens":253,"totalTokens":56230,"cachedTokens":55296,"reasoningTokens":183,"cost":0.0008396759999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:30.199Z","data":{"tool":"bash","summary":"cat openspec/changes/379-rust-loop-wake/tasks/5.md"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:35.936Z","data":{"promptTokens":568,"candidateTokens":1138,"totalTokens":57898,"cachedTokens":56192,"reasoningTokens":166,"cost":0.001873152,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:35.936Z","data":{"tool":"bash","summary":"cat > /tmp/new_run.rs <<'EOF'\n//! The loop's run: a pass, th"}}
++{"type":"tokens","timestamp":"2026-11-04T13:30:38.844Z","data":{"promptTokens":340,"candidateTokens":580,"totalTokens":58776,"cachedTokens":57856,"reasoningTokens":10,"cost":0.001145136,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:30:38.845Z","data":{"tool":"bash","summary":"python3 - <<'PY'\nfrom pathlib import Path\np=Path('crates/ker"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:00.542Z","data":{"promptTokens":361,"candidateTokens":4462,"totalTokens":63575,"cachedTokens":58752,"reasoningTokens":2743,"cost":0.005815212,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:00.542Z","data":{"tool":"bash","summary":"cat > crates/kernel/loop/tests/loop_wake.rs <<'EOF'\n//! Prov"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:03.373Z","data":{"promptTokens":229,"candidateTokens":82,"totalTokens":63671,"cachedTokens":63360,"reasoningTokens":4,"cost":0.0005472599999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:03.373Z","data":{"tool":"bash","summary":"cargo test -p osq-kernel-loop --test loop_wake --test pass_s"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:06.903Z","data":{"promptTokens":773,"candidateTokens":247,"totalTokens":64636,"cachedTokens":63616,"reasoningTokens":18,"cost":0.0009099959999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:06.904Z","data":{"tool":"bash","summary":"python3 - <<'PY'\nfrom pathlib import Path\np=Path('crates/ker"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:10.890Z","data":{"promptTokens":557,"candidateTokens":209,"totalTokens":65278,"cachedTokens":64512,"reasoningTokens":78,"cost":0.0008049719999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:10.890Z","data":{"tool":"bash","summary":"sed -n '1,240p' scripts/verify-rust.sh"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:10.891Z","data":{"tool":"bash","summary":"cargo clippy -p osq-kernel-loop --all-targets -- -D warnings"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:13.471Z","data":{"promptTokens":1013,"candidateTokens":272,"totalTokens":66437,"cachedTokens":65152,"reasoningTokens":171,"cost":0.0010212119999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:13.472Z","data":{"tool":"bash","summary":"cat scripts/mutants-rust.sh; grep -rln \"OSQ_CHANGE\" scripts "}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:15.950Z","data":{"promptTokens":1975,"candidateTokens":211,"totalTokens":68618,"cachedTokens":66432,"reasoningTokens":87,"cost":0.001244292,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:15.951Z","data":{"tool":"bash","summary":"find openspec/changes/379-rust-loop-wake/.run -maxdepth 2 -t"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:19.310Z","data":{"promptTokens":547,"candidateTokens":390,"totalTokens":69545,"cachedTokens":68608,"reasoningTokens":317,"cost":0.001043748,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:19.310Z","data":{"tool":"bash","summary":"cargo mutants --version; cargo mutants --help | sed -n '1,16"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:20.940Z","data":{"promptTokens":1233,"candidateTokens":68,"totalTokens":70805,"cachedTokens":69504,"reasoningTokens":0,"cost":0.000868524,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:20.940Z","data":{"tool":"bash","summary":"cargo mutants --help | sed -n '160,320p'"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:23.407Z","data":{"promptTokens":1013,"candidateTokens":196,"totalTokens":71993,"cachedTokens":70784,"reasoningTokens":69,"cost":0.000963804,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:23.407Z","data":{"tool":"bash","summary":"cargo mutants -p osq-kernel-loop -f 'crates/kernel/loop/src/"}}
++{"type":"tokens","timestamp":"2026-11-04T13:31:31.885Z","data":{"promptTokens":1513,"candidateTokens":1112,"totalTokens":74561,"cachedTokens":71936,"reasoningTokens":964,"cost":0.0022199159999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:31:31.885Z","data":{"tool":"bash","summary":"out=$(mktemp -d); cargo mutants -p osq-kernel-loop -f 'crate"}}
++{"type":"tokens","timestamp":"2026-11-04T13:33:34.744Z","data":{"promptTokens":191,"candidateTokens":3352,"totalTokens":78039,"cachedTokens":74496,"reasoningTokens":2776,"cost":0.0045266759999999994,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:33:34.744Z","data":{"tool":"bash","summary":"python3 - <<'PY'\nfrom pathlib import Path\np=Path('crates/ker"}}
++{"type":"tokens","timestamp":"2026-11-04T13:33:38.299Z","data":{"promptTokens":268,"candidateTokens":124,"totalTokens":78344,"cachedTokens":77952,"reasoningTokens":12,"cost":0.000696912,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:33:38.299Z","data":{"tool":"bash","summary":"grep -n \"run_sleeps\\|let mut loop_\\|let mut wake\\|let elapse"}}
++{"type":"tokens","timestamp":"2026-11-04T13:33:41.539Z","data":{"promptTokens":819,"candidateTokens":590,"totalTokens":79745,"cachedTokens":78336,"reasoningTokens":6,"cost":0.001423716,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:33:41.539Z","data":{"tool":"bash","summary":"python3 - <<'PY'\nfrom pathlib import Path\np=Path('crates/ker"}}
++{"type":"tokens","timestamp":"2026-11-04T13:33:44.878Z","data":{"promptTokens":196,"candidateTokens":130,"totalTokens":80070,"cachedTokens":79744,"reasoningTokens":20,"cost":0.000693264,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:33:44.878Z","data":{"tool":"bash","summary":"out=$(mktemp -d); cargo mutants -p osq-kernel-loop -f 'crate"}}
++{"type":"tokens","timestamp":"2026-11-04T13:34:27.726Z","data":{"promptTokens":141,"candidateTokens":239,"totalTokens":80380,"cachedTokens":80000,"reasoningTokens":113,"cost":0.0008091,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:34:27.726Z","data":{"tool":"bash","summary":"out=$(mktemp -d); cargo mutants -p osq-kernel-loop -f 'crate"}}
++{"type":"tokens","timestamp":"2026-11-04T13:35:59.420Z","data":{"promptTokens":201,"candidateTokens":644,"totalTokens":81101,"cachedTokens":80256,"reasoningTokens":566,"cost":0.0013146359999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:35:59.420Z","data":{"tool":"bash","summary":"sed -n '1,240p' crates/kernel/linter/tests/link_gates_corpus"}}
++{"type":"tokens","timestamp":"2026-11-04T13:36:01.314Z","data":{"promptTokens":475,"candidateTokens":95,"totalTokens":81594,"cachedTokens":81024,"reasoningTokens":12,"cost":0.000742644,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:36:01.314Z","data":{"tool":"bash","summary":"grep -rn \"fn change_link_gates\\|change_link_gates\" -A120 cra"}}
++{"type":"tokens","timestamp":"2026-11-04T13:36:04.307Z","data":{"promptTokens":4200,"candidateTokens":255,"totalTokens":85991,"cachedTokens":81536,"reasoningTokens":178,"cost":0.002055216,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:36:04.307Z","data":{"tool":"bash","summary":"OSQ_CHANGE=openspec/changes/379-rust-loop-wake sh scripts/ve"}}
++{"type":"tokens","timestamp":"2026-11-04T13:37:43.867Z","data":{"promptTokens":16414,"candidateTokens":361,"totalTokens":102663,"cachedTokens":85888,"reasoningTokens":146,"cost":0.005872728,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:37:43.868Z","data":{"tool":"bash","summary":"python3 - <<'PY'\nfrom pathlib import Path\np=Path('crates/ker"}}
++{"type":"tokens","timestamp":"2026-11-04T13:37:49.917Z","data":{"promptTokens":255,"candidateTokens":191,"totalTokens":102974,"cachedTokens":102528,"reasoningTokens":113,"cost":0.000920868,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:37:49.917Z","data":{"tool":"bash","summary":"cargo test -p osq-kernel-loop --test loop_wake --test pass_s"}}
++{"type":"tokens","timestamp":"2026-11-04T13:37:52.702Z","data":{"promptTokens":495,"candidateTokens":141,"totalTokens":103548,"cachedTokens":102912,"reasoningTokens":25,"cost":0.000935172,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:37:52.702Z","data":{"tool":"bash","summary":"OSQ_CHANGE=openspec/changes/379-rust-loop-wake sh scripts/ve"}}
++{"type":"tokens","timestamp":"2026-11-04T13:40:30.179Z","data":{"promptTokens":506,"candidateTokens":1168,"totalTokens":105098,"cachedTokens":103424,"reasoningTokens":589,"cost":0.0021739439999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-04T13:40:30.181Z","data":{"tool":"bash","summary":"cat > openspec/changes/379-rust-loop-wake/.run/results/3.md "}}
++{"type":"text","timestamp":"2026-11-04T13:40:34.818Z","data":{"text":"Implemented task 3.\n\n- Added `src/pass/run.rs` with `wake_after`, `Clock`, `SystemClock`, and `Loop::run`.\n- Extended `PassReport` with `poll`, `deadline_ms`, and `runs`, filled by `Loop::pass`.\n- Exported the new public items through `pass.rs` and `lib.rs`.\n- Added `tests/loop_wake.rs` covering all four scenarios plus the system clock.\n- Task verify passed; proposal verify passed with `OSQ_CHANGE`.\n- Mutation checks on changed source files passed with no missed mutants or timeouts.\n\nResult written to `openspec/changes/379-rust-loop-wake/.run/results/3.md`."}}
++{"type":"tokens","timestamp":"2026-11-04T13:40:34.818Z","data":{"promptTokens":503,"candidateTokens":592,"totalTokens":106183,"cachedTokens":105088,"reasoningTokens":439,"cost":0.001491828,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-04T13:40:34.833Z","data":{"exitCode":0,"pid":110248,"timedOut":false,"elapsedSeconds":653.7}}
++{"type":"format_ran","timestamp":"2026-11-04T13:40:37.505Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/kernel/loop/src/lib.rs' 'crates/kernel/loop/src/pass.rs' 'crates/kernel/loop/src/pass/report.rs' 'crates/kernel/loop/src/pass/run.rs' 'crates/kernel/loop/src/pass/runtime.rs' 'crates/kernel/loop/tests/loop_wake.rs'","files":["crates/kernel/loop/src/lib.rs","crates/kernel/loop/src/pass.rs","crates/kernel/loop/src/pass/report.rs","crates/kernel/loop/src/pass/run.rs","crates/kernel/loop/src/pass/runtime.rs","crates/kernel/loop/tests/loop_wake.rs"],"exitCode":0,"duration":1.16,"timedOut":false,"output":"Checked 0 files in 757µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-11-04T13:40:42.260Z","data":{"command":"cargo test -p osq-kernel-loop --test loop_wake --test pass_steps --test pass_lanes","exitCode":0,"duration":1.2,"log":".run/logs/3-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/loop_wake.rs (target/debug/deps/loop_wake-c05a3ca6a4927fa2)\n\nrunning 5 tests\ntest system_clock_reads_the_system_time ... ok\ntest sleep_length ... ok\ntest run_until ... ok\ntest wake_inputs_of_a_pass ... ok\ntest run_sleeps_to_the_deadline ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s\n\n     Running tests/pass_lanes.rs (target/debug/deps/pass_lanes-d5acdcce9f31cd46)\n\nrunning 4 tests\ntest lane_continues_after_an_expired_pause ... ok\ntest lane_stops_when_a_task_does_not_finish ... ok\ntest lanes_by_mode ... ok\ntest panicking_lane ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/pass_steps.rs (target/debug/deps/pass_steps-ea211fd160f7095d)\n\nrunning 5 tests\ntest pass_takes_reports_without_waiting ... ok\ntest pass_steps ... ok\ntest pass_records_a_failed_lane ... ok\ntest pass_delivers_while_held ... ok\ntest failed_lane_timestamps ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s\n\n"}}
++{"type":"measures","timestamp":"2026-11-04T13:44:36.532Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":586,"repoFiles":14764,"repoLines":1158314,"importFanIn":0,"proposalWords":706,"taskWords":352,"deltaRequirements":9,"deltaScenarios":19,"changedFiles":6,"changedLines":334,"scopeHashes":{"crates/kernel/loop/src/lib.rs":{"before":"sha256:a8ff9354ca6de394acadf5a9129720dd96b3d03166d560561f2a1bd4f219c2ea","after":"sha256:f6d7b2ee933f24cac891ef24e79c6acc9a335cd6f208174710c130ba99eead7f"},"crates/kernel/loop/src/pass.rs":{"before":"sha256:f01f9b5eaaf2a941c79dbfc857fab16b40a46b66e91308eb83198e29e0061c59","after":"sha256:92021173db28f3462963d6640c0f149f15a25660e7837d70974a24131219b4ea"},"crates/kernel/loop/src/pass/housekeeping.rs":{"before":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d","after":"sha256:72fccb01e72c437816e38c80a10b3cbbf483282b01e3087557c57ef94aaf4f8d"},"crates/kernel/loop/src/pass/lane.rs":{"before":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04","after":"sha256:80f1ec7c5bb6a8ee73a4cdffe2e0a1b87d2a0ac93826f3e78b7f37ac75d8db04"},"crates/kernel/loop/src/pass/report.rs":{"before":"sha256:76ed8793e9066f7c304daa0678335cd7cba7e5c5cc400848a8c6693fbbf656d8","after":"sha256:bc33239724dd19c641636fa526829251625ccd723b26e425326c59174ea4c49c"},"crates/kernel/loop/src/pass/runtime.rs":{"before":"sha256:8e12db7cbb0c11df26731416e3f0e2e39ed9d0a68d389ac7a6a0844dbdc6eb2e","after":"sha256:3e410bbef5eb6eba2820476e2b1298f1bba9779e1349dbe42445943b0aee1ac0"},"crates/kernel/loop/src/pass/time.rs":{"before":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","after":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533"},"crates/kernel/loop/tests/loop_wake.rs":{"before":null,"after":"sha256:27376f48422574d9c55923ac387179bb3751e695cc7bc23f2696b8945dc03e69"},"crates/kernel/loop/src/pass/run.rs":{"before":null,"after":"sha256:70e979268960cb3345f0051ed89ff0ab55c188e9af103179584379e297a440e7"}}}}
++{"type":"dead","timestamp":"2026-11-04T13:44:36.534Z","data":{"task":"3","reason":"change_verify_red"}}
+diff --git a/openspec/changes/379-rust-loop-wake/.run/events/change.jsonl b/openspec/changes/379-rust-loop-wake/.run/events/change.jsonl
+new file mode 100644
+index 000000000..9a3f9ed24
+--- /dev/null
++++ b/openspec/changes/379-rust-loop-wake/.run/events/change.jsonl
+@@ -0,0 +1,4 @@
++{"type":"baseline_ran","timestamp":"2026-11-04T13:02:57.845Z","data":{"outcome":"passed","command":"pnpm verify","commit":"5f1e3fbbfca390970fe46c278582460e92c85dc1","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":132.5}}
++{"type":"verify_ran","timestamp":"2026-11-04T13:11:49.303Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":152.95,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 4 mutants to test\nok       Unmutated baseline in 3s build + 0s test\n INFO Auto-set test timeout to 20s\n4 mutants tested in 8s: 3 caught, 1 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-04T13:29:31.454Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":219.24,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 25 mutants to test\nok       Unmutated baseline in 7s build + 5s test\n INFO Auto-set test timeout to 30s\n25 mutants tested in 76s: 20 caught, 5 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-04T13:44:36.525Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":3,"duration":234.26,"log":".run/logs/change-3.log","output":"running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 35 mutants to test\nok       Unmutated baseline in 7s build + 6s test\n INFO Auto-set test timeout to 31s\nTIMEOUT  crates/kernel/loop/src/wake.rs:52:9: replace WakeSender::wake with () in 11s build + 31s test\n35 mutants tested in 2m: 28 caught, 6 unviable, 1 timeouts"}}
+diff --git a/openspec/changes/379-rust-loop-wake/.run/results/3.md b/openspec/changes/379-rust-loop-wake/.run/results/3.md
+new file mode 100644
+index 000000000..974a1cece
+--- /dev/null
++++ b/openspec/changes/379-rust-loop-wake/.run/results/3.md
+@@ -0,0 +1,35 @@
++## Changed
++
++- Added `crates/kernel/loop/src/pass/run.rs` with the pure `wake_after`, the
++  `Clock` trait, `SystemClock` reading the existing `pass/time.rs` `now_ms`,
++  and `Loop::run` repeating pass, `watch_runs`, `until` and `wait`.
++- Added `poll`, `deadline_ms` and `runs` to `PassReport` and filled them in
++  `Loop::pass` from the config's `watch.poll`, the held pause's `until` through
++  rust-storage `timestamp_ms`, and the running or newly started changes in
++  listing order.
++- Exported `wake_after`, `Clock` and `SystemClock` from `pass.rs` and `lib.rs`.
++- Added `crates/kernel/loop/tests/loop_wake.rs`, covering every row of "Wake
++  inputs of a pass", "Sleep length", "Run until" and "Run sleeps to the
++  deadline", plus the system clock.
++- Ran `cargo fmt --all`, the task verify, and the proposal verify with
++  `OSQ_CHANGE=openspec/changes/379-rust-loop-wake`, which passed. Since that
++  script does not run mutants without `OSQ_DIFF`, ran cargo-mutants directly on
++  the changed source files: `run.rs` 7 caught; `runtime.rs` plus `report.rs`
++  27 caught, 5 unviable, none missed or timed out.
++
++## Deviated
++
++The deadline test starts a guard wake signal after 3 seconds so a mutant that
++waits the full 30-second poll fails quickly instead of timing out
++cargo-mutants. The correct run still returns after about 200 milliseconds, and
++the test keeps its 5-second limit.
++
++## Missing context
++
++None.
++
++## Outside scope
++
++None.
++
++Touched: crates/kernel/loop/src/lib.rs, crates/kernel/loop/src/pass.rs, crates/kernel/loop/src/pass/report.rs, crates/kernel/loop/src/pass/run.rs, crates/kernel/loop/src/pass/runtime.rs, crates/kernel/loop/tests/loop_wake.rs

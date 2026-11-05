@@ -1,6 +1,7 @@
 //! The pass's public values: its steps, its report and its lane outcomes.
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use osq_core::Feature;
 
@@ -81,6 +82,12 @@ pub struct PassReport {
     pub failures: Vec<ReactionFailure>,
     /// Delivery warnings, in the order they happened.
     pub warnings: Vec<String>,
+    /// How long the loop sleeps at most between passes.
+    pub poll: Duration,
+    /// The earliest deadline the pass knows, in epoch milliseconds.
+    pub deadline_ms: Option<i64>,
+    /// The `.run` folder of each running or newly started change.
+    pub runs: Vec<PathBuf>,
 }
 
 /// The project root, registry and lane mode a loop runs with.
