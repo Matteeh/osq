@@ -1,0 +1,883 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 27c2e825b..7d33998d6 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -656,6 +656,7 @@ dependencies = [
+  "notify",
+  "osq-core",
+  "osq-kernel-config",
++ "osq-kernel-harnesses",
+  "osq-kernel-specs",
+  "osq-kernel-storage",
+  "osq-kernel-vcs",
+diff --git a/crates/kernel/loop/Cargo.toml b/crates/kernel/loop/Cargo.toml
+index 07b1427fa..a5c6fc9ba 100644
+--- a/crates/kernel/loop/Cargo.toml
++++ b/crates/kernel/loop/Cargo.toml
+@@ -14,6 +14,7 @@ workspace = true
+ notify.workspace = true
+ osq-core.workspace = true
+ osq-kernel-config.workspace = true
++osq-kernel-harnesses.workspace = true
+ osq-kernel-specs.workspace = true
+ osq-kernel-storage.workspace = true
+ osq-kernel-vcs.workspace = true
+diff --git a/crates/kernel/loop/src/reap.rs b/crates/kernel/loop/src/reap.rs
+index 6653011d9..f50e0b25c 100644
+--- a/crates/kernel/loop/src/reap.rs
++++ b/crates/kernel/loop/src/reap.rs
+@@ -1,8 +1,11 @@
+-//! Reaping a change's running locks whose holder is gone or stale.
++//! Reaping a change's running locks whose holder is gone or stale, and the
++//! recorded process groups whose task has no kept lock.
+ //!
+ //! Implements: rust-loop/lock-reaping
++//! Implements: rust-loop/stray-groups
+ 
+ mod lock;
++mod stray;
+ 
+ #[path = "pass/time.rs"]
+ #[allow(
+@@ -24,6 +27,7 @@ use crate::pass_input::PassError;
+ /// How to decide whether a running lock's holder is gone.
+ ///
+ /// Implements: rust-loop/lock-reaping
++/// Implements: rust-loop/stray-groups
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+ pub struct ReapCheck<'a> {
+     /// The folder that holds one folder per live pid.
+@@ -60,6 +64,7 @@ pub struct ReapedLock {
+ /// One recorded process group the loop stopped.
+ ///
+ /// Implements: rust-loop/lock-reaping
++/// Implements: rust-loop/stray-groups
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub struct StoppedGroup {
+     /// The change folder's name.
+@@ -75,6 +80,7 @@ pub struct StoppedGroup {
+ /// What one change's reaping did.
+ ///
+ /// Implements: rust-loop/lock-reaping
++/// Implements: rust-loop/stray-groups
+ #[derive(Clone, Debug, PartialEq, Eq)]
+ pub struct ChangeReap {
+     /// The reaped locks, in name order.
+@@ -85,20 +91,23 @@ pub struct ChangeReap {
+     pub deadline_ms: Option<i64>,
+ }
+ 
+-/// Reaps a change folder's running locks whose holder is gone or stale.
++/// Reaps a change folder's running locks whose holder is gone or stale, then
++/// stops each recorded process group whose task has no kept lock.
+ ///
+ /// # Errors
+ ///
+-/// Returns [`PassError::Io`] naming a lock or event file that cannot be read
+-/// or written.
++/// Returns [`PassError::Io`] naming a lock, record or event file that cannot be
++/// read or written.
+ ///
+ /// Implements: rust-loop/lock-reaping
++/// Implements: rust-loop/stray-groups
+ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, PassError> {
+     let folder = change
+         .file_name()
+         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+     let stale_ms = lock::stale_ms(check.stale);
+     let mut reaped = Vec::new();
++    let mut kept = Vec::new();
+     let mut deadline_ms: Option<i64> = None;
+     for lock in lock::read_locks(change)? {
+         if let Some(reason) = lock::reason(&lock, check) {
+@@ -112,13 +121,15 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
+             lock::append_event(change, &item, check.now_ms)?;
+             reaped.push(item);
+         } else {
++            kept.push(lock.task);
+             let deadline = lock.started_at.saturating_add(stale_ms);
+             deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
+         }
+     }
++    let stopped = stray::reap_strays(change, &folder, &kept, check)?;
+     Ok(ChangeReap {
+         reaped,
+-        stopped: Vec::new(),
++        stopped,
+         deadline_ms,
+     })
+ }
+diff --git a/crates/kernel/loop/src/reap/stray.rs b/crates/kernel/loop/src/reap/stray.rs
+new file mode 100644
+index 000000000..a556e2985
+--- /dev/null
++++ b/crates/kernel/loop/src/reap/stray.rs
+@@ -0,0 +1,129 @@
++//! Reaping a change's recorded process groups whose task has no kept lock.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::event::{Envelope, Event, StrayStoppedData, event_line};
++use osq_kernel_harnesses::{
++    ProcessRecord, process_record_alive, read_process_record, stop_process_group,
++};
++use osq_kernel_storage::append_line;
++
++use super::time;
++use super::{ReapCheck, StoppedGroup};
++use crate::pass_input::PassError;
++
++/// The record's `.process.json` suffix.
++const RECORD_SUFFIX: &str = ".process.json";
++
++/// One process record file of a change, with its task and what it held.
++struct RecordFile {
++    /// The task the record file names.
++    task: String,
++    /// The record file's path.
++    path: PathBuf,
++    /// The record the file held, or none when it did not read.
++    record: Option<ProcessRecord>,
++}
++
++/// Reads every process record of a change, in name order.
++fn read_records(change: &Path) -> Result<Vec<RecordFile>, PassError> {
++    let running = change.join(".run").join("running");
++    if !running.exists() {
++        return Ok(Vec::new());
++    }
++    let entries = fs::read_dir(&running).map_err(|error| io_error(&running, &error))?;
++    let mut records = Vec::new();
++    for entry in entries {
++        let entry = entry.map_err(|error| io_error(&running, &error))?;
++        let path = entry.path();
++        let Some(task) = path
++            .file_name()
++            .and_then(|name| name.to_str())
++            .and_then(|name| name.strip_suffix(RECORD_SUFFIX))
++        else {
++            continue;
++        };
++        let task = task.to_owned();
++        let record = read_process_record(&path);
++        records.push(RecordFile { task, path, record });
++    }
++    records.sort_by(|left, right| left.path.cmp(&right.path));
++    Ok(records)
++}
++
++/// Removes a record file that no longer names a relevant process, failing nothing.
++fn remove_record(path: &Path) {
++    let _ = fs::remove_file(path);
++}
++
++/// Appends one `stray_stopped` line to the task's event file.
++fn append_event(
++    change: &Path,
++    task: &str,
++    record: &ProcessRecord,
++    now_ms: i64,
++) -> Result<(), PassError> {
++    let file = change
++        .join(".run")
++        .join("events")
++        .join(format!("{task}.jsonl"));
++    let envelope = Envelope {
++        timestamp: time::format_utc(now_ms),
++        event: Event::StrayStopped(StrayStoppedData {
++            task: task.to_owned(),
++            pid: record.pid,
++            pgid: record.pgid,
++        }),
++    };
++    if let Some(parent) = file.parent() {
++        fs::create_dir_all(parent).map_err(|error| io_error(&file, &error))?;
++    }
++    append_line(&file, &event_line(&envelope)).map_err(|error| io_error(&file, &error))
++}
++
++/// Stops and removes every recorded group whose task has no kept lock.
++///
++/// A record whose process has ended is removed without a signal, a record whose
++/// task keeps a lock is left alone, and a record whose task has no kept lock is
++/// a stray: its group is stopped, its stop is recorded, and its file is removed.
++///
++/// Implements: rust-loop/stray-groups
++pub(super) fn reap_strays(
++    change: &Path,
++    folder: &str,
++    kept: &[String],
++    check: &ReapCheck<'_>,
++) -> Result<Vec<StoppedGroup>, PassError> {
++    let mut stopped = Vec::new();
++    for file in read_records(change)? {
++        let Some(record) = file.record else {
++            continue;
++        };
++        if !process_record_alive(check.proc_root, &record) {
++            remove_record(&file.path);
++            continue;
++        }
++        if kept.iter().any(|task| task == &file.task) {
++            continue;
++        }
++        let _ = stop_process_group(check.proc_root, &record, check.grace);
++        append_event(change, &file.task, &record, check.now_ms)?;
++        remove_record(&file.path);
++        stopped.push(StoppedGroup {
++            folder: folder.to_owned(),
++            task: file.task,
++            pid: record.pid,
++            pgid: record.pgid,
++        });
++    }
++    Ok(stopped)
++}
++
++/// Builds an I/O error for a file.
++fn io_error(file: &Path, error: &std::io::Error) -> PassError {
++    PassError::Io {
++        file: PathBuf::from(file),
++        message: error.to_string(),
++    }
++}
+diff --git a/crates/kernel/loop/tests/reap_strays.rs b/crates/kernel/loop/tests/reap_strays.rs
+new file mode 100644
+index 000000000..aed40904d
+--- /dev/null
++++ b/crates/kernel/loop/tests/reap_strays.rs
+@@ -0,0 +1,442 @@
++//! Proves the loop stops each recorded process group whose task has no kept
++//! lock, removes records of gone processes, and never signals an unrecorded
++//! process.
++
++mod pass_support;
++
++use std::fs;
++use std::os::unix::process::CommandExt;
++use std::path::{Path, PathBuf};
++use std::process::{Child, Command};
++use std::thread::sleep;
++use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
++
++use osq_core::event::{DeadReason, Envelope, Event, StrayStoppedData};
++use osq_core::parse_event_line;
++use osq_kernel_harnesses::ProcessRecord;
++use osq_kernel_loop::{ChangeReap, ReapCheck, ReapedLock, StoppedGroup, reap_change};
++use pass_support::{active_change, scratch, write_file};
++
++/// The longest a program may take to exit after a stop.
++const EXIT_LIMIT: Duration = Duration::from_secs(1);
++
++/// The pause between two checks that a program exited.
++const EXIT_POLL: Duration = Duration::from_millis(10);
++
++/// The program the "Stray groups by lock" rows start.
++const RUNNING: &str = "i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done";
++
++/// The stale limit every check uses.
++const STALE_MS: i64 = 2_700_000;
++
++/// The lock a row writes, if any.
++enum LockRow {
++    /// No lock at all.
++    None,
++    /// A lock held by the test with a live lane.
++    OwnLive,
++    /// A lock held by a pid that has exited.
++    Exited,
++}
++
++/// One "Stray groups by lock" row.
++struct Row {
++    /// The row's name.
++    name: &'static str,
++    /// The lock the row writes.
++    lock: LockRow,
++    /// Whether the loop has a live lane for the change.
++    lane_live: bool,
++    /// Whether the row's program is stopped.
++    stopped: bool,
++    /// Whether the row's lock is reaped.
++    reaped: bool,
++}
++
++/// The "Stray groups by lock" table, in table order.
++const ROWS: &[Row] = &[
++    Row {
++        name: "no-lock",
++        lock: LockRow::None,
++        lane_live: false,
++        stopped: true,
++        reaped: false,
++    },
++    Row {
++        name: "kept-lock",
++        lock: LockRow::OwnLive,
++        lane_live: true,
++        stopped: false,
++        reaped: false,
++    },
++    Row {
++        name: "reaped-lock",
++        lock: LockRow::Exited,
++        lane_live: false,
++        stopped: true,
++        reaped: true,
++    },
++];
++
++/// The current time in epoch milliseconds.
++fn now_ms() -> i64 {
++    let elapsed = SystemTime::now()
++        .duration_since(UNIX_EPOCH)
++        .expect("the clock is after the epoch");
++    i64::try_from(elapsed.as_millis()).expect("the clock fits in an i64")
++}
++
++/// Starts one script as the leader of its own process group.
++fn spawn(root: &Path, script: &str) -> Child {
++    Command::new("/bin/sh")
++        .arg("-c")
++        .arg(script)
++        .current_dir(root)
++        .process_group(0)
++        .spawn()
++        .expect("the script starts")
++}
++
++/// Reads a live process's start ticks from field 22 of its stat file.
++fn live_start_ticks(pid: u32) -> u64 {
++    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).expect("the pid has a stat file");
++    stat.rsplit_once(')')
++        .expect("a stat file has a command field")
++        .1
++        .split_whitespace()
++        .nth(19)
++        .expect("a stat file has a start field")
++        .parse()
++        .expect("the start field is a number")
++}
++
++/// Builds the record of one child that leads its own group.
++fn record_for(child: &Child) -> ProcessRecord {
++    let pid = child.id();
++    ProcessRecord {
++        pid,
++        pgid: pid,
++        start_ticks: Some(live_start_ticks(pid)),
++    }
++}
++
++/// Writes a change's process record for one task.
++fn write_record(change: &Path, task: &str, record: &ProcessRecord) {
++    let ticks = record
++        .start_ticks
++        .map_or_else(|| "null".to_owned(), |ticks| ticks.to_string());
++    write_file(
++        change,
++        &format!(".run/running/{task}.process.json"),
++        &format!(
++            "{{\"pid\":{},\"pgid\":{},\"startTicks\":{ticks}}}\n",
++            record.pid, record.pgid
++        ),
++    );
++}
++
++/// Writes a change's running lock for one task.
++fn write_lock(change: &Path, task: &str, pid: u32, started_at: i64) {
++    write_file(
++        change,
++        &format!(".run/running/{task}.pid"),
++        &format!("{{\"pid\":{pid},\"startedAt\":{started_at}}}"),
++    );
++}
++
++/// The check every call uses, with `/proc` and this process as the loop.
++fn check(lane_live: bool, now_ms: i64) -> ReapCheck<'static> {
++    ReapCheck {
++        proc_root: Path::new("/proc"),
++        own_pid: std::process::id(),
++        lane_live,
++        stale: Duration::from_secs(2700),
++        grace: Duration::from_secs(2),
++        now_ms,
++    }
++}
++
++/// Waits at most one second for a child to exit and reaps it.
++fn wait_exit(child: &mut Child) {
++    let started = Instant::now();
++    loop {
++        match child.try_wait() {
++            Ok(Some(_)) => return,
++            Ok(None) => {
++                assert!(
++                    started.elapsed() < EXIT_LIMIT,
++                    "pid {} is still alive after {EXIT_LIMIT:?}",
++                    child.id()
++                );
++                sleep(EXIT_POLL);
++            }
++            Err(error) => panic!("cannot wait for pid {}: {error}", child.id()),
++        }
++    }
++}
++
++/// Kills a child's whole group and reaps it, so a row leaves no program behind.
++fn finish(child: &mut Child) {
++    if let Ok(None) = child.try_wait() {
++        let _ = Command::new("kill")
++            .arg("-KILL")
++            .arg("--")
++            .arg(format!("-{}", child.id()))
++            .status();
++    }
++    wait_exit(child);
++}
++
++/// Reads a task's event file, or gives nothing when it does not exist.
++fn events(change: &Path, task: &str) -> Vec<Envelope> {
++    let text = fs::read_to_string(
++        change
++            .join(".run")
++            .join("events")
++            .join(format!("{task}.jsonl")),
++    )
++    .unwrap_or_default();
++    text.lines()
++        .filter(|line| !line.trim().is_empty())
++        .map(|line| parse_event_line(line).expect("an event line reads"))
++        .collect()
++}
++
++/// One "Stray groups by lock" row's scratch change, program and written lock.
++struct RowSetup {
++    /// The scratch change folder.
++    change: PathBuf,
++    /// The row's running program.
++    child: Child,
++    /// The path of the task's process record.
++    record_path: PathBuf,
++    /// The record's text before the reap.
++    record_before: String,
++    /// The pid of the lock's exited holder, when the row writes one.
++    exited_pid: Option<u32>,
++    /// The reap's time in epoch milliseconds.
++    now: i64,
++}
++
++/// Starts one row's program and writes its record and lock.
++fn prepare(row: &Row) -> RowSetup {
++    let root = scratch("reap_strays", row.name);
++    let change = active_change(&root, "001-a");
++    let now = now_ms();
++    let child = spawn(&root, RUNNING);
++    write_record(&change, "1", &record_for(&child));
++    let record_path = change.join(".run").join("running").join("1.process.json");
++    let record_before = fs::read_to_string(&record_path).expect("the record reads");
++    let exited_pid = match row.lock {
++        LockRow::None => None,
++        LockRow::OwnLive => {
++            write_lock(&change, "1", std::process::id(), now);
++            None
++        }
++        LockRow::Exited => {
++            let mut exited = spawn(&root, "exit 0");
++            wait_exit(&mut exited);
++            let exited_pid = exited.id();
++            write_lock(&change, "1", exited_pid, now);
++            Some(exited_pid)
++        }
++    };
++    RowSetup {
++        change,
++        child,
++        record_path,
++        record_before,
++        exited_pid,
++        now,
++    }
++}
++
++/// Asserts one row's stopped groups and its program's state after the reap.
++fn assert_stopped(row: &Row, setup: &mut RowSetup, result: &ChangeReap) {
++    let pid = setup.child.id();
++    if row.stopped {
++        assert_eq!(
++            result.stopped,
++            vec![StoppedGroup {
++                folder: "001-a".to_owned(),
++                task: "1".to_owned(),
++                pid,
++                pgid: pid,
++            }],
++            "{}: stopped",
++            row.name
++        );
++        wait_exit(&mut setup.child);
++        assert!(
++            !setup.record_path.exists(),
++            "{}: the record is gone",
++            row.name
++        );
++        return;
++    }
++    assert!(
++        result.stopped.is_empty(),
++        "{}: nothing is stopped",
++        row.name
++    );
++    assert!(
++        setup
++            .child
++            .try_wait()
++            .expect("the program is checked")
++            .is_none(),
++        "{}: the program still runs",
++        row.name
++    );
++    assert_eq!(
++        fs::read_to_string(&setup.record_path).expect("the record still reads"),
++        setup.record_before,
++        "{}: the record is unchanged",
++        row.name
++    );
++}
++
++/// Asserts one row's reaped locks and the earliest deadline it keeps.
++fn assert_reaped(row: &Row, setup: &RowSetup, result: &ChangeReap) {
++    let expected = match setup.exited_pid {
++        Some(pid) => vec![ReapedLock {
++            folder: "001-a".to_owned(),
++            task: "1".to_owned(),
++            reason: DeadReason::Crashed,
++            pid,
++            started_at: setup.now,
++        }],
++        None => Vec::new(),
++    };
++    assert_eq!(result.reaped, expected, "{}: reaped", row.name);
++    let deadline = if matches!(row.lock, LockRow::OwnLive) {
++        Some(setup.now + STALE_MS)
++    } else {
++        None
++    };
++    assert_eq!(result.deadline_ms, deadline, "{}: deadline", row.name);
++}
++
++/// Asserts one row's event lines and the stopped group's payload.
++fn assert_events(row: &Row, setup: &RowSetup) {
++    let pid = setup.child.id();
++    let lines = events(&setup.change, "1");
++    let mut expected = Vec::new();
++    if row.reaped {
++        expected.push("lock_reaped");
++    }
++    if row.stopped {
++        expected.push("stray_stopped");
++    }
++    let kinds: Vec<&str> = lines
++        .iter()
++        .map(|envelope| envelope.event.kind().name())
++        .collect();
++    assert_eq!(kinds, expected, "{}: events", row.name);
++    if let Some(Envelope {
++        event:
++            Event::StrayStopped(StrayStoppedData {
++                task,
++                pid: event_pid,
++                pgid,
++            }),
++        ..
++    }) = lines
++        .iter()
++        .find(|envelope| matches!(envelope.event, Event::StrayStopped(_)))
++    {
++        assert_eq!(task, "1", "{}: the event names the task", row.name);
++        assert_eq!(*event_pid, pid, "{}: the event names the pid", row.name);
++        assert_eq!(*pgid, pid, "{}: the event names the pgid", row.name);
++    }
++}
++
++/// Proves every "Stray groups by lock" row: a recorded group is stopped
++/// exactly when its task has no kept lock.
++///
++/// Covers: rust-loop/stray-groups-by-lock
++#[test]
++fn stray_groups_by_lock() {
++    for row in ROWS {
++        let mut setup = prepare(row);
++        let result = reap_change(&setup.change, &check(row.lane_live, setup.now))
++            .expect("the change's locks and records are reaped");
++        assert_stopped(row, &mut setup, &result);
++        assert_reaped(row, &setup, &result);
++        assert_events(row, &setup);
++        finish(&mut setup.child);
++    }
++}
++
++/// Proves a record of a process that has ended is removed with no signal and
++/// no event.
++///
++/// Covers: rust-loop/a-gone-record-is-removed
++#[test]
++fn a_gone_record_is_removed() {
++    let root = scratch("reap_strays", "gone-record");
++    let change = active_change(&root, "001-a");
++    let mut child = spawn(&root, "exit 0");
++    wait_exit(&mut child);
++    write_record(&change, "1", &record_for_gone(&child));
++    let record_path = change.join(".run").join("running").join("1.process.json");
++
++    let result =
++        reap_change(&change, &check(false, now_ms())).expect("the change's records are reaped");
++
++    assert!(result.stopped.is_empty(), "nothing is stopped");
++    assert!(!record_path.exists(), "the record is gone");
++    assert!(
++        !change.join(".run").join("events").join("1.jsonl").exists(),
++        "no event file is written"
++    );
++}
++
++/// The record of a process that has exited, which has no live start ticks.
++fn record_for_gone(child: &Child) -> ProcessRecord {
++    ProcessRecord {
++        pid: child.id(),
++        pgid: child.id(),
++        start_ticks: None,
++    }
++}
++
++/// Proves a program with no record survives a reap that reaps a lock.
++///
++/// Covers: rust-loop/an-unrecorded-stray-survives
++#[test]
++fn an_unrecorded_stray_survives() {
++    let root = scratch("reap_strays", "unrecorded");
++    let change = active_change(&root, "001-a");
++    let now = now_ms();
++    let mut child = spawn(&root, RUNNING);
++    let mut exited = spawn(&root, "exit 0");
++    wait_exit(&mut exited);
++    let exited_pid = exited.id();
++    write_lock(&change, "1", exited_pid, now);
++
++    let result = reap_change(&change, &check(false, now)).expect("the change's lock is reaped");
++
++    assert_eq!(
++        result.reaped,
++        vec![ReapedLock {
++            folder: "001-a".to_owned(),
++            task: "1".to_owned(),
++            reason: DeadReason::Crashed,
++            pid: exited_pid,
++            started_at: now,
++        }]
++    );
++    assert!(result.stopped.is_empty(), "nothing is stopped");
++    assert!(
++        child.try_wait().expect("the program is checked").is_none(),
++        "the unrecorded program still runs"
++    );
++    assert!(
++        !events(&change, "1")
++            .iter()
++            .any(|envelope| matches!(envelope.event, Event::StrayStopped(_))),
++        "no stray_stopped line is written"
++    );
++    finish(&mut child);
++}
+diff --git a/openspec/changes/381-rust-loop-reap/.run/dead/4.md b/openspec/changes/381-rust-loop-reap/.run/dead/4.md
+new file mode 100644
+index 000000000..598e77460
+--- /dev/null
++++ b/openspec/changes/381-rust-loop-reap/.run/dead/4.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 2
++fingerprint: sha256:dbd15fff6f11473ae20a562a480e6bb7b3fd02869b5e9e423cbfa648969566c5
++---
++Change-level verification failed after task verification passed.
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_runners
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_specs
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_storage
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_sync
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++   Doc-tests osq_kernel_vcs
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++OpenSpec parity not run: the diff touches nothing under crates/kernel/specs/
++Found 76 mutants to test
++ok       Unmutated baseline in 12s build + 24s test
++ INFO Auto-set test timeout to 121s
++MISSED   crates/kernel/loop/src/reap/lock.rs:38:23: replace match guard error.kind() == ErrorKind::NotFound with true in read_locks in 2s build + 7s test
++76 mutants tested in 4m: 1 missed, 63 caught, 12 unviable
++Full output: .run/logs/change-4.log
+diff --git a/openspec/changes/381-rust-loop-reap/.run/events/4.jsonl b/openspec/changes/381-rust-loop-reap/.run/events/4.jsonl
+new file mode 100644
+index 000000000..83ab0a254
+--- /dev/null
++++ b/openspec/changes/381-rust-loop-reap/.run/events/4.jsonl
+@@ -0,0 +1,92 @@
++{"type":"verify_ran","timestamp":"2026-11-06T07:57:20.907Z","data":{"command":"cargo test -p osq-kernel-loop --test reap_strays --test reap_locks","exitCode":101,"duration":0.17,"log":".run/logs/4-1.log","output":"error: no test target named `reap_strays` in `osq-kernel-loop` package\nhelp: available test targets:\n    active_schedule\n    change_lock\n    command_entry\n    delivery\n    loop_dependencies\n    loop_wake\n    loop_wake_files\n    pass_changes\n    pass_conflicts\n    pass_lanes\n    pass_steps\n    reap_locks\n    schedule_corpus\n    scope_files\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-06T07:57:21.025Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":3,"scopeLines":330,"repoFiles":14860,"repoLines":1165031,"importFanIn":0,"proposalWords":942,"taskWords":301,"deltaRequirements":8,"deltaScenarios":25,"dependencies":{"crates/kernel/loop/Cargo.toml":["notify","osq-core","osq-kernel-config","osq-kernel-specs","osq-kernel-storage","osq-kernel-vcs","serde_json"]}}}
++{"type":"started","timestamp":"2026-11-06T07:57:21.426Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"f8867f49","pid":3973779,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"5ba2768e"}}
++{"type":"text","timestamp":"2026-11-06T07:57:23.391Z","data":{"text":"I'll start by reading the task file and related specs."}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:23.391Z","data":{"promptTokens":5621,"candidateTokens":167,"totalTokens":10268,"cachedTokens":4480,"reasoningTokens":0,"cost":0.0019135799999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:23.393Z","data":{"tool":"read","summary":"openspec/changes/381-rust-loop-reap/tasks/4.md"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:23.394Z","data":{"tool":"read","summary":"openspec/changes/381-rust-loop-reap/proposal.md"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:25.246Z","data":{"promptTokens":2298,"candidateTokens":196,"totalTokens":12734,"cachedTokens":10240,"reasoningTokens":12,"cost":0.0009860399999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:25.247Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:25.247Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:27.466Z","data":{"promptTokens":4411,"candidateTokens":223,"totalTokens":17306,"cachedTokens":12672,"reasoningTokens":25,"cost":0.0016669319999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:27.467Z","data":{"tool":"bash","summary":"cd . && fi"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:27.467Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:29.403Z","data":{"promptTokens":2717,"candidateTokens":222,"totalTokens":20219,"cachedTokens":17280,"reasoningTokens":0,"cost":0.00118518,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:29.404Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:29.404Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:31.730Z","data":{"promptTokens":7288,"candidateTokens":263,"totalTokens":27647,"cachedTokens":20096,"reasoningTokens":58,"cost":0.0026225759999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:31.730Z","data":{"tool":"bash","summary":"cd . && ls"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:31.731Z","data":{"tool":"bash","summary":"cd . && gr"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:33.802Z","data":{"promptTokens":2742,"candidateTokens":279,"totalTokens":30541,"cachedTokens":27520,"reasoningTokens":27,"cost":0.0013225199999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:33.803Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:33.803Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:36.612Z","data":{"promptTokens":2883,"candidateTokens":316,"totalTokens":33663,"cachedTokens":30464,"reasoningTokens":107,"cost":0.001426884,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:36.612Z","data":{"tool":"bash","summary":"cd . && gr"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:36.613Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:57:50.954Z","data":{"promptTokens":1196,"candidateTokens":2283,"totalTokens":37015,"cachedTokens":33536,"reasoningTokens":2044,"cost":0.003299616,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:50.954Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tool","timestamp":"2026-11-06T07:57:50.954Z","data":{"tool":"bash","summary":"cd . && se"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:15.317Z","data":{"promptTokens":1608,"candidateTokens":4840,"totalTokens":43440,"cachedTokens":36992,"reasoningTokens":3634,"cost":0.006512352,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:15.319Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:20.016Z","data":{"promptTokens":190,"candidateTokens":1024,"totalTokens":44478,"cachedTokens":43264,"reasoningTokens":21,"cost":0.001545384,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:20.016Z","data":{"tool":"bash","summary":"cd . && py"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:44.884Z","data":{"promptTokens":447,"candidateTokens":5722,"totalTokens":50585,"cachedTokens":44416,"reasoningTokens":2353,"cost":0.0072669959999999995,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:44.885Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:46.845Z","data":{"promptTokens":167,"candidateTokens":210,"totalTokens":50809,"cachedTokens":50432,"reasoningTokens":82,"cost":0.000604692,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:46.845Z","data":{"tool":"bash","summary":"cd . && se"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:50.036Z","data":{"promptTokens":630,"candidateTokens":483,"totalTokens":51801,"cachedTokens":50688,"reasoningTokens":163,"cost":0.0010727279999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:50.037Z","data":{"tool":"bash","summary":"cd . && py"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:54.353Z","data":{"promptTokens":238,"candidateTokens":135,"totalTokens":51957,"cachedTokens":51584,"reasoningTokens":33,"cost":0.000542904,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:54.353Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:58:56.356Z","data":{"promptTokens":138,"candidateTokens":129,"totalTokens":52107,"cachedTokens":51840,"reasoningTokens":30,"cost":0.00050724,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:58:56.356Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:02.446Z","data":{"promptTokens":359,"candidateTokens":768,"totalTokens":53223,"cachedTokens":52096,"reasoningTokens":597,"cost":0.0013418759999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:02.447Z","data":{"tool":"bash","summary":"cd . && se"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:04.814Z","data":{"promptTokens":215,"candidateTokens":120,"totalTokens":53455,"cachedTokens":53120,"reasoningTokens":9,"cost":0.00052722,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:04.815Z","data":{"tool":"bash","summary":"cd . && ti"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:17.967Z","data":{"promptTokens":172,"candidateTokens":2075,"totalTokens":55623,"cachedTokens":53376,"reasoningTokens":1741,"cost":0.0028618560000000003,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:17.967Z","data":{"tool":"bash","summary":"cd /tmp && cat > pg.rs <<'EOF'\nuse std::process::Command;\nus"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:21.470Z","data":{"promptTokens":245,"candidateTokens":303,"totalTokens":55972,"cachedTokens":55424,"reasoningTokens":194,"cost":0.000769644,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:21.470Z","data":{"tool":"bash","summary":"which kill; type kill; /usr/bin/kill --help 2>&1 | head -20;"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:25.443Z","data":{"promptTokens":223,"candidateTokens":480,"totalTokens":56639,"cachedTokens":55936,"reasoningTokens":323,"cost":0.000978516,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:25.444Z","data":{"tool":"bash","summary":"setsid sh -c 'i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:28.541Z","data":{"promptTokens":134,"candidateTokens":270,"totalTokens":56980,"cachedTokens":56576,"reasoningTokens":124,"cost":0.000703656,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:28.542Z","data":{"tool":"bash","summary":"setsid sh -c 'i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:30.593Z","data":{"promptTokens":233,"candidateTokens":170,"totalTokens":57235,"cachedTokens":56832,"reasoningTokens":71,"cost":0.0006148919999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:30.593Z","data":{"tool":"bash","summary":"cd . && gr"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:32.390Z","data":{"promptTokens":233,"candidateTokens":252,"totalTokens":57573,"cachedTokens":57088,"reasoningTokens":6,"cost":0.000714828,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:32.391Z","data":{"tool":"bash","summary":"cd . && py"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:37.248Z","data":{"promptTokens":409,"candidateTokens":358,"totalTokens":58239,"cachedTokens":57472,"reasoningTokens":250,"cost":0.0008971319999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:37.248Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T07:59:40.256Z","data":{"promptTokens":590,"candidateTokens":405,"totalTokens":59107,"cachedTokens":58112,"reasoningTokens":229,"cost":0.001011672,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T07:59:40.257Z","data":{"tool":"bash","summary":"cd . && OU"}}
++{"type":"tokens","timestamp":"2026-11-06T08:00:18.338Z","data":{"promptTokens":229,"candidateTokens":1929,"totalTokens":61166,"cachedTokens":59008,"reasoningTokens":1629,"cost":0.0027375480000000002,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:00:18.340Z","data":{"tool":"bash","summary":"cd . && py"}}
++{"type":"tokens","timestamp":"2026-11-06T08:00:21.435Z","data":{"promptTokens":186,"candidateTokens":172,"totalTokens":61414,"cachedTokens":61056,"reasoningTokens":0,"cost":0.000628536,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:00:21.435Z","data":{"tool":"bash","summary":"cd . && OU"}}
++{"type":"tokens","timestamp":"2026-11-06T08:00:44.572Z","data":{"promptTokens":166,"candidateTokens":229,"totalTokens":61707,"cachedTokens":61312,"reasoningTokens":109,"cost":0.000692472,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:00:44.573Z","data":{"tool":"bash","summary":"cd . && OS"}}
++{"type":"tokens","timestamp":"2026-11-06T08:00:49.922Z","data":{"promptTokens":340,"candidateTokens":234,"totalTokens":62270,"cachedTokens":61696,"reasoningTokens":137,"cost":0.000752976,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:00:49.922Z","data":{"tool":"bash","summary":"cd . && se"}}
++{"type":"tokens","timestamp":"2026-11-06T08:01:00.130Z","data":{"promptTokens":1308,"candidateTokens":2381,"totalTokens":65897,"cachedTokens":62208,"reasoningTokens":766,"cost":0.003622848,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:01:00.130Z","data":{"tool":"bash","summary":"cd . && py"}}
++{"type":"tokens","timestamp":"2026-11-06T08:01:03.587Z","data":{"promptTokens":186,"candidateTokens":187,"totalTokens":66165,"cachedTokens":65792,"reasoningTokens":72,"cost":0.0006749519999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:01:03.588Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T08:01:06.364Z","data":{"promptTokens":425,"candidateTokens":132,"totalTokens":66605,"cachedTokens":66048,"reasoningTokens":12,"cost":0.000682188,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:01:06.365Z","data":{"tool":"bash","summary":"cd . && OS"}}
++{"type":"tokens","timestamp":"2026-11-06T08:04:13.639Z","data":{"promptTokens":1083,"candidateTokens":386,"totalTokens":68029,"cachedTokens":66560,"reasoningTokens":274,"cost":0.00118746,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:04:13.640Z","data":{"tool":"bash","summary":"cd . && ca"}}
++{"type":"tokens","timestamp":"2026-11-06T08:04:17.491Z","data":{"promptTokens":1579,"candidateTokens":452,"totalTokens":69999,"cachedTokens":67968,"reasoningTokens":343,"cost":0.0014239079999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:04:17.492Z","data":{"tool":"bash","summary":"cd . && se"}}
++{"type":"tokens","timestamp":"2026-11-06T08:04:19.814Z","data":{"promptTokens":871,"candidateTokens":202,"totalTokens":70961,"cachedTokens":69888,"reasoningTokens":30,"cost":0.000923028,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:04:19.815Z","data":{"tool":"bash","summary":"cd . && OU"}}
++{"type":"tokens","timestamp":"2026-11-06T08:04:47.415Z","data":{"promptTokens":241,"candidateTokens":904,"totalTokens":71929,"cachedTokens":70784,"reasoningTokens":273,"cost":0.0015818039999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-06T08:04:47.415Z","data":{"tool":"bash","summary":"cd . && mk"}}
++{"type":"text","timestamp":"2026-11-06T08:04:49.645Z","data":{"text":"Implemented task 4.\n\n- `crates/kernel/loop/Cargo.toml`: added `osq-kernel-harnesses`.\n- `crates/kernel/loop/src/reap/stray.rs`: new stray-group reaping pass — removes gone records, preserves records whose task keeps a lock, stops unkept recorded groups, appends `stray_stopped`, removes records, and fills `ChangeReap.stopped`.\n- `crates/kernel/loop/src/reap.rs`: tracks kept locks, runs strays after lock reaping, and documents both `rust-loop/lock-reaping` and `rust-loop/stray-groups`.\n- `crates/kernel/loop/tests/reap_strays.rs`: covers all \"Stray groups by lock\" rows plus the gone-record and unrecorded-stray scenarios with real process groups.\n\nVerification:\n- `cargo test -p osq-kernel-loop --test reap_strays --test reap_locks` passes.\n- `OSQ_CHANGE=openspec/changes/381-rust-loop-reap sh scripts/verify-rust.sh` passes.\n- Manual `cargo mutants` on `reap.rs` and `reap/stray.rs`: 11 mutants, all caught or unviable.\n\nResult written to `openspec/changes/381-rust-loop-reap/.run/results/4.md`."}}
++{"type":"tokens","timestamp":"2026-11-06T08:04:49.645Z","data":{"promptTokens":624,"candidateTokens":299,"totalTokens":72731,"cachedTokens":71808,"reasoningTokens":8,"cost":0.000976848,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-06T08:04:49.678Z","data":{"exitCode":0,"pid":3973779,"timedOut":false,"elapsedSeconds":448.3}}
++{"type":"dependencies_added","timestamp":"2026-11-06T08:04:51.597Z","data":{"added":[{"file":"crates/kernel/loop/Cargo.toml","name":"osq-kernel-harnesses"}]}}
++{"type":"format_ran","timestamp":"2026-11-06T08:04:52.969Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/kernel/loop/Cargo.toml' 'crates/kernel/loop/src/reap.rs' 'crates/kernel/loop/src/reap/stray.rs' 'crates/kernel/loop/tests/reap_strays.rs'","files":["crates/kernel/loop/Cargo.toml","crates/kernel/loop/src/reap.rs","crates/kernel/loop/src/reap/stray.rs","crates/kernel/loop/tests/reap_strays.rs"],"exitCode":0,"duration":1.34,"timedOut":false,"output":"Checked 0 files in 208µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-11-06T08:04:58.474Z","data":{"command":"cargo test -p osq-kernel-loop --test reap_strays --test reap_locks","exitCode":0,"duration":1.1,"log":".run/logs/4-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/reap_locks.rs (target/debug/deps/reap_locks-027f3db7261b3ad3)\n\nrunning 5 tests\ntest a_lock_at_the_stale_limit_is_kept ... ok\ntest no_running_locks ... ok\ntest unreadable_lock_files_name_the_file ... ok\ntest a_lock_is_reaped_once ... ok\ntest locks_by_holder ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n     Running tests/reap_strays.rs (target/debug/deps/reap_strays-59a276a210e887b5)\n\nrunning 3 tests\ntest a_gone_record_is_removed ... ok\ntest an_unrecorded_stray_survives ... ok\ntest stray_groups_by_lock ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s\n\n"}}
++{"type":"measures","timestamp":"2026-11-06T08:11:22.324Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":3,"scopeLines":330,"repoFiles":14860,"repoLines":1165031,"importFanIn":0,"proposalWords":942,"taskWords":301,"deltaRequirements":8,"deltaScenarios":25,"dependencies":{"crates/kernel/loop/Cargo.toml":["notify","osq-core","osq-kernel-config","osq-kernel-specs","osq-kernel-storage","osq-kernel-vcs","serde_json"]},"changedFiles":4,"changedLines":585,"scopeHashes":{"crates/kernel/loop/Cargo.toml":{"before":"sha256:dff5b939d9f81da7ea170fee79a4de5a39bbcba2dbe6c708a4b701748b0826cb","after":"sha256:3acac385495d542eadfe30ed1a662c7b9e6ac6ba25b2a14a1c78f81b4afe11cb"},"crates/kernel/loop/src/reap.rs":{"before":"sha256:cefd79a74a63b8cca56f418771d1c7d5d2812ba71f911b5d1d14921a52e29d87","after":"sha256:dcc146ca5ee42618a8e630827dee185e274f34285b9e96c2867e10ff492e3ebf"},"crates/kernel/loop/src/reap/lock.rs":{"before":"sha256:d926582414182433b53eb1058b74eebd9e45775864fba0976777d55390c6fd1f","after":"sha256:d926582414182433b53eb1058b74eebd9e45775864fba0976777d55390c6fd1f"},"crates/kernel/loop/tests/reap_strays.rs":{"before":null,"after":"sha256:0f848e66ed9146dd438428cff6f010dbc915aea4c6fe5f32eeb2fae02f7092d0"},"crates/kernel/loop/src/reap/stray.rs":{"before":null,"after":"sha256:c726dc73a5fe64ceb2a9d52d8e9b79745e248a014feac9980f66465737c3969c"}}}}
++{"type":"dead","timestamp":"2026-11-06T08:11:22.325Z","data":{"task":"4","reason":"change_verify_red"}}
+diff --git a/openspec/changes/381-rust-loop-reap/.run/events/change.jsonl b/openspec/changes/381-rust-loop-reap/.run/events/change.jsonl
+new file mode 100644
+index 000000000..53023b11a
+--- /dev/null
++++ b/openspec/changes/381-rust-loop-reap/.run/events/change.jsonl
+@@ -0,0 +1,5 @@
++{"type":"baseline_ran","timestamp":"2026-11-06T07:02:39.096Z","data":{"outcome":"passed","command":"pnpm verify","commit":"0286a1e3d9291606ce5182d81ae1da25b91098e0","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":167.19}}
++{"type":"verify_ran","timestamp":"2026-11-06T07:13:16.102Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":194.67,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 5 mutants to test\nok       Unmutated baseline in 8s build + 0s test\n INFO Auto-set test timeout to 20s\n5 mutants tested in 23s: 3 caught, 2 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-06T07:27:44.195Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":274.4,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 19 mutants to test\nok       Unmutated baseline in 10s build + 17s test\n INFO Auto-set test timeout to 90s\n19 mutants tested in 2m: 15 caught, 4 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-06T07:57:06.270Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":368.18,"log":".run/logs/change-3.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 66 mutants to test\nok       Unmutated baseline in 12s build + 23s test\n INFO Auto-set test timeout to 120s\n66 mutants tested in 3m: 57 caught, 9 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-06T08:11:22.313Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":2,"duration":383.83,"log":".run/logs/change-4.log","output":"running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 76 mutants to test\nok       Unmutated baseline in 12s build + 24s test\n INFO Auto-set test timeout to 121s\nMISSED   crates/kernel/loop/src/reap/lock.rs:38:23: replace match guard error.kind() == ErrorKind::NotFound with true in read_locks in 2s build + 7s test\n76 mutants tested in 4m: 1 missed, 63 caught, 12 unviable"}}
+diff --git a/openspec/changes/381-rust-loop-reap/.run/results/4.md b/openspec/changes/381-rust-loop-reap/.run/results/4.md
+new file mode 100644
+index 000000000..b9c1b61d8
+--- /dev/null
++++ b/openspec/changes/381-rust-loop-reap/.run/results/4.md
+@@ -0,0 +1,22 @@
++## Changed
++
++- Added `osq-kernel-harnesses.workspace = true` to `crates/kernel/loop/Cargo.toml` for `read_process_record`, `process_record_alive` and `stop_process_group`.
++- Added `crates/kernel/loop/src/reap/stray.rs`: reads `.run/running/<task>.process.json` in name order, removes a record whose process has ended without signalling, leaves a record whose task keeps a lock, and otherwise stops the recorded group with the check's grace, appends `stray_stopped`, removes the record and lists it as a `StoppedGroup`.
++- Changed `crates/kernel/loop/src/reap.rs` to collect the tasks whose locks it keeps, run the stray pass after the locks, fill `ChangeReap.stopped`, and name both `rust-loop/lock-reaping` and `rust-loop/stray-groups` in the docs of the items that serve both.
++- Added `crates/kernel/loop/tests/reap_strays.rs`, proving every "Stray groups by lock" row, "A gone record is removed" and "An unrecorded stray survives" with real child process groups and `/proc`.
++
++## Deviated
++
++- `read_records` checks `running.exists()` before `read_dir` instead of matching `ErrorKind::NotFound`. The missing folder is the same as before, and the guard is now covered by tests; matching `NotFound` on a second `read_dir` of a folder the lock pass just read left an unkillable mutant that would instead swallow other I/O errors.
++- The "Stray groups by lock" test is split into small helpers so `clippy::too-many-lines` stays under 80 lines.
++- The proposal verify skips its mutation step without `OSQ_DIFF`, so I ran `cargo mutants` by hand on `reap.rs` and `reap/stray.rs`; all 11 mutants were caught or unviable.
++
++## Missing context
++
++None.
++
++## Outside scope
++
++None.
++
++Touched: crates/kernel/loop/Cargo.toml, crates/kernel/loop/src/reap.rs, crates/kernel/loop/src/reap/stray.rs, crates/kernel/loop/tests/reap_strays.rs

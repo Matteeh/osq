@@ -92,6 +92,10 @@ pub enum EventKind {
     ConflictFound,
     /// A `lane_failed` event.
     LaneFailed,
+    /// A `lock_reaped` event.
+    LockReaped,
+    /// A `stray_stopped` event.
+    StrayStopped,
 }
 
 impl EventKind {
@@ -140,6 +144,8 @@ impl EventKind {
             Self::Approved => "approved",
             Self::ConflictFound => "conflict_found",
             Self::LaneFailed => "lane_failed",
+            Self::LockReaped => "lock_reaped",
+            Self::StrayStopped => "stray_stopped",
         }
     }
 }

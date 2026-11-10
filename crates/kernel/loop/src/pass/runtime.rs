@@ -2,7 +2,8 @@
 //! lanes it starts.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -11,7 +12,7 @@ use osq_core::Output;
 use osq_kernel_config::load_config;
 use osq_kernel_storage::timestamp_ms;
 
-use super::housekeeping::record_lane_failures;
+use super::housekeeping::{earlier_deadline, reap_changes, record_lane_failures};
 use super::lane::{self, LaneJob};
 use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
 use crate::active::ActiveState;
@@ -65,6 +66,7 @@ impl Loop {
     /// read, a conflict cannot be recorded, or a lane cannot start.
     ///
     /// Implements: rust-loop/loop-pass
+    /// Implements: rust-loop/lock-reaping
     pub fn pass(&mut self, now_ms: i64) -> Result<PassReport, PassError> {
         let mut steps = Vec::new();
         steps.push(PassStep::Housekeeping);
@@ -72,6 +74,12 @@ impl Loop {
         let config = load_config(&self.root).map_err(PassError::Config)?;
         let changes = pass_changes(&self.root, &config)?;
         record_lane_failures(&changes.changes, &lanes, now_ms)?;
+        let reap = reap_changes(
+            &changes.changes,
+            |change| self.lanes.contains_key(&change.folder),
+            &config.timeouts,
+            now_ms,
+        )?;
         let conflicts = find_conflicts(&self.root, &config, &changes.changes, now_ms)?;
 
         steps.push(PassStep::Holds);
@@ -86,10 +94,11 @@ impl Loop {
 
         steps.push(PassStep::Deliver);
         let (failures, warnings) = self.deliver();
-        let deadline_ms = holds
+        let pause_deadline = holds
             .pause
             .as_ref()
             .and_then(|pause| timestamp_ms(&pause.until));
+        let deadline_ms = earlier_deadline(pause_deadline, reap.deadline_ms);
         let runs = changes
             .changes
             .iter()
@@ -105,6 +114,8 @@ impl Loop {
             started,
             busy,
             lanes,
+            reaped: reap.reaped,
+            stopped: reap.stopped,
             failures,
             warnings,
             poll: config.watch.poll,
@@ -146,7 +157,19 @@ impl Loop {
         for change in &changes.changes {
             let selected =
                 changes.start.contains(&change.id) || change.state == ActiveState::Running;
-            if !selected || change.next_task.is_none() || self.lanes.contains_key(&change.folder) {
+            if !selected || self.lanes.contains_key(&change.folder) {
+                continue;
+            }
+            let Some(next_task) = next_scheduled_task(change) else {
+                continue;
+            };
+            let running = change
+                .path
+                .join(".run")
+                .join("running")
+                .join(format!("{next_task}.pid"));
+            if running.exists() {
+                busy.push(change.folder.clone());
                 continue;
             }
             let holder = LockHolder::now(HolderKind::Command);
@@ -223,4 +246,33 @@ impl Loop {
             .keys()
             .all(|folder| self.reports.iter().any(|report| &report.folder == folder))
     }
+}
+
+/// Gives the task a change starts next: its next task, or the task a running
+/// lock names when the change waits on that lock.
+fn next_scheduled_task(change: &crate::pass_input::PassChange) -> Option<String> {
+    change
+        .next_task
+        .clone()
+        .or_else(|| locked_task(&change.path))
+}
+
+/// Gives the first task a change's `.run/running` folder holds a lock for.
+fn locked_task(change: &Path) -> Option<String> {
+    let running = change.join(".run").join("running");
+    let mut tasks: Vec<String> = fs::read_dir(running)
+        .ok()?
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            if path.extension().is_some_and(|extension| extension == "pid") {
+                path.file_stem()
+                    .map(|stem| stem.to_string_lossy().into_owned())
+            } else {
+                None
+            }
+        })
+        .collect();
+    tasks.sort();
+    tasks.into_iter().next()
 }

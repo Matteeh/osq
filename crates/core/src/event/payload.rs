@@ -510,6 +510,36 @@ pub struct LaneFailedData {
     pub message: String,
 }
 
+/// Payload of a `lock_reaped` event.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct LockReapedData {
+    /// The task whose lock was reaped.
+    pub task: String,
+    /// Why the lock was reaped.
+    pub reason: DeadReason,
+    /// The pid the lock recorded.
+    pub pid: u32,
+    /// When the lock's run started, in epoch milliseconds.
+    pub started_at: i64,
+}
+
+/// Payload of a `stray_stopped` event.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StrayStoppedData {
+    /// The task whose recorded group was stopped.
+    pub task: String,
+    /// The pid the process record named.
+    pub pid: u32,
+    /// The process group the record named.
+    pub pgid: u32,
+}
+
 /// Payload of an `instructions_changed` event.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

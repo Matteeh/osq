@@ -122,6 +122,11 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/kernel/harnesses/tests/process_stall.rs',
       'crates/kernel/harnesses/tests/process_records.rs',
       'crates/features/run/tests/run_stall.rs',
+      'crates/kernel/harnesses/tests/process_stop.rs',
+      'crates/kernel/loop/tests/reap_locks.rs',
+      'crates/kernel/loop/tests/reap_strays.rs',
+      'crates/kernel/loop/tests/pass_reap.rs',
+      'crates/features/run/tests/run_reaped.rs',
     ],
   },
 ];

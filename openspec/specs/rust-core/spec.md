@@ -59,7 +59,9 @@ writes `approved`, to `change.jsonl`, when it approves a steered change; its
 `hash` is the new seal and its `targets` are the steering triggers' targets
 in order, each a task id or `change`, as rust-approve "Steered approval"
 says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
-`change.jsonl`, as rust-loop "Pass conflicts" and "Loop pass" say.
+`change.jsonl`, as rust-loop "Pass conflicts" and "Loop pass" say, and
+`lock_reaped` and `stray_stopped`, to the task's `.run/events/<task>.jsonl`,
+as rust-loop "Lock reaping" and "Stray groups" say.
 
 | Type | Required data fields | Optional data fields |
 |---|---|---|
@@ -102,6 +104,8 @@ says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
 | `approved` | `hash`, `targets` | |
 | `conflict_found` | `against`, `paths` | |
 | `lane_failed` | `message` | |
+| `lock_reaped` | `task`, `reason`, `pid`, `startedAt` | |
+| `stray_stopped` | `task`, `pid`, `pgid` | |
 
 Each field below SHALL hold its enum, not a string. The enum's variants are
 exactly the values in the table of "Reason and outcome values", the codes
@@ -113,6 +117,7 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | Field | Enum |
 |---|---|
 | `dead` `reason` | `DeadReason` |
+| `lock_reaped` `reason` | `DeadReason` |
 | `regressed` `reason` | `RegressionReason` |
 | `retry` `reason` | `FailureReason` |
 | `recertification` `outcome` | `RecertificationOutcome` |
@@ -214,6 +219,19 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `conflict_found` | `{"against":"main","paths":["a"],"extra":1}` | `EventError` |
 | `lane_failed` | `{"message":"lane panicked: boom"}` | `Event::LaneFailed` with `message` `lane panicked: boom`, kind `EventKind::LaneFailed` |
 | `lane_failed` | `{}` | `EventError` |
+
+#### Scenario: Reap event lines
+- **WHEN** the line `{"type":<type>,"timestamp":"2026-11-05T10:00:00.000Z","data":<data>}` is parsed for each row below
+- **THEN** it gives the row's result; for an event, its `kind()` is the row's kind, named as the line's `type`, and writing it back gives a JSON value equal to the line:
+
+| Type | Data | Result |
+|---|---|---|
+| `lock_reaped` | `{"task":"1","reason":"crashed","pid":4242,"startedAt":1762336800000}` | `Event::LockReaped` with `task` `1`, `reason` `DeadReason::Crashed`, `pid` 4242 and `startedAt` 1762336800000, kind `EventKind::LockReaped` |
+| `lock_reaped` | `{"task":"2","reason":"timeout","pid":0,"startedAt":0}` | `Event::LockReaped` with `task` `2`, `reason` `DeadReason::Timeout`, `pid` 0 and `startedAt` 0, kind `EventKind::LockReaped` |
+| `lock_reaped` | `{"task":"1","reason":"crashed","pid":4242}` | `EventError` |
+| `lock_reaped` | `{"task":"1","reason":"sleepy","pid":4242,"startedAt":1}` | `EventError` |
+| `stray_stopped` | `{"task":"1","pid":4243,"pgid":4243}` | `Event::StrayStopped` with `task` `1`, `pid` 4243 and `pgid` 4243, kind `EventKind::StrayStopped` |
+| `stray_stopped` | `{"task":"1","pid":4243,"pgid":4243,"extra":1}` | `EventError` |
 
 ### Requirement: Event lines round-trip
 `parse_event_line` SHALL read one JSON line with exactly the keys `type`,
@@ -591,7 +609,9 @@ step and pass conflict tests.
 ADR 032, the loop runtime, SHALL also name the linter kernel's async
 runtime corpus test, the loop kernel's lane test, the loop kernel's wake
 tests, the linter kernel's notify corpus test, the harnesses kernel's
-process group, stall and record tests and the run feature's stall test.
+process group, stall, record and group stop tests, the loop kernel's
+lock reaping, stray group and pass reaping tests, and the run feature's
+stall and reaped lock tests.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -611,7 +631,7 @@ not change, since none applies to all.
 | 029 | `029-rust-config.md` | `tests/rust-adrs.test.ts`, `crates/kernel/config/tests/config_file.rs`, `crates/kernel/config/tests/roles.rs` |
 | 030 | `030-rust-feature-events.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature_reactions.rs`, `crates/kernel/loop/tests/delivery.rs`, `crates/kernel/storage/tests/durable_write.rs` |
 | 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts`, `crates/kernel/loop/tests/loop_dependencies.rs`, `crates/kernel/loop/tests/pass_steps.rs`, `crates/kernel/loop/tests/pass_conflicts.rs` |
-| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs`, `crates/kernel/loop/tests/loop_wake.rs`, `crates/kernel/loop/tests/loop_wake_files.rs`, `crates/kernel/linter/tests/notify_users_corpus.rs`, `crates/kernel/harnesses/tests/process_groups.rs`, `crates/kernel/harnesses/tests/process_stall.rs`, `crates/kernel/harnesses/tests/process_records.rs`, `crates/features/run/tests/run_stall.rs` |
+| 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs`, `crates/kernel/loop/tests/loop_wake.rs`, `crates/kernel/loop/tests/loop_wake_files.rs`, `crates/kernel/linter/tests/notify_users_corpus.rs`, `crates/kernel/harnesses/tests/process_groups.rs`, `crates/kernel/harnesses/tests/process_stall.rs`, `crates/kernel/harnesses/tests/process_records.rs`, `crates/features/run/tests/run_stall.rs`, `crates/kernel/harnesses/tests/process_stop.rs`, `crates/kernel/loop/tests/reap_locks.rs`, `crates/kernel/loop/tests/reap_strays.rs`, `crates/kernel/loop/tests/pass_reap.rs`, `crates/features/run/tests/run_reaped.rs` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions

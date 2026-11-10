@@ -13,6 +13,11 @@ checks:
   - crates/kernel/harnesses/tests/process_stall.rs
   - crates/kernel/harnesses/tests/process_records.rs
   - crates/features/run/tests/run_stall.rs
+  - crates/kernel/harnesses/tests/process_stop.rs
+  - crates/kernel/loop/tests/reap_locks.rs
+  - crates/kernel/loop/tests/reap_strays.rs
+  - crates/kernel/loop/tests/pass_reap.rs
+  - crates/features/run/tests/run_reaped.rs
 ---
 # 032. Rust loop runtime
 
@@ -122,10 +127,14 @@ its records name:
 
 - A running lock whose recorded process is gone, or older than the stale
   limit from config.
-- A change lock (ADR 031 section 3) whose recorded holder is gone.
+- No change lock (ADR 031 section 3): it is an OS file lock the system
+  releases when its holder dies, and the next holder rewrites its record.
 - Stray processes: a process group recorded for a task or verify that is
   done, dead or gone from the queue. The loop kills the group and appends
   an event that names it.
+
+The loop appends `lock_reaped` and leaves the lock; the run feature reacts by
+recording the task dead and removing the lock.
 
 The loop never kills a process it has no record of. Anything else that looks
 stray is reported, as doctor's stray-processes check does today, and left
@@ -170,11 +179,15 @@ item that ports one adds it to the config kernel.
 - `crates/kernel/harnesses/tests/process_stall.rs` proves a program that writes nothing for the stall time is stopped by group with `TERM`, then `KILL` after the grace.
 - `crates/kernel/harnesses/tests/process_records.rs` proves each run is recorded with its pid, group and start ticks and that a reused pid counts as gone.
 - `crates/features/run/tests/run_stall.rs` proves a stalled task dies as `timeout` with a marker naming the stall.
+- `crates/kernel/harnesses/tests/process_stop.rs` proves a recorded group is stopped with `TERM`, then `KILL` after the grace, and a gone record is not signalled.
+- `crates/kernel/loop/tests/reap_locks.rs` proves a running lock whose holder is gone or stale is reaped once.
+- `crates/kernel/loop/tests/reap_strays.rs` proves a recorded group whose task has no live lock is stopped and an unrecorded process survives.
+- `crates/kernel/loop/tests/pass_reap.rs` proves each pass reaps in housekeeping and never restarts a task that holds a running lock.
+- `crates/features/run/tests/run_reaped.rs` proves the run feature records a reaped task dead and removes its lock.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
 - Adoption of a running task or verify after a loop restart: `rust-task-adoption`.
-- Reaping by records: `rust-loop-reap`, after 352's stray report.
 - The Rust watch service: `rust-watch-service`.
 
 ## Consequences

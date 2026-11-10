@@ -7,6 +7,7 @@ use osq_core::Feature;
 
 use crate::delivery::ReactionFailure;
 use crate::pass_input::{Conflict, Holds};
+use crate::reap::{ReapedLock, StoppedGroup};
 
 /// The function a loop calls to build a fresh set of features.
 ///
@@ -64,6 +65,7 @@ pub enum PassStep {
 /// What one pass did.
 ///
 /// Implements: rust-loop/loop-pass
+/// Implements: rust-loop/lock-reaping
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PassReport {
     /// The steps run, in order.
@@ -78,6 +80,10 @@ pub struct PassReport {
     pub busy: Vec<String>,
     /// The lane reports taken in housekeeping.
     pub lanes: Vec<LaneReport>,
+    /// The locks reaped in housekeeping, in listing order.
+    pub reaped: Vec<ReapedLock>,
+    /// The stray groups stopped in housekeeping, in listing order.
+    pub stopped: Vec<StoppedGroup>,
     /// Delivery failures, in the order they happened.
     pub failures: Vec<ReactionFailure>,
     /// Delivery warnings, in the order they happened.

@@ -7,6 +7,7 @@ mod change_lock;
 mod delivery;
 mod pass;
 mod pass_input;
+mod reap;
 mod scope;
 mod wake;
 
@@ -23,5 +24,6 @@ pub use pass_input::{
     Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,
     read_holds,
 };
+pub use reap::{ChangeReap, ReapCheck, ReapedLock, StoppedGroup, reap_change};
 pub use scope::scope_files;
 pub use wake::{Wake, WakeError, WakeSender, Woke};

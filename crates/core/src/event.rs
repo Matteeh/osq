@@ -27,11 +27,11 @@ pub use payload::{
     ApprovedData, ArchivedData, AutoSteerRanData, BaselineRanData, ChangeVerifyRerunData,
     ConflictFoundData, DeadData, DependenciesAddedData, DoneData, DoneManualData,
     ExitContinuedData, ExitedData, FileChangedData, FocusedRanData, FormatRanData,
-    HarnessRetryData, InstructionsChangedData, LaneFailedData, MeasuresData, MutationRanData,
-    Nullable, PausedData, RecertificationData, RegressedData, RejectedData, ResultWrittenData,
-    RetryData, ScopeViolationData, StartedData, StuckData, SyncStoppedData, SyncedData, TextData,
-    TokensData, ToolData, UsageLimitData, ValidatorRanData, VcsViolationData,
-    VerificationRecordedData, VerifyRanData,
+    HarnessRetryData, InstructionsChangedData, LaneFailedData, LockReapedData, MeasuresData,
+    MutationRanData, Nullable, PausedData, RecertificationData, RegressedData, RejectedData,
+    ResultWrittenData, RetryData, ScopeViolationData, StartedData, StrayStoppedData, StuckData,
+    SyncStoppedData, SyncedData, TextData, TokensData, ToolData, UsageLimitData, ValidatorRanData,
+    VcsViolationData, VerificationRecordedData, VerifyRanData,
 };
 pub use reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -119,6 +119,10 @@ pub enum Event {
     ConflictFound(ConflictFoundData),
     /// A `lane_failed` event.
     LaneFailed(LaneFailedData),
+    /// A `lock_reaped` event.
+    LockReaped(LockReapedData),
+    /// A `stray_stopped` event.
+    StrayStopped(StrayStoppedData),
 }
 
 impl Event {
@@ -167,6 +171,8 @@ impl Event {
             Self::Approved(_) => EventKind::Approved,
             Self::ConflictFound(_) => EventKind::ConflictFound,
             Self::LaneFailed(_) => EventKind::LaneFailed,
+            Self::LockReaped(_) => EventKind::LockReaped,
+            Self::StrayStopped(_) => EventKind::StrayStopped,
         }
     }
 
@@ -217,6 +223,8 @@ impl Event {
             Self::Approved(data) => payload_value(data),
             Self::ConflictFound(data) => payload_value(data),
             Self::LaneFailed(data) => payload_value(data),
+            Self::LockReaped(data) => payload_value(data),
+            Self::StrayStopped(data) => payload_value(data),
         }
     }
 }
@@ -361,6 +369,8 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
         "approved" => Event::Approved(parse_data(kind, data)?),
         "conflict_found" => Event::ConflictFound(parse_data(kind, data)?),
         "lane_failed" => Event::LaneFailed(parse_data(kind, data)?),
+        "lock_reaped" => Event::LockReaped(parse_data(kind, data)?),
+        "stray_stopped" => Event::StrayStopped(parse_data(kind, data)?),
         other => {
             return Err(EventError::UnknownType {
                 kind: other.to_owned(),

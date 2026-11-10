@@ -78,6 +78,29 @@ pub fn read_process_record(path: &Path) -> Option<ProcessRecord> {
     })
 }
 
+/// Reads a process's state, field 3, from its stat text.
+pub(crate) fn stat_state(stat: &str) -> Option<char> {
+    stat.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .next()?
+        .chars()
+        .next()
+}
+
+/// Whether a process is a zombie that only its parent can reap.
+fn is_zombie(proc_root: &Path, pid: u32) -> bool {
+    let Ok(stat) = fs::read_to_string(proc_root.join(pid.to_string()).join(STAT)) else {
+        return false;
+    };
+    stat_state(&stat) == Some('Z')
+}
+
+/// Whether the process a record names has ended, counting a zombie as ended.
+pub(crate) fn process_ended(proc_root: &Path, record: &ProcessRecord) -> bool {
+    !process_record_alive(proc_root, record) || is_zombie(proc_root, record.pid)
+}
+
 /// Whether the process a record names is still the one the record saw.
 ///
 /// Implements: rust-harnesses/process-record-liveness

@@ -8,6 +8,7 @@ mod readers;
 mod record;
 mod runner;
 mod state;
+mod stop;
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -16,6 +17,7 @@ use std::time::Duration;
 
 pub use record::{ProcessRecord, process_record_alive, read_process_record};
 pub use runner::{run_process, run_process_until, run_process_watched};
+pub use stop::{GroupStop, stop_process_group};
 
 /// Everything the runner needs to start one program.
 ///

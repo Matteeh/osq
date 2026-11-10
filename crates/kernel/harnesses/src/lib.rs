@@ -13,8 +13,9 @@ pub use pi::{
     resolve_pi_binary,
 };
 pub use process::{
-    ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch, process_record_alive,
-    read_process_record, run_process, run_process_until, run_process_watched,
+    GroupStop, ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch,
+    process_record_alive, read_process_record, run_process, run_process_until, run_process_watched,
+    stop_process_group,
 };
 pub use strays::{
     ProcessEntry, ProcessTable, Stray, StrayCheck, StrayRules, find_strays, read_processes,

@@ -656,6 +656,7 @@ dependencies = [
  "notify",
  "osq-core",
  "osq-kernel-config",
+ "osq-kernel-harnesses",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-vcs",

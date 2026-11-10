@@ -15,6 +15,7 @@ mod named;
 mod output;
 mod pause;
 mod pre_spawn;
+mod reaped;
 mod refusals;
 mod run;
 mod scope;
@@ -25,7 +26,9 @@ mod time;
 mod verdict;
 mod worktree;
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+};
 
 /// The run feature: a unit struct with no state (ADR 028).
 ///
@@ -55,6 +58,24 @@ impl Feature for RunFeature {
             .with_argument("<id>", "the change's id or full folder name")
             .with_argument("<task>", "the task's number"),
         ]
+    }
+
+    /// Reacts only to a `lock_reaped` event.
+    ///
+    /// Implements: rust-run/reaped-lock
+    fn reacts_to(&self) -> Vec<EventKind> {
+        vec![EventKind::LockReaped]
+    }
+
+    /// Records a reaped task dead and removes its lock.
+    ///
+    /// # Errors
+    ///
+    /// Returns the failure a dead record or its worktree commit gives.
+    ///
+    /// Implements: rust-run/reaped-lock
+    fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
+        reaped::react(reaction).map(|()| Output::text(""))
     }
 
     /// Runs `run` with a change id and a task.
