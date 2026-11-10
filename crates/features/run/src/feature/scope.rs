@@ -9,7 +9,7 @@ use osq_core::event::DeadReason;
 use osq_core::scope::audit_scope;
 use osq_core::scope::{ChangedPath, DisallowReason, Disallowed, LockRule, PathChange, ScopeAudit};
 use osq_kernel_specs::TaskFile;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, write_durable};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
 use sha2::{Digest, Sha256};
 
@@ -20,7 +20,135 @@ use super::{dead, events};
 const NO_CHANGE_FOLDER: &str = "\u{0}";
 
 /// One status entry's code and the hash of the file's bytes, or none when missing.
-type Snapshot = BTreeMap<String, (String, Option<String>)>;
+pub(crate) type Snapshot = BTreeMap<String, (String, Option<String>)>;
+
+/// The folder holding a task's output files.
+///
+/// Implements: rust-run/task-output-files
+fn output_folder(folder: &Path) -> PathBuf {
+    folder.join(".run").join("output")
+}
+
+/// The stem of a task's output files.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn output_stem(folder: &Path, task: &str) -> PathBuf {
+    output_folder(folder).join(task)
+}
+
+/// One task's output file with `suffix` after its number.
+///
+/// Implements: rust-run/task-output-files
+fn output_file(folder: &Path, task: &str, suffix: &str) -> PathBuf {
+    output_folder(folder).join(format!("{task}.{suffix}"))
+}
+
+/// The four output files one task has while it runs.
+///
+/// Implements: rust-run/task-output-files
+fn output_files(folder: &Path, task: &str) -> [PathBuf; 4] {
+    [
+        output_file(folder, task, "jsonl"),
+        output_file(folder, task, "stderr"),
+        output_file(folder, task, "exit"),
+        output_file(folder, task, "before.json"),
+    ]
+}
+
+/// Creates the output folder with its `.gitignore` and removes the task's old
+/// output files.
+///
+/// # Errors
+///
+/// Returns a `Failed` error when the output folder, its `.gitignore` or the
+/// old files cannot be written or removed.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn prepare_output(folder: &Path, task: &str) -> Result<(), FeatureError> {
+    let dir = output_folder(folder);
+    fs::create_dir_all(&dir).map_err(|error| failed(error.to_string()))?;
+    let gitignore = dir.join(".gitignore");
+    if !gitignore.exists() {
+        fs::write(&gitignore, "*\n").map_err(|error| failed(error.to_string()))?;
+    }
+    remove_output(folder, task);
+    Ok(())
+}
+
+/// Removes the task's output files, failing nothing.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn remove_output(folder: &Path, task: &str) {
+    for path in output_files(folder, task) {
+        let _ = fs::remove_file(path);
+    }
+}
+
+/// Writes the before snapshot to the task's `.before.json` file.
+///
+/// # Errors
+///
+/// Returns a `Failed` error when the output folder or the snapshot file
+/// cannot be created or written.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn write_before(
+    folder: &Path,
+    task: &str,
+    snapshot: &Snapshot,
+) -> Result<(), FeatureError> {
+    let dir = output_folder(folder);
+    fs::create_dir_all(&dir).map_err(|error| failed(error.to_string()))?;
+    let path = output_file(folder, task, "before.json");
+    let bytes =
+        serde_json::to_vec(&before_json(snapshot)).map_err(|error| failed(error.to_string()))?;
+    write_durable(&path, &bytes).map_err(|error| failed(error.to_string()))
+}
+
+/// Reads the before snapshot back from the task's `.before.json` file.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn read_before(folder: &Path, task: &str) -> Option<Snapshot> {
+    let text = fs::read_to_string(output_file(folder, task, "before.json")).ok()?;
+    let value = serde_json::from_str(&text).ok()?;
+    snapshot_from_json(&value)
+}
+
+/// Builds the JSON object a before snapshot is written as.
+///
+/// Implements: rust-run/task-output-files
+fn before_json(snapshot: &Snapshot) -> serde_json::Value {
+    let entries = snapshot
+        .iter()
+        .map(|(path, (code, hash))| {
+            let hash = hash.as_ref().map_or(serde_json::Value::Null, |hash| {
+                serde_json::Value::String(hash.clone())
+            });
+            let state =
+                serde_json::Value::Array(vec![serde_json::Value::String(code.clone()), hash]);
+            (path.clone(), state)
+        })
+        .collect();
+    serde_json::Value::Object(entries)
+}
+
+/// Reads the before snapshot from its JSON object, or gives none for other text.
+///
+/// Implements: rust-run/task-output-files
+fn snapshot_from_json(value: &serde_json::Value) -> Option<Snapshot> {
+    let object = value.as_object()?;
+    let mut snapshot = BTreeMap::new();
+    for (path, value) in object {
+        let state = value.as_array()?;
+        let code = state.first()?.as_str()?.to_owned();
+        let hash = match state.get(1)? {
+            serde_json::Value::Null => None,
+            value => Some(value.as_str()?.to_owned()),
+        };
+        snapshot.insert(path.clone(), (code, hash));
+    }
+    Some(snapshot)
+}
 
 /// Reads git status and hashes every listed file.
 ///

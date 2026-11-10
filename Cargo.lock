@@ -593,6 +593,7 @@ dependencies = [
  "osq-kernel-storage",
  "osq-kernel-sync",
  "osq-kernel-vcs",
+ "serde_json",
  "sha2",
 ]
 

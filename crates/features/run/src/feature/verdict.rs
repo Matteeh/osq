@@ -8,7 +8,7 @@ use std::time::Duration;
 use osq_core::FeatureError;
 use osq_core::event::DeadReason;
 use osq_kernel_config::Config;
-use osq_kernel_harnesses::{VerifyOutcome, VerifyRequest, run_verify};
+use osq_kernel_harnesses::{VerifyOutcome, VerifyRequest, run_verify_recorded};
 use osq_kernel_specs::{TaskFile, read_proposal};
 use osq_kernel_storage::{ChangeEntry, parse_result_sections};
 
@@ -87,7 +87,7 @@ pub(crate) fn judge(
         config,
         &proposal.verify,
         config.timeouts.verify_timeout,
-        VerifyStream::Change,
+        VerifyStream::Change(task),
         None,
     )?;
     if failed(&change_verify) {
@@ -110,13 +110,15 @@ pub(crate) enum VerifyStream<'a> {
     /// The task's own verify, on the task's stream.
     Task(&'a str),
     /// The proposal's verify, on `change.jsonl`.
-    Change,
+    Change(&'a str),
 }
 
 /// Runs one verify command, writes its log and appends its `verify_ran` event.
 ///
 /// The task's verify goes to the task's stream; the proposal's goes to
 /// `change.jsonl`, as TypeScript records them.
+///
+/// Implements: rust-run/recorded-verifies
 pub(crate) fn verify(
     root: &Path,
     entry: &ChangeEntry,
@@ -126,9 +128,9 @@ pub(crate) fn verify(
     stream: VerifyStream<'_>,
     pre_spawn: Option<&pre_spawn::PreSpawn<'_>>,
 ) -> Result<(VerifyOutcome, String), FeatureError> {
-    let (target, task) = match stream {
-        VerifyStream::Task(task) => (task, Some(task)),
-        VerifyStream::Change => ("change", None),
+    let (target, task, id) = match stream {
+        VerifyStream::Task(task) => (task, Some(task), task),
+        VerifyStream::Change(task) => ("change", None, task),
     };
     let request = VerifyRequest {
         command: command.to_owned(),
@@ -142,7 +144,8 @@ pub(crate) fn verify(
         timeout: Some(timeout),
         kill_grace: config.timeouts.harness_kill_grace,
     };
-    let outcome = run_verify(&request).map_err(|error| failed_error(error.to_string()))?;
+    let outcome = run_verify_recorded(&request, &record_path(entry, id))
+        .map_err(|error| failed_error(error.to_string()))?;
     let log = log::write_log(&entry.path, target, &outcome.output)?;
     let stream = task.map_or_else(|| "change.jsonl".to_owned(), |task| format!("{task}.jsonl"));
     let meta = pre_spawn.map_or_else(events::VerifyMeta::default, |start| {
@@ -161,6 +164,15 @@ pub(crate) fn verify(
         },
     )?;
     Ok((outcome, log))
+}
+
+/// The verify's process record beside the run lock, named for its task.
+fn record_path(entry: &ChangeEntry, task: &str) -> std::path::PathBuf {
+    entry
+        .path
+        .join(".run")
+        .join("running")
+        .join(format!("{task}.verify.process.json"))
 }
 
 /// Whether one verify outcome is red, by exit or by timeout.

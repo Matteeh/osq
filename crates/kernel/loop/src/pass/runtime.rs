@@ -12,7 +12,7 @@ use osq_core::Output;
 use osq_kernel_config::load_config;
 use osq_kernel_storage::timestamp_ms;
 
-use super::housekeeping::{earlier_deadline, reap_changes, record_lane_failures};
+use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_lane_failures};
 use super::lane::{self, LaneJob};
 use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
 use crate::active::ActiveState;
@@ -89,7 +89,7 @@ impl Loop {
         let (started, busy) = if holds.starts_held() {
             (Vec::new(), Vec::new())
         } else {
-            self.schedule(&changes)?
+            self.schedule(&changes, &reap.adoptable)?
         };
 
         steps.push(PassStep::Deliver);
@@ -150,8 +150,13 @@ impl Loop {
         }
     }
 
-    /// Starts a lane for each change the schedule may run.
-    fn schedule(&mut self, changes: &PassChanges) -> Result<(Vec<String>, Vec<String>), PassError> {
+    /// Starts a lane for each change the schedule may run, giving a lane
+    /// started for an adoptable task that task as its first.
+    fn schedule(
+        &mut self,
+        changes: &PassChanges,
+        adoptable: &[AdoptableLock],
+    ) -> Result<(Vec<String>, Vec<String>), PassError> {
         let mut started = Vec::new();
         let mut busy = Vec::new();
         for change in &changes.changes {
@@ -168,7 +173,9 @@ impl Loop {
                 .join(".run")
                 .join("running")
                 .join(format!("{next_task}.pid"));
-            if running.exists() {
+            let waiting = running.exists();
+            let adopted = waiting && is_adoptable(adoptable, &change.folder, &next_task);
+            if waiting && !adopted {
                 busy.push(change.folder.clone());
                 continue;
             }
@@ -176,7 +183,7 @@ impl Loop {
             match take_change_lock(&change.path, &change.folder, &holder, WhenBusy::Skip) {
                 Ok(LockOutcome::Held(lock)) => {
                     drop(lock);
-                    self.start_lane(change)?;
+                    self.start_lane(change, adopted.then_some(next_task))?;
                     started.push(change.folder.clone());
                 }
                 Ok(LockOutcome::Skipped) => busy.push(change.folder.clone()),
@@ -191,14 +198,19 @@ impl Loop {
         Ok((started, busy))
     }
 
-    /// Starts one lane thread for a change.
-    fn start_lane(&mut self, change: &crate::pass_input::PassChange) -> Result<(), PassError> {
+    /// Starts one lane thread for a change, with the first task it was given.
+    fn start_lane(
+        &mut self,
+        change: &crate::pass_input::PassChange,
+        first_task: Option<String>,
+    ) -> Result<(), PassError> {
         let handle = lane::spawn(LaneJob {
             root: self.root.clone(),
             registry: self.registry,
             id: change.id.clone(),
             folder: change.folder.clone(),
             mode: self.lane_mode,
+            first_task,
             sender: self.sender.clone(),
         })
         .map_err(|error| PassError::Io {
@@ -246,6 +258,14 @@ impl Loop {
             .keys()
             .all(|folder| self.reports.iter().any(|report| &report.folder == folder))
     }
+}
+
+/// Whether this pass's reaping left one change's task for adoption.
+fn is_adoptable(adoptable: &[AdoptableLock], folder: &str, task: &str) -> bool {
+    adoptable
+        .iter()
+        .filter(|lock| lock.folder == folder)
+        .any(|lock| lock.task == task)
 }
 
 /// Gives the task a change starts next: its next task, or the task a running

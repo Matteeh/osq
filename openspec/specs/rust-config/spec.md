@@ -118,6 +118,7 @@ default 1. `timeouts` SHALL be a table read into `Config.timeouts`, a
 | `changeLockWaitSeconds` | `change_lock_wait` | seconds | 30 |
 | `changeLockRetryMs` | `change_lock_retry` | milliseconds | 100 |
 | `taskStallSeconds` | `task_stall` | seconds | 900 |
+| `outputPollMs` | `output_poll` | milliseconds | 200 |
 
 The defaults are TypeScript's `DEFAULT_CONFIG.timeouts`, `DEFAULT_GIT_SECONDS`,
 `DEFAULT_GIT_COMMIT_SECONDS` and `DEFAULT_GIT_REMOTE_SECONDS`, and
@@ -127,6 +128,8 @@ a change lock another command holds, as ADR 031 section 3 decides, and
 `change_lock_retry` is how often it tries the lock again while it waits.
 `task_stall` has no TypeScript counterpart either: it is how long a task's
 harness may write no output before osq stops it as stalled, as ADR 032
+section 3 decides. `output_poll` has none either: it is how often osq reads
+a running task's output files and checks its recorded process, as ADR 032
 section 3 decides.
 
 #### Scenario: Timeout defaults
@@ -140,8 +143,8 @@ section 3 decides.
 | `maxConcurrency = 1\n[timeouts]\ngitSeconds = 10` |
 
 #### Scenario: Every timeout set
-- **WHEN** `parse_config` reads `maxConcurrency = 3\n[timeouts]\nstaleLockSeconds = 3600\ntaskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\nharnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\ngitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\nchangeLockWaitSeconds = 45\nchangeLockRetryMs = 250\ntaskStallSeconds = 300`
-- **THEN** `max_concurrency` is 3 and `timeouts` holds, in field order, 3600 s, 2400 s, 900 s, 20 s, 2500 ms, 15 s, 180 s, 240 s, 45 s, 250 ms and 300 s
+- **WHEN** `parse_config` reads `maxConcurrency = 3\n[timeouts]\nstaleLockSeconds = 3600\ntaskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\nharnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\ngitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\nchangeLockWaitSeconds = 45\nchangeLockRetryMs = 250\ntaskStallSeconds = 300\noutputPollMs = 50`
+- **THEN** `max_concurrency` is 3 and `timeouts` holds, in field order, 3600 s, 2400 s, 900 s, 20 s, 2500 ms, 15 s, 180 s, 240 s, 45 s, 250 ms, 300 s and 50 ms
 
 #### Scenario: Timeout errors
 - **WHEN** `parse_config` reads each text below
@@ -160,6 +163,7 @@ section 3 decides.
 | `[timeouts]\nchangeLockWaitSeconds = 0` | `InvalidValue { key: "timeouts.changeLockWaitSeconds", reason: "must be a positive integer" }` |
 | `[timeouts]\nchangeLockRetryMs = "1"` | `WrongType { key: "timeouts.changeLockRetryMs", expected: "an integer" }` |
 | `[timeouts]\ntaskStallSeconds = 0` | `InvalidValue { key: "timeouts.taskStallSeconds", reason: "must be a positive integer" }` |
+| `[timeouts]\noutputPollMs = 0` | `InvalidValue { key: "timeouts.outputPollMs", reason: "must be a positive integer" }` |
 
 ### Requirement: Version control settings
 `vcs` SHALL be a table read into `Config.vcs`, a `VcsConfig` struct deriving

@@ -4,6 +4,8 @@
 //! stderr, and stops the program with the system `kill` utility when a timeout
 //! passes. ADR 007 gives the program only the environment its caller declares.
 
+mod detached;
+mod follow;
 mod readers;
 mod record;
 mod runner;
@@ -15,6 +17,8 @@ use std::fmt;
 use std::path::PathBuf;
 use std::time::Duration;
 
+pub use detached::run_process_detached;
+pub use follow::{FollowLimits, ProcessFiles, follow_process};
 pub use record::{ProcessRecord, process_record_alive, read_process_record};
 pub use runner::{run_process, run_process_until, run_process_watched};
 pub use stop::{GroupStop, stop_process_group};

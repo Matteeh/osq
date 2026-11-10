@@ -11,7 +11,7 @@ use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
 
-use super::{events, pause, text, time};
+use super::{events, pause, scope, text, time};
 
 /// The harness every Rust run starts for now.
 const HARNESS: &str = "pi";
@@ -60,20 +60,44 @@ pub(crate) struct Exit {
 /// Starts pi once as the executor, appending its events to the task's stream.
 ///
 /// Implements: rust-run/executor-start
+/// Implements: rust-run/task-output-files
 ///
 /// # Errors
 ///
 /// Returns a `Failed` error when an event cannot be written, when the runner
 /// cannot find pi, and on a usage limit, which fails the run without a marker.
 pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
+    let request = request(start, false)?;
+    events::append(
+        start.folder,
+        &format!("{}.jsonl", start.task),
+        Event::Started(started_data(start.config, start.attempt)),
+    )?;
+    drive(start, &request)
+}
+
+/// Builds the task request, preparing the task's output files unless it is adopted.
+///
+/// Implements: rust-run/executor-start
+/// Implements: rust-run/task-output-files
+///
+/// # Errors
+///
+/// Returns a `Failed` error when the output files or the before snapshot
+/// cannot be written.
+pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, FeatureError> {
+    if !adopt {
+        scope::prepare_output(start.folder, start.task)?;
+        let snapshot = scope::snapshot(start.root)?;
+        scope::write_before(start.folder, start.task, &snapshot)?;
+    }
     let source_env: BTreeMap<String, String> = std::env::vars().collect();
-    let settings = runner_settings(start.config);
-    let request = TaskRequest {
+    Ok(TaskRequest {
         role: Role::Executor,
         task: start.task.to_owned(),
         prompt: start.prompt.to_owned(),
         cwd: start.root.to_path_buf(),
-        source_env: source_env.clone(),
+        source_env,
         extra_env: BTreeMap::new(),
         record: Some(
             start
@@ -82,22 +106,32 @@ pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
                 .join("running")
                 .join(format!("{}.process.json", start.task)),
         ),
-    };
+        output: Some(scope::output_stem(start.folder, start.task)),
+        adopt,
+    })
+}
+
+/// Drives one task request through the runner and appends the start's events.
+///
+/// Implements: rust-run/executor-start
+/// Implements: rust-run/task-output-files
+///
+/// # Errors
+///
+/// Returns a `Failed` error when an event cannot be written, when the runner
+/// cannot find pi, and on a usage limit, which fails the run without a marker.
+pub(crate) fn drive(start: &Start<'_>, request: &TaskRequest) -> Result<Started, FeatureError> {
+    let settings = runner_settings(start.config);
     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
     harnesses.insert(
         HARNESS.to_owned(),
-        Box::new(PiHarness::from_config(start.config, &source_env)),
+        Box::new(PiHarness::from_config(start.config, &request.source_env)),
     );
     let started_ms = time::now_ms();
-    events::append(
-        start.folder,
-        &format!("{}.jsonl", start.task),
-        Event::Started(started_data(start.config, start.attempt)),
-    )?;
     let mut gathered = Vec::new();
     let outcome = run_task(
         &settings,
-        &request,
+        request,
         &mut harnesses,
         &mut SystemClock,
         &mut |event| gathered.push(event),

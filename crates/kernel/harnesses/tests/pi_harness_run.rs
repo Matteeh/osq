@@ -198,6 +198,8 @@ fn request(
         timeout,
         stall: None,
         record: None,
+        output: None,
+        adopt: false,
     }
 }
 

@@ -56,6 +56,8 @@ fn real_pi_run() {
         timeout: Some(Duration::from_secs(300)),
         stall: None,
         record: None,
+        output: None,
+        adopt: false,
     };
     let mut events = Vec::new();
     let exit = harness

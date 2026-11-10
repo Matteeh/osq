@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:9da19d8c40111141b3d675ba57f24c814438e945f10501e145425049d6af1dde"
+build_stamp: "5ba2768e"
+project_commit: "44b3de68"
+exit_code: 0
+scope_files: {"crates/features/run/src/feature.rs":"sha256:c8c62b49e59dd2e0433925f8e5e9fb6baad06cce22e64e075c381a98b941142f","crates/features/run/src/feature/adopt.rs":"sha256:5af3145da1acfe99517a1cab2d234f657bf3d8535dda965c7342c3e9dc7344fe","crates/features/run/src/feature/lock.rs":"sha256:3915c83284ea79b064005edcbd56b000cbb9c176cc25102d191d9edef6cfbd33","crates/features/run/src/feature/refusals.rs":"sha256:6899edc0d76d83b3cc647aaf5bc9ecfbf53d245973be0d68d8b5442724f19b2f","crates/features/run/src/feature/run.rs":"sha256:ed1eab4b6245fb62c00731f215bb33c4209884784034f5e5fb75caa8bb8d2267","crates/features/run/tests/fixtures/adopt-pi/run.sh":"sha256:972e31184e32815a0b8dcbb6601fca35cd851e8c700cc6f5cb9bd272fe5cea86","crates/features/run/tests/run_adoption.rs":"sha256:cb41c55ae74bfe21f5774f1061045b4749e55e24919611610a63379b57c4e4e2"}
+---
+2026-11-10T17:04:06.593Z

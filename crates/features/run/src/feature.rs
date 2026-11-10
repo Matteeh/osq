@@ -1,5 +1,6 @@
 //! The run feature's `Feature` implementation and its private pieces.
 
+mod adopt;
 mod audit;
 mod catch_up;
 mod checks;

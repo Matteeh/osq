@@ -1,8 +1,10 @@
 //! Starting one verify command, reading its pipes and enforcing its timeout.
 
 use std::collections::BTreeMap;
+use std::fs;
 use std::io::Read;
 use std::os::unix::process::CommandExt;
+use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,9 +14,17 @@ use std::time::{Duration, Instant};
 
 use super::VerifyRequest;
 use crate::ProcessError;
+use crate::strays::stat_start_ticks;
+use osq_kernel_storage::write_durable;
 
 /// The shell every verify command runs through.
 const SHELL: &str = "/bin/sh";
+
+/// The folder the kernel keeps its process table in.
+const PROC_ROOT: &str = "/proc";
+
+/// The stat file inside one process folder.
+const STAT: &str = "stat";
 
 /// The most bytes one pipe read may return.
 const CHUNK: usize = 8192;
@@ -151,9 +161,13 @@ impl State {
 pub(super) fn run(
     request: &VerifyRequest,
     env: &BTreeMap<String, String>,
+    record: Option<&Path>,
 ) -> Result<CommandRun, ProcessError> {
     let mut child = spawn(request, env)?;
     let pid = child.id();
+    if let Some(path) = record {
+        write_record(path, pid);
+    }
     let (sender, receiver) = channel();
     let stdout = child
         .stdout
@@ -167,12 +181,40 @@ pub(super) fn run(
     spawn_reader(stderr, Stream::Stderr, sender.clone());
     let exited = Arc::new(AtomicBool::new(false));
     spawn_waiter(child, sender, Arc::clone(&exited));
-    Ok(collect(
+    let run = collect(
         &receiver,
         &mut State::new(request.timeout, request.kill_grace),
         pid,
         &exited,
-    ))
+    );
+    if let Some(path) = record {
+        remove_record(path);
+    }
+    Ok(run)
+}
+
+/// Writes the shell's record with its pid as its group, failing nothing.
+fn write_record(path: &Path, pid: u32) {
+    let Some(folder) = path.parent() else {
+        return;
+    };
+    if fs::create_dir_all(folder).is_err() {
+        return;
+    }
+    let ticks = live_start_ticks(pid).map_or_else(|| "null".to_owned(), |ticks| ticks.to_string());
+    let text = format!("{{\"pid\":{pid},\"pgid\":{pid},\"startTicks\":{ticks}}}\n");
+    let _ = write_durable(path, text.as_bytes());
+}
+
+/// Reads a live process's start ticks from the kernel table, when it can.
+fn live_start_ticks(pid: u32) -> Option<u64> {
+    let stat = fs::read_to_string(Path::new(PROC_ROOT).join(pid.to_string()).join(STAT)).ok()?;
+    stat_start_ticks(&stat)
+}
+
+/// Removes the shell's record after its run ended, failing nothing.
+fn remove_record(path: &Path) {
+    let _ = fs::remove_file(path);
 }
 
 /// Starts the shell in a new process group with only the declared environment.

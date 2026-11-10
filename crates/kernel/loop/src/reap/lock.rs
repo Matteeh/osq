@@ -112,6 +112,16 @@ fn modified_ms(path: &Path) -> Result<i64, PassError> {
     Ok(i64::try_from(millis).unwrap_or(i64::MAX))
 }
 
+/// Whether a change holds the output file that makes a task's crashed lock
+/// adoptable.
+pub(super) fn has_output(change: &Path, task: &str) -> bool {
+    change
+        .join(".run")
+        .join("output")
+        .join(format!("{task}.jsonl"))
+        .exists()
+}
+
 /// Gives the duration in whole milliseconds, saturating at `i64::MAX`.
 pub(super) fn stale_ms(stale: Duration) -> i64 {
     i64::try_from(stale.as_millis()).unwrap_or(i64::MAX)

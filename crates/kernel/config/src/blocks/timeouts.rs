@@ -21,6 +21,7 @@ const KEYS: &[&str] = &[
     "changeLockWaitSeconds",
     "changeLockRetryMs",
     "taskStallSeconds",
+    "outputPollMs",
 ];
 
 /// TypeScript's default for `timeouts.staleLockSeconds`, in seconds.
@@ -48,6 +49,9 @@ const DEFAULT_CHANGE_LOCK_RETRY_MILLIS: u64 = 100;
 /// How long a task's harness may write no output before osq stops it, in
 /// seconds. It has no TypeScript counterpart.
 const DEFAULT_TASK_STALL_SECONDS: u64 = 900;
+/// How often osq reads a running task's output files and checks its recorded
+/// process, in milliseconds. It has no TypeScript counterpart.
+const DEFAULT_OUTPUT_POLL_MILLIS: u64 = 200;
 
 /// Every timeout osq applies, as `osq.toml`'s `[timeouts]` table holds them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,6 +78,9 @@ pub struct Timeouts {
     pub change_lock_retry: Duration,
     /// How long a task's harness may write no output before osq stops it.
     pub task_stall: Duration,
+    /// How often osq reads a running task's output files and checks its
+    /// recorded process.
+    pub output_poll: Duration,
 }
 
 impl Default for Timeouts {
@@ -90,6 +97,7 @@ impl Default for Timeouts {
             change_lock_wait: Duration::from_secs(DEFAULT_CHANGE_LOCK_WAIT_SECONDS),
             change_lock_retry: Duration::from_millis(DEFAULT_CHANGE_LOCK_RETRY_MILLIS),
             task_stall: Duration::from_secs(DEFAULT_TASK_STALL_SECONDS),
+            output_poll: Duration::from_millis(DEFAULT_OUTPUT_POLL_MILLIS),
         }
     }
 }
@@ -136,6 +144,7 @@ pub(crate) fn read_timeouts(table: &Table) -> Result<Timeouts, ConfigError> {
             defaults.change_lock_retry,
         )?,
         task_stall: seconds(table, "timeouts.taskStallSeconds", defaults.task_stall)?,
+        output_poll: millis(table, "timeouts.outputPollMs", defaults.output_poll)?,
     })
 }
 

@@ -11,7 +11,7 @@ mod output;
 mod runner;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::ProcessError;
@@ -69,9 +69,33 @@ pub struct VerifyOutcome {
 /// Implements: rust-harnesses/verify-environment
 /// Implements: rust-harnesses/verify-outcome
 pub fn run_verify(request: &VerifyRequest) -> Result<VerifyOutcome, ProcessError> {
+    run(request, None)
+}
+
+/// Runs one verify command and records its process while it runs.
+///
+/// Behaves as [`run_verify`] and writes the shell's process record at `record`
+/// right after the shell starts, removing it when the run ends, so the loop can
+/// stop a verify whose osq died.
+///
+/// # Errors
+///
+/// Returns [`ProcessError::Spawn`] when `/bin/sh` cannot be started in the
+/// request's folder.
+///
+/// Implements: rust-harnesses/recorded-verify
+pub fn run_verify_recorded(
+    request: &VerifyRequest,
+    record: &Path,
+) -> Result<VerifyOutcome, ProcessError> {
+    run(request, Some(record))
+}
+
+/// Runs one verify command, recording its process when a record is given.
+fn run(request: &VerifyRequest, record: Option<&Path>) -> Result<VerifyOutcome, ProcessError> {
     let env = env::build(request);
     let started = Instant::now();
-    let run = runner::run(request, &env)?;
+    let run = runner::run(request, &env, record)?;
     Ok(VerifyOutcome {
         exit_code: output::exit_code(run.status, run.timed_out),
         timed_out: run.timed_out,

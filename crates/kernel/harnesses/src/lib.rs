@@ -13,12 +13,12 @@ pub use pi::{
     resolve_pi_binary,
 };
 pub use process::{
-    GroupStop, ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch,
-    process_record_alive, read_process_record, run_process, run_process_until, run_process_watched,
-    stop_process_group,
+    FollowLimits, GroupStop, ProcessError, ProcessFiles, ProcessOutcome, ProcessRecord,
+    ProcessSpec, ProcessWatch, follow_process, process_record_alive, read_process_record,
+    run_process, run_process_detached, run_process_until, run_process_watched, stop_process_group,
 };
 pub use strays::{
     ProcessEntry, ProcessTable, Stray, StrayCheck, StrayRules, find_strays, read_processes,
     stray_check,
 };
-pub use verify::{VerifyOutcome, VerifyRequest, run_verify};
+pub use verify::{VerifyOutcome, VerifyRequest, run_verify, run_verify_recorded};

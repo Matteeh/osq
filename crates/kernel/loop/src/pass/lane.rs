@@ -25,6 +25,8 @@ pub(crate) struct LaneJob {
     pub(crate) folder: String,
     /// How many commands the lane runs.
     pub(crate) mode: LaneMode,
+    /// The first task the schedule gave the lane, if any.
+    pub(crate) first_task: Option<String>,
     /// The loop's report channel.
     pub(crate) sender: Sender<LaneReport>,
 }
@@ -69,7 +71,7 @@ impl LaneJob {
     /// Implements: rust-loop/lanes
     fn execute(&self) {
         let features = (self.registry)();
-        let Some(mut task) = self.next_task() else {
+        let Some(mut task) = self.first_task.clone().or_else(|| self.next_task()) else {
             return;
         };
         loop {

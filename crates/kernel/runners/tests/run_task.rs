@@ -71,6 +71,8 @@ fn start_request_task() -> TaskRequest {
         source_env: env_map(&[("PATH", "/bin"), ("PI_KEY", "k"), ("SECRET_PROBE", "s")]),
         extra_env: env_map(&[("OSQ_TASK_NUMBER", "1")]),
         record: None,
+        output: None,
+        adopt: false,
     }
 }
 
@@ -84,6 +86,8 @@ fn task(role: Role) -> TaskRequest {
         source_env: BTreeMap::new(),
         extra_env: BTreeMap::new(),
         record: None,
+        output: None,
+        adopt: false,
     }
 }
 

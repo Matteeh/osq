@@ -18,10 +18,17 @@ checks:
   - crates/kernel/loop/tests/reap_strays.rs
   - crates/kernel/loop/tests/pass_reap.rs
   - crates/features/run/tests/run_reaped.rs
+  - crates/kernel/harnesses/tests/process_detached.rs
+  - crates/kernel/harnesses/tests/process_follow.rs
+  - crates/kernel/loop/tests/reap_adoption.rs
+  - crates/kernel/loop/tests/pass_adoption.rs
+  - crates/features/run/tests/run_adoption.rs
 ---
 # 032. Rust loop runtime
 
 Date: 2026-10-27
+
+Amended 2026-11-10 (change 382): section 3 follows an adopted task by a poll instead of a pidfd and runs its verify again instead of adopting it; section 5 leaves an adoptable lock alone.
 
 ## Status
 
@@ -87,11 +94,14 @@ many sockets at once, measured on osq's own runs.
 The watch service supervises the loop, the loop supervises lanes, and a lane
 supervises the processes it starts.
 
-- A task and its verify outlive a loop restart. Every process the loop
-  starts is recorded with its pid and start time in the change's markers.
-  On start, the loop adopts each recorded process that is still alive and
-  watches it through a pidfd where the OS has one, or through the poll
-  otherwise; it reads the result from files, as it would for its own child.
+- A task outlives a loop restart. Every process the loop starts is
+  recorded with its pid and start time in the change's markers, and a
+  task's harness writes its output and exit code to files. After a restart,
+  the loop adopts each started task whose osq is gone: the run feature
+  follows its process by reading the record and the files on a poll from
+  config, and finishes the task from the files, as it does for its own
+  child. A verify is not adopted: its record lets the loop stop the old
+  verify group, and the adopting run starts verify again.
 - Stall detection: a task whose output and events have not grown for a time
   from config is killed as stalled.
 - Hard caps: every task, verify and agent run has a time limit from config
@@ -125,8 +135,9 @@ supervises the processes it starts.
 Reaping is housekeeping, step 1 of ADR 031's pass. The loop reaps only what
 its records name:
 
-- A running lock whose recorded process is gone, or older than the stale
-  limit from config.
+- A running lock whose recorded process is gone, unless its task was
+  started and can be adopted (section 3), or one older than the stale limit
+  from config.
 - No change lock (ADR 031 section 3): it is an OS file lock the system
   releases when its holder dies, and the next holder rewrites its record.
 - Stray processes: a process group recorded for a task or verify that is
@@ -184,10 +195,14 @@ item that ports one adds it to the config kernel.
 - `crates/kernel/loop/tests/reap_strays.rs` proves a recorded group whose task has no live lock is stopped and an unrecorded process survives.
 - `crates/kernel/loop/tests/pass_reap.rs` proves each pass reaps in housekeeping and never restarts a task that holds a running lock.
 - `crates/features/run/tests/run_reaped.rs` proves the run feature records a reaped task dead and removes its lock.
+- `crates/kernel/harnesses/tests/process_detached.rs` proves a program's output and exit code go to files and its record lasts while it runs.
+- `crates/kernel/harnesses/tests/process_follow.rs` proves a recorded program is followed from its files to its exit code, with the timeout and the stall.
+- `crates/kernel/loop/tests/reap_adoption.rs` proves a lock whose holder is gone and whose task output exists is left for adoption and an old verify group is stopped.
+- `crates/kernel/loop/tests/pass_adoption.rs` proves a pass starts a lane for an adoptable task.
+- `crates/features/run/tests/run_adoption.rs` proves a second run finishes a task whose first osq was killed.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 
-- Adoption of a running task or verify after a loop restart: `rust-task-adoption`.
 - The Rust watch service: `rust-watch-service`.
 
 ## Consequences

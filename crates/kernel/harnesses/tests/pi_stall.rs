@@ -76,6 +76,8 @@ fn request(
         timeout: None,
         stall,
         record,
+        output: None,
+        adopt: false,
     }
 }
 

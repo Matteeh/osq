@@ -238,6 +238,7 @@ fn a_lock_is_reaped_once() {
             ChangeReap {
                 reaped: vec![expected.clone()],
                 stopped: Vec::new(),
+                adoptable: Vec::new(),
                 deadline_ms: None,
             }
         );
@@ -310,6 +311,7 @@ fn unreadable_lock_files_name_the_file() {
             ChangeReap {
                 reaped: Vec::new(),
                 stopped: Vec::new(),
+                adoptable: Vec::new(),
                 deadline_ms: None,
             }
         );
@@ -344,6 +346,7 @@ fn no_running_locks() {
         ChangeReap {
             reaped: Vec::new(),
             stopped: Vec::new(),
+            adoptable: Vec::new(),
             deadline_ms: None,
         }
     );
@@ -358,6 +361,7 @@ fn no_running_locks() {
         ChangeReap {
             reaped: Vec::new(),
             stopped: Vec::new(),
+            adoptable: Vec::new(),
             deadline_ms: None,
         }
     );

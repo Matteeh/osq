@@ -88,6 +88,8 @@ pub struct ChangeReap {
     pub reaped: Vec<ReapedLock>,
     /// The stopped stray groups, in name order.
     pub stopped: Vec<StoppedGroup>,
+    /// The tasks whose locks were left for adoption, in name order.
+    pub adoptable: Vec<String>,
     /// The earliest deadline of the locks the change keeps.
     pub deadline_ms: Option<i64>,
 }
@@ -109,9 +111,16 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
     let stale_ms = lock::stale_ms(check.stale);
     let mut reaped = Vec::new();
     let mut kept = BTreeSet::new();
+    let mut adoptable = Vec::new();
     let mut deadline_ms: Option<i64> = None;
     for lock in lock::read_locks(change)? {
-        if let Some(reason) = lock::reason(&lock, check) {
+        let reason = lock::reason(&lock, check);
+        let adopted =
+            matches!(reason, Some(DeadReason::Crashed)) && lock::has_output(change, &lock.task);
+        if adopted {
+            adoptable.push(lock.task.clone());
+        }
+        if let Some(reason) = reason.filter(|_| !adopted) {
             let item = ReapedLock {
                 folder: folder.clone(),
                 task: lock.task.clone(),
@@ -127,10 +136,11 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
             deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
         }
     }
-    let stopped = stray::reap_strays(change, &folder, check, &kept)?;
+    let stopped = stray::reap_strays(change, &folder, check, &kept, &adoptable)?;
     Ok(ChangeReap {
         reaped,
         stopped,
+        adoptable,
         deadline_ms,
     })
 }

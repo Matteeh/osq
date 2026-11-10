@@ -1,7 +1,7 @@
 //! Starting pi through the process runner and translating its stream.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
@@ -9,13 +9,14 @@ use std::thread::{sleep, spawn};
 use std::time::Duration;
 
 use osq_core::event::Event;
-use osq_kernel_config::Config;
+use osq_kernel_config::{Config, Timeouts};
 use osq_kernel_runners::{Harness, HarnessExit, StartError, StartRequest};
 
 use super::preflight::{PiReady, resolve_pi_binary};
 use super::{PiSettings, PiStreamState, pi_args, pi_line_events};
 use crate::process::{
-    ProcessOutcome, ProcessRecord, ProcessSpec, ProcessWatch, read_process_record,
+    FollowLimits, ProcessError, ProcessFiles, ProcessOutcome, ProcessRecord, ProcessSpec,
+    ProcessWatch, follow_process, process_record_alive, read_process_record, run_process_detached,
     run_process_watched,
 };
 
@@ -60,6 +61,12 @@ const DEFAULT_PROVIDER: &str = "default";
 /// The error text used when a task run times out.
 const TIMEOUT_ERROR: &str = "Task execution timed out";
 
+/// The error text used when an adopted start names no files or record.
+const ADOPT_ERROR: &str = "cannot adopt without output files and a process record";
+
+/// The folder the kernel reads its process table from.
+const PROC_ROOT: &str = "/proc";
+
 /// Names the internal record used when the request names none.
 fn internal_record() -> PathBuf {
     let number = NEXT_RECORD.fetch_add(1, Ordering::SeqCst);
@@ -67,6 +74,15 @@ fn internal_record() -> PathBuf {
         "osq-pi-{}-{number}.process.json",
         std::process::id()
     ))
+}
+
+/// Reads the process a settled start may stop, keeping an ended one for adoption.
+fn settled_process(record: &Path, adopt: bool) -> Option<ProcessRecord> {
+    let process = read_process_record(record)?;
+    if adopt && !process_record_alive(Path::new(PROC_ROOT), &process) {
+        return None;
+    }
+    Some(process)
 }
 
 /// Stops a pi group `kill_grace` after it settles, then kills it a grace later.
@@ -102,6 +118,8 @@ pub struct PiHarness {
     kill_grace: Duration,
     /// The version preflight read for this program, when it read one.
     version: Option<String>,
+    /// How often a detached start reads the output files.
+    output_poll: Duration,
 }
 
 impl PiHarness {
@@ -115,6 +133,7 @@ impl PiHarness {
             settings,
             kill_grace,
             version: None,
+            output_poll: Timeouts::default().output_poll,
         }
     }
 
@@ -123,11 +142,13 @@ impl PiHarness {
     /// Implements: rust-harnesses/pi-harness-from-config
     #[must_use]
     pub fn from_config(config: &Config, env: &BTreeMap<String, String>) -> Self {
-        Self::new(
-            resolve_pi_binary(config.pi.bin.as_deref(), env),
-            PiSettings::from_config(&config.pi),
-            config.timeouts.harness_kill_grace,
-        )
+        Self {
+            bin: resolve_pi_binary(config.pi.bin.as_deref(), env),
+            settings: PiSettings::from_config(&config.pi),
+            kill_grace: config.timeouts.harness_kill_grace,
+            version: None,
+            output_poll: config.timeouts.output_poll,
+        }
     }
 
     /// Returns this harness carrying the version `ready` read, when it read one.
@@ -205,6 +226,40 @@ impl PiHarness {
             Some(outcome.stderr.clone())
         }
     }
+
+    /// Runs one pi start through the path the request's output and adopt pick.
+    fn run_pi(
+        &self,
+        request: &StartRequest,
+        record: &Path,
+        adopt: bool,
+        on_line: &mut dyn FnMut(&str),
+    ) -> Result<ProcessOutcome, ProcessError> {
+        let spec = self.process_spec(request);
+        let watch = ProcessWatch {
+            stall: request.stall,
+            record: Some(record.to_path_buf()),
+        };
+        if adopt {
+            let output = request
+                .output
+                .as_deref()
+                .expect("adopt was checked to name output files");
+            let files = ProcessFiles::at(output);
+            let limits = FollowLimits {
+                timeout: request.timeout,
+                stall: request.stall,
+                kill_grace: self.kill_grace,
+                poll: self.output_poll,
+            };
+            Ok(follow_process(&files, record, &limits, on_line))
+        } else if let Some(output) = &request.output {
+            let files = ProcessFiles::at(output);
+            run_process_detached(&spec, &files, &watch, self.output_poll, on_line)
+        } else {
+            run_process_watched(&spec, &watch, on_line)
+        }
+    }
 }
 
 impl Harness for PiHarness {
@@ -226,19 +281,21 @@ impl Harness for PiHarness {
     ///
     /// Implements: rust-harnesses/pi-harness
     /// Implements: rust-harnesses/pi-stall
+    /// Implements: rust-harnesses/pi-output-files
     fn start(
         &mut self,
         request: &StartRequest,
         on_event: &mut dyn FnMut(Event),
     ) -> Result<HarnessExit, StartError> {
+        let adopt = request.adopt;
+        if adopt && (request.output.is_none() || request.record.is_none()) {
+            return Err(StartError {
+                message: ADOPT_ERROR.to_owned(),
+            });
+        }
         let mut state = PiStreamState::default();
         let project_root = request.cwd.to_string_lossy().into_owned();
-        let spec = self.process_spec(request);
         let record = request.record.clone().unwrap_or_else(internal_record);
-        let watch = ProcessWatch {
-            stall: request.stall,
-            record: Some(record.clone()),
-        };
         let (settle_sender, settle_receiver) = channel();
         let kill_grace = self.kill_grace;
         let settle_stop = spawn(move || stop_settled_group(&settle_receiver, kill_grace));
@@ -249,12 +306,12 @@ impl Harness for PiHarness {
             }
             if state.settled()
                 && let Some(sender) = settle_sender.take()
-                && let Some(process) = read_process_record(&record)
+                && let Some(process) = settled_process(&record, adopt)
             {
                 let _ = sender.send(process);
             }
         };
-        let outcome = run_process_watched(&spec, &watch, &mut on_line);
+        let outcome = self.run_pi(request, &record, adopt, &mut on_line);
         drop(on_line);
         drop(settle_sender);
         let _ = settle_stop.join();

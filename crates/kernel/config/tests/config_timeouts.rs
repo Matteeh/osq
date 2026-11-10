@@ -22,6 +22,7 @@ fn timeout_defaults() {
         change_lock_wait: Duration::from_secs(30),
         change_lock_retry: Duration::from_millis(100),
         task_stall: Duration::from_secs(900),
+        output_poll: Duration::from_millis(200),
     };
     let texts = [
         "",
@@ -44,7 +45,8 @@ fn every_timeout_set() {
         taskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\n\
         harnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\n\
         gitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\n\
-        changeLockWaitSeconds = 45\nchangeLockRetryMs = 250\ntaskStallSeconds = 300";
+        changeLockWaitSeconds = 45\nchangeLockRetryMs = 250\ntaskStallSeconds = 300\n\
+        outputPollMs = 50";
     let config = parse_config(text).expect("the text is valid");
     assert_eq!(config.max_concurrency, 3);
     assert_eq!(
@@ -61,6 +63,7 @@ fn every_timeout_set() {
             change_lock_wait: Duration::from_secs(45),
             change_lock_retry: Duration::from_millis(250),
             task_stall: Duration::from_secs(300),
+            output_poll: Duration::from_millis(50),
         }
     );
 }
@@ -128,6 +131,10 @@ fn timeout_errors() {
         (
             "[timeouts]\ntaskStallSeconds = 0",
             invalid("timeouts.taskStallSeconds"),
+        ),
+        (
+            "[timeouts]\noutputPollMs = 0",
+            invalid("timeouts.outputPollMs"),
         ),
     ];
     for (text, expected) in rows {

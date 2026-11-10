@@ -7,7 +7,7 @@ use osq_kernel_config::{Config, Harness, load_config};
 use osq_kernel_storage::{ChangeEntry, Location, find_change as storage_find_change, list_changes};
 use osq_kernel_vcs::project_git_root;
 
-use super::{catch_up, checks, text, worktree};
+use super::{catch_up, checks, lock, text, worktree};
 
 /// The change, the config and the root of the tree the change lives in.
 pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
@@ -39,7 +39,7 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
     if !has_repository(&tree_root, &config) {
         return Err(failed(text::no_git(&tree_root)));
     }
-    if worktree::is_worktree(root, &tree_root) {
+    if !lock::adoptable(&entry.path, task) && worktree::is_worktree(root, &tree_root) {
         catch_up::run(&tree_root, &entry, &config)?;
         checks::run(&tree_root, &entry, &config)?;
     }

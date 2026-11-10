@@ -502,7 +502,10 @@ A lane SHALL be one OS thread per running change, named
 by calling the loop's `Registry`, a `fn() -> Vec<Box<dyn Feature>>`, on its
 thread, and runs the change's commands through `run_command`, one at a
 time. Each command is the invocation of `run` with the change's id and its
-next task, at the loop's root. `LaneMode::OneTask` SHALL run one command.
+next task, at the loop's root; the first command's task is the one the
+schedule gave the lane when it started it for an adoptable task (rust-loop
+"Loop pass"), since a change's next task is none while a running lock
+exists. `LaneMode::OneTask` SHALL run one command.
 `LaneMode::UntilStopped` SHALL run again while, read again after each
 command, the change's next task is some and differs from the task just
 run, and `read_holds` with the current time does not hold starts.
@@ -553,11 +556,15 @@ else:
    whose id is in `start` or whose state is `Running`, which has a next
    task and no live lane, leave the change in `busy` when its
    `.run/running/<next task>.pid` exists, so a task another process runs or
-   a reaped lock is never started again; otherwise try its change lock with
-   rust-loop "Change lock" `WhenBusy::Skip` and a `command` holder of this
-   process. A `Skipped` lock leaves the change for the next pass and never
-   waits; a held lock is dropped at once and a lane starts for the change,
-   so the lane's commands take the lock themselves.
+   a reaped lock is never started again, unless this pass's `reap_change`
+   listed that task in the change's `adoptable`; otherwise try its change
+   lock with rust-loop "Change lock" `WhenBusy::Skip` and a `command` holder
+   of this process. A `Skipped` lock leaves the change for the next pass and
+   never waits; a held lock is dropped at once and a lane starts for the
+   change, so the lane's commands take the lock themselves. A change whose
+   only waiting task holds a running lock counts that task as its next
+   task, and a lane started for an adoptable task is given that task as
+   its first (rust-loop "Lanes"), so the run feature adopts it.
 4. Deliver: deliver new events for the root as rust-loop "Event delivery"
    says, with the registry's features.
 
@@ -598,6 +605,15 @@ before `timeout`.
 #### Scenario: Pass keeps a live lock
 - **WHEN** a test runs a pass on a root with `osq.toml` holding `[timeouts]\nstaleLockSeconds = 60`, whose approved `001-a` with one task holds `.run/running/1.pid` with the pid of a program the test runs and `startedAt` `now_ms`
 - **THEN** the pass's `reaped` and `stopped` are empty, `started` is empty, `busy` holds `001-a`, and `deadline_ms` is `now_ms` plus 60000
+
+#### Scenario: Pass starts a lane for an adoptable lock
+- **WHEN** a test runs a pass, with a registered `run` feature that records its arguments and writes `.run/done/<task>`, on a root whose approved `001-a` with one task holds `.run/running/1.pid` with a pid that has exited and `startedAt` one minute before `now_ms`, with the row's `.run/output/1.jsonl`, then `wait_lanes` with 10 seconds
+- **THEN** the pass's `reaped`, `started` and `busy` and the `run` calls are the row's:
+
+| `.run/output/1.jsonl` | Reaped | Started | Busy | `run` calls |
+|---|---|---|---|---|
+| an empty file | none | `001-a` | none | one, with the change's id and task `1` |
+| missing | `001-a` task `1` as `crashed` | none | `001-a` | none |
 
 ### Requirement: Loop dependencies
 The loop kernel SHALL depend on no feature crate, as ADR 031 section 1
@@ -670,7 +686,10 @@ has no watcher, `watch_runs` records nothing and `watched` is empty.
 A file event SHALL send a signal only when its kind is a create, a modify or
 a remove, and not every path it names is the loop's own bookkeeping: a file
 named `delivery.lock`, or a path under a `.run/delivered/` folder, since
-each pass writes those itself. A watch that cannot be added SHALL be a
+each pass writes those itself, or a path under a `.run/output/` folder,
+since a running task's harness writes there with every line (rust-run "Task
+output files") and a pass has nothing to do until the run appends its
+events. A watch that cannot be added SHALL be a
 `WakeError` with the folder's `path` and the `notify` error's text as
 `message`.
 
@@ -711,6 +730,16 @@ blocking.
 | `[a/.run, b/.run]`, then `[b/.run]` | `b/.run` |
 | `[a/.run, c/.run]`, where `c/.run` does not exist | `a/.run` |
 | `[<root>/openspec/changes/001-a/.run]` | none |
+
+#### Scenario: Task output does not wake the loop
+- **WHEN** a test builds `Wake::watching` on a root with an `openspec/changes/001-a/.run/output/` folder, appends a line to the row's file, then calls `wait` with the row's timeout
+- **THEN** the wait gives the row's result:
+
+| File | Timeout | Result |
+|---|---|---|
+| `openspec/changes/001-a/.run/output/1.jsonl` | 300 milliseconds | `Timeout` |
+| `openspec/changes/001-a/.run/output/1.exit` | 300 milliseconds | `Timeout` |
+| `openspec/changes/001-a/.run/events/1.jsonl` | 10 seconds | `Signal` in under 5 seconds |
 
 ### Requirement: Loop run
 `Loop::run(&mut self, wake: &mut Wake, clock: &dyn Clock, until: &mut dyn
@@ -764,6 +793,14 @@ as the JSON object `{"pid":<pid>,"startedAt":<epoch ms>}` that rust-run
 - otherwise as `crashed` when `<proc_root>/<pid>` does not exist, or when
   `pid` is `own_pid` and `lane_live` is false.
 
+A lock that would be reaped as `crashed` SHALL instead be left for adoption
+when the change's `.run/output/<task>.jsonl` exists, the file rust-run "Task
+output files" keeps while a started task has not ended: it is not reaped,
+no event is appended, it counts as a kept lock, and its task is listed in
+`adoptable`. The run feature then finishes the task from its files (rust-run
+"Task adoption"). A lock past `stale` is reaped as `timeout` whether or not
+that file exists.
+
 A lock whose text is not such an object counts as pid 0 started at its
 file's modified time, and is reaped only as `timeout`, so a lock being
 written is never reaped as crashed.
@@ -778,8 +815,9 @@ lock").
 
 `ChangeReap` SHALL hold `reaped: Vec<ReapedLock>`, each reaped lock in
 name order whether or not its event was new, `stopped: Vec<StoppedGroup>`
-as "Stray groups" says, and `deadline_ms: Option<i64>`, the earliest
-`startedAt` plus `stale` of the locks it keeps, or none. `ReapedLock` SHALL
+as "Stray groups" says, `adoptable: Vec<String>`, the tasks whose locks
+were left for adoption, in name order, and `deadline_ms: Option<i64>`, the
+earliest `startedAt` plus `stale` of the locks it keeps, or none. `ReapedLock` SHALL
 hold `folder`, the change folder's name, `task`, `reason: DeadReason`,
 `pid: u32` and `started_at: i64`. A missing `.run/running/` gives no locks.
 
@@ -805,21 +843,45 @@ hold `folder`, the change folder's name, `task`, `reason: DeadReason`,
 - **WHEN** a test calls `reap_change` on a change with no `.run/running/` folder, and on one whose `.run/running/` holds only `1.process.json` with `not json`
 - **THEN** both give no reaped locks, no stopped groups and no deadline, and write no event file
 
+#### Scenario: Locks left for adoption
+- **WHEN** a test calls `reap_change` with the "Locks by holder" check and `lane_live` false on a change whose `.run/running/1.pid` holds the row's lock and whose `.run/output/1.jsonl` is the row's
+- **THEN** `reaped`, `adoptable` and `deadline_ms` are the row's, and a row that reaps nothing writes no event file and leaves the lock's bytes unchanged:
+
+| Lock | `.run/output/1.jsonl` | Reaped | Adoptable | Deadline |
+|---|---|---|---|---|
+| `{"pid":4243,"startedAt":N-60000}` | an empty file | none | `1` | `N-60000+2700000` |
+| `{"pid":4300,"startedAt":N-60000}` | an empty file | none | `1` | `N-60000+2700000` |
+| `{"pid":4243,"startedAt":N-60000}` | missing | task `1`, `crashed`, pid 4243, started `N-60000` | none | none |
+| `{"pid":4243,"startedAt":N-2701000}` | an empty file | task `1`, `timeout`, pid 4243, started `N-2701000` | none | none |
+| `{"pid":4242,"startedAt":N-60000}` | an empty file | none | none | `N-60000+2700000` |
+
 ### Requirement: Stray groups
-After the locks, `reap_change` SHALL read each
-`.run/running/<task>.process.json` of the change with rust-harnesses
-`read_process_record`, in name order, and act on each record that reads:
+After the locks, `reap_change` SHALL read each process record in the
+change's `.run/running/` with rust-harnesses `read_process_record`, in name
+order, and act on each record that reads. A file named
+`<task>.verify.process.json` is the record of a verify the change's run is
+running for that task (rust-run "Recorded verifies"); any other
+`<task>.process.json` is the record of that task's harness.
 
 - When `process_record_alive(check.proc_root, record)` is false, it
   removes the record file and appends nothing.
-- When the record is alive and the task has no lock this call keeps,
+- When a harness record is alive and its task has no lock this call keeps,
   because its `.pid` is missing or was reaped in this call, the group is a
   stray: it SHALL stop it with rust-harnesses `stop_process_group` and
   `check.grace`, append `Event::StrayStopped` with the task, pid and pgid
   to `.run/events/<task>.jsonl` as "Lock reaping" appends, remove the
   record file, and list it in `stopped` as `StoppedGroup` holding
   `folder`, `task`, `pid: u32` and `pgid: u32`.
-- When the task's lock is kept, the record is left alone.
+- When a harness record's task has a kept lock, the record is left alone,
+  so a harness whose lock was left for adoption keeps running.
+- A verify record is left alone while the change keeps any lock that was
+  not left for adoption, whatever task that lock names, since that lock's
+  run is running the verify and it may verify another task. When a verify
+  record is alive and the change keeps no such lock, because it has no
+  lock or each was reaped or left for adoption in this call, the group is
+  a stray: the run that started it is gone, and an adopting run starts
+  verify again. It is stopped, recorded and listed as a harness stray is,
+  with the task its file names.
 
 A done or dead task's lock is gone, so its recorded group is a stray. A
 record file that does not read is left alone, and no process without a
@@ -842,3 +904,15 @@ record is ever signalled; doctor's stray report still lists it.
 #### Scenario: An unrecorded stray survives
 - **WHEN** a test starts the "Stray groups by lock" program in its own process group without writing a record, writes `.run/running/1.pid` holding a pid that has exited, and calls `reap_change` with `/proc`
 - **THEN** task `1` is reaped as `crashed`, nothing is stopped, the program is still running after the call, and `.run/events/1.jsonl` holds no `stray_stopped` line
+
+#### Scenario: Records of an adoptable lock
+- **WHEN** a test starts the "Stray groups by lock" program in its own process group, writes its record with its start ticks to the row's file in the change's `.run/running/`, writes `.run/running/1.pid` holding the row's pid started now and an empty `.run/output/1.jsonl`, and calls `reap_change` with `/proc`, `own_pid` the test's pid, the row's `lane_live`, `stale` 2700 seconds, `grace` 2 seconds and the current time
+- **THEN** the result is the row's, and the test stops any program still running:
+
+| Record file | Lock pid | Lane live | Result |
+|---|---|---|---|
+| `1.process.json` | a pid that has exited | false | nothing reaped or stopped, `adoptable` holds `1`, the program is still running, and the record file is unchanged |
+| `1.verify.process.json` | a pid that has exited | false | nothing reaped, `adoptable` holds `1`, `stopped` holds task `1` with the program's pid as pid and pgid, the program has exited within one second, the record file is gone, and `.run/events/1.jsonl` holds one `stray_stopped` line with task `1` |
+| `1.verify.process.json` | the test's pid | true | nothing reaped or stopped, `adoptable` is empty, the program is still running, and the record file is unchanged |
+| `2.verify.process.json` | the test's pid | true | nothing reaped or stopped, the program is still running, and the record file is unchanged |
+| `2.verify.process.json` | none, and no `.run/output/1.jsonl` | false | `stopped` holds task `2`, the program has exited within one second, the record file is gone, and `.run/events/2.jsonl` holds one `stray_stopped` line with task `2` |

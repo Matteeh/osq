@@ -70,6 +70,12 @@ pub struct StartRequest {
     /// The file where the harness records its process, absent when it records
     /// none.
     pub record: Option<PathBuf>,
+    /// The stem of the files the harness writes its program's output and exit
+    /// code to, absent when the harness uses pipes.
+    pub output: Option<PathBuf>,
+    /// Whether the harness follows the program its record names instead of
+    /// starting one.
+    pub adopt: bool,
 }
 
 /// One task the caller asks the runner to start.
@@ -90,6 +96,12 @@ pub struct TaskRequest {
     /// The file where the harness records its process, absent when it records
     /// none.
     pub record: Option<PathBuf>,
+    /// The stem of the files the harness writes its program's output and exit
+    /// code to, absent when the harness uses pipes.
+    pub output: Option<PathBuf>,
+    /// Whether the harness follows the program its record names instead of
+    /// starting one.
+    pub adopt: bool,
 }
 
 /// How one harness process ended.
@@ -162,6 +174,7 @@ impl std::error::Error for RunError {}
 /// Implements: rust-runners/harness-and-model-per-role
 /// Implements: rust-runners/start-retries
 /// Implements: rust-runners/usage-limit-pause
+/// Implements: rust-runners/output-and-adoption-settings
 ///
 /// # Errors
 ///
@@ -216,6 +229,8 @@ fn start_request(
         timeout: role_settings.timeout,
         stall: settings.stall,
         record: request.record.clone(),
+        output: request.output.clone(),
+        adopt: request.adopt,
     }
 }
 

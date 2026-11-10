@@ -7,7 +7,7 @@ use osq_core::event::{DeadReason, Event, LockReapedData};
 use osq_core::{FeatureError, Reaction};
 use osq_kernel_config::load_config;
 
-use super::{dead, lock, text, time, worktree};
+use super::{dead, lock, scope, text, time, worktree};
 
 /// One running lock as the reaction reads it.
 struct Locked {
@@ -26,6 +26,7 @@ struct Locked {
 /// Returns the failure a dead record or its worktree commit gives.
 ///
 /// Implements: rust-run/reaped-lock
+/// Implements: rust-run/task-output-files
 pub(crate) fn react(reaction: &Reaction<'_>) -> Result<(), FeatureError> {
     let Event::LockReaped(reaped) = &reaction.envelope.event else {
         return Ok(());
@@ -39,10 +40,12 @@ pub(crate) fn react(reaction: &Reaction<'_>) -> Result<(), FeatureError> {
         return Ok(());
     }
     if ended(folder, &reaped.task) {
+        scope::remove_output(folder, &reaped.task);
         lock::release(folder, &reaped.task);
         return Ok(());
     }
     record(reaction, folder, reaped)?;
+    scope::remove_output(folder, &reaped.task);
     lock::release(folder, &reaped.task);
     Ok(())
 }

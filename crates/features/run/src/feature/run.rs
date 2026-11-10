@@ -6,11 +6,11 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_core::event::DeadReason;
 use osq_kernel_config::Config;
-use osq_kernel_specs::read_task_file;
+use osq_kernel_specs::{TaskFile, read_task_file};
 use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
 
 use super::{
-    audit, commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict,
+    adopt, audit, commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict,
     worktree,
 };
 use crate::prompt::{PriorAttempt, executor_prompt};
@@ -27,13 +27,24 @@ use crate::prompt::{PriorAttempt, executor_prompt};
 /// Implements: rust-run/run-approval-check
 /// Implements: rust-run/dead-record
 /// Implements: rust-run/worktree-run
+/// Implements: rust-run/task-output-files
 pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, FeatureError> {
     let (entry, config, tree_root) = refusals::check(root, id, task)?;
-    if !lock::acquire(&entry.path, task)? {
-        return Err(failed(text::already_running(task, &entry.folder)));
-    }
+    let acquired = lock::acquire(&entry.path, task)?;
     let commits = worktree::is_worktree(root, &tree_root);
-    let outcome = after_lock(&tree_root, &entry, task, &config, commits);
+    let outcome = match acquired {
+        lock::Acquired::Fresh => after_lock(&tree_root, &entry, task, &config, commits),
+        lock::Acquired::Adopted(started_at) => adopt::run(&adopt::Adopt {
+            root: &tree_root,
+            entry: &entry,
+            task,
+            config: &config,
+            commits,
+            started_at,
+        }),
+        lock::Acquired::Busy => return Err(failed(text::already_running(task, &entry.folder))),
+    };
+    scope::remove_output(&entry.path, task);
     lock::release(&entry.path, task);
     outcome
 }
@@ -52,6 +63,7 @@ pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, Featu
 /// Implements: rust-run/done-record
 /// Implements: rust-run/verified-task-commit
 /// Implements: rust-run/run-sync
+/// Implements: rust-run/task-output-files
 fn after_lock(
     root: &Path,
     entry: &ChangeEntry,
@@ -75,7 +87,6 @@ fn after_lock(
     if context.attempt == 1 {
         pre_spawn::run(root, entry, task, &task_file, config, &death)?;
     }
-    let before = scope::snapshot(root)?;
     let prior = PriorAttempt {
         attempt: u32::try_from(context.attempt).unwrap_or(u32::MAX),
         reason: context.reason,
@@ -93,6 +104,68 @@ fn after_lock(
         attempt: context.attempt,
         prompt: &prompt,
     })?;
+    let before = scope::read_before(&entry.path, task)
+        .ok_or_else(|| failed(format!(".run/output/{task}.before.json does not read")))?;
+    finish(Finish {
+        root,
+        entry,
+        task,
+        config,
+        commits,
+        task_file: &task_file,
+        death: &death,
+        before: &before,
+        started,
+    })
+}
+
+/// Everything a run does after pi exits.
+pub(crate) struct Finish<'a> {
+    /// The root of the tree the change lives in.
+    pub(crate) root: &'a Path,
+    /// The change folder.
+    pub(crate) entry: &'a ChangeEntry,
+    /// The task number.
+    pub(crate) task: &'a str,
+    /// The config with the executor and the limits.
+    pub(crate) config: &'a Config,
+    /// Whether the change lives in a worktree rather than the checkout.
+    pub(crate) commits: bool,
+    /// The task's parsed file.
+    pub(crate) task_file: &'a TaskFile,
+    /// What a death needs to be recorded.
+    pub(crate) death: &'a dead::Death<'a>,
+    /// The before snapshot read back from its output file.
+    pub(crate) before: &'a scope::Snapshot,
+    /// The start's ending.
+    pub(crate) started: start::Started,
+}
+
+/// Audits, verifies and records a task after its pi exited.
+///
+/// # Errors
+///
+/// Returns a `Failed` error for a death, a scope violation, a failed verify
+/// and a commit git refused.
+///
+/// Implements: rust-run/executor-start
+/// Implements: rust-run/run-scope-audit
+/// Implements: rust-run/run-verdict
+/// Implements: rust-run/done-record
+/// Implements: rust-run/verified-task-commit
+/// Implements: rust-run/task-output-files
+pub(crate) fn finish(finish: Finish<'_>) -> Result<String, FeatureError> {
+    let Finish {
+        root,
+        entry,
+        task,
+        config,
+        commits,
+        task_file,
+        death,
+        before,
+        started,
+    } = finish;
     let after = scope::snapshot(root)?;
     let wrote_result = result_written(entry, task, started.started_ms);
     if let Some(exit) = started.exit {
@@ -112,19 +185,19 @@ fn after_lock(
                         exit.code
                     )
                 };
-                return dead::kill(&entry.path, &entry.folder, task, reason, &marker, &death);
+                return dead::kill(&entry.path, &entry.folder, task, reason, &marker, death);
             }
             start::exit_continued(&entry.path, task, exit.code)?;
         }
     } else if !wrote_result {
         return Err(failed(text::cannot_start(task, &entry.folder)));
     }
-    let changes = scope::changed(&before, &after);
-    scope::audit(root, entry, task, &task_file, changes, &death)?;
-    verdict::judge(root, entry, task, &task_file, config, &death)?;
-    done::record(root, entry, task, &task_file)?;
+    let changes = scope::changed(before, &after);
+    scope::audit(root, entry, task, task_file, changes, death)?;
+    verdict::judge(root, entry, task, task_file, config, death)?;
+    done::record(root, entry, task, task_file)?;
     if commits {
-        commit::verified(root, entry, task, &task_file, config)?;
+        commit::verified(root, entry, task, task_file, config)?;
     }
     Ok(text::done(task, &entry.folder))
 }
@@ -163,7 +236,7 @@ fn result_written(entry: &ChangeEntry, task: &str, started_ms: i64) -> bool {
 ///
 /// Implements: rust-run/run-approval-check
 /// Implements: rust-run/dead-record
-fn check_approval(
+pub(crate) fn check_approval(
     entry: &ChangeEntry,
     task: &str,
     death: &dead::Death<'_>,

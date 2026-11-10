@@ -237,11 +237,12 @@ fn wakes(event: &Event) -> bool {
     changes && event.paths.iter().any(|path| !bookkeeping(path))
 }
 
-/// Whether a path is one of the files each pass writes itself: a
-/// `delivery.lock`, or anything under a `.run/delivered/` folder.
+/// Whether a path is one of the loop's own bookkeeping: a `delivery.lock`,
+/// anything under a `.run/delivered/` folder, or anything under a
+/// `.run/output/` folder a running task's harness writes.
 fn bookkeeping(path: &Path) -> bool {
     let lock = path.file_name().is_some_and(|name| name == "delivery.lock");
     lock || path
         .ancestors()
-        .any(|folder| folder.ends_with(".run/delivered"))
+        .any(|folder| folder.ends_with(".run/delivered") || folder.ends_with(".run/output"))
 }

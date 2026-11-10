@@ -13,6 +13,7 @@ maxConcurrency = 1
 # gitCommitSeconds = 120
 # gitRemoteSeconds = 120
 # taskStallSeconds = 900
+# outputPollMs = 200
 
 ## [vcs] controls the git writes osq makes.
 # [vcs]

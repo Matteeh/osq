@@ -15,6 +15,15 @@ use crate::reap::{ReapCheck, ReapedLock, StoppedGroup, reap_change};
 /// The process table the loop checks a lock's holder against.
 const PROC_ROOT: &str = "/proc";
 
+/// One lock a change's reaping left for adoption.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AdoptableLock {
+    /// The change folder's name.
+    pub(crate) folder: String,
+    /// The task whose lock was left for adoption.
+    pub(crate) task: String,
+}
+
 /// Every lock and group a pass's reaping acted on, and the earliest deadline.
 #[derive(Debug)]
 pub(crate) struct ReapOutcome {
@@ -22,6 +31,8 @@ pub(crate) struct ReapOutcome {
     pub(crate) reaped: Vec<ReapedLock>,
     /// The stray groups stopped, in listing order.
     pub(crate) stopped: Vec<StoppedGroup>,
+    /// The locks left for adoption, in listing order.
+    pub(crate) adoptable: Vec<AdoptableLock>,
     /// The earliest deadline of the locks kept, if any.
     pub(crate) deadline_ms: Option<i64>,
 }
@@ -71,6 +82,7 @@ pub(crate) fn reap_changes(
     let own_pid = std::process::id();
     let mut reaped = Vec::new();
     let mut stopped = Vec::new();
+    let mut adoptable = Vec::new();
     let mut deadline_ms = None;
     for change in changes {
         let check = ReapCheck {
@@ -84,11 +96,16 @@ pub(crate) fn reap_changes(
         let result = reap_change(&change.path, &check)?;
         reaped.extend(result.reaped);
         stopped.extend(result.stopped);
+        adoptable.extend(result.adoptable.into_iter().map(|task| AdoptableLock {
+            folder: change.folder.clone(),
+            task,
+        }));
         deadline_ms = earlier_deadline(deadline_ms, result.deadline_ms);
     }
     Ok(ReapOutcome {
         reaped,
         stopped,
+        adoptable,
         deadline_ms,
     })
 }
