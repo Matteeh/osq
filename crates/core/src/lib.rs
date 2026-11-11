@@ -25,7 +25,7 @@ pub use fold::{
     apply_change, apply_task, change_status,
 };
 pub use graph::{Edge, EdgeKind, Finding, Graph, Location, Node, NodeId, Rule, run_rules, tag_id};
-pub use land::LandMode;
+pub use land::{LandCandidate, LandMode, land_next};
 pub use managed::{
     AGENTS_BLOCK, CLAUDE_PLAN_COMMAND, GITATTRIBUTES_BLOCK, PLANNER_BLOCK, TraceabilityFile,
     apply_gitattributes_block, apply_rules_block, apply_traceability_block, managed_file,

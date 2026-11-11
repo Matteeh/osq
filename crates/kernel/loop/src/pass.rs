@@ -5,6 +5,7 @@
 //! Implements: rust-loop/lanes
 
 mod housekeeping;
+mod land;
 mod lane;
 mod report;
 mod run;

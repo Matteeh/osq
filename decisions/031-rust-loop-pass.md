@@ -7,10 +7,15 @@ checks:
   - crates/kernel/loop/tests/loop_dependencies.rs
   - crates/kernel/loop/tests/pass_steps.rs
   - crates/kernel/loop/tests/pass_conflicts.rs
+  - crates/core/tests/land_schedule.rs
+  - crates/kernel/loop/tests/land_candidates.rs
+  - crates/kernel/loop/tests/pass_land.rs
 ---
 # 031. Rust loop pass
 
 Date: 2026-10-27
+
+Amended 2026-11-11 (change 386): an `auto` change lands as a scheduled start, not as land's reaction to `archived`; sections 1, 2 and 5 say so.
 
 ## Status
 
@@ -51,7 +56,7 @@ Every automatic action osq takes is one of five kinds:
 
 | Kind | What it is | Where it runs |
 | --- | --- | --- |
-| Schedule | What may start now, by ADR 027's rule | Each pass, in the loop |
+| Schedule | What may start now, and which archived change may land, by ADR 027's rule | Each pass, in the loop |
 | Gate | A check whose result decides a step's outcome | Inside the step, before it ends |
 | Reaction | Follow-up work another feature owns | After the command, at least once (ADR 030) |
 | Hold | A condition that stops starts | An input to the schedule rule |
@@ -61,10 +66,9 @@ Gates live in the feature whose step they decide, such as the run feature's
 verifies and scope audit, or archive's verify. Reactions live in the feature
 that owns the work: retry reacts to `task_dead` and to a found conflict,
 archive to the last task's `done`, plan to a halt with steering triggers
-when `autoSteer` is on, land to `archived` (section 5), and autopilot's
-policy is reactions plus one hold. A hold is written by whatever finds the
-condition, such as a reaction to `usage_limit` writing a pause, and the loop
-only reads it.
+when `autoSteer` is on, and autopilot's policy is reactions plus one hold. A
+hold is written by whatever finds the condition, such as a reaction to
+`usage_limit` writing a pause, and the loop only reads it.
 
 The loop holds no feature's behaviour. New automatic behaviour is a gate or
 a reaction in a feature, or a hold that feature writes, never a new step in
@@ -81,7 +85,8 @@ A loop pass runs these steps in this order:
    osq build.
 3. Schedule: ADR 027's rule picks what may start, with the holds as input.
    Each start runs a feature command through `run_command`, with its gates
-   inside.
+   inside. It also starts `land` for at most one archived `auto` change
+   (section 5).
 4. Deliver: new events go to reactions once (ADR 030). Events a reaction
    appends wait for the next pass.
 5. Wait for a wake signal or the poll, as ADR 032 decides.
@@ -125,11 +130,15 @@ the mode, so approving a change also agrees to how it lands. An optional
 preview.
 
 Trust means `auto`; needing a human to try it means `manual`. An `auto`
-change lands as land's reaction to `archived`. A `manual` change stops at a
-new state, ready to try: osq says how to try it, and a human lands it.
-Anything a machine can test belongs in the proposal's `check:`, which runs
-at archive and at land, so ready to try is only for what a human must
-judge.
+change lands as a scheduled start: each pass, the schedule step starts
+`land` for the first archived `auto` change, in id order, that has not
+landed, has no recorded stop, waits on no unlanded change and was not
+already tried on its current commits, one land at a time. Nothing is
+delivered to an archived change (ADR 030), so landing cannot be a reaction.
+A `manual` change stops at a new state, ready to try: osq says how to try
+it, and a human lands it. Anything a machine can test belongs in the
+proposal's `check:`, which runs at archive and at land, so ready to try is
+only for what a human must judge.
 
 ### 6. Six agent hook points
 
@@ -197,6 +206,12 @@ the sync's, which stepped on each other in change 326.
   holds, schedule and deliver in that order.
 - `crates/kernel/loop/tests/pass_conflicts.rs` proves each pass
   trial-merges running changes and records a conflict once.
+- `crates/core/tests/land_schedule.rs` proves core's rule for the next
+  change to land.
+- `crates/kernel/loop/tests/land_candidates.rs` proves which archived
+  changes the loop lists.
+- `crates/kernel/loop/tests/pass_land.rs` proves a pass lands one `auto`
+  change at a time.
 - Trial merges: `rust-vcs-trial-merge`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
@@ -205,8 +220,8 @@ Not enforced yet; each queue item adds its tests to this ADR's `checks`:
 - Syncs as gates: `rust-run-sync-before-spawn` and
   `rust-archive-sync-before-archive`.
 - The scope-audit gate: `rust-run-done-task-audit`.
-- The land mode and `try:`: `rust-proposal-land-mode`, then land's reaction
-  and the ready-to-try state.
+- The land mode and `try:`: `rust-proposal-land-mode`, then the ready-to-try
+  state.
 - Findings and the gate rule: `rust-gate-findings`, then the hook points,
   overrides and the validator as a gate.
 - The reactions, one item each: retry, archive, plan, validator, autopilot.

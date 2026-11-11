@@ -57,7 +57,7 @@ fn run(job: &LaneJob) {
 }
 
 /// Reads the panic's text, or `lane panicked` without one.
-fn panic_text(payload: &(dyn Any + Send)) -> String {
+pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
         .map(|text| (*text).to_owned())

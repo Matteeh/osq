@@ -8,16 +8,18 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use osq_core::Output;
-use osq_kernel_config::load_config;
+use osq_core::{LandCandidate, Output, land_next};
+use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::timestamp_ms;
 
 use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_lane_failures};
+use super::land::{self, LandJob};
 use super::lane::{self, LaneJob};
 use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
 use crate::active::ActiveState;
 use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
 use crate::delivery::{CommandRun, ReactionFailure, deliver};
+use crate::land::{ArchivedChange, land_candidates};
 use crate::pass_input::{PassChanges, PassError, find_conflicts, pass_changes, read_holds};
 
 /// The loop's live lanes, its report channel and its setup.
@@ -38,6 +40,18 @@ pub struct Loop {
     lanes: BTreeMap<String, JoinHandle<()>>,
     /// Reports received and kept for the next pass's housekeeping.
     reports: Vec<LaneReport>,
+    /// The commits each land was already tried on, keyed by change folder.
+    tried_lands: BTreeMap<String, TriedLand>,
+    /// The folder of the live land lane, if one is live.
+    landing: Option<String>,
+}
+
+/// The two commits a land was tried on.
+struct TriedLand {
+    /// The default branch's commit when the land was tried.
+    default_tip: Option<String>,
+    /// The change's branch commit when the land was tried.
+    branch_tip: Option<String>,
 }
 
 impl Loop {
@@ -55,6 +69,8 @@ impl Loop {
             receiver,
             lanes: BTreeMap::new(),
             reports: Vec::new(),
+            tried_lands: BTreeMap::new(),
+            landing: None,
         }
     }
 
@@ -67,6 +83,7 @@ impl Loop {
     ///
     /// Implements: rust-loop/loop-pass
     /// Implements: rust-loop/lock-reaping
+    /// Implements: rust-loop/land-starts
     pub fn pass(&mut self, now_ms: i64) -> Result<PassReport, PassError> {
         let mut steps = Vec::new();
         steps.push(PassStep::Housekeeping);
@@ -86,11 +103,12 @@ impl Loop {
         let holds = read_holds(&self.root, &changes.changes, now_ms);
 
         steps.push(PassStep::Schedule);
-        let (started, busy) = if holds.starts_held() {
+        let (mut started, busy) = if holds.starts_held() {
             (Vec::new(), Vec::new())
         } else {
             self.schedule(&changes, &reap.adoptable)?
         };
+        self.start_land(&config, &mut started)?;
 
         steps.push(PassStep::Deliver);
         let (failures, warnings) = self.deliver();
@@ -221,6 +239,72 @@ impl Loop {
         Ok(())
     }
 
+    /// Starts one land lane for the next candidate, if any.
+    ///
+    /// Implements: rust-loop/land-starts
+    fn start_land(&mut self, config: &Config, started: &mut Vec<String>) -> Result<(), PassError> {
+        if self.landing.is_some() {
+            return Ok(());
+        }
+        let mut candidates = land_candidates(&self.root, config)?;
+        for change in &mut candidates {
+            change.candidate.tried = self.was_tried(change);
+        }
+        let schedule: Vec<LandCandidate> = candidates
+            .iter()
+            .map(|change| change.candidate.clone())
+            .collect();
+        let Some(id) = land_next(&schedule, false) else {
+            return Ok(());
+        };
+        let Some(change) = candidates
+            .iter()
+            .find(|change| chosen(&change.candidate, id))
+            .cloned()
+        else {
+            return Ok(());
+        };
+        self.tried_lands.insert(
+            change.folder.clone(),
+            TriedLand {
+                default_tip: change.default_tip.clone(),
+                branch_tip: change.branch_tip.clone(),
+            },
+        );
+        self.start_land_lane(&change)?;
+        started.push(change.folder.clone());
+        Ok(())
+    }
+
+    /// Whether the candidate was already tried on its two commits.
+    ///
+    /// Implements: rust-loop/land-starts
+    fn was_tried(&self, change: &ArchivedChange) -> bool {
+        self.tried_lands.get(&change.folder).is_some_and(|tried| {
+            tried.default_tip == change.default_tip && tried.branch_tip == change.branch_tip
+        })
+    }
+
+    /// Starts the land lane for one candidate.
+    ///
+    /// Implements: rust-loop/land-starts
+    fn start_land_lane(&mut self, change: &ArchivedChange) -> Result<(), PassError> {
+        let handle = land::spawn(LandJob {
+            root: self.root.clone(),
+            registry: self.registry,
+            id: change.candidate.id.clone(),
+            folder: change.folder.clone(),
+            sender: self.sender.clone(),
+        })
+        .map_err(|error| PassError::Io {
+            file: self.root.clone(),
+            message: error.to_string(),
+        })?;
+        self.lanes.insert(change.folder.clone(), handle);
+        self.landing = Some(change.folder.clone());
+        Ok(())
+    }
+
     /// Delivers the root's new events with a fresh registry.
     fn deliver(&self) -> (Vec<ReactionFailure>, Vec<String>) {
         let features = (self.registry)();
@@ -241,6 +325,9 @@ impl Loop {
             if let Some(handle) = self.lanes.remove(&report.folder) {
                 let _ = handle.join();
             }
+            if self.landing.as_deref() == Some(report.folder.as_str()) {
+                self.landing = None;
+            }
         }
         reports
     }
@@ -258,6 +345,13 @@ impl Loop {
             .keys()
             .all(|folder| self.reports.iter().any(|report| &report.folder == folder))
     }
+}
+
+/// Whether the schedule picked this candidate for the id it gave.
+///
+/// Implements: rust-loop/land-starts
+fn chosen(candidate: &LandCandidate, id: &str) -> bool {
+    land_next(std::slice::from_ref(candidate), false) == Some(id)
 }
 
 /// Whether this pass's reaping left one change's task for adoption.

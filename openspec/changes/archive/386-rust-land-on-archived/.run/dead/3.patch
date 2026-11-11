@@ -1,0 +1,845 @@
+diff --git a/crates/kernel/loop/src/pass.rs b/crates/kernel/loop/src/pass.rs
+index 67464edb6..fd86f5b9b 100644
+--- a/crates/kernel/loop/src/pass.rs
++++ b/crates/kernel/loop/src/pass.rs
+@@ -5,6 +5,7 @@
+ //! Implements: rust-loop/lanes
+ 
+ mod housekeeping;
++mod land;
+ mod lane;
+ mod report;
+ mod run;
+diff --git a/crates/kernel/loop/src/pass/land.rs b/crates/kernel/loop/src/pass/land.rs
+new file mode 100644
+index 000000000..6cc12f584
+--- /dev/null
++++ b/crates/kernel/loop/src/pass/land.rs
+@@ -0,0 +1,64 @@
++//! One land lane thread: build fresh features, run `land <id>` once, report once.
++//!
++//! Implements: rust-loop/land-starts
++
++use std::panic::{self, AssertUnwindSafe};
++use std::path::PathBuf;
++use std::sync::mpsc::Sender;
++use std::thread::{self, JoinHandle};
++
++use osq_core::Invocation;
++
++use super::lane::panic_text;
++use super::report::{LaneOutcome, LaneReport, Registry};
++use crate::delivery::run_command;
++
++/// Everything one land lane thread needs, and nothing shared.
++pub(crate) struct LandJob {
++    /// The project root the command runs at.
++    pub(crate) root: PathBuf,
++    /// The function that builds this lane's own features.
++    pub(crate) registry: Registry,
++    /// The change's id.
++    pub(crate) id: String,
++    /// The change folder's name.
++    pub(crate) folder: String,
++    /// The loop's report channel.
++    pub(crate) sender: Sender<LaneReport>,
++}
++
++/// Starts one land lane thread, named for its change folder.
++///
++/// # Errors
++///
++/// Returns the thread-spawn error when the operating system refuses it.
++///
++/// Implements: rust-loop/land-starts
++pub(crate) fn spawn(job: LandJob) -> std::io::Result<JoinHandle<()>> {
++    let name = format!("osq-land-{}", job.folder);
++    thread::Builder::new().name(name).spawn(move || run(&job))
++}
++
++/// Runs a land lane's body, catching a panic and sending exactly one report.
++fn run(job: &LandJob) {
++    let outcome = panic::catch_unwind(AssertUnwindSafe(|| job.execute()))
++        .unwrap_or_else(|payload| LaneOutcome::Failed(panic_text(payload.as_ref())));
++    let _ = job.sender.send(LaneReport {
++        folder: job.folder.clone(),
++        outcome,
++    });
++}
++
++impl LandJob {
++    /// Runs `land` once and gives what the command said.
++    ///
++    /// Implements: rust-loop/land-starts
++    fn execute(&self) -> LaneOutcome {
++        let features = (self.registry)();
++        let invocation = Invocation::new(self.root.clone(), "land", vec![self.id.clone()]);
++        match run_command(&features, &invocation).result {
++            Ok(_) => LaneOutcome::Finished,
++            Err(error) => LaneOutcome::Failed(error.to_string()),
++        }
++    }
++}
+diff --git a/crates/kernel/loop/src/pass/lane.rs b/crates/kernel/loop/src/pass/lane.rs
+index 1ca7c814a..c78bdfa83 100644
+--- a/crates/kernel/loop/src/pass/lane.rs
++++ b/crates/kernel/loop/src/pass/lane.rs
+@@ -57,7 +57,7 @@ fn run(job: &LaneJob) {
+ }
+ 
+ /// Reads the panic's text, or `lane panicked` without one.
+-fn panic_text(payload: &(dyn Any + Send)) -> String {
++pub(crate) fn panic_text(payload: &(dyn Any + Send)) -> String {
+     payload
+         .downcast_ref::<&str>()
+         .map(|text| (*text).to_owned())
+diff --git a/crates/kernel/loop/src/pass/runtime.rs b/crates/kernel/loop/src/pass/runtime.rs
+index 1b4342d8f..afbfb362d 100644
+--- a/crates/kernel/loop/src/pass/runtime.rs
++++ b/crates/kernel/loop/src/pass/runtime.rs
+@@ -8,16 +8,18 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+ use std::thread::JoinHandle;
+ use std::time::{Duration, Instant};
+ 
+-use osq_core::Output;
+-use osq_kernel_config::load_config;
++use osq_core::{LandCandidate, Output, land_next};
++use osq_kernel_config::{Config, load_config};
+ use osq_kernel_storage::timestamp_ms;
+ 
+ use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_lane_failures};
++use super::land::{self as land_lane, LandJob};
+ use super::lane::{self, LaneJob};
+ use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
+ use crate::active::ActiveState;
+ use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
+ use crate::delivery::{CommandRun, ReactionFailure, deliver};
++use crate::land::{ArchivedChange, land_candidates};
+ use crate::pass_input::{PassChanges, PassError, find_conflicts, pass_changes, read_holds};
+ 
+ /// The loop's live lanes, its report channel and its setup.
+@@ -38,6 +40,10 @@ pub struct Loop {
+     lanes: BTreeMap<String, JoinHandle<()>>,
+     /// Reports received and kept for the next pass's housekeeping.
+     reports: Vec<LaneReport>,
++    /// The folders whose land was tried, with the tips it was tried on.
++    tried: BTreeMap<String, (Option<String>, Option<String>)>,
++    /// The folder whose land lane is live, if any.
++    landing: Option<String>,
+ }
+ 
+ impl Loop {
+@@ -55,6 +61,8 @@ impl Loop {
+             receiver,
+             lanes: BTreeMap::new(),
+             reports: Vec::new(),
++            tried: BTreeMap::new(),
++            landing: None,
+         }
+     }
+ 
+@@ -86,11 +94,12 @@ impl Loop {
+         let holds = read_holds(&self.root, &changes.changes, now_ms);
+ 
+         steps.push(PassStep::Schedule);
+-        let (started, busy) = if holds.starts_held() {
++        let (mut started, busy) = if holds.starts_held() {
+             (Vec::new(), Vec::new())
+         } else {
+             self.schedule(&changes, &reap.adoptable)?
+         };
++        started.extend(self.start_land(&config)?);
+ 
+         steps.push(PassStep::Deliver);
+         let (failures, warnings) = self.deliver();
+@@ -198,6 +207,63 @@ impl Loop {
+         Ok((started, busy))
+     }
+ 
++    /// Starts the land lane of the next change that may land, if any.
++    ///
++    /// Implements: rust-loop/land-starts
++    fn start_land(&mut self, config: &Config) -> Result<Option<String>, PassError> {
++        if self.landing.is_some() {
++            return Ok(None);
++        }
++        let changes = land_candidates(&self.root, config)?;
++        let candidates: Vec<LandCandidate> = changes
++            .iter()
++            .map(|change| self.candidate_of(change))
++            .collect();
++        let Some(index) = land_next(&candidates, false)
++            .and_then(|id| changes.iter().position(|change| change.candidate.id == id))
++        else {
++            return Ok(None);
++        };
++        let change = &changes[index];
++        self.tried.insert(
++            change.folder.clone(),
++            (change.default_tip.clone(), change.branch_tip.clone()),
++        );
++        self.landing = Some(change.folder.clone());
++        self.start_land_lane(change)?;
++        Ok(Some(change.folder.clone()))
++    }
++
++    /// One archived change's candidate with `tried` read from its remembered
++    /// tips.
++    fn candidate_of(&self, change: &ArchivedChange) -> LandCandidate {
++        let mut candidate = change.candidate.clone();
++        candidate.tried =
++            self.tried
++                .get(&change.folder)
++                .is_some_and(|(default_tip, branch_tip)| {
++                    *default_tip == change.default_tip && *branch_tip == change.branch_tip
++                });
++        candidate
++    }
++
++    /// Starts one land lane thread for an archived change.
++    fn start_land_lane(&mut self, change: &ArchivedChange) -> Result<(), PassError> {
++        let handle = land_lane::spawn(LandJob {
++            root: self.root.clone(),
++            registry: self.registry,
++            id: change.candidate.id.clone(),
++            folder: change.folder.clone(),
++            sender: self.sender.clone(),
++        })
++        .map_err(|error| PassError::Io {
++            file: self.root.clone(),
++            message: error.to_string(),
++        })?;
++        self.lanes.insert(change.folder.clone(), handle);
++        Ok(())
++    }
++
+     /// Starts one lane thread for a change, with the first task it was given.
+     fn start_lane(
+         &mut self,
+@@ -238,6 +304,9 @@ impl Loop {
+         self.drain_reports();
+         let reports = std::mem::take(&mut self.reports);
+         for report in &reports {
++            if self.landing.as_deref() == Some(report.folder.as_str()) {
++                self.landing = None;
++            }
+             if let Some(handle) = self.lanes.remove(&report.folder) {
+                 let _ = handle.join();
+             }
+diff --git a/crates/kernel/loop/tests/pass_land.rs b/crates/kernel/loop/tests/pass_land.rs
+new file mode 100644
+index 000000000..47aa001ff
+--- /dev/null
++++ b/crates/kernel/loop/tests/pass_land.rs
+@@ -0,0 +1,414 @@
++//! Proves the loop starts one land lane for the next auto archived change.
++
++mod pass_support;
++
++use std::fs::{self, OpenOptions};
++use std::io::Write as _;
++use std::path::{Path, PathBuf};
++use std::time::Duration;
++
++use osq_core::{Command, Feature, FeatureError, Invocation, Output};
++use osq_kernel_loop::{LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, Registry};
++use osq_kernel_storage::timestamp_ms;
++use pass_support::{
++    approved, change_with_tasks, git, osq_worktree, pause, repository, scratch, write_file,
++};
++
++/// The `osq.toml` that turns git on.
++const GIT_ON: &str = "[vcs]\nenabled = true\nauthor = \"Test <test@example.com>\"\n";
++
++/// The proposal of the change `main` holds as landed.
++const LANDED: &str = "---\ntitle: \"Landed\"\n---\n";
++
++/// The file the test land feature reads its next result from.
++const RESULT: &str = ".run/land-result";
++
++/// The file a held land feature waits for.
++const RELEASE: &str = ".run/land-release";
++
++/// The file the test land feature records its change ids in.
++const CALLS: &str = ".run/land-calls";
++
++/// The file the test land feature records its thread names in.
++const THREADS: &str = ".run/land-threads";
++
++/// Every worktree change row of "Candidates by worktree".
++const ROWS: &[&str] = &[
++    "002-auto",
++    "003-manual",
++    "004-plain",
++    "005-stopped",
++    "006-waits",
++    "007-stacked",
++    "008-active",
++    "010-merged",
++];
++
++/// A time after the fixed test time, so a pause holds starts.
++const LATER: &str = "2026-11-04T11:00:00.000Z";
++
++/// A fixed time the tests pass at.
++fn now() -> i64 {
++    timestamp_ms("2026-11-04T10:00:00.000Z").expect("the test time is fixed-form")
++}
++
++/// One built test repository with its worktree paths.
++struct Case {
++    /// The project root.
++    root: PathBuf,
++    /// Each row folder with its worktree path.
++    trees: Vec<(String, PathBuf)>,
++}
++
++impl Case {
++    /// One row folder's worktree path.
++    fn tree(&self, folder: &str) -> &Path {
++        self.trees
++            .iter()
++            .find(|(name, _)| name == folder)
++            .map(|(_, path)| path.as_path())
++            .expect("the row has a worktree")
++    }
++}
++
++/// The proposal of one row folder.
++fn proposal_for(folder: &str) -> &'static str {
++    match folder {
++        "002-auto" => "---\ntitle: \"002\"\nland: auto\n---\n",
++        "003-manual" => "---\ntitle: \"003\"\nland: manual\n---\n",
++        "006-waits" => "---\ntitle: \"006\"\ndepends_on: [\"001\", \"002\", \"009\"]\n---\n",
++        _ => "---\ntitle: \"A change\"\n---\n",
++    }
++}
++
++/// Commits every change in one tree.
++fn commit(tree: &Path, message: &str) {
++    git(tree, &["add", "-A"]);
++    git(tree, &["commit", "-m", message]);
++}
++
++/// Writes one row's change folder and commits it on its worktree branch.
++fn add_row(root: &Path, folder: &str) -> PathBuf {
++    let tree = osq_worktree(root, folder);
++    let relative = if folder == "008-active" {
++        format!("openspec/changes/{folder}")
++    } else {
++        format!("openspec/changes/archive/{folder}")
++    };
++    write_file(
++        &tree,
++        &format!("{relative}/proposal.md"),
++        proposal_for(folder),
++    );
++    match folder {
++        "005-stopped" => write_file(
++            &tree,
++            &format!("{relative}/.run/regressed/change.md"),
++            "---\nreason: sync_failed\n---\n",
++        ),
++        "007-stacked" => write_file(
++            &tree,
++            &format!("{relative}/.run/stacked-on"),
++            "001-landed sha256:0\n002-auto sha256:0\n",
++        ),
++        _ => {}
++    }
++    commit(&tree, folder);
++    if folder == "010-merged" {
++        write_file(
++            root,
++            &format!("{relative}/proposal.md"),
++            proposal_for(folder),
++        );
++        commit(root, "main holds the change");
++    }
++    tree
++}
++
++/// Builds the repository of "Candidates by worktree" for one test row.
++fn build_case(row: &str) -> Case {
++    let root = scratch("pass_land", row);
++    repository(
++        &root,
++        &[
++            ("osq.toml", GIT_ON),
++            ("openspec/changes/archive/001-landed/proposal.md", LANDED),
++        ],
++    );
++    let trees = ROWS
++        .iter()
++        .map(|folder| ((*folder).to_owned(), add_row(&root, folder)))
++        .collect();
++    Case { root, trees }
++}
++
++/// Appends one line to a record under the root.
++fn append(root: &Path, relative: &str, line: &str) {
++    let path = root.join(relative);
++    fs::create_dir_all(path.parent().expect("the record has a folder"))
++        .expect("the record folder is created");
++    let mut file = OpenOptions::new()
++        .create(true)
++        .append(true)
++        .open(path)
++        .expect("the record is opened");
++    writeln!(file, "{line}").expect("the record line is written");
++}
++
++/// The lines one record under the root holds, in order.
++fn record(root: &Path, relative: &str) -> Vec<String> {
++    fs::read_to_string(root.join(relative))
++        .unwrap_or_default()
++        .lines()
++        .map(str::to_owned)
++        .collect()
++}
++
++/// Waits, bounded, for the release file a held land feature reads.
++fn wait_for_release(root: &Path) {
++    let path = root.join(RELEASE);
++    for _ in 0..1_000 {
++        if path.exists() {
++            return;
++        }
++        std::thread::sleep(Duration::from_millis(10));
++    }
++}
++
++/// One command the land feature lists.
++fn commands() -> Vec<Command> {
++    vec![Command::new("land", "lands an archived change", "")]
++}
++
++/// A `land` feature that records its calls and gives the row's result.
++struct LandFeature;
++
++impl Feature for LandFeature {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "land"
++    }
++
++    /// The `land` command.
++    fn commands(&self) -> Vec<Command> {
++        commands()
++    }
++
++    /// Records the call and gives the result the root's control file names.
++    fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
++        let id = invocation.args.first().cloned().unwrap_or_default();
++        append(&invocation.root, CALLS, &id);
++        if let Some(name) = std::thread::current().name() {
++            append(&invocation.root, THREADS, name);
++        }
++        let result = fs::read_to_string(invocation.root.join(RESULT)).unwrap_or_default();
++        match result.trim() {
++            "fail" => Err(FeatureError::failed("land", "no")),
++            "panic" => panic!("boom"),
++            "hold" => {
++                wait_for_release(&invocation.root);
++                Ok(Output::text(""))
++            }
++            _ => Ok(Output::text("")),
++        }
++    }
++}
++
++/// The registry of the feature that lands a change.
++fn land_registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(LandFeature)]
++}
++
++/// A loop over one root with the land feature and one-task lanes.
++fn loop_for(root: &Path) -> Loop {
++    Loop::new(LoopSetup {
++        root: root.to_path_buf(),
++        registry: land_registry as Registry,
++        lane_mode: LaneMode::OneTask,
++    })
++}
++
++/// Writes the land feature's result, runs a pass and waits for its lanes.
++fn run_pass(loop_: &mut Loop, root: &Path, result: &str) -> PassReport {
++    write_file(root, RESULT, result);
++    let report = loop_.pass(now()).expect("the pass runs");
++    assert!(
++        loop_.wait_lanes(Duration::from_secs(10)),
++        "every lane reports"
++    );
++    report
++}
++
++/// One finished lane report.
++fn finished(folder: &str) -> LaneReport {
++    LaneReport {
++        folder: folder.to_owned(),
++        outcome: LaneOutcome::Finished,
++    }
++}
++
++/// One failed lane report.
++fn failed(folder: &str, message: &str) -> LaneReport {
++    LaneReport {
++        folder: folder.to_owned(),
++        outcome: LaneOutcome::Failed(message.to_owned()),
++    }
++}
++
++/// Proves every row of "Pass lands one auto change at a time".
++///
++/// Covers: rust-loop/pass-lands-one-auto-change-at-a-time
++#[test]
++fn pass_lands_one_auto_change_at_a_time() {
++    let case = build_case("one-at-a-time");
++    let mut loop_ = loop_for(&case.root);
++
++    let first = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(first.started, ["002-auto"]);
++    assert_eq!(record(&case.root, CALLS), ["002"]);
++    assert_eq!(record(&case.root, THREADS), ["osq-land-002-auto"]);
++
++    let second = run_pass(&mut loop_, &case.root, "fail");
++    assert_eq!(second.started, ["004-plain"]);
++    assert_eq!(second.lanes, vec![finished("002-auto")]);
++    assert_eq!(record(&case.root, CALLS), ["002", "004"]);
++
++    let third = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(third.started, Vec::<String>::new());
++    assert_eq!(third.lanes, vec![failed("004-plain", "land failed: no")]);
++    assert_eq!(record(&case.root, CALLS), ["002", "004"]);
++
++    write_file(&case.root, "README.md", "main moves\n");
++    commit(&case.root, "main moves");
++
++    let fourth = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(fourth.lanes, Vec::<LaneReport>::new());
++    assert_eq!(fourth.started, ["002-auto"]);
++    assert_eq!(record(&case.root, CALLS), ["002", "004", "002"]);
++
++    let fifth = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(fifth.lanes, vec![finished("002-auto")]);
++
++    let calls = record(&case.root, CALLS);
++    for never in ["003", "005", "006", "007"] {
++        assert!(!calls.iter().any(|id| id == never), "{never} never lands");
++    }
++    for folder in [
++        "002-auto",
++        "003-manual",
++        "004-plain",
++        "005-stopped",
++        "006-waits",
++        "007-stacked",
++    ] {
++        let events = case
++            .tree(folder)
++            .join("openspec")
++            .join("changes")
++            .join("archive")
++            .join(folder)
++            .join(".run/events/change.jsonl");
++        assert!(!events.exists(), "{folder} gains no lane_failed event");
++    }
++}
++
++/// Proves a change is tried again once its own branch moves.
++///
++/// Covers: rust-loop/pass-lands-one-auto-change-at-a-time
++#[test]
++fn a_change_is_retried_after_its_branch_moves() {
++    let case = build_case("branch-moves");
++    let mut loop_ = loop_for(&case.root);
++
++    run_pass(&mut loop_, &case.root, "fail");
++    run_pass(&mut loop_, &case.root, "fail");
++    let third = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(third.started, Vec::<String>::new());
++    assert_eq!(record(&case.root, CALLS), ["002", "004"]);
++
++    write_file(case.tree("002-auto"), "note.md", "the branch moves\n");
++    commit(case.tree("002-auto"), "002 moves");
++
++    let fourth = run_pass(&mut loop_, &case.root, "ok");
++    assert_eq!(fourth.started, ["002-auto"]);
++}
++
++/// Proves a live land lane holds the next land.
++///
++/// Covers: rust-loop/pass-lands-one-auto-change-at-a-time
++#[test]
++fn a_live_land_lane_holds_the_next_land() {
++    let case = build_case("live-lane");
++    let mut loop_ = loop_for(&case.root);
++    write_file(&case.root, RESULT, "hold");
++    let first = loop_.pass(now()).expect("the first pass runs");
++    assert_eq!(first.started, ["002-auto"]);
++
++    let second = loop_.pass(now()).expect("the second pass runs");
++    assert_eq!(
++        second.started,
++        Vec::<String>::new(),
++        "a live lane starts no land"
++    );
++    assert_eq!(record(&case.root, CALLS), ["002"]);
++
++    write_file(&case.root, RELEASE, "");
++    assert!(loop_.wait_lanes(Duration::from_secs(10)));
++    let third = loop_.pass(now()).expect("the third pass runs");
++    assert_eq!(third.lanes, vec![finished("002-auto")]);
++}
++
++/// Proves a land starts while a pause holds task starts.
++///
++/// Covers: rust-loop/land-starts-while-starts-are-held
++#[test]
++fn land_starts_while_starts_are_held() {
++    let case = build_case("starts-held");
++    let change = change_with_tasks(&case.root, "011-b", 1);
++    approved(&change);
++    pause(&change, "1", LATER);
++    let mut loop_ = loop_for(&case.root);
++
++    let report = run_pass(&mut loop_, &case.root, "ok");
++
++    assert_eq!(report.started, ["002-auto"]);
++    assert_eq!(record(&case.root, CALLS), ["002"]);
++}
++
++/// Proves a panicking land lane fails only its own report.
++///
++/// Covers: rust-loop/land-lane-that-panics
++#[test]
++fn land_lane_that_panics() {
++    let case = build_case("panic");
++    let mut loop_ = loop_for(&case.root);
++
++    let first = run_pass(&mut loop_, &case.root, "panic");
++    assert_eq!(first.started, ["002-auto"]);
++    let second = run_pass(&mut loop_, &case.root, "panic");
++    let lane = second
++        .lanes
++        .iter()
++        .find(|lane| lane.folder == "002-auto")
++        .expect("002-auto has a lane report");
++
++    match &lane.outcome {
++        LaneOutcome::Failed(message) => assert!(message.contains("boom"), "{message}"),
++        LaneOutcome::Finished => panic!("002-auto failed"),
++    }
++}
++
++/// Proves a root with git off starts no land.
++///
++/// Covers: rust-loop/pass-with-git-off-lands-nothing
++#[test]
++fn pass_with_git_off_lands_nothing() {
++    let root = scratch("pass_land", "git-off");
++    write_file(&root, "openspec/changes/archive/001-a/proposal.md", LANDED);
++    let mut loop_ = loop_for(&root);
++
++    let report = run_pass(&mut loop_, &root, "ok");
++
++    assert_eq!(report.started, Vec::<String>::new());
++    assert!(!root.join(CALLS).exists());
++}
+diff --git a/openspec/changes/386-rust-land-on-archived/.run/dead/3.md b/openspec/changes/386-rust-land-on-archived/.run/dead/3.md
+new file mode 100644
+index 000000000..5de66f05b
+--- /dev/null
++++ b/openspec/changes/386-rust-land-on-archived/.run/dead/3.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 101
++fingerprint: sha256:133f7d7992dfcc7ed803a1a7d3998a518e9e4261a6b98300eeca3afabfe00b3a
++---
++Change-level verification failed after task verification passed.
++
++     Running unittests src/lib.rs (target/debug/deps/osq_feature_manual-d40719f811b00c29)
++
++running 0 tests
++
++test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
++
++     Running tests/feature.rs (target/debug/deps/feature-6ee23853d605a153)
++
++running 3 tests
++test at_fixes_the_clock ... ok
++test manual_feature_commands ... ok
++test manual_argument_errors ... ok
++
++test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
++
++     Running tests/manual_keeps.rs (target/debug/deps/manual_keeps-25d1b6efbd4f59e7)
++
++running 3 tests
++test utc_text_for_fixed_times ... ok
++test planner_reads_a_kept_edit ... ok
++test manual_keep_equals_typescripts ... FAILED
++
++failures:
++
++---- manual_keep_equals_typescripts stdout ----
++
++thread 'manual_keep_equals_typescripts' (2612904) panicked at crates/features/manual/tests/support/mod.rs:345:5:
++assertion `left == right` failed: commit-fails
++  left: "exit: 1\nlines:\nerror:\n<commit refused>\nhead: unchanged\nmessage:\nauthor:\nfiles:\nrecords:\nstatus:\n"
++ right: "exit: 1\nlines:\nerror:\n<commit refused>\nhead: unchanged\nmessage:\nauthor:\nfiles:\nrecords:\nstatus:\n M src/app.ts\n"
++note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++
++failures:
++    manual_keep_equals_typescripts
++
++test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s
++
++error: test failed, to rerun pass `-p osq-feature-manual --test manual_keeps`
++Full output: .run/logs/change-3.log
+diff --git a/openspec/changes/386-rust-land-on-archived/.run/events/3.jsonl b/openspec/changes/386-rust-land-on-archived/.run/events/3.jsonl
+new file mode 100644
+index 000000000..e371a18e9
+--- /dev/null
++++ b/openspec/changes/386-rust-land-on-archived/.run/events/3.jsonl
+@@ -0,0 +1,103 @@
++{"type":"verify_ran","timestamp":"2026-11-11T15:39:28.570Z","data":{"command":"cargo test -p osq-kernel-loop --test pass_land --test pass_steps --test pass_lanes","exitCode":101,"duration":0.62,"log":".run/logs/3-1.log","output":"error: no test target named `pass_land` in `osq-kernel-loop` package\n\nhelp: a target with a similar name exists: `pass_lanes`\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-11-11T15:39:28.789Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":831,"repoFiles":15050,"repoLines":1186448,"importFanIn":0,"proposalWords":857,"taskWords":310,"deltaRequirements":4,"deltaScenarios":10}}
++{"type":"started","timestamp":"2026-11-11T15:39:29.161Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"f9b4a991","pid":1613792,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"302d5ba9"}}
++{"type":"text","timestamp":"2026-11-11T15:39:31.292Z","data":{"text":"I'll start by reading the task file, proposal, and the delta specs."}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:31.292Z","data":{"promptTokens":2748,"candidateTokens":175,"totalTokens":7403,"cachedTokens":4480,"reasoningTokens":0,"cost":0.00106128,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:31.293Z","data":{"tool":"read","summary":"openspec/changes/386-rust-land-on-archived/tasks/3.md"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:31.294Z","data":{"tool":"read","summary":"openspec/changes/386-rust-land-on-archived/proposal.md"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:33.158Z","data":{"promptTokens":2099,"candidateTokens":201,"totalTokens":9596,"cachedTokens":7296,"reasoningTokens":11,"cost":0.000914676,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:33.159Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:33.160Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:34.675Z","data":{"promptTokens":4407,"candidateTokens":151,"totalTokens":14030,"cachedTokens":9472,"reasoningTokens":9,"cost":0.0015601319999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:34.676Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:36.810Z","data":{"promptTokens":2104,"candidateTokens":185,"totalTokens":16241,"cachedTokens":13952,"reasoningTokens":0,"cost":0.0009369119999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:36.810Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:39.283Z","data":{"promptTokens":10999,"candidateTokens":207,"totalTokens":27334,"cachedTokens":16128,"reasoningTokens":31,"cost":0.0036448680000000003,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:39.287Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:39.287Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:41.666Z","data":{"promptTokens":9219,"candidateTokens":267,"totalTokens":36750,"cachedTokens":27264,"reasoningTokens":14,"cost":0.0032496839999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:41.666Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:41.667Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:43.730Z","data":{"promptTokens":6891,"candidateTokens":231,"totalTokens":43858,"cachedTokens":36736,"reasoningTokens":0,"cost":0.002564916,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:43.730Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:43.731Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:45.272Z","data":{"promptTokens":1929,"candidateTokens":178,"totalTokens":45883,"cachedTokens":43776,"reasoningTokens":63,"cost":0.0010549560000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:45.272Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:48.089Z","data":{"promptTokens":7767,"candidateTokens":339,"totalTokens":53930,"cachedTokens":45824,"reasoningTokens":86,"cost":0.003011844,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:48.089Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:48.090Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:56.234Z","data":{"promptTokens":854,"candidateTokens":1502,"totalTokens":56244,"cachedTokens":53888,"reasoningTokens":1407,"cost":0.0023819279999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:56.234Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:39:57.377Z","data":{"promptTokens":787,"candidateTokens":93,"totalTokens":57072,"cachedTokens":56192,"reasoningTokens":0,"cost":0.000684852,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:39:57.377Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:40:04.104Z","data":{"promptTokens":307,"candidateTokens":896,"totalTokens":58163,"cachedTokens":56960,"reasoningTokens":806,"cost":0.0015090599999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:40:04.104Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:40:19.261Z","data":{"promptTokens":2504,"candidateTokens":2620,"totalTokens":63236,"cachedTokens":58112,"reasoningTokens":2516,"cost":0.004243872,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:40:19.263Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"text","timestamp":"2026-11-11T15:41:33.658Z","data":{"text":"Now I'll implement the changes. First, the source modules:"}}
++{"type":"tokens","timestamp":"2026-11-11T15:41:33.658Z","data":{"promptTokens":232,"candidateTokens":13653,"totalTokens":77117,"cachedTokens":63232,"reasoningTokens":13407,"cost":0.016832591999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:33.659Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass.rs"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:33.659Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass/lane.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:41:33.663Z","data":{"path":"crates/kernel/loop/src/pass.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:41:33.663Z","data":{"path":"crates/kernel/loop/src/pass/lane.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:41:36.828Z","data":{"promptTokens":249,"candidateTokens":631,"totalTokens":77808,"cachedTokens":76928,"reasoningTokens":0,"cost":0.0012934679999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:36.829Z","data":{"tool":"write","summary":"crates/kernel/loop/src/pass/land.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:41:36.830Z","data":{"path":"crates/kernel/loop/src/pass/land.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:41:43.527Z","data":{"promptTokens":140,"candidateTokens":1710,"totalTokens":79546,"cachedTokens":77696,"reasoningTokens":4,"cost":0.002560176,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:43.528Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass/runtime.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:41:43.532Z","data":{"path":"crates/kernel/loop/src/pass/runtime.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:41:56.484Z","data":{"promptTokens":219,"candidateTokens":3692,"totalTokens":83271,"cachedTokens":79360,"reasoningTokens":40,"cost":0.00497226,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:56.484Z","data":{"tool":"write","summary":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:41:56.485Z","data":{"path":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:41:58.567Z","data":{"promptTokens":228,"candidateTokens":137,"totalTokens":83437,"cachedTokens":83072,"reasoningTokens":23,"cost":0.0007312320000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:41:58.568Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:03.654Z","data":{"promptTokens":587,"candidateTokens":150,"totalTokens":84065,"cachedTokens":83328,"reasoningTokens":30,"cost":0.000856068,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:03.654Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:05.533Z","data":{"promptTokens":2359,"candidateTokens":155,"totalTokens":86482,"cachedTokens":83968,"reasoningTokens":62,"cost":0.001397508,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:05.534Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:09.813Z","data":{"promptTokens":521,"candidateTokens":191,"totalTokens":87112,"cachedTokens":86400,"reasoningTokens":11,"cost":0.0009039,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:09.813Z","data":{"tool":"edit","summary":"crates/kernel/loop/src/pass/land.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:42:09.814Z","data":{"path":"crates/kernel/loop/src/pass/land.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:11.937Z","data":{"promptTokens":233,"candidateTokens":98,"totalTokens":87243,"cachedTokens":86912,"reasoningTokens":0,"cost":0.000708972,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:11.937Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:18.316Z","data":{"promptTokens":830,"candidateTokens":390,"totalTokens":88388,"cachedTokens":87168,"reasoningTokens":91,"cost":0.001240008,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:18.317Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:42:18.319Z","data":{"path":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:20.633Z","data":{"promptTokens":230,"candidateTokens":175,"totalTokens":88597,"cachedTokens":88192,"reasoningTokens":78,"cost":0.0008081519999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:20.634Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:22.518Z","data":{"promptTokens":180,"candidateTokens":132,"totalTokens":88760,"cachedTokens":88448,"reasoningTokens":0,"cost":0.000743088,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:22.518Z","data":{"tool":"edit","summary":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:42:22.520Z","data":{"path":"crates/kernel/loop/tests/pass_land.rs"}}
++{"type":"tokens","timestamp":"2026-11-11T15:42:24.386Z","data":{"promptTokens":218,"candidateTokens":98,"totalTokens":88892,"cachedTokens":88576,"reasoningTokens":0,"cost":0.000714456,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:42:24.386Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:45:23.968Z","data":{"promptTokens":3190,"candidateTokens":194,"totalTokens":92216,"cachedTokens":88832,"reasoningTokens":71,"cost":0.001722792,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:45:23.975Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:45:26.265Z","data":{"promptTokens":1013,"candidateTokens":175,"totalTokens":93348,"cachedTokens":92160,"reasoningTokens":64,"cost":0.00106686,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:45:26.266Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:51:40.041Z","data":{"promptTokens":728,"candidateTokens":256,"totalTokens":94296,"cachedTokens":93312,"reasoningTokens":169,"cost":0.001085472,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:40.041Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:51:44.327Z","data":{"promptTokens":443,"candidateTokens":449,"totalTokens":95100,"cachedTokens":94208,"reasoningTokens":353,"cost":0.0012369479999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:44.327Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:51:46.211Z","data":{"promptTokens":1316,"candidateTokens":131,"totalTokens":96423,"cachedTokens":94976,"reasoningTokens":21,"cost":0.001121856,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:46.212Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:51:48.680Z","data":{"promptTokens":960,"candidateTokens":252,"totalTokens":97596,"cachedTokens":96384,"reasoningTokens":30,"cost":0.001168704,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:48.681Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:48.681Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:51:54.460Z","data":{"promptTokens":2218,"candidateTokens":790,"totalTokens":100544,"cachedTokens":97536,"reasoningTokens":611,"cost":0.002198616,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:51:54.460Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:53:24.095Z","data":{"promptTokens":256,"candidateTokens":1431,"totalTokens":102039,"cachedTokens":100352,"reasoningTokens":1338,"cost":0.0023961119999999997,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:53:24.095Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:53:27.105Z","data":{"promptTokens":16974,"candidateTokens":257,"totalTokens":119247,"cachedTokens":102016,"reasoningTokens":167,"cost":0.0060126960000000005,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:53:27.105Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"tokens","timestamp":"2026-11-11T15:53:32.978Z","data":{"promptTokens":155,"candidateTokens":947,"totalTokens":120270,"cachedTokens":119168,"reasoningTokens":284,"cost":0.0018979079999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:53:32.978Z","data":{"tool":"write","summary":"openspec/changes/386-rust-land-on-archived/.run/results/3.md"}}
++{"type":"file_changed","timestamp":"2026-11-11T15:53:32.980Z","data":{"path":"openspec/changes/386-rust-land-on-archived/.run/results/3.md"}}
++{"type":"tokens","timestamp":"2026-11-11T15:53:34.988Z","data":{"promptTokens":242,"candidateTokens":148,"totalTokens":120454,"cachedTokens":120064,"reasoningTokens":39,"cost":0.000970584,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-11T15:53:34.988Z","data":{"tool":"bash","summary":"cd /home/mathias/.osq/worktrees/osq/386-rust-land-on-archive"}}
++{"type":"text","timestamp":"2026-11-11T15:53:39.658Z","data":{"text":"Implemented task 3.\n\nSummary:\n- Added the land lane in `crates/kernel/loop/src/pass/land.rs`: one `osq-land-<folder>` thread, one `land <id>` invocation, one report.\n- Updated `Loop::pass` to start at most one land via `land_candidates` + `land_next`, remember each candidate's tips, and skip while a land lane is live.\n- Added `crates/kernel/loop/tests/pass_land.rs` covering all four scenarios plus branch-move retry and live-lane behavior.\n- Task verify passes; full Rust verify passes with `OSQ_CHANGE` set. Targeted mutation check: 17 tested, 10 caught, 7 unviable.\n\nResult written to `openspec/changes/386-rust-land-on-archived/.run/results/3.md`."}}
++{"type":"tokens","timestamp":"2026-11-11T15:53:39.658Z","data":{"promptTokens":484,"candidateTokens":183,"totalTokens":121115,"cachedTokens":120448,"reasoningTokens":0,"cost":0.001087488,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-11T15:53:39.735Z","data":{"exitCode":0,"pid":1613792,"timedOut":false,"elapsedSeconds":850.6}}
++{"type":"format_ran","timestamp":"2026-11-11T15:53:46.117Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/kernel/loop/src/pass.rs' 'crates/kernel/loop/src/pass/land.rs' 'crates/kernel/loop/src/pass/lane.rs' 'crates/kernel/loop/src/pass/runtime.rs' 'crates/kernel/loop/tests/pass_land.rs'","files":["crates/kernel/loop/src/pass.rs","crates/kernel/loop/src/pass/land.rs","crates/kernel/loop/src/pass/lane.rs","crates/kernel/loop/src/pass/runtime.rs","crates/kernel/loop/tests/pass_land.rs"],"exitCode":0,"duration":2.3,"timedOut":false,"output":"Checked 0 files in 282µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-11-11T15:54:10.706Z","data":{"command":"cargo test -p osq-kernel-loop --test pass_land --test pass_steps --test pass_lanes","exitCode":0,"duration":4.22,"log":".run/logs/3-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s\n     Running tests/pass_land.rs (target/debug/deps/pass_land-21357a6f4928e264)\n\nrunning 6 tests\ntest pass_with_git_off_lands_nothing ... ok\ntest land_starts_while_starts_are_held ... ok\ntest land_lane_that_panics ... ok\ntest a_live_land_lane_holds_the_next_land ... ok\ntest a_change_is_retried_after_its_branch_moves ... ok\ntest pass_lands_one_auto_change_at_a_time ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s\n\n     Running tests/pass_lanes.rs (target/debug/deps/pass_lanes-bb5938ba82b1a76e)\n\nrunning 4 tests\ntest lane_continues_after_an_expired_pause ... ok\ntest lane_stops_when_a_task_does_not_finish ... ok\ntest lanes_by_mode ... ok\ntest panicking_lane ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s\n\n     Running tests/pass_steps.rs (target/debug/deps/pass_steps-8b6d86b361dbb303)\n\nrunning 5 tests\ntest pass_takes_reports_without_waiting ... ok\ntest pass_steps ... ok\ntest pass_records_a_failed_lane ... ok\ntest pass_delivers_while_held ... ok\ntest failed_lane_timestamps ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s\n\n"}}
++{"type":"measures","timestamp":"2026-11-11T15:57:37.180Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":831,"repoFiles":15050,"repoLines":1186448,"importFanIn":0,"proposalWords":857,"taskWords":310,"deltaRequirements":4,"deltaScenarios":10,"changedFiles":5,"changedLines":550,"scopeHashes":{"crates/kernel/loop/src/pass.rs":{"before":"sha256:92021173db28f3462963d6640c0f149f15a25660e7837d70974a24131219b4ea","after":"sha256:1a1166b04366d8c857c6bee3fa11d69a0878ff47ebe1f99197c8cb8cb8d18470"},"crates/kernel/loop/src/pass/housekeeping.rs":{"before":"sha256:8c719e1640e593984f0780b4d614e15f7dc366b7e1c180fb684c21f2f79f2940","after":"sha256:8c719e1640e593984f0780b4d614e15f7dc366b7e1c180fb684c21f2f79f2940"},"crates/kernel/loop/src/pass/lane.rs":{"before":"sha256:f486b2bd336041395941424f2d9b0a36b79fc83b328eff37b41e2f9a9034a58e","after":"sha256:05faa7a1ab5f330dc59cd10de3c19a5f2aa09880fc8a46ff5ecdecfb4cb0f05f"},"crates/kernel/loop/src/pass/report.rs":{"before":"sha256:b312f2b01a93b5e857a2192584a11a5be33f7483dfd5d4c7c280373ae04e0363","after":"sha256:b312f2b01a93b5e857a2192584a11a5be33f7483dfd5d4c7c280373ae04e0363"},"crates/kernel/loop/src/pass/run.rs":{"before":"sha256:2ff9e9559139ccadfd8eb0b727576194866bc586429841209d470bc9df0624bd","after":"sha256:2ff9e9559139ccadfd8eb0b727576194866bc586429841209d470bc9df0624bd"},"crates/kernel/loop/src/pass/runtime.rs":{"before":"sha256:5ffa642fd9bc68ccbf11ad72514f46f22774221ca8f541e7792c36ece0b73281","after":"sha256:66eb18880d4deb2fc2c8acf6855ac6b8485e28178dbd7107e1fa72979108bc3e"},"crates/kernel/loop/src/pass/time.rs":{"before":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","after":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533"},"crates/kernel/loop/tests/pass_land.rs":{"before":null,"after":"sha256:58ee90056b4224b32ccf658c56917d2278e9755ca1e2d4d6937137aa826ffeb3"},"crates/kernel/loop/src/pass/land.rs":{"before":null,"after":"sha256:903c012215140f2f2a7f67ac05a2f70d3c21075c1d53383458e03e39ca66064d"}}}}
++{"type":"dead","timestamp":"2026-11-11T15:57:37.184Z","data":{"task":"3","reason":"change_verify_red"}}
+diff --git a/openspec/changes/386-rust-land-on-archived/.run/events/change.jsonl b/openspec/changes/386-rust-land-on-archived/.run/events/change.jsonl
+new file mode 100644
+index 000000000..215a79914
+--- /dev/null
++++ b/openspec/changes/386-rust-land-on-archived/.run/events/change.jsonl
+@@ -0,0 +1,4 @@
++{"type":"baseline_ran","timestamp":"2026-11-11T14:57:49.102Z","data":{"outcome":"passed","command":"pnpm verify","commit":"2e587b1aa6db59f8b5f8725b32abc240e93ed724","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":331.92}}
++{"type":"verify_ran","timestamp":"2026-11-11T15:13:54.491Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":205.66,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 9 mutants to test\nok       Unmutated baseline in 5s build + 0s test\n INFO Auto-set test timeout to 20s\n9 mutants tested in 25s: 9 caught"}}
++{"type":"verify_ran","timestamp":"2026-11-11T15:38:59.999Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":460.89,"log":".run/logs/change-2.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 40 mutants to test\nok       Unmutated baseline in 16s build + 8s test\n INFO Auto-set test timeout to 43s\n40 mutants tested in 2m: 35 caught, 5 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-11T15:57:37.148Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":101,"duration":206.42,"log":".run/logs/change-3.log","output":"\n     Running unittests src/lib.rs (target/debug/deps/osq_feature_manual-d40719f811b00c29)\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/feature.rs (target/debug/deps/feature-6ee23853d605a153)\n\nrunning 3 tests\ntest at_fixes_the_clock ... ok\ntest manual_feature_commands ... ok\ntest manual_argument_errors ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/manual_keeps.rs (target/debug/deps/manual_keeps-25d1b6efbd4f59e7)\n\nrunning 3 tests\ntest utc_text_for_fixed_times ... ok\ntest planner_reads_a_kept_edit ... ok\ntest manual_keep_equals_typescripts ... FAILED\n\nfailures:\n\n---- manual_keep_equals_typescripts stdout ----\n\nthread 'manual_keep_equals_typescripts' (2612904) panicked at crates/features/manual/tests/support/mod.rs:345:5:\nassertion `left == right` failed: commit-fails\n  left: \"exit: 1\\nlines:\\nerror:\\n<commit refused>\\nhead: unchanged\\nmessage:\\nauthor:\\nfiles:\\nrecords:\\nstatus:\\n\"\n right: \"exit: 1\\nlines:\\nerror:\\n<commit refused>\\nhead: unchanged\\nmessage:\\nauthor:\\nfiles:\\nrecords:\\nstatus:\\n M src/app.ts\\n\"\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n\nfailures:\n    manual_keep_equals_typescripts\n\ntest result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.99s\n\nerror: test failed, to rerun pass `-p osq-feature-manual --test manual_keeps`"}}
+diff --git a/openspec/changes/386-rust-land-on-archived/.run/results/3.md b/openspec/changes/386-rust-land-on-archived/.run/results/3.md
+new file mode 100644
+index 000000000..4f010d699
+--- /dev/null
++++ b/openspec/changes/386-rust-land-on-archived/.run/results/3.md
+@@ -0,0 +1,18 @@
++## Changed
++
++- `crates/kernel/loop/src/pass/land.rs`: new land lane. One OS thread named `osq-land-<folder>` builds fresh features from the loop's `Registry`, runs `land <id>` once through `run_command`, and sends exactly one `LaneReport` with `Finished` for an `Output` and `Failed` with the error's display or the panic's message. It reuses the task lane's `panic_text`.
++- `crates/kernel/loop/src/pass/runtime.rs`: the loop now remembers the tips each land was tried on and whether a land lane is live. `Loop::pass` starts at most one land after task starts, even when the holds hold starts, through `land_candidates` and core's `land_next`; it starts none and reads no candidates while a land lane is live. Housekeeping clears the live land when it takes that lane's report, and `wait_lanes` waits for it like a task lane.
++- `crates/kernel/loop/src/pass.rs` and `crates/kernel/loop/src/pass/lane.rs`: declare the new module and share the panic text helper.
++- `crates/kernel/loop/tests/pass_land.rs`: proves every row of "Pass lands one auto change at a time", plus retry after the change's own branch moves and the live-lane hold; proves "Land starts while starts are held", "Land lane that panics" and "Pass with git off lands nothing".
++- Verify: the task's `cargo test -p osq-kernel-loop --test pass_land --test pass_steps --test pass_lanes` passes. The proposal's `sh scripts/verify-rust.sh` passes with `OSQ_CHANGE=openspec/changes/386-rust-land-on-archived`, as the watcher sets it; without it the link-gate corpus checks only living specs, where the change's new tags do not exist until archive.
++- Mutation check: `cargo mutants` over the changed lines of `src/pass/land.rs` and the land functions of `src/pass/runtime.rs` tested 17 mutants, all caught or unviable.
++
++## Deviated
++
++- Added two tests beyond the four named scenarios: one proves a change is tried again after its own branch moves, and one proves a live land lane holds the next land. Both cover acceptance lines the scenario table only implies.
++
++## Missing context
++
++- None.
++
++Touched: crates/kernel/loop/src/pass.rs, crates/kernel/loop/src/pass/land.rs, crates/kernel/loop/src/pass/lane.rs, crates/kernel/loop/src/pass/runtime.rs, crates/kernel/loop/tests/pass_land.rs

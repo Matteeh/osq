@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:cbd059290b9a41f8ba41bf7f60507c8cfd45d48d88df44d3bd4b3a939929024e"
+build_stamp: "302d5ba9"
+project_commit: "a5700588"
+exit_code: 0
+scope_files: {"crates/kernel/loop/src/land.rs":"sha256:92cd1ad34d2c21e3d4ba8a85afb79a50ccf92d4e118fb5ac7709bfff7524a408","crates/kernel/loop/src/lib.rs":"sha256:ace6b5420331e4fd23ae971a0bd2d3708a633fc50c4a6d3e818abc6cddf8eb9a","crates/kernel/loop/tests/land_candidates.rs":"sha256:ba96c0c982cadfaa10e3559426b1968577970e271466ecd22b01e43ee0ad2b86"}
+---
+2026-11-11T15:39:00.054Z
