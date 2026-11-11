@@ -1,5 +1,10 @@
 //! Running one task: the refusals, the lock, the approval check and the end.
 
+#[path = "dependencies.rs"]
+mod dependencies;
+#[path = "manifests.rs"]
+mod manifests;
+
 use std::fs;
 use std::path::Path;
 
@@ -145,11 +150,12 @@ pub(crate) struct Finish<'a> {
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error for a death, a scope violation, a failed verify
-/// and a commit git refused.
+/// Returns a `Failed` error for a death, a scope violation, a denied dependency,
+/// a failed verify and a commit git refused.
 ///
 /// Implements: rust-run/executor-start
 /// Implements: rust-run/run-scope-audit
+/// Implements: rust-run/dependency-gate
 /// Implements: rust-run/run-verdict
 /// Implements: rust-run/done-record
 /// Implements: rust-run/verified-task-commit
@@ -194,6 +200,7 @@ pub(crate) fn finish(finish: Finish<'_>) -> Result<String, FeatureError> {
     }
     let changes = scope::changed(before, &after);
     scope::audit(root, entry, task, task_file, changes, death)?;
+    dependencies::check(root, entry, task, task_file, config, death)?;
     verdict::judge(root, entry, task, task_file, config, death)?;
     done::record(root, entry, task, task_file)?;
     if commits {

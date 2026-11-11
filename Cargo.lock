@@ -598,6 +598,7 @@ dependencies = [
  "osq-kernel-vcs",
  "serde_json",
  "sha2",
+ "toml",
 ]
 
 [[package]]
