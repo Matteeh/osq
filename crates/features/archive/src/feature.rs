@@ -1,8 +1,10 @@
 //! The archive feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+};
 
-use crate::archive;
+use crate::{archive, reaction};
 
 /// The archive feature: a unit struct with no state (ADR 028).
 ///
@@ -31,6 +33,24 @@ impl Feature for ArchiveFeature {
             .in_group(CommandGroup::Plumbing)
             .with_argument("<change>", "the change's id or full folder name"),
         ]
+    }
+
+    /// Reacts to `done`, `done_manual` and `retry` events, in that order.
+    ///
+    /// Implements: rust-archive/done-reaction
+    fn reacts_to(&self) -> Vec<EventKind> {
+        vec![EventKind::Done, EventKind::DoneManual, EventKind::Retry]
+    }
+
+    /// Archives a change whose tasks are all done for a finishing event.
+    ///
+    /// # Errors
+    ///
+    /// Returns the archive command's failure when the archive fails.
+    ///
+    /// Implements: rust-archive/done-reaction
+    fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
+        reaction::react(reaction.root, reaction.change, reaction.envelope)
     }
 
     /// Runs `archive` with one change argument, returning where it archived.

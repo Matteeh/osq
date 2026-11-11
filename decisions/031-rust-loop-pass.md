@@ -10,6 +10,8 @@ checks:
   - crates/core/tests/land_schedule.rs
   - crates/kernel/loop/tests/land_candidates.rs
   - crates/kernel/loop/tests/pass_land.rs
+  - crates/features/archive/tests/archive_reaction.rs
+  - crates/features/archive/tests/archive_delivery.rs
 ---
 # 031. Rust loop pass
 
@@ -212,6 +214,11 @@ the sync's, which stepped on each other in change 326.
   changes the loop lists.
 - `crates/kernel/loop/tests/pass_land.rs` proves a pass lands one `auto`
   change at a time.
+- `crates/features/archive/tests/archive_reaction.rs` proves archive's
+  reaction archives a change whose tasks are all done and reports a failed
+  archive once per event.
+- `crates/features/archive/tests/archive_delivery.rs` proves the reaction
+  through `run_command` and through a loop pass.
 - Trial merges: `rust-vcs-trial-merge`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
@@ -224,7 +231,8 @@ Not enforced yet; each queue item adds its tests to this ADR's `checks`:
   state.
 - Findings and the gate rule: `rust-gate-findings`, then the hook points,
   overrides and the validator as a gate.
-- The reactions, one item each: retry, archive, plan, validator, autopilot.
+- The reactions, one item each: retry to a found conflict, plan, validator,
+  autopilot.
 
 ## Consequences
 

@@ -109,6 +109,8 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/core/tests/land_schedule.rs',
       'crates/kernel/loop/tests/land_candidates.rs',
       'crates/kernel/loop/tests/pass_land.rs',
+      'crates/features/archive/tests/archive_reaction.rs',
+      'crates/features/archive/tests/archive_delivery.rs',
     ],
   },
   {

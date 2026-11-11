@@ -115,8 +115,20 @@ fn deliver_change(
             kinds,
             offsets: &mut offsets,
         };
-        delivery.files(run);
+        if delivery.files(run) {
+            return;
+        }
     }
+}
+
+/// How delivery to one change went after one step.
+enum Step {
+    /// Delivery may go on.
+    Continue,
+    /// Delivery to this feature for this change ends.
+    StopFeature,
+    /// Delivery to this change ends for every feature.
+    StopChange,
 }
 
 /// One feature's delivery to one change, with its kinds and cursor.
@@ -134,47 +146,50 @@ struct FeatureDelivery<'a> {
 }
 
 impl FeatureDelivery<'_> {
-    /// Delivers each event file of the change, stopping when one fails a
-    /// reaction.
+    /// Delivers each event file of the change, returning whether to stop the
+    /// whole change after a reaction moved its folder away.
     ///
     /// Implements: rust-loop/event-delivery
-    fn files(&mut self, run: &mut CommandRun) {
+    fn files(&mut self, run: &mut CommandRun) -> bool {
         for (name, path) in event_files(&self.change.path) {
-            if self.file(&name, &path, run) {
-                break;
+            match self.file(&name, &path, run) {
+                Step::Continue => {}
+                Step::StopFeature => break,
+                Step::StopChange => return true,
             }
         }
+        false
     }
 
-    /// Delivers one event file, returning whether to stop the feature.
+    /// Delivers one event file, returning how delivery goes on.
     ///
     /// Implements: rust-loop/event-delivery
-    fn file(&mut self, name: &str, path: &Path, run: &mut CommandRun) -> bool {
+    fn file(&mut self, name: &str, path: &Path, run: &mut CommandRun) -> Step {
         let mut file = match EventFile::open(path) {
             Ok(file) => file,
             Err(error) => {
                 self.failure(run, format!("event file {name} could not be read: {error}"));
-                return false;
+                return Step::Continue;
             }
         };
         let offset = self.offsets.get(name).copied().unwrap_or(0);
         match file.size().cmp(&offset) {
-            Ordering::Equal => return false,
+            Ordering::Equal => return Step::Continue,
             Ordering::Less => {
                 self.failure(run, format!("event file {name} is shorter than its cursor"));
-                return false;
+                return Step::Continue;
             }
             Ordering::Greater => {}
         }
         if !file.starts_line(offset).unwrap_or(false) {
             self.failure(run, format!("cursor of {name} is not at a line start"));
-            return false;
+            return Step::Continue;
         }
         let bytes = match file.read_from(offset) {
             Ok(bytes) => bytes,
             Err(error) => {
                 self.failure(run, format!("event file {name} could not be read: {error}"));
-                return false;
+                return Step::Continue;
             }
         };
         self.lines(name, offset, &bytes, run)
@@ -183,7 +198,7 @@ impl FeatureDelivery<'_> {
     /// Delivers the complete lines read from one event file.
     ///
     /// Implements: rust-loop/event-delivery
-    fn lines(&mut self, name: &str, offset: u64, bytes: &[u8], run: &mut CommandRun) -> bool {
+    fn lines(&mut self, name: &str, offset: u64, bytes: &[u8], run: &mut CommandRun) -> Step {
         let mut position = offset;
         let mut moved = false;
         for line in event_file::lines(event_file::complete(bytes)) {
@@ -209,28 +224,37 @@ impl FeatureDelivery<'_> {
                 continue;
             }
             let reaction = Reaction::new(self.root, &self.change.path, &envelope);
-            if let Err(error) = self.feature.react(&reaction) {
-                run.failures.push(ReactionFailure::new(
-                    self.feature.name(),
-                    kind.name(),
-                    &self.change.folder,
-                    error.to_string(),
-                ));
-                if moved {
-                    self.write_offset(name, position, run);
+            let result = self.feature.react(&reaction);
+            let gone = !self.change.path.is_dir();
+            let Err(error) = result else {
+                if gone {
+                    return Step::StopChange;
                 }
-                return true;
+                position = end;
+                moved = true;
+                if !self.write_offset(name, position, run) {
+                    return Step::StopFeature;
+                }
+                continue;
+            };
+            run.failures.push(ReactionFailure::new(
+                self.feature.name(),
+                kind.name(),
+                &self.change.folder,
+                error.to_string(),
+            ));
+            if gone {
+                return Step::StopChange;
             }
-            position = end;
-            moved = true;
-            if !self.write_offset(name, position, run) {
-                return true;
+            if moved {
+                self.write_offset(name, position, run);
             }
+            return Step::StopFeature;
         }
         if moved {
             self.write_offset(name, position, run);
         }
-        false
+        Step::Continue
     }
 
     /// Writes one moved offset, reporting a write that fails.

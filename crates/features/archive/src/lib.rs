@@ -8,6 +8,7 @@ mod commit;
 mod excerpt;
 mod feature;
 mod lookup;
+mod reaction;
 mod record;
 mod regress;
 mod relocate;

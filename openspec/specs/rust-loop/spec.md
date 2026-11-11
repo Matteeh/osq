@@ -182,6 +182,13 @@ Delivery makes one pass: an event a reaction appends is delivered by a
 later call. A failure for one feature or change does not stop delivery to
 the others.
 
+A reaction may move its change folder away, as archive's does. After each
+`react` returns, `Ok` or `Err`, when the change folder is no longer a
+directory, delivery to that change SHALL end for every feature: it writes
+no cursor, calls no further `react` for that change, and gives no failure
+beyond the one a failing `react` gave. It SHALL never create the change
+folder again.
+
 #### Scenario: Delivery cases
 - **WHEN** a test runs delivery for a feature `seen`, reacting to `rejected` and recording each event it is called with, on a scratch active change `001-a` whose `.run/events/` holds the row's files, where `R<n>` is a complete `rejected` line whose reason is `<n>` followed by `\n`
 - **THEN** `seen` is called with the row's reasons in order, and the row's outcome holds:
@@ -200,6 +207,15 @@ the others.
 #### Scenario: One pass
 - **WHEN** a feature reacting to `rejected` appends a `rejected` line to the change's `change.jsonl` each time it is called, and delivery runs once on a change holding one `rejected` line
 - **THEN** the feature is called once, and a second delivery calls it once more
+
+#### Scenario: Reaction moves the change
+- **WHEN** delivery runs with a feature `mover` and then a feature `seen`, both reacting to `rejected`, on a scratch root whose active `001-a` holds `change.jsonl` with two `rejected` lines and whose active `002-b` holds one, where `mover` renames the folder `001-a` to `openspec/changes/archive/001-a` when it is called for `001-a`, returns the row's result, and does nothing for `002-b`
+- **THEN** `mover` is called once for `001-a`, `seen` is never called for `001-a`, both are called once for `002-b`, `openspec/changes/001-a` does not exist, `openspec/changes/archive/001-a` holds no `.run/delivered` folder, and the failures are the row's, with no warning:
+
+| `mover` returns | Failures |
+|---|---|
+| `Ok` | none |
+| `Err` of `FeatureError::failed("mover", "no")` | one, for the feature `mover`, the event `rejected` and the change `001-a`, with the error's display |
 
 ### Requirement: Delivery cursor
 A feature's cursor for a change SHALL be the file
