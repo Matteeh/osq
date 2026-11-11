@@ -3,6 +3,7 @@
 mod approval;
 mod archive_commit;
 mod args;
+mod dead;
 mod excerpt;
 mod find;
 mod marker;
@@ -56,6 +57,7 @@ pub(crate) fn run(root: &Path, id: &str, raw_target: &str) -> Result<String, Fea
                 &active.entry.path,
                 &active.entry.folder,
                 target,
+                None,
             )
             .map(|(recorded, _)| recorded.text);
         }
@@ -71,7 +73,7 @@ pub(crate) fn run(root: &Path, id: &str, raw_target: &str) -> Result<String, Fea
         return Err(text::archived_task(folder_name, spec_id));
     }
     let snapshot = record::snapshot(folder);
-    let (recorded, reason) = finish(root, &archived.tree.root, folder, folder_name, target)?;
+    let (recorded, reason) = finish(root, &archived.tree.root, folder, folder_name, target, None)?;
     if reason == FailureReason::CommitFailed {
         archive_commit::run(
             &archived.tree.root,
@@ -113,12 +115,14 @@ pub(crate) fn react(root: &Path, change: &Path, envelope: &Envelope) -> Result<(
 /// Implements: rust-retry/retry-refusals
 /// Implements: rust-retry/retry-record
 /// Implements: rust-retry/scope-recertification
+/// Implements: rust-retry/dead-reaction
 fn finish(
     root: &Path,
     tree_root: &Path,
     folder: &Path,
     folder_name: &str,
     target: &str,
+    automatic: Option<bool>,
 ) -> Result<(record::Recorded, FailureReason), FeatureError> {
     let spec_id = args::id(folder_name);
     approval::check(folder, spec_id)?;
@@ -136,5 +140,6 @@ fn finish(
         )
         .map(|recorded| (recorded, failure.reason));
     }
-    record::record(folder, spec_id, target, &failure).map(|recorded| (recorded, failure.reason))
+    record::record(folder, spec_id, target, &failure, automatic)
+        .map(|recorded| (recorded, failure.reason))
 }

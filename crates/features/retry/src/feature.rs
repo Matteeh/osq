@@ -39,21 +39,23 @@ impl Feature for RetryFeature {
         ]
     }
 
-    /// Reacts only to an `approved` event.
+    /// Reacts to an `approved` event and a `dead` event, in that order.
     ///
     /// Implements: rust-retry/approval-reaction
     fn reacts_to(&self) -> Vec<EventKind> {
-        vec![EventKind::Approved]
+        vec![EventKind::Approved, EventKind::Dead]
     }
 
-    /// Retires the steering triggers an `approved` event names, and nothing
-    /// for any other event.
+    /// Retires the steering triggers an `approved` event names, retries an
+    /// eligible dead task, and does nothing for any other event.
     ///
     /// # Errors
     ///
-    /// Returns the first refusal or write error a target's retry gives.
+    /// Returns the first refusal, config error or write error the reaction
+    /// gives.
     ///
     /// Implements: rust-retry/approval-reaction
+    /// Implements: rust-retry/dead-reaction
     fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
         retry::react(reaction.root, reaction.change, reaction.envelope).map(|()| Output::text(""))
     }

@@ -135,3 +135,7 @@ the executor's.
 #### Scenario: Config template parses to the defaults
 - **WHEN** a test reads `crates/features/init/src/osq.toml`, once as written and once with the leading `# ` removed from each line that starts with `# `
 - **THEN** rust-config `parse_config` of each text equals `Config::default()` with `max_concurrency` 1 and `executor.harness` `Harness::Pi`, and every line of the file is a setting, a commented setting or a note
+
+#### Scenario: Config template lists the gates
+- **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [gates]` up to the next empty line
+- **THEN** they are `# [gates]`, `# autoRetries = 1`, `# commitRetries = 2`, `# providerRetries = 3` and `# providerRetryDelaySeconds = 300`, in that order

@@ -8,7 +8,8 @@ use osq_core::{Envelope, FeatureError, parse_event_line};
 
 use super::args::CHANGE;
 
-/// Retries each of an approved event's targets that still holds a failure.
+/// Retries each of an approved event's targets that still holds a failure,
+/// and hands a dead event to the dead reaction.
 ///
 /// # Errors
 ///
@@ -16,19 +17,23 @@ use super::args::CHANGE;
 /// it retired and the ones after it untouched.
 ///
 /// Implements: rust-retry/approval-reaction
+/// Implements: rust-retry/dead-reaction
 pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(), FeatureError> {
-    let Event::Approved(approved) = &envelope.event else {
-        return Ok(());
-    };
-    let folder_name = change.file_name().unwrap_or_default().to_string_lossy();
-    let tree = change.ancestors().nth(3).unwrap_or(change);
-    for target in &approved.targets {
-        if retired(change, target, &envelope.timestamp) {
-            continue;
+    match &envelope.event {
+        Event::Approved(approved) => {
+            let folder_name = change.file_name().unwrap_or_default().to_string_lossy();
+            let tree = change.ancestors().nth(3).unwrap_or(change);
+            for target in &approved.targets {
+                if retired(change, target, &envelope.timestamp) {
+                    continue;
+                }
+                super::finish(root, tree, change, &folder_name, target, None)?;
+            }
+            Ok(())
         }
-        super::finish(root, tree, change, &folder_name, target)?;
+        Event::Dead(_) => super::dead::run(root, change, envelope),
+        _ => Ok(()),
     }
-    Ok(())
 }
 
 /// Whether a target has no active marker or records a failure at or after the event.

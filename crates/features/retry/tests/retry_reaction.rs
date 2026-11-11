@@ -113,12 +113,15 @@ fn retries(change: &Path, target: &str) -> Vec<RetryData> {
         .collect()
 }
 
-/// Proves the retry feature reacts to `approved` alone.
+/// Proves the retry feature reacts to `approved` then `dead`.
 ///
 /// Covers: rust-retry/retry-reacts-to-approvals
 #[test]
 fn retry_reacts_to_approvals() {
-    assert_eq!(RetryFeature.reacts_to(), vec![EventKind::Approved]);
+    assert_eq!(
+        RetryFeature.reacts_to(),
+        vec![EventKind::Approved, EventKind::Dead]
+    );
 }
 
 /// Proves every target row of the reaction's trigger retirement.

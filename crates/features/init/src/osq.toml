@@ -74,9 +74,12 @@ harness = "pi"
 # markerLineChars = 400
 # maxListedLineEndings = 5
 
-## [gates] controls the retries a run applies after a commit failure.
+## [gates] bounds the retries a run applies after a commit failure and the automatic retries of a dead task.
 # [gates]
+# autoRetries = 1
 # commitRetries = 2
+# providerRetries = 3
+# providerRetryDelaySeconds = 300
 
 ## [planning] bounds the plan report's disclosures, history and record.
 # [planning]

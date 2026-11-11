@@ -64,11 +64,13 @@ pub(crate) struct Recorded {
 /// renamed or the event folder or file cannot be written.
 ///
 /// Implements: rust-retry/retry-record
+/// Implements: rust-retry/dead-reaction
 pub(crate) fn record(
     folder: &Path,
     id: &str,
     target: &str,
     failure: &Failure,
+    automatic: Option<bool>,
 ) -> Result<Recorded, FeatureError> {
     let run = folder.join(".run");
     let mut retained = Vec::new();
@@ -103,7 +105,7 @@ pub(crate) fn record(
         }
     }
     let attempt = failure.ordinal + 1;
-    append_event(folder, target, failure.reason, attempt)?;
+    append_event(folder, target, failure.reason, attempt, automatic)?;
     let text = text::retried(id, target, failure.reason.as_str(), attempt, &retained);
     Ok(Recorded { text, retained })
 }
@@ -212,14 +214,16 @@ fn relative(folder: &Path, path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// Appends one `retry` event with the current time and no `automatic` key.
+/// Appends one `retry` event with the current time and the given `automatic`.
 ///
 /// Implements: rust-retry/retry-record
+/// Implements: rust-retry/dead-reaction
 fn append_event(
     folder: &Path,
     target: &str,
     reason: osq_core::event::FailureReason,
     attempt: u64,
+    automatic: Option<bool>,
 ) -> Result<(), FeatureError> {
     append_line(
         folder,
@@ -228,7 +232,7 @@ fn append_event(
             target: target.to_owned(),
             reason,
             attempt,
-            automatic: None,
+            automatic,
         }),
     )
 }
