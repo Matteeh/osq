@@ -8,6 +8,7 @@ use osq_core::Feature;
 use crate::delivery::ReactionFailure;
 use crate::pass_input::{Conflict, Holds};
 use crate::reap::{ReapedLock, StoppedGroup};
+use crate::worktrees::WorktreeRebuild;
 
 /// The function a loop calls to build a fresh set of features.
 ///
@@ -84,6 +85,9 @@ pub struct PassReport {
     pub reaped: Vec<ReapedLock>,
     /// The stray groups stopped in housekeeping, in listing order.
     pub stopped: Vec<StoppedGroup>,
+    /// The missing worktrees rebuilt in housekeeping, as this pass reports
+    /// them once per loop run.
+    pub worktrees: Vec<WorktreeRebuild>,
     /// Delivery failures, in the order they happened.
     pub failures: Vec<ReactionFailure>,
     /// Delivery warnings, in the order they happened.

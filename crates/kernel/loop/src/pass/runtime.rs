@@ -16,11 +16,13 @@ use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_
 use super::land::{self, LandJob};
 use super::lane::{self, LaneJob};
 use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
+use super::worktrees::reported;
 use crate::active::ActiveState;
 use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
 use crate::delivery::{CommandRun, ReactionFailure, deliver};
 use crate::land::{ArchivedChange, land_candidates};
 use crate::pass_input::{PassChanges, PassError, find_conflicts, pass_changes, read_holds};
+use crate::worktrees::rebuild_worktrees;
 
 /// The loop's live lanes, its report channel and its setup.
 ///
@@ -44,6 +46,8 @@ pub struct Loop {
     tried_lands: BTreeMap<String, TriedLand>,
     /// The folder of the live land lane, if one is live.
     landing: Option<String>,
+    /// The last worktree display this loop reported, keyed by change folder.
+    reported_worktrees: BTreeMap<String, String>,
 }
 
 /// The two commits a land was tried on.
@@ -71,6 +75,7 @@ impl Loop {
             reports: Vec::new(),
             tried_lands: BTreeMap::new(),
             landing: None,
+            reported_worktrees: BTreeMap::new(),
         }
     }
 
@@ -89,6 +94,9 @@ impl Loop {
         steps.push(PassStep::Housekeeping);
         let lanes = self.take_lanes();
         let config = load_config(&self.root).map_err(PassError::Config)?;
+        let home = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
+        let rebuilds = rebuild_worktrees(&self.root, &config, &home)?;
+        let worktrees = reported(&mut self.reported_worktrees, rebuilds);
         let changes = pass_changes(&self.root, &config)?;
         record_lane_failures(&changes.changes, &lanes, now_ms)?;
         let reap = reap_changes(
@@ -134,6 +142,7 @@ impl Loop {
             lanes,
             reaped: reap.reaped,
             stopped: reap.stopped,
+            worktrees,
             failures,
             warnings,
             poll: config.watch.poll,

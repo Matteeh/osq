@@ -1,0 +1,59 @@
+{
+  "hashes": {
+    "AGENTS.md": null,
+    "PLANNER.md": null,
+    "config": null,
+    "rust-vcs": null,
+    "rust-vcs/osq.yml": null,
+    "rust-approve": null,
+    "rust-approve/osq.yml": null,
+    "rust-config": null,
+    "rust-config/osq.yml": null,
+    "rust-core": null,
+    "rust-core/osq.yml": null,
+    "rust-harnesses": null,
+    "rust-harnesses/osq.yml": null,
+    "version-control": null,
+    "version-control/osq.yml": null,
+    "rust-loop": null,
+    "rust-loop/osq.yml": null,
+    "rust-watch": null,
+    "rust-watch/osq.yml": null
+  },
+  "osqVersion": "0.3.0",
+  "harness": "pi",
+  "model": "deepseek-flash",
+  "planner": "claude-fable-5-2",
+  "effort": "high",
+  "createdAt": "2026-11-11T18:17:03.674Z",
+  "planningSessions": 1,
+  "createdAtSource": "created",
+  "approvedAt": "2026-11-11T18:33:18.314Z",
+  "approvalFlags": {
+    "ids": [
+      "verify_without_test"
+    ],
+    "mode": "shown"
+  },
+  "notices": {
+    "items": [
+      {
+        "id": "assumptions",
+        "severity": "amber",
+        "folded": false
+      },
+      {
+        "id": "tests_modify",
+        "severity": "grey",
+        "folded": false
+      },
+      {
+        "id": "plan_revised",
+        "severity": "grey",
+        "folded": false
+      }
+    ],
+    "opened": null
+  },
+  "decisions": {}
+}

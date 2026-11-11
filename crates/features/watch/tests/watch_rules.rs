@@ -1,5 +1,6 @@
 //! Proves the log lines of one loop pass and the supervisor's restart rule.
 
+use std::path::PathBuf;
 use std::time::Duration;
 
 use osq_core::event::DeadReason;
@@ -7,7 +8,7 @@ use osq_feature_watch::{LoopExit, Restart, next_restart, pass_lines};
 use osq_kernel_config::WatchConfig;
 use osq_kernel_loop::{
     Conflict, Holds, LaneOutcome, LaneReport, PassReport, PassStep, ReactionFailure, ReapedLock,
-    StoppedGroup,
+    StoppedGroup, WorktreeOutcome, WorktreeRebuild,
 };
 
 /// An empty set of holds, so a report can name its other fields.
@@ -35,6 +36,7 @@ fn quiet_report() -> PassReport {
         lanes: Vec::new(),
         reaped: Vec::new(),
         stopped: Vec::new(),
+        worktrees: Vec::new(),
         failures: Vec::new(),
         warnings: Vec::new(),
         poll: Duration::from_secs(1),
@@ -72,6 +74,11 @@ fn lines_of_a_pass() {
             pid: 4242,
             pgid: 4242,
         }],
+        worktrees: vec![WorktreeRebuild {
+            folder: "007-g".to_owned(),
+            path: PathBuf::from("/w/007-g"),
+            outcome: WorktreeOutcome::Rebuilt,
+        }],
         started: vec!["004-d".to_owned(), "005-e".to_owned()],
         failures: vec![ReactionFailure {
             feature: "run".to_owned(),
@@ -94,6 +101,7 @@ fn lines_of_a_pass() {
             "lane failed: 002-b: boom".to_owned(),
             "reaped lock: 003-c task 2 (crashed)".to_owned(),
             "stopped stray group 4242: 003-c task 1".to_owned(),
+            "recreated worktree /w/007-g for 007-g".to_owned(),
             "started: 004-d".to_owned(),
             "started: 005-e".to_owned(),
             "run could not handle lock_reaped for 003-c: no".to_owned(),

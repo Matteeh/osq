@@ -11,6 +11,7 @@ mod pass_input;
 mod reap;
 mod scope;
 mod wake;
+mod worktrees;
 
 pub use active::{ActiveChange, ActiveSchedule, ActiveState, LoopError, active_schedule};
 pub use change_lock::{
@@ -29,3 +30,4 @@ pub use pass_input::{
 pub use reap::{ChangeReap, ReapCheck, ReapedLock, StoppedGroup, reap_change};
 pub use scope::scope_files;
 pub use wake::{Wake, WakeError, WakeSender, Woke};
+pub use worktrees::{WorktreeOutcome, WorktreeRebuild, rebuild_worktrees};

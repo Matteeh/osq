@@ -11,6 +11,7 @@ mod report;
 mod run;
 mod runtime;
 mod time;
+mod worktrees;
 
 pub use report::{LaneMode, LaneOutcome, LaneReport, LoopSetup, PassReport, PassStep, Registry};
 pub use run::{Clock, SystemClock, wake_after};
