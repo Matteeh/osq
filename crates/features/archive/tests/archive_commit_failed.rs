@@ -82,6 +82,7 @@ fn repository(root: &Path) -> Repo {
     git(&repo, &["config", "commit.gpgsign", "false"]);
     write(&repo.join("README.md"), "fixture\n");
     write(&repo.join("osq.toml"), VCS_TABLE);
+    write(&repo.join("verify.cjs"), "process.exit(0);\n");
     copy_tree(
         &fixture().join("openspec/specs"),
         &repo.join("openspec/specs"),
@@ -152,24 +153,6 @@ fn set_executable(path: &Path) {
     let _ = path;
 }
 
-/// Every file under `dir`, relative to `base` with `/`.
-fn files(base: &Path, dir: &Path, found: &mut Vec<String>) {
-    for entry in fs::read_dir(dir).expect("the folder reads") {
-        let entry = entry.expect("the entry reads");
-        let path = entry.path();
-        let relative = path
-            .strip_prefix(base)
-            .expect("the path is under the base")
-            .to_string_lossy()
-            .replace('\\', "/");
-        if path.is_dir() {
-            files(base, &path, found);
-        } else {
-            found.push(relative);
-        }
-    }
-}
-
 /// Sorts a JSON value's object keys, as the golden script sorts them.
 fn sorted(value: Value) -> Value {
     match value {
@@ -204,13 +187,17 @@ fn event_line(line: &str) -> String {
 
 /// The golden's `tree:` body: every file under the archived folder's `.run`.
 fn tree(folder: &Path) -> String {
-    let mut paths = Vec::new();
-    files(folder, &folder.join(".run"), &mut paths);
-    paths.sort();
+    let entries = support::without_verify_records(support::tree(folder));
     let mut lines = Vec::new();
-    for relative in paths {
+    for (relative, content) in entries {
+        if !relative.starts_with(".run/") {
+            continue;
+        }
+        let Some(bytes) = content else {
+            continue;
+        };
         lines.push(format!("--- {relative}"));
-        let text = fs::read_to_string(folder.join(&relative)).expect("the file reads");
+        let text = String::from_utf8(bytes).expect("the file reads");
         if Path::new(&relative)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"))

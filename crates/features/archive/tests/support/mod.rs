@@ -57,6 +57,93 @@ pub fn tree(root: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
     entries
 }
 
+/// The tree without the archive's verify records: its logs and `verify_ran` lines.
+#[allow(
+    dead_code,
+    reason = "not every archive test target proves a verify record"
+)]
+pub fn without_verify_records(
+    entries: BTreeMap<String, Option<Vec<u8>>>,
+) -> BTreeMap<String, Option<Vec<u8>>> {
+    entries
+        .into_iter()
+        .filter_map(|(path, content)| {
+            if is_logs_path(&path) {
+                return None;
+            }
+            let Some(bytes) = content else {
+                return Some((path, None));
+            };
+            if !Path::new(&path)
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("jsonl"))
+            {
+                return Some((path, Some(bytes)));
+            }
+            let text = String::from_utf8(bytes).ok()?;
+            let kept = without_verify_ran_lines(&text);
+            (!kept.is_empty()).then(|| (path, Some(kept.into_bytes())))
+        })
+        .collect()
+}
+
+/// The body text without the lines that name an archived verify record or
+/// the verifier file the scratch repository commits.
+#[allow(
+    dead_code,
+    reason = "not every archive test target proves a verify record"
+)]
+pub fn without_verify_lines(text: &str) -> String {
+    text.split_inclusive('\n')
+        .filter(|chunk| {
+            let line = chunk.trim_end_matches('\n');
+            !line.contains("/.run/logs")
+                && !line.ends_with("/.run/events/change.jsonl")
+                && !line.ends_with("verify.cjs")
+        })
+        .collect()
+}
+
+/// Whether a project-relative path lies in a `.run/logs` folder.
+#[allow(
+    dead_code,
+    reason = "not every archive test target proves a verify record"
+)]
+fn is_logs_path(path: &str) -> bool {
+    path.split('/')
+        .collect::<Vec<_>>()
+        .windows(2)
+        .any(|pair| pair[0] == ".run" && pair[1] == "logs")
+}
+
+/// An event file without its `verify_ran` lines, keeping every other byte.
+#[allow(
+    dead_code,
+    reason = "not every archive test target proves a verify record"
+)]
+fn without_verify_ran_lines(text: &str) -> String {
+    text.split_inclusive('\n')
+        .filter(|chunk| !is_verify_ran(chunk.trim_end_matches('\n')))
+        .collect()
+}
+
+/// Whether one event line is a `verify_ran` event.
+#[allow(
+    dead_code,
+    reason = "not every archive test target proves a verify record"
+)]
+fn is_verify_ran(line: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(line)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("type")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_owned)
+        })
+        .is_some_and(|kind| kind == "verify_ran")
+}
+
 /// Adds one folder's entries and then their descendants to `entries`.
 fn collect(root: &Path, dir: &Path, entries: &mut BTreeMap<String, Option<Vec<u8>>>) {
     let Ok(read) = fs::read_dir(dir) else {

@@ -28,7 +28,12 @@ fn archived_folder() {
     assert!(!tree(&root).contains_key(CHANGE));
     let archived = root.join(ARCHIVED);
     assert!(!archived.join("plan-prompt.md").exists());
-    assert!(!archived.join(".run/events/change.jsonl").exists());
+    let events = fs::read_to_string(archived.join(".run/events/change.jsonl"))
+        .expect("the change events read");
+    assert!(
+        !events.contains("\"type\":\"archived\""),
+        "the archive appends no archived event"
+    );
 }
 
 /// Proves a change with no planning prompt still archives.

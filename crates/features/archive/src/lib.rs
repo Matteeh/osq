@@ -14,5 +14,6 @@ mod relocate;
 mod sync;
 mod tick;
 mod time;
+mod verify;
 
 pub use feature::ArchiveFeature;

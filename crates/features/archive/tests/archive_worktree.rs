@@ -8,7 +8,9 @@ use std::process::Command;
 
 use osq_kernel_config::load_config;
 
-use support::{copy_tree, fixture, run, scratch, tree};
+use support::{
+    copy_tree, fixture, run, scratch, tree, without_verify_lines, without_verify_records,
+};
 
 /// The fixture change every scratch repository holds.
 const FOLDER: &str = "007-sample";
@@ -106,6 +108,7 @@ fn repository(root: &Path, case: &Case) -> Repo {
     git(&repo, &["config", "commit.gpgsign", "false"]);
     write(&repo.join("README.md"), "fixture\n");
     write(&repo.join("osq.toml"), VCS_TABLE);
+    write(&repo.join("verify.cjs"), "process.exit(0);\n");
     copy_tree(
         &fixture().join("openspec/specs"),
         &repo.join("openspec/specs"),
@@ -208,7 +211,7 @@ fn worktree_archive_equals_typescript() {
         assert_eq!(output.text, case.output, "{}: output", case.name);
         let expected = golden(case.name);
         assert_eq!(
-            body(&repo, golden_name(&expected)),
+            without_verify_lines(&body(&repo, golden_name(&expected))),
             expected,
             "{}: golden",
             case.name
@@ -216,7 +219,7 @@ fn worktree_archive_equals_typescript() {
         if case.worktree && !case.taken {
             let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join(GOLDEN_PROJECT);
             assert_eq!(
-                tree(&repo.tree.join("openspec")),
+                without_verify_records(tree(&repo.tree.join("openspec"))),
                 tree(&golden),
                 "{}: openspec",
                 case.name
@@ -245,7 +248,10 @@ fn worktree_archive_leaves_other_paths_alone() {
     expected
         .truncate(expected.find("status:\n").expect("the golden has a status") + "status:\n".len());
     expected.push_str("?? keep.txt\n");
-    assert_eq!(body(&repo, golden_name(&expected)), expected);
+    assert_eq!(
+        without_verify_lines(&body(&repo, golden_name(&expected))),
+        expected
+    );
 }
 
 /// Proves an archived folder does not answer an archive lookup.

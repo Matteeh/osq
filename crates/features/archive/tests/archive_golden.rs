@@ -4,7 +4,7 @@ mod support;
 
 use std::path::Path;
 
-use support::{fixture, run, scratch, tree};
+use support::{fixture, run, scratch, tree, without_verify_records};
 
 /// The golden tree TypeScript's `archiveSpecFolder` left.
 const GOLDEN: &str = "tests/golden/project";
@@ -24,7 +24,7 @@ fn golden_archive() {
     run(&root, &["007"]).expect("the change archives");
 
     let golden = Path::new(env!("CARGO_MANIFEST_DIR")).join(GOLDEN);
-    let actual = tree(&root);
+    let actual = without_verify_records(tree(&root));
     assert_eq!(actual, tree(&golden));
     assert!(!actual.contains_key("openspec/specs/beta"));
     assert!(!actual.contains_key("openspec/changes/007-sample"));

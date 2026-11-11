@@ -11,7 +11,7 @@ use osq_kernel_specs::{MergeChangeError, MergedSpec, merge_change};
 use osq_kernel_storage::{ChangeEntry, ChangeSnapshot, change_folder_seal, read_change};
 use osq_kernel_vcs::project_git_root;
 
-use crate::{apply, commit, lookup, record, regress, relocate, sync};
+use crate::{apply, commit, lookup, record, regress, relocate, sync, verify};
 
 /// The command's name, as its errors and invocation spell it.
 const COMMAND: &str = "archive";
@@ -60,6 +60,10 @@ pub(crate) fn run(root: &Path, argument: &str) -> Result<String, FeatureError> {
     if let Err(error) = apply::write(&found.tree_root, &entry.path, &merged) {
         record::restore(&found.tree_root, &entry.path);
         return Err(write_failure(&found.tree_root, &error));
+    }
+    if let Err(error) = verify::run(&found.tree_root, &entry.path, &snapshot, &config) {
+        record::restore(&found.tree_root, &entry.path);
+        return Err(error);
     }
     record::remove(&entry.path);
     let archived = relocate::run(&found.tree_root, &entry.path).map_err(failed)?;
