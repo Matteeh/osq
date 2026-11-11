@@ -50,7 +50,7 @@ fn watch_poll() {
     }
 }
 
-/// Proves the default `WatchConfig` holds the 30-second poll.
+/// Proves the default `WatchConfig` holds every default.
 ///
 /// Covers: rust-config/watch-poll
 #[test]
@@ -58,7 +58,11 @@ fn watch_default() {
     assert_eq!(
         WatchConfig::default(),
         WatchConfig {
-            poll: Duration::from_secs(30)
+            poll: Duration::from_secs(30),
+            restart_delay: Duration::from_secs(5),
+            restart_max_delay: Duration::from_secs(300),
+            stop_wait: Duration::from_secs(15),
+            log_max_bytes: 10_485_760,
         }
     );
 }

@@ -1,0 +1,20 @@
+---
+scope_resolver: 2
+scope_hash: sha256:9293701440e10f03d3e9023819ae0cd3c46d9454771d3a9c839deec12efc6471
+build_stamp: 5ba2768e
+project_commit: c27549a3
+exit_code: 0
+scope_files:
+  crates/features/watch/src/feature.rs: sha256:3853d9051331db9fac037f4238ed291e692cbad58c7af5e281e02bfe0961af44
+  crates/features/watch/src/lib.rs: sha256:74f388bb70d849f21988b1efe9b0ed51c5d1f51b0fec194e628a99207caa20ca
+  crates/features/watch/src/run_loop.rs: sha256:c50bc38d927ca49de1f417ec9727066d349f0ad3b840ea83ec433867579c608a
+  crates/features/watch/src/start.rs: sha256:6d166505d275e1befd95690d643ad7e20d6f282f7cc4cf26114dae60347ebbcf
+  crates/features/watch/src/stop.rs: sha256:8d4004fa67d3a19e7f4c089cf0b311dbbf6b6629c7af91b97074648458d91eb3
+  crates/features/watch/src/supervise.rs: sha256:a13b820de47bf364f5cbb6379fe7429cd884a8adf01e4dbe986472a882526f2d
+  crates/features/watch/tests/watch_feature.rs: sha256:1b18aa6e23dfe69bfe3d9c6e33b636b229251e8c4147a0a7457bb91261122894
+  crates/features/watch/tests/watch_loop.rs: sha256:cd89acb4ae2d2f8b427c8db284f4aafa4effaee9175a286142320ae3fa9711f0
+original_scope_hash: sha256:dcd8ee15e88f1ba832c7654bebffe4d964987362c81966f3706d374221bd1466
+recertified_at: 2026-11-11T08:15:44.107Z
+recertification_count: 2
+---
+2026-11-11T00:16:11.757Z

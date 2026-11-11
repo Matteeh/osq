@@ -415,6 +415,7 @@ dependencies = [
  "osq-feature-retry",
  "osq-feature-run",
  "osq-feature-show",
+ "osq-feature-watch",
  "osq-kernel-loop",
  "serde_json",
 ]
@@ -610,6 +611,18 @@ dependencies = [
  "serde",
  "serde_json",
  "yaml-rust2",
+]
+
+[[package]]
+name = "osq-feature-watch"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-config",
+ "osq-kernel-harnesses",
+ "osq-kernel-loop",
+ "osq-kernel-storage",
+ "serde_json",
 ]
 
 [[package]]

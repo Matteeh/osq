@@ -1,0 +1,19 @@
+[package]
+name = "osq-feature-watch"
+description = "The watch feature: runs the loop in a terminal or under its own supervisor."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+osq-core.workspace = true
+osq-kernel-config.workspace = true
+osq-kernel-harnesses.workspace = true
+osq-kernel-loop.workspace = true
+osq-kernel-storage.workspace = true
+serde_json.workspace = true

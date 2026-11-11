@@ -23,12 +23,17 @@ checks:
   - crates/kernel/loop/tests/reap_adoption.rs
   - crates/kernel/loop/tests/pass_adoption.rs
   - crates/features/run/tests/run_adoption.rs
+  - crates/features/watch/tests/watch_loop.rs
+  - crates/features/watch/tests/watch_supervisor.rs
+  - crates/features/watch/tests/watch_service.rs
 ---
 # 032. Rust loop runtime
 
 Date: 2026-10-27
 
 Amended 2026-11-10 (change 382): section 3 follows an adopted task by a poll instead of a pidfd and runs its verify again instead of adopting it; section 5 leaves an adoptable lock alone.
+
+Amended 2026-11-11 (change 383): section 6 says how the service is stopped.
 
 ## Status
 
@@ -173,6 +178,10 @@ These parts are replaced:
   `dist/` build's file times, so the build-settle wait goes away.
 - Stopping the loop never stops a task: the service stops the loop, and the
   next loop adopts what is still running (section 3).
+- `osq watch --stop` removes the supervisor's record, and the supervisor,
+  which checks it, stops its loop and ends; a signal to the supervisor's
+  process group follows only when it has not ended in the stop wait from
+  config. Rust osq handles no signal itself.
 
 The config keys keep ADR 012's names where the meaning is the same; each
 item that ports one adds it to the config kernel.
@@ -200,10 +209,9 @@ item that ports one adds it to the config kernel.
 - `crates/kernel/loop/tests/reap_adoption.rs` proves a lock whose holder is gone and whose task output exists is left for adoption and an old verify group is stopped.
 - `crates/kernel/loop/tests/pass_adoption.rs` proves a pass starts a lane for an adoptable task.
 - `crates/features/run/tests/run_adoption.rs` proves a second run finishes a task whose first osq was killed.
-
-Not enforced yet; each queue item adds its tests to this ADR's `checks`:
-
-- The Rust watch service: `rust-watch-service`.
+- `crates/features/watch/tests/watch_loop.rs` proves the loop stops with code 75 between passes when its program file changed and removes its record.
+- `crates/features/watch/tests/watch_supervisor.rs` proves the supervisor restarts the loop at once on exit 75 and with a doubling wait after a crash, and ends when its record is gone.
+- `crates/features/watch/tests/watch_service.rs` proves the service starts detached and that stopping it ends the supervisor and leaves a task's process alive.
 
 ## Consequences
 

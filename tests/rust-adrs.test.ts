@@ -132,6 +132,9 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/kernel/loop/tests/reap_adoption.rs',
       'crates/kernel/loop/tests/pass_adoption.rs',
       'crates/features/run/tests/run_adoption.rs',
+      'crates/features/watch/tests/watch_loop.rs',
+      'crates/features/watch/tests/watch_supervisor.rs',
+      'crates/features/watch/tests/watch_service.rs',
     ],
   },
 ];

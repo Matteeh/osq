@@ -109,6 +109,10 @@ harness = "pi"
 # [land]
 # default = "auto"
 
-## [watch] says how often the loop wakes when no file changes.
+## [watch] says how often the loop wakes when no file changes, and how the background service restarts, stops and logs.
 # [watch]
 # pollSeconds = 30
+# restartDelaySeconds = 5
+# restartMaxDelaySeconds = 300
+# stopWaitSeconds = 15
+# logMaxBytes = 10485760

@@ -19,14 +19,16 @@ source, its tests and their fixtures.
 feature crate that implements `Feature`, in this order: `PlanFeature`,
 `ApproveFeature`, `RunFeature`, `ArchiveFeature`, `LandFeature`,
 `InboxFeature`, `ReportFeature`, `ShowFeature`, `LintFeature`,
-`DoctorFeature`, `RetryFeature`, `ManualFeature` and `InitFeature`, each
-built with `new()` where its crate offers one. The registry is the one list
-of features; help and dispatch read only it; a crate with no `Feature` is
-not in it.
+`DoctorFeature`, `RetryFeature`, `ManualFeature`, `InitFeature` and
+`WatchFeature`, each built with `new()` where its crate offers one, and
+`WatchFeature` with `WatchFeature::new(features)`, so the loop it runs
+builds its lanes' features from this same registry. The registry is the one
+list of features; help and dispatch read only it; a crate with no `Feature`
+is not in it.
 
 #### Scenario: Registered features
 - **WHEN** a test reads `features()`
-- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual` and `init`, in that order
+- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init` and `watch`, in that order
 
 #### Scenario: Run through the registry
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -37,6 +39,8 @@ not in it.
 | `run`, `1` | `usage of run: expected <id> <task>\n` |
 | `run`, `1`, `1` | `run failed: no change matches "1"; give the change's number, such as 7 or 007, or its full folder name\n` |
 | `init`, `--force` | `usage of init: expected [--refresh-schema]\n` |
+| `watch`, `--once` | `usage of watch: expected [--background \| --stop]\n` |
+| `watch` | `watch failed: no openspec folder in <root>; run osq init first\n` |
 
 ### Requirement: Command line result
 `run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) ->
@@ -257,6 +261,7 @@ the command gives no `Usage` error.
 | `retry` | Everyday | `<id>`, `<task\|change>` | none |
 | `manual` | Everyday | `<comment>`, `[paths...]` | none |
 | `init` | Setup and running | none | `--refresh-schema` |
+| `watch` | Setup and running | none | `--background`, `--stop` |
 
 #### Scenario: Every listed option is accepted
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -279,6 +284,8 @@ the command gives no `Usage` error.
 | `lint`, `--json` |
 | `lint`, `--repository` |
 | `init`, `--refresh-schema` |
+| `watch`, `--background` |
+| `watch`, `--stop` |
 
 ### Requirement: Stderr lines on the command line
 `run_cli` SHALL put a command's stderr lines on stderr before anything else

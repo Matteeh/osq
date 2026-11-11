@@ -96,7 +96,7 @@ fn registered_features() {
         names,
         [
             "plan", "approve", "run", "archive", "land", "inbox", "report", "show", "lint",
-            "doctor", "retry", "manual", "init",
+            "doctor", "retry", "manual", "init", "watch",
         ]
     );
 }
@@ -109,7 +109,7 @@ fn run_through_the_registry() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dispatch-run-through-the-registry");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("the scratch root is created");
-    let cases: [(&[&str], String); 3] = [
+    let cases: [(&[&str], String); 5] = [
         (
             &["run", "1"],
             "usage of run: expected <id> <task>\n".to_owned(),
@@ -121,6 +121,17 @@ fn run_through_the_registry() {
         (
             &["init", "--force"],
             "usage of init: expected [--refresh-schema]\n".to_owned(),
+        ),
+        (
+            &["watch", "--once"],
+            "usage of watch: expected [--background | --stop]\n".to_owned(),
+        ),
+        (
+            &["watch"],
+            format!(
+                "watch failed: no openspec folder in {}; run osq init first\n",
+                root.display()
+            ),
         ),
     ];
     let registry = features();
