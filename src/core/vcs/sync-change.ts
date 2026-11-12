@@ -5,6 +5,7 @@ import { readWatchState } from '../run/watch-state.js';
 import { awaitedDependencies } from '../spec/stack-dependencies.js';
 import { type LocatedChange, listChanges, matchesFolder } from '../status/change-locations.js';
 import { deriveSpecState, readChangeFolder } from '../status/state.js';
+import { recordLandStop, recordsLandStop } from './land-stop.js';
 import { selectVcs } from './select.js';
 import { syncWithDefaultBranch } from './sync-main.js';
 import { SyncStop } from './sync-stop.js';
@@ -117,9 +118,11 @@ async function refuseSync(
 /**
  * Take the default branch into a change's branch on request. Refuses while a
  * watcher runs, a task runs, a dependency has not landed, or the worktree is
- * dirty; otherwise runs the sync and reports whether it merged. A stop of an
- * active change is recorded as a `sync_stopped` event and never halts anything.
+ * dirty; otherwise runs the sync and reports whether it merged. A steering
+ * stop of an active change is recorded as a `sync_stopped` event and committed
+ * on the change's branch, so `osq plan` can steer it.
  * @scenario version-control: Watcher running
+ * @scenario version-control: Steering stop halts the change
  * @adr 012
  */
 export async function syncChange(
@@ -148,6 +151,9 @@ export async function syncChange(
     if (change.location === 'active') {
       const reason = error instanceof SyncStop ? error.reason : 'sync_failed';
       await appendSyncStopped(change.folderPath, reason, errorMessage(error), defaultBranch);
+      if (error instanceof SyncStop && recordsLandStop(error.reason)) {
+        await recordLandStop(config, change, error);
+      }
     }
     throw error instanceof Error ? error : new Error(errorMessage(error));
   }

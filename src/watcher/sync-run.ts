@@ -5,7 +5,8 @@ import type { Logger } from '../core/foundation/logger.js';
 import type { VerifyExcerptLimits } from '../core/run/verify-excerpt.js';
 import { awaitedDependencies } from '../core/spec/stack-dependencies.js';
 import type { LocatedChange } from '../core/status/change-locations.js';
-import type { SpecState } from '../core/status/state.js';
+import { unlandedDependencies } from '../core/status/landed-dependencies.js';
+import { type SpecState, deriveSpecState, readChangeFolder } from '../core/status/state.js';
 import { selectVcs } from '../core/vcs/select.js';
 import { syncWithDefaultBranch } from '../core/vcs/sync-main.js';
 import { SyncStop } from '../core/vcs/sync-stop.js';
@@ -110,6 +111,39 @@ export async function syncBeforeSpawn(
   if (next === null) return false;
   const retry = await readRetryContext(change.folderPath, next.taskNumber);
   return retry.attempt > 1;
+}
+
+/**
+ * Sync a blocked worktree change once every unmet dependency has landed on the
+ * default branch, since its branch was cut before they did. Returns null when
+ * the sync halted the change, the state unchanged when the change is not a
+ * blocked worktree change whose unmet dependencies all landed, and the state
+ * derived again otherwise.
+ *
+ * @scenario watcher-and-harness: Dependency landed after the dependent was approved
+ * @scenario watcher-and-harness: Unlanded dependency still blocks
+ * @scenario watcher-and-harness: Landed dependency changed a requirement the dependent rewrites
+ * @adr 012
+ * @adr 018
+ */
+export async function syncLandedDependencies(
+  projectRoot: string,
+  change: LocatedChange,
+  specState: SpecState,
+  config: OsqConfig,
+  logger?: Logger,
+): Promise<SpecState | null> {
+  if (change.tree.worktreeFolder === undefined) return specState;
+  if (specState.status !== 'blocked') return specState;
+  const snapshot = await readChangeFolder(change.tree.root, change.folderPath);
+  const unlanded = await unlandedDependencies(projectRoot, config, [...snapshot.unmetDependencies]);
+  if (unlanded.length > 0) return specState;
+  const halt = await checkSync(projectRoot, change, config, logger);
+  if (halt) {
+    await haltWorktreeChange(change, specState.id, halt, logger, config.limits);
+    return null;
+  }
+  return deriveSpecState(await readChangeFolder(change.tree.root, change.folderPath));
 }
 
 /**

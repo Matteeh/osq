@@ -418,7 +418,10 @@ order. A task without one SHALL print no such line.
 command, detail }` for an active or archived change. Unapproved, it SHALL be
 `unplanned` when its verify is missing or the placeholder, else
 `ready-for-approval`. Approved, it SHALL be `dead` for a dead or regressed task
-or change, `blocked` for unmet dependencies, else `running`. Archived, it SHALL
+or change, `blocked` for an unmet dependency that "Stack dependency state"
+reads as other than `landed`, with `waiting for` and the command naming only
+such dependencies, else `running`. With `vcs.enabled` off or `NoVcs`
+selected, every unmet dependency counts. Archived, it SHALL
 be `dead` when its derived state has `steering`, else `dead` when its
 `.run/regressed/change.md` has reason `commit_failed`, as "Archived change
 with a failed archive commit" says, else as "Landed next step reads the
@@ -435,6 +438,15 @@ default branch" says.
 #### Scenario: Archived change that needs steering
 - **WHEN** change 007 archived in its worktree and `osq land 007` recorded a `sync_conflict` stop on its branch
 - **THEN** its next step is `dead` with command `osq plan 007` and detail `needs steering`
+
+#### Scenario: Landed dependency is not waited for
+- **WHEN** approved change `002-b`, with `depends_on: ["001"]`, runs in a worktree that has no `openspec/changes/archive/001-a`, and `001-a` is as the row says
+- **THEN** `readNextStep` for `002-b` gives the row's next step:
+
+| `001-a` | State | Command | Detail |
+|---|---|---|---|
+| archived on its branch and squash-merged into `main` | `running` | `osq show 002` | null |
+| archived on its branch only | `blocked` | `osq show 001` | `waiting for 001` |
 
 ### Requirement: Next step commands
 The command SHALL be `osq plan <id>` for `unplanned` with `brief.md`, else

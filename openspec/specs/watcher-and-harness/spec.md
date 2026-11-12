@@ -2344,6 +2344,10 @@ skipping one that has `.run/regressed/change.md`. For each, it SHALL read
 `.run/stacked-on` with `parseStackedOn` and the state of each line's
 dependency through "Stack dependency state", and decide:
 
+- a stacked copy with no `.run/stacked-on` file waits, unchanged, because
+  approval writes that file last, whole, by renaming a finished temporary
+  file into place, so a copy without it is still being written; a file with
+  no line goes on to the rules below;
 - a declared line whose dependency is `unapproved`, or `approved` or
   `archived` with a hash other than the recorded one, halts the change with
   `dependency_changed`;
@@ -2421,6 +2425,10 @@ the step SHALL do nothing.
 #### Scenario: Overlapped change approved again before it lands
 - **WHEN** in a temporary repository `001-a`, writing `orders`, is approved into its worktree, `002-b`, also writing `orders`, is approved and stacked with an overlap line on `001-a`, then `001-a`'s approved hash changes as a steer and re-approval leave it, and `runWatcherOnce` runs with an adapter that leaves `001-a`'s task pending
 - **THEN** after that cycle no branch `osq/002-b` exists, `002-b`'s stacked approval remains and `002-b` has no regression marker; once `001-a` is archived on its branch and squash-merged into `main` by hand, the next cycle cuts `osq/002-b` from `main`'s tip
+
+#### Scenario: Stacked copy still being written
+- **WHEN** `001-a` is approved into its worktree, `002-b`, with `depends_on: ["001"]`, is approved and stacked on it, `002-b`'s stacked copy, which holds `.run/approved`, then has its `.run/stacked-on` file removed, as a copy approval is still writing has none, and cycles run until `001-a` is archived on its branch
+- **THEN** no cycle created a branch `osq/002-b`, the stacked approval directory is still there, and `002-b` has no regression marker; once the file is written back with the bytes approval wrote, the next cycle cuts `osq/002-b` with parent `osq/001-a`'s `osq: 001 archived` commit
 
 ### Requirement: Stacked halt
 To halt a stacked change, the watcher SHALL write `.run/regressed/change.md`
@@ -2586,7 +2594,7 @@ has none.
 ### Requirement: Watcher sync
 With `vcs.enabled` on and `GitVcs` selected, the watcher cycle SHALL run
 `syncWithDefaultBranch` for a change running in a worktree, passing a progress
-callback that logs each line, at two points and no others:
+callback that logs each line, at three points and no others:
 
 - Before it spawns a task, after the worktree check of "Worktree run" passes
   and before the scope audit, when no task of the change has a
@@ -2596,8 +2604,14 @@ callback that logs each line, at two points and no others:
   recertification.
 - Before it archives, after that worktree check passes and before
   `checkAndArchiveSpec`.
+- For a `blocked` change, after that worktree check passes, when "Stack
+  dependency state" reads every unmet dependency as `landed`: its branch
+  lacks their archives only because it was cut before they landed. After a
+  sync that merged, the cycle SHALL derive the change's state again and, when
+  the change now has a pending task, start it in the same cycle. A dependency
+  that is not `landed` leaves the change `blocked` with no sync.
 
-It SHALL skip both while `awaitedDependencies`, given the checkout's project
+It SHALL skip all three while `awaitedDependencies`, given the checkout's project
 root, lists any entry for the change, because a stacked dependent's branch
 holds its dependency's archive until the dependency lands. When the sync
 stops, the watcher SHALL halt the change as "Worktree halt" says, with the
@@ -2645,6 +2659,18 @@ state again before it picks the task.
 #### Scenario: Sync stop before a retried attempt
 - **WHEN** a two-task change approved into a worktree has task 1 verified, task 2's first attempt dies with `verify_red`, the default branch then gains a commit writing task 1's file with other content than task 1 wrote, and `gates.autoRetries` is 1
 - **THEN** `.run/regressed/change.md` has reason `sync_conflict` and names that file, task 2 spawned once, and later cycles spawn nothing for the change
+
+#### Scenario: Dependency landed after the dependent was approved
+- **WHEN** `002-b`, with `depends_on: ["001"]`, is approved into its worktree while `001-a` is unapproved, then `001-a` is approved, archived on its branch by `runWatcherOnce`, and squash-merged into `main` by hand, and a cycle runs
+- **THEN** `osq/002-b` holds `osq: 002 sync main` before `osq: 002 task 1 verified`, and `openspec/changes/archive/001-a` existed in `002-b`'s worktree when the adapter spawned `002-b`'s task
+
+#### Scenario: Unlanded dependency still blocks
+- **WHEN** the same `001-a` is archived on its branch but not merged into `main`, and a cycle runs
+- **THEN** `osq/002-b` has no `osq: 002 sync main` commit, the adapter never spawned a task of `002-b`, and `002-b` has no regression marker
+
+#### Scenario: Landed dependency changed a requirement the dependent rewrites
+- **WHEN** `001-a` and `002-b` both modify requirement "Order totals" of capability `orders`, `002-b`, with `depends_on: ["001"]`, was approved into its worktree while `001-a` was unapproved, and `001-a` then archived and was squash-merged into `main`, and a cycle runs
+- **THEN** `002-b`'s `.run/regressed/change.md` has reason `requirement_changed` and names `orders: Order totals`, `deriveSteering` gives `002-b` one trigger with target `change` and trigger `requirement_changed`, and the adapter never spawned a task of `002-b`
 
 ### Requirement: Test gate paths
 `src/core/run/test-gate.ts` SHALL export `TEST_GATE_DIR`, `tests`, and

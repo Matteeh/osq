@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:64b3c791f3ddb2e825dd6b28cccd3bda41a2e7bd3170ebb038bbebd07f27e33d"
+build_stamp: "e0436928"
+project_commit: "adb4ae3b"
+exit_code: 0
+scope_files: {"src/watcher/loop.ts":"sha256:d7db7b635c650f3a14fe0ef3f3a48987c8bd5679d10fdba24c7d770d50b66807","src/watcher/sync-run.ts":"sha256:7515b19db0893c55396deff79f79b10bf1222b4f88dc6c7be2057da4ae96d765","tests/landed-dependency-sync.test.ts":"sha256:621ec144f1be493bdeddb8eea0e5c6e1d8b854bd2699efd247a809fdd1a5fbb0"}
+---
+2026-11-12T10:24:39.437Z

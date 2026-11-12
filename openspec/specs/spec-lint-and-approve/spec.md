@@ -1293,11 +1293,14 @@ approval of the folder, copy the checkout's folder to
 `<changes>/<folder>` inside the stacked approval directory "Worktree
 location" gives, and in that copy append observed planning records, write
 `.run/approved` with the checkout copy's hash, the manifest, and
-`.run/approver` as "Approval into a worktree" does, and write
+`.run/approver` as "Approval into a worktree" does, and last write
 `.run/stacked-on` with `formatStackedOn` of the entries, in the order
 `awaitedForApproval` returns them: one `<dependency folder> <approved hash>`
 line per awaited `depends_on` entry, then one
 `<folder> <approved hash> overlap <capabilities>` line per overlap entry. It
+SHALL write that file whole, by writing `.run/stacked-on.tmp` and renaming
+it to `.run/stacked-on`, because "Stacked cut" waits while a stacked copy
+has no `.run/stacked-on` and decides from its lines once it exists. It
 SHALL create no branch, worktree, or commit, SHALL then remove the
 checkout's folder as "Checkout copy removed at approval" says, SHALL write
 nothing else to the checkout, and SHALL print `  Waiting for: <folders>`,
@@ -1336,6 +1339,10 @@ draft, so the stacked approval stays the change's only copy, unchanged.
 #### Scenario: Approve a change that shares no capability
 - **WHEN** `001-a`, which writes `orders`, was approved into a worktree, and the draft `002-b`, which writes only `billing`, is approved
 - **THEN** approve creates `osq/002-b` and its worktree from HEAD and prints no `Waiting for` or `Runs after` line
+
+#### Scenario: Stacked-on written last and whole
+- **WHEN** `001-a` was approved into a worktree and `002-b` with `depends_on: ["001"]` is approved
+- **THEN** the stacked copy holds `.run/stacked-on` reading `001-a <001-a's hash>` and no `.run/stacked-on.tmp`, and the modification time of `.run/stacked-on` is no earlier than that of `.run/approved` and `.run/approver`
 
 ### Requirement: Capability creation declaration
 A proposal MAY declare `creates` in its frontmatter: a list of the

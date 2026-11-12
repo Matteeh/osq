@@ -1,0 +1,485 @@
+diff --git a/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/dead/2.md b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/dead/2.md
+new file mode 100644
+index 00000000..f5f2a562
+--- /dev/null
++++ b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/dead/2.md
+@@ -0,0 +1,7 @@
++---
++reason: own_folder_path
++fingerprint: sha256:1b5d86c30664e4a130ddfeaa12e6c2dff8455f1838414acf813d381a845b0615
++---
++These files name this change's folder, 392-blocked-worktree-syncs-landed-deps, whose path changes when the change archives:
++- tests/next-step-landed-dependency.test.ts:19
++Reach the change folder through the OSQ_CHANGE environment variable.
+diff --git a/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/2.jsonl b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/2.jsonl
+new file mode 100644
+index 00000000..dac97fd8
+--- /dev/null
++++ b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/2.jsonl
+@@ -0,0 +1,104 @@
++{"type":"verify_ran","timestamp":"2026-11-12T10:03:20.794Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/next-step-landed-dependency.test.ts tests/next-step.test.ts tests/landed-next-step.test.ts","exitCode":0,"duration":0.96,"log":".run/logs/2-1.log","output":"  ✔ splits the before approval and after landing subsections (11.158394ms)\n  ✔ treats a section without subsections as after landing (1.358782ms)\n  ✔ treats a None section as empty (0.898041ms)\n  ✔ treats text before the first subsection as after landing (1.042634ms)\n  ✔ matches subsection headings in any case (0.765749ms)\n✔ parseHumanSteps (16.194552ms)\n▶ readCheckCommand\n  ✔ returns the trimmed frontmatter check command (0.797799ms)\n  ✔ returns null when the check is absent, empty, or not a string (1.051544ms)\n✔ readCheckCommand (2.358616ms)\n▶ readNextStep for active changes\n  ✔ names a fresh template unplanned with the planning command (14.338789ms)\n  ✔ uses the lint command for an unplanned change without a brief (6.706649ms)\n  ✔ treats a missing verify as unplanned (5.760612ms)\n  ✔ names a real-verify unapproved change ready for approval (6.676662ms)\n  ✔ flags steps before approval on a ready change (5.81728ms)\n  ✔ names an approved healthy change running (6.283397ms)\n  ✔ points a dead task at its retry command (7.013726ms)\n  ✔ points a change regression at the retry command (6.785357ms)\n  ✔ points a blocked change at its first unmet dependency (6.749545ms)\n✔ readNextStep for active changes (66.743691ms)\n▶ readNextStep for archived changes\n  ✔ names an archived change without verification landed (6.808051ms)\n  ✔ names an archived change with an after-landing requirement landed (5.998068ms)\n  ✔ names an archived change with a failed outcome landed (6.089659ms)\n  ✔ names an archived change with a passed outcome landed (6.172876ms)\n✔ readNextStep for archived changes (25.32123ms)\n▶ explicit status with next steps\n  ✔ fills next steps and prints no verification pending section (13.316595ms)\n  ✔ prints nothing new when next steps are absent (0.577644ms)\n  ✔ does not read or advance last-look state (8.195083ms)\n✔ explicit status with next steps (22.308278ms)\nℹ tests 29\nℹ suites 7\nℹ pass 29\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 842.038389","phase":"pre_spawn","expected":"red","missingPaths":["tests/next-step-landed-dependency.test.ts"],"mismatch":false}}
++{"type":"measures","timestamp":"2026-11-12T10:03:21.854Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":1,"scopeLines":194,"repoFiles":15244,"repoLines":1203131,"importFanIn":12,"proposalWords":1063,"taskWords":347,"deltaRequirements":6,"deltaScenarios":39,"functionHashes":{"src/core/status/next-step.ts#readNextStep":"sha256:ad21f69ac0665dcbcd2925eaf3374b9b01662003155d8f4d8c93b366547d70e0","src/core/status/next-step.ts#formatNextStep":"sha256:f6fcdf69e297457d0234efa8662c74ea697361a2e19834c7ee1024dd3a10bf67"}}}
++{"type":"started","timestamp":"2026-11-12T10:03:22.164Z","data":{"harness":"pi","model":"deepseek-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"09fc1b13","pid":3070908,"timeoutSeconds":3600,"harnessVersion":"0.87.0","version":"0.3.0","commit":"e0436928"}}
++{"type":"text","timestamp":"2026-11-12T10:03:23.738Z","data":{"text":"I'll start by reading the task, proposal, and relevant specs."}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:23.738Z","data":{"promptTokens":3684,"candidateTokens":181,"totalTokens":8345,"cachedTokens":4480,"reasoningTokens":0,"cost":0.00134928,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:23.739Z","data":{"tool":"read","summary":"openspec/changes/392-blocked-worktree-syncs-landed-deps/task"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:23.740Z","data":{"tool":"read","summary":"openspec/changes/392-blocked-worktree-syncs-landed-deps/prop"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:25.372Z","data":{"promptTokens":2591,"candidateTokens":308,"totalTokens":11219,"cachedTokens":8320,"reasoningTokens":15,"cost":0.00119682,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:25.375Z","data":{"tool":"read","summary":"openspec/changes/392-blocked-worktree-syncs-landed-deps/spec"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:25.377Z","data":{"tool":"read","summary":"src/core/status/next-step.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:25.379Z","data":{"tool":"read","summary":"src/core/status/state.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:25.381Z","data":{"tool":"read","summary":"src/core/spec/stack-dependencies.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:27.116Z","data":{"promptTokens":7536,"candidateTokens":201,"totalTokens":18873,"cachedTokens":11136,"reasoningTokens":31,"cost":0.002568816,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:27.119Z","data":{"tool":"bash","summary":"ls tests/ | grep -E 'next-step|landed|stack' ; echo '---'; t"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:27.122Z","data":{"tool":"read","summary":"tests/landed-next-step.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:28.969Z","data":{"promptTokens":3179,"candidateTokens":175,"totalTokens":22170,"cachedTokens":18816,"reasoningTokens":38,"cost":0.0012765959999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:28.972Z","data":{"tool":"read","summary":"tests/next-step.test.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:28.975Z","data":{"tool":"read","summary":"src/testing/scenario.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:31.613Z","data":{"promptTokens":5547,"candidateTokens":309,"totalTokens":28000,"cachedTokens":22144,"reasoningTokens":89,"cost":0.002167764,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:31.613Z","data":{"tool":"read","summary":"src/core/status/dependency-readiness.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:31.614Z","data":{"tool":"read","summary":"src/core/vcs/select.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:31.615Z","data":{"tool":"bash","summary":"grep -rn \"scenario('status-inspection'\" tests | head -20; ec"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:33.943Z","data":{"promptTokens":1490,"candidateTokens":235,"totalTokens":29629,"cachedTokens":27904,"reasoningTokens":91,"cost":0.0008964239999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:33.946Z","data":{"tool":"bash","summary":"grep -rln \"scenario(\" tests | xargs grep -ln \"worktree\" | he"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:33.948Z","data":{"tool":"read","summary":"tests/stack-overlap-reapproved.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:36.315Z","data":{"promptTokens":1689,"candidateTokens":254,"totalTokens":31511,"cachedTokens":29568,"reasoningTokens":106,"cost":0.000988908,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:36.318Z","data":{"tool":"read","summary":"src/core/trace/scenario-lookup.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:36.319Z","data":{"tool":"bash","summary":"cat tests/git-test-env.ts; echo '---'; ls tests | grep -E '3"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:39.123Z","data":{"promptTokens":2397,"candidateTokens":276,"totalTokens":34161,"cachedTokens":31488,"reasoningTokens":138,"cost":0.0012392279999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:39.126Z","data":{"tool":"read","summary":"tests/status-archive-commit.test.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:39.128Z","data":{"tool":"bash","summary":"sed -n '1,220p' tests/change-locations-landed.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:44.569Z","data":{"promptTokens":3997,"candidateTokens":893,"totalTokens":38938,"cachedTokens":34048,"reasoningTokens":732,"cost":0.002474988,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:44.572Z","data":{"tool":"bash","summary":"ls openspec/changes/392-blocked-worktree-syncs-landed-deps/t"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:44.574Z","data":{"tool":"bash","summary":"grep -rn \"unmetDependencies\" src tests | head -40"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:47.555Z","data":{"promptTokens":2033,"candidateTokens":296,"totalTokens":41241,"cachedTokens":38912,"reasoningTokens":140,"cost":0.001198572,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:47.558Z","data":{"tool":"read","summary":"src/core/status/change-locations.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:47.561Z","data":{"tool":"bash","summary":"grep -rn \"worktreePath\\|stackedPath\\|defaultBranch\" src/core"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:50.209Z","data":{"promptTokens":2512,"candidateTokens":258,"totalTokens":43986,"cachedTokens":41216,"reasoningTokens":140,"cost":0.001310496,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:50.212Z","data":{"tool":"bash","summary":"grep -n \"pathExists\\|defaultBranch\\|show(\" src/core/vcs/git-"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:51.848Z","data":{"promptTokens":747,"candidateTokens":167,"totalTokens":44818,"cachedTokens":43904,"reasoningTokens":76,"cost":0.0006879239999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:51.849Z","data":{"tool":"bash","summary":"grep -rn \"function pathExists\\|export async function pathExi"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:53.178Z","data":{"promptTokens":177,"candidateTokens":78,"totalTokens":45055,"cachedTokens":44800,"reasoningTokens":0,"cost":0.00041549999999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:53.181Z","data":{"tool":"read","summary":"src/core/vcs/git-vcs-read.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:03:58.326Z","data":{"promptTokens":608,"candidateTokens":811,"totalTokens":46347,"cachedTokens":44928,"reasoningTokens":715,"cost":0.0014251679999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:03:58.329Z","data":{"tool":"bash","summary":"grep -rn \"readActiveNextStep\\|readNextStep(\" src tests | hea"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:01.529Z","data":{"promptTokens":1636,"candidateTokens":314,"totalTokens":48286,"cachedTokens":46336,"reasoningTokens":219,"cost":0.0011456160000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:01.533Z","data":{"tool":"bash","summary":"grep -n \"headers\\|rows\\|ScenarioRow\\|table\" src/core/spec/de"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:03.023Z","data":{"promptTokens":2279,"candidateTokens":69,"totalTokens":50604,"cachedTokens":48256,"reasoningTokens":0,"cost":0.001056036,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:03.026Z","data":{"tool":"bash","summary":"sed -n '230,300p' src/core/spec/delta.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:15.337Z","data":{"promptTokens":664,"candidateTokens":1914,"totalTokens":53138,"cachedTokens":50560,"reasoningTokens":1844,"cost":0.00279936,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:15.340Z","data":{"tool":"bash","summary":"sed -n '1,220p' src/core/trace/lookup-root.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:27.733Z","data":{"promptTokens":996,"candidateTokens":2415,"totalTokens":56531,"cachedTokens":53120,"reasoningTokens":2337,"cost":0.0035155200000000003,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:27.734Z","data":{"tool":"read","summary":"src/core/status/landed-copies.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:34.855Z","data":{"promptTokens":396,"candidateTokens":912,"totalTokens":57756,"cachedTokens":56448,"reasoningTokens":843,"cost":0.001551888,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:34.855Z","data":{"tool":"bash","summary":"sed -n '1,160p' tests/line-budget.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:42.001Z","data":{"promptTokens":805,"candidateTokens":1859,"totalTokens":60392,"cachedTokens":57728,"reasoningTokens":150,"cost":0.002818668,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:42.004Z","data":{"tool":"write","summary":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:04:42.005Z","data":{"path":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:43.382Z","data":{"promptTokens":258,"candidateTokens":103,"totalTokens":60521,"cachedTokens":60160,"reasoningTokens":9,"cost":0.00056196,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:43.385Z","data":{"tool":"bash","summary":"node --import tsx --import ./tests/git-test-env.ts --test te"}}
++{"type":"tokens","timestamp":"2026-11-12T10:04:57.165Z","data":{"promptTokens":1056,"candidateTokens":1942,"totalTokens":63414,"cachedTokens":60416,"reasoningTokens":1865,"cost":0.0030096959999999996,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:04:57.169Z","data":{"tool":"bash","summary":"printf 'OSQ_CHANGE=%s\\n' \"${OSQ_CHANGE-<unset>}\"; pwd"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:02.448Z","data":{"promptTokens":228,"candidateTokens":1344,"totalTokens":64804,"cachedTokens":63232,"reasoningTokens":68,"cost":0.002060592,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:02.451Z","data":{"tool":"edit","summary":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:05:02.453Z","data":{"path":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:05.457Z","data":{"promptTokens":195,"candidateTokens":517,"totalTokens":65352,"cachedTokens":64640,"reasoningTokens":139,"cost":0.00106674,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:05.460Z","data":{"tool":"edit","summary":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:05:05.461Z","data":{"path":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:07.151Z","data":{"promptTokens":231,"candidateTokens":99,"totalTokens":65482,"cachedTokens":65152,"reasoningTokens":19,"cost":0.000579012,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:07.154Z","data":{"tool":"bash","summary":"node --import tsx --import ./tests/git-test-env.ts --test te"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:11.123Z","data":{"promptTokens":728,"candidateTokens":495,"totalTokens":66631,"cachedTokens":65408,"reasoningTokens":227,"cost":0.0012048480000000001,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:11.126Z","data":{"tool":"edit","summary":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:05:11.128Z","data":{"path":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:13.910Z","data":{"promptTokens":230,"candidateTokens":439,"totalTokens":67101,"cachedTokens":66432,"reasoningTokens":65,"cost":0.0009943920000000002,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:13.911Z","data":{"tool":"write","summary":"src/core/status/landed-dependencies.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:05:13.911Z","data":{"path":"src/core/status/landed-dependencies.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:17.838Z","data":{"promptTokens":183,"candidateTokens":860,"totalTokens":67987,"cachedTokens":66944,"reasoningTokens":258,"cost":0.001488564,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:17.839Z","data":{"tool":"edit","summary":"src/core/status/next-step.ts"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:05:17.841Z","data":{"path":"src/core/status/next-step.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:19.656Z","data":{"promptTokens":176,"candidateTokens":98,"totalTokens":68114,"cachedTokens":67840,"reasoningTokens":4,"cost":0.00057744,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:19.656Z","data":{"tool":"bash","summary":"node --import tsx --import ./tests/git-test-env.ts --test te"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:23.462Z","data":{"promptTokens":743,"candidateTokens":252,"totalTokens":69091,"cachedTokens":68096,"reasoningTokens":186,"cost":0.000933876,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:23.465Z","data":{"tool":"bash","summary":"cat package.json | sed -n '1,120p'"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:25.755Z","data":{"promptTokens":962,"candidateTokens":124,"totalTokens":70078,"cachedTokens":68992,"reasoningTokens":65,"cost":0.0008513519999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:25.756Z","data":{"tool":"bash","summary":"pnpm typecheck:cli"}}
++{"type":"tokens","timestamp":"2026-11-12T10:05:35.392Z","data":{"promptTokens":136,"candidateTokens":76,"totalTokens":70228,"cachedTokens":70016,"reasoningTokens":19,"cost":0.000552096,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:05:35.396Z","data":{"tool":"bash","summary":"pnpm verify"}}
++{"type":"tokens","timestamp":"2026-11-12T10:08:07.890Z","data":{"promptTokens":13380,"candidateTokens":344,"totalTokens":83868,"cachedTokens":70144,"reasoningTokens":216,"cost":0.004847664,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:08:07.891Z","data":{"tool":"bash","summary":"find . -type f -newermt '-30 minutes' \\( -path './node_modul"}}
++{"type":"tokens","timestamp":"2026-11-12T10:08:14.648Z","data":{"promptTokens":16183,"candidateTokens":773,"totalTokens":100796,"cachedTokens":83840,"reasoningTokens":694,"cost":0.006285539999999999,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:08:14.649Z","data":{"tool":"bash","summary":"cat .gitignore | sed -n '1,120p'; echo '---'; ls -la ui/dist"}}
++{"type":"tokens","timestamp":"2026-11-12T10:08:16.794Z","data":{"promptTokens":292,"candidateTokens":176,"totalTokens":101204,"cachedTokens":100736,"reasoningTokens":32,"cost":0.000903216,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:08:16.794Z","data":{"tool":"read","summary":"tests/next-step-landed-dependency.test.ts"}}
++{"type":"tool","timestamp":"2026-11-12T10:08:16.795Z","data":{"tool":"read","summary":"src/core/status/next-step.ts"}}
++{"type":"tokens","timestamp":"2026-11-12T10:08:20.409Z","data":{"promptTokens":2723,"candidateTokens":425,"totalTokens":104268,"cachedTokens":101120,"reasoningTokens":71,"cost":0.0019336199999999998,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"tool","timestamp":"2026-11-12T10:08:20.413Z","data":{"tool":"write","summary":"openspec/changes/392-blocked-worktree-syncs-landed-deps/.run"}}
++{"type":"file_changed","timestamp":"2026-11-12T10:08:20.415Z","data":{"path":"openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/results/2.md"}}
++{"type":"text","timestamp":"2026-11-12T10:08:23.999Z","data":{"text":"Implemented task 2.\n\nChanged:\n- Added `src/core/status/landed-dependencies.ts` with `unlandedDependencies`.\n- Updated `src/core/status/next-step.ts` so `blocked` names only dependencies the default branch does not hold.\n- Added `tests/next-step-landed-dependency.test.ts` proving both scenario rows with `each`.\n\nVerified:\n- Task verify command: passed.\n- `pnpm typecheck:cli`: passed.\n- Full `pnpm verify`: passed.\n\nResult written to `openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/results/2.md`."}}
++{"type":"tokens","timestamp":"2026-11-12T10:08:23.999Z","data":{"promptTokens":244,"candidateTokens":487,"totalTokens":104795,"cachedTokens":104064,"reasoningTokens":350,"cost":0.001281984,"provider":"deepseek","model":"deepseek-flash"}}
++{"type":"exited","timestamp":"2026-11-12T10:08:24.019Z","data":{"exitCode":0,"pid":3070908,"timedOut":false,"elapsedSeconds":301.9}}
++{"type":"format_ran","timestamp":"2026-11-12T10:08:25.380Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'src/core/status/landed-dependencies.ts' 'src/core/status/next-step.ts' 'tests/next-step-landed-dependency.test.ts'","files":["src/core/status/landed-dependencies.ts","src/core/status/next-step.ts","tests/next-step-landed-dependency.test.ts"],"exitCode":0,"duration":0.32,"timedOut":false,"output":"Checked 3 files in 2ms. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-11-12T10:08:26.993Z","data":{"command":"node --import tsx --import ./tests/git-test-env.ts --test tests/next-step-landed-dependency.test.ts tests/next-step.test.ts tests/landed-next-step.test.ts","exitCode":0,"duration":0.95,"log":".run/logs/2-2.log","output":"  ✔ splits the before approval and after landing subsections (10.033718ms)\n  ✔ treats a section without subsections as after landing (3.827095ms)\n  ✔ treats a None section as empty (0.902237ms)\n  ✔ treats text before the first subsection as after landing (0.910777ms)\n  ✔ matches subsection headings in any case (0.762983ms)\n✔ parseHumanSteps (17.72744ms)\n▶ readCheckCommand\n  ✔ returns the trimmed frontmatter check command (0.844681ms)\n  ✔ returns null when the check is absent, empty, or not a string (1.27236ms)\n✔ readCheckCommand (2.422777ms)\n▶ readNextStep for active changes\n  ✔ names a fresh template unplanned with the planning command (16.0424ms)\n  ✔ uses the lint command for an unplanned change without a brief (6.528515ms)\n  ✔ treats a missing verify as unplanned (5.8873ms)\n  ✔ names a real-verify unapproved change ready for approval (6.697298ms)\n  ✔ flags steps before approval on a ready change (5.991433ms)\n  ✔ names an approved healthy change running (6.631683ms)\n  ✔ points a dead task at its retry command (6.893679ms)\n  ✔ points a change regression at the retry command (6.83774ms)\n  ✔ points a blocked change at its first unmet dependency (9.451506ms)\n✔ readNextStep for active changes (71.695471ms)\n▶ readNextStep for archived changes\n  ✔ names an archived change without verification landed (8.153343ms)\n  ✔ names an archived change with an after-landing requirement landed (7.924438ms)\n  ✔ names an archived change with a failed outcome landed (6.77536ms)\n  ✔ names an archived change with a passed outcome landed (7.230542ms)\n✔ readNextStep for archived changes (30.445133ms)\n▶ explicit status with next steps\n  ✔ fills next steps and prints no verification pending section (12.692551ms)\n  ✔ prints nothing new when next steps are absent (0.677426ms)\n  ✔ does not read or advance last-look state (7.765175ms)\n✔ explicit status with next steps (21.390707ms)\nℹ tests 30\nℹ suites 7\nℹ pass 30\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 843.387674"}}
++{"type":"measures","timestamp":"2026-11-12T10:08:27.001Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":1,"scopeLines":194,"repoFiles":15244,"repoLines":1203131,"importFanIn":12,"proposalWords":1063,"taskWords":347,"deltaRequirements":6,"deltaScenarios":39,"functionHashes":{"src/core/status/next-step.ts#readNextStep":"sha256:ad21f69ac0665dcbcd2925eaf3374b9b01662003155d8f4d8c93b366547d70e0","src/core/status/next-step.ts#formatNextStep":"sha256:f6fcdf69e297457d0234efa8662c74ea697361a2e19834c7ee1024dd3a10bf67"},"changedFiles":3,"changedLines":268,"scopeHashes":{"src/core/status/landed-dependencies.ts":{"before":null,"after":"sha256:d7a051dbf28342269003fd148c3092bcbc687255bc6aae3a7453a42474aeb528"},"src/core/status/next-step.ts":{"before":"sha256:aef11338d2431ec82356c02d743a23bc06c29d093c89c5941a50875116441436","after":"sha256:26c00c0bf03b9ca4ab935fe91a7d9668f6d2654a1b28a8f290763a459483f0d0"},"tests/next-step-landed-dependency.test.ts":{"before":null,"after":"sha256:01a5a09e5e7505a362bfdd7cf8f08686e21ba44d05a5430ec8acf381738d8922"}}}}
++{"type":"dead","timestamp":"2026-11-12T10:08:27.003Z","data":{"task":"2","reason":"own_folder_path"}}
+diff --git a/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/change.jsonl b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/change.jsonl
+new file mode 100644
+index 00000000..92800561
+--- /dev/null
++++ b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/events/change.jsonl
+@@ -0,0 +1,2 @@
++{"type":"baseline_ran","timestamp":"2026-11-12T09:50:59.112Z","data":{"outcome":"passed","command":"pnpm verify","commit":"5201351eda021f1131749e924356ffa3454d454c","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":170.44}}
++{"type":"verify_ran","timestamp":"2026-11-12T10:03:16.023Z","data":{"command":"pnpm verify","exitCode":0,"duration":139.62,"log":".run/logs/change-1.log","output":"▶ service panel component\n  ✔ renders the panel directly for a server status (0.4234ms)\n✔ service panel component (0.486222ms)\n▶ Start planning button\n  ✔ leads the hand-off block and posts the plan action once (30.657204ms)\n  ✔ disables the button while an action is pending (1.119967ms)\n✔ Start planning button (32.943859ms)\n▶ Start planning after Plan it\n  ✔ shows Plan it on a halted change and the opened block starts with Start planning (13.388487ms)\n✔ Start planning after Plan it (13.565512ms)\n▶ No start without the action\n  ✔ offers no Start planning without a plan action and keeps Copy hand-off (2.611512ms)\n✔ No start without the action (2.775485ms)\n▶ Last run outcome\n  ✔ shows the outcome line before the paste text (2.087334ms)\n  ✔ leaves the hand-off block unchanged without a plan run (1.883494ms)\n✔ Last run outcome (4.516751ms)\n▶ Planning top block\n  ✔ refreshes the planning line every 30 seconds (0.270837ms)\n  ✔ shows the planning line and note and no plan controls (1.818003ms)\n✔ Planning top block (2.702384ms)\n▶ status badge\n  ✔ renders an aria-hidden dot in the status color followed by the status word (9.70744ms)\n  ✔ maps every derived task state onto the status vocabulary (0.190234ms)\n  ✔ defines the whole palette for light and dark schemes (12.753045ms)\n  ✔ never centers table cells (1.461536ms)\n✔ status badge (26.727442ms)\nℹ tests 235\nℹ suites 76\nℹ pass 235\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 3269.337174\n\n> @matteeh/osq@0.3.0 lint .\n> biome check src tests packages/ui/src\n\nChecked 1386 files in 541ms. No fixes applied."}}
+diff --git a/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/results/2.md b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/results/2.md
+new file mode 100644
+index 00000000..5a3157b5
+--- /dev/null
++++ b/openspec/changes/392-blocked-worktree-syncs-landed-deps/.run/results/2.md
+@@ -0,0 +1,15 @@
++## Changed
++
++- Added `src/core/status/landed-dependencies.ts` with `unlandedDependencies`, which resolves each id through `resolveDependencyFolder` and keeps it only when `readDependencyState` reads the folder as other than `landed`; without `vcs.enabled` or git it keeps every id.
++- `src/core/status/next-step.ts` now passes `config` to the active branch and reports `blocked` only for dependencies `unlandedDependencies` still names, so a dependency already on the default branch no longer blocks `running`.
++- Added `tests/next-step-landed-dependency.test.ts`, proving both rows of "Landed dependency is not waited for" with `each` through the `scenario` helper. It uses a clean lookup root because the living status spec repeats a scenario name.
++
++## Deviated
++
++None.
++
++## Missing context
++
++The task did not mention that the living status spec repeats a scenario name, so the scenario helper's global lookup cannot read it. I followed `tests/status-archive-commit.test.ts` and copied this change's status delta over a minimal base spec for the lookup.
++
++Touched: src/core/status/landed-dependencies.ts, src/core/status/next-step.ts, tests/next-step-landed-dependency.test.ts
+diff --git a/src/core/status/landed-dependencies.ts b/src/core/status/landed-dependencies.ts
+new file mode 100644
+index 00000000..4495f18f
+--- /dev/null
++++ b/src/core/status/landed-dependencies.ts
+@@ -0,0 +1,33 @@
++import type { OsqConfig } from '../foundation/config.js';
++import { readDependencyState, resolveDependencyFolder } from '../spec/stack-dependencies.js';
++import { selectVcs } from '../vcs/select.js';
++
++/**
++ * The ids, in order, whose dependency the default branch does not hold. Each id
++ * resolves to a folder; an id with no folder, or one read as other than
++ * `landed`, is not landed. Without git selected, every id is not landed.
++ *
++ * @scenario status-inspection: Landed dependency is not waited for
++ * @adr 006
++ */
++export async function unlandedDependencies(
++  projectRoot: string,
++  config: OsqConfig,
++  ids: readonly string[],
++): Promise<string[]> {
++  if (config.vcs?.enabled !== true) return [...ids];
++  const vcs = await selectVcs(projectRoot, config);
++  if (vcs.kind !== 'git') return [...ids];
++
++  const unlanded: string[] = [];
++  for (const id of ids) {
++    const folder = await resolveDependencyFolder(projectRoot, config, id);
++    if (folder === null) {
++      unlanded.push(id);
++      continue;
++    }
++    const dependency = await readDependencyState(projectRoot, config, vcs, folder);
++    if (dependency.state !== 'landed') unlanded.push(id);
++  }
++  return unlanded;
++}
+diff --git a/src/core/status/next-step.ts b/src/core/status/next-step.ts
+index 14e3966d..28fe998c 100644
+--- a/src/core/status/next-step.ts
++++ b/src/core/status/next-step.ts
+@@ -10,6 +10,7 @@ import { parseFrontmatter } from '../spec/parser.js';
+ import { readDependencyState } from '../spec/stack-dependencies.js';
+ import { selectVcs } from '../vcs/select.js';
+ import { type LocatedChange, locateFolder } from './change-locations.js';
++import { unlandedDependencies } from './landed-dependencies.js';
+ import { type SpecState, deriveSpecState, readChangeFolder } from './state.js';
+ import { hasFailedArchiveCommit } from './steering-change.js';
+ import { isChangeSyncVerifyRed } from './steering.js';
+@@ -47,7 +48,11 @@ function steeringDetail(id: string, state: SpecState): string {
+   return 'needs steering';
+ }
+ 
+-async function readActiveNextStep(projectRoot: string, folderPath: string): Promise<NextStep> {
++async function readActiveNextStep(
++  projectRoot: string,
++  folderPath: string,
++  config: OsqConfig,
++): Promise<NextStep> {
+   const snapshot = await readChangeFolder(projectRoot, folderPath);
+   const state = deriveSpecState(snapshot);
+   const id = state.id;
+@@ -93,12 +98,16 @@ async function readActiveNextStep(projectRoot: string, folderPath: string): Prom
+   }
+ 
+   if (state.status === 'blocked' || snapshot.unmetDependencies.size > 0) {
+-    const unmet = [...snapshot.unmetDependencies];
+-    return {
+-      state: 'blocked',
+-      command: `osq show ${unmet[0]}`,
+-      detail: `waiting for ${unmet.join(', ')}`,
+-    };
++    const unlanded = await unlandedDependencies(projectRoot, config, [
++      ...snapshot.unmetDependencies,
++    ]);
++    if (unlanded.length > 0) {
++      return {
++        state: 'blocked',
++        command: `osq show ${unlanded[0]}`,
++        detail: `waiting for ${unlanded.join(', ')}`,
++      };
++    }
+   }
+ 
+   const pause = await readActivePause(folderPath, Date.now());
+@@ -160,6 +169,7 @@ async function readArchivedNextStep(
+  * @scenario status-inspection: Planner that stopped
+  * @scenario status-inspection: Paused format
+  * @scenario status-inspection: Passed pause format
++ * @scenario status-inspection: Landed dependency is not waited for
+  * @adr 018
+  * @adr 019
+  */
+@@ -172,7 +182,7 @@ export async function readNextStep(
+   if (located?.location === 'archived') {
+     return readArchivedNextStep(projectRoot, located, config);
+   }
+-  return readActiveNextStep(projectRoot, folderPath);
++  return readActiveNextStep(projectRoot, folderPath, config);
+ }
+ 
+ /**
+diff --git a/tests/next-step-landed-dependency.test.ts b/tests/next-step-landed-dependency.test.ts
+new file mode 100644
+index 00000000..40c6d292
+--- /dev/null
++++ b/tests/next-step-landed-dependency.test.ts
+@@ -0,0 +1,223 @@
++import assert from 'node:assert/strict';
++import { execFile } from 'node:child_process';
++import fs from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++import { after, afterEach, before } from 'node:test';
++import { fileURLToPath } from 'node:url';
++import { promisify } from 'node:util';
++import { scenario } from '@matteeh/osq/testing';
++import { type OsqConfig, defineConfig } from '../src/core/foundation/config.js';
++import { readNextStep } from '../src/core/status/next-step.js';
++
++const execFileAsync = promisify(execFile);
++const CHANGES = path.posix.join('openspec', 'changes');
++const ARCHIVE = path.posix.join(CHANGES, 'archive');
++const SCENARIO = 'Landed dependency is not waited for';
++const THEN = "`readNextStep` for `002-b` gives the row's next step:";
++const REPO_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
++const CHANGE_FOLDER = '392-blocked-worktree-syncs-landed-deps';
++const tmpDirs: string[] = [];
++
++/** A table cell without its Markdown code ticks. */
++function plain(value: string): string {
++  return value.replaceAll('`', '');
++}
++
++let lookupRoot: string | undefined;
++let previousCwd = REPO_ROOT;
++let previousChange: string | undefined;
++
++/** A clean status spec and this change's delta, so the helper's lookup is unambiguous. */
++async function makeLookupRoot(): Promise<string> {
++  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-landed-dep-spec-'));
++  await fs.mkdir(path.join(root, 'openspec', 'specs', 'status-inspection'), { recursive: true });
++  await fs.writeFile(
++    path.join(root, 'openspec', 'specs', 'status-inspection', 'spec.md'),
++    [
++      '# status-inspection Specification',
++      '',
++      '## Purpose',
++      '',
++      'Status inspection.',
++      '',
++      '## Requirements',
++      '',
++      '### Requirement: Change next step',
++      'Old.',
++      '',
++    ].join('\n'),
++    'utf8',
++  );
++  const deltaDir = path.join(root, CHANGES, CHANGE_FOLDER, 'specs', 'status-inspection');
++  await fs.mkdir(deltaDir, { recursive: true });
++  await fs.copyFile(
++    path.join(REPO_ROOT, CHANGES, CHANGE_FOLDER, 'specs', 'status-inspection', 'spec.md'),
++    path.join(deltaDir, 'spec.md'),
++  );
++  return root;
++}
++
++before(async () => {
++  previousCwd = process.cwd();
++  previousChange = process.env.OSQ_CHANGE;
++  lookupRoot = await makeLookupRoot();
++  process.chdir(lookupRoot);
++  process.env.OSQ_CHANGE = path.join(lookupRoot, CHANGES, CHANGE_FOLDER);
++});
++
++after(async () => {
++  process.chdir(previousCwd);
++  if (previousChange === undefined) Reflect.deleteProperty(process.env, 'OSQ_CHANGE');
++  else process.env.OSQ_CHANGE = previousChange;
++  if (lookupRoot !== undefined) await fs.rm(lookupRoot, { recursive: true, force: true });
++});
++
++afterEach(async () => {
++  for (const dir of tmpDirs.splice(0)) {
++    await fs.rm(dir, { recursive: true, force: true });
++  }
++});
++
++async function tempRoot(): Promise<string> {
++  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-next-step-landed-dep-'));
++  tmpDirs.push(root);
++  return root;
++}
++
++/** The test's own git calls ignore redirecting variables, like osq's reads. */
++function cleanGitEnv(): NodeJS.ProcessEnv {
++  const env = { ...process.env };
++  for (const key of ['GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE']) {
++    Reflect.deleteProperty(env, key);
++  }
++  return env;
++}
++
++async function git(args: string[], cwd: string): Promise<string> {
++  const { stdout } = await execFileAsync('git', args, { cwd, env: cleanGitEnv() });
++  return stdout.trim();
++}
++
++async function writeAt(root: string, relative: string, content: string): Promise<void> {
++  const target = path.join(root, relative);
++  await fs.mkdir(path.dirname(target), { recursive: true });
++  await fs.writeFile(target, content, 'utf8');
++}
++
++function proposalMd(title: string, dependsOn: readonly string[] = []): string {
++  return [
++    '---',
++    `title: ${title}`,
++    `depends_on: [${dependsOn.map((id) => `"${id}"`).join(', ')}]`,
++    'verify: node verify.cjs',
++    'features:',
++    '  reads: []',
++    '---',
++    '## Goal',
++    `${title} goal.`,
++    '',
++  ].join('\n');
++}
++
++function taskMd(): string {
++  return [
++    '---',
++    'title: Only task',
++    'verify: node verify.cjs',
++    'scope: []',
++    'entry: []',
++    'skills: []',
++    '---',
++    '## Acceptance',
++    '- [ ] does the thing',
++    '',
++  ].join('\n');
++}
++
++/** Write an approved active change folder and give its path back. */
++async function writeChange(
++  root: string,
++  folder: string,
++  title: string,
++  dependsOn: readonly string[] = [],
++): Promise<string> {
++  const folderPath = path.join(root, CHANGES, folder);
++  await fs.mkdir(path.join(folderPath, 'tasks'), { recursive: true });
++  await fs.writeFile(path.join(folderPath, 'proposal.md'), proposalMd(title, dependsOn), 'utf8');
++  await fs.writeFile(path.join(folderPath, 'tasks', '1.md'), taskMd(), 'utf8');
++  await writeAt(folderPath, path.join('.run', 'approved'), 'sha256:fixture\n');
++  return folderPath;
++}
++
++/** Write an archived change folder and give its path back. */
++async function writeArchived(root: string, folder: string, title: string): Promise<string> {
++  const folderPath = path.join(root, ARCHIVE, folder);
++  await fs.mkdir(path.join(folderPath, 'tasks'), { recursive: true });
++  await fs.writeFile(path.join(folderPath, 'proposal.md'), proposalMd(title), 'utf8');
++  await fs.writeFile(path.join(folderPath, 'tasks', '1.md'), taskMd(), 'utf8');
++  await writeAt(folderPath, path.join('.run', 'approved'), 'sha256:archived\n');
++  return folderPath;
++}
++
++interface Project {
++  readonly repo: string;
++  readonly folderPath: string;
++  readonly config: OsqConfig;
++}
++
++/**
++ * A repository whose `002-b`, depending on `001`, runs in a worktree cut from
++ * `main` before `001-a` archived. `merged` squash-merges `001-a` into `main`
++ * afterwards, so only the worktree still lacks its archive.
++ */
++async function setupProject(merged: boolean): Promise<Project> {
++  const root = await tempRoot();
++  const repo = path.join(root, 'repo');
++  await fs.mkdir(repo, { recursive: true });
++  await git(['init', '-q', '-b', 'main'], repo);
++  await git(['config', 'user.name', 'osq'], repo);
++  await git(['config', 'user.email', 'osq@example.invalid'], repo);
++  await fs.writeFile(path.join(repo, 'seed.txt'), 'seed\n', 'utf8');
++  await git(['add', '-A'], repo);
++  await git(['commit', '-qm', 'seed'], repo);
++
++  const worktreeRoot = path.join(root, 'worktrees');
++  const one = path.join(worktreeRoot, 'repo', '001-a');
++  await git(['worktree', 'add', '-q', '-b', 'osq/001-a', one, 'main'], repo);
++  await writeArchived(one, '001-a', 'A');
++  await git(['add', '-A'], one);
++  await git(['commit', '-qm', 'archive 001-a'], one);
++
++  const two = path.join(worktreeRoot, 'repo', '002-b');
++  await git(['worktree', 'add', '-q', '-b', 'osq/002-b', two, 'main'], repo);
++  const folderPath = await writeChange(two, '002-b', 'B', ['001']);
++  await git(['add', '-A'], two);
++  await git(['commit', '-qm', 'approve 002-b'], two);
++
++  if (merged) {
++    await git(['merge', '--no-ff', '-m', 'merge 001-a', 'osq/001-a'], repo);
++  }
++
++  const config = defineConfig({
++    vcs: {
++      enabled: true,
++      author: 'Osq <osq@example.invalid>',
++      worktreeRoot,
++      defaultBranch: 'main',
++    },
++  });
++  return { repo, folderPath, config };
++}
++
++scenario('status-inspection', SCENARIO, { covers: readNextStep }, async ({ run, each }) => {
++  await each(THEN, async (row) => {
++    const condition = Object.values(row)[0] ?? '';
++    const project = await setupProject(condition.includes('squash-merged'));
++    const step = await run(project.repo, project.folderPath, project.config);
++
++    assert.equal(step.state, plain(row.State ?? ''));
++    assert.equal(step.command, plain(row.Command ?? ''));
++    assert.equal(step.detail === null ? 'null' : step.detail, plain(row.Detail ?? ''));
++  });
++});

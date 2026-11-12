@@ -10,6 +10,7 @@ import { stackedPath, worktreeBranch } from '../vcs/worktree.js';
 import { readBriefHash, writeApprovalSeal } from './approve-worktree-shared.js';
 import type { ApprovalDigest } from './digest.js';
 import { parseSpecMdFromFolder } from './parser.js';
+import { writeStackedOnFile } from './stacked-on-file.js';
 
 /** The state of one `depends_on` entry, read from git and files. */
 export type DependencyState = 'landed' | 'approved' | 'archived' | 'unapproved';
@@ -113,9 +114,7 @@ export async function resolveDependencyFolder(
 
 /**
  * The awaited entries: each approved or archived `depends_on` entry in order,
- * then each `.run/stacked-on` overlap line no entry names that still waits,
- * marked `reapproved` when the change's hash differs from the line's.
- *
+ * then each waiting `.run/stacked-on` overlap line, `reapproved` on a hash change.
  * @scenario spec-lint-and-approve: Overlap lines count while their change waits to land
  * @adr 003
  */
@@ -151,7 +150,6 @@ export async function awaitedDependencies(
 /**
  * The `.run/stacked-on` body: `<folder> <hash>` per declared entry, or
  * `<folder> <hash> overlap <capability>[,<capability>...]` per overlap entry.
- *
  * @scenario spec-lint-and-approve: Stacked-on lines read back
  * @adr 003
  */
@@ -224,7 +222,9 @@ export async function writeProvenance(
   await writeApprover(vcs, folder);
 }
 
-/** Record a stacked approval: replace any existing one, copy and seal the checkout's folder. */
+/** Record a stacked approval: replace any existing one, copy and seal the checkout's folder.
+ * @scenario spec-lint-and-approve: Stacked-on written last and whole
+ */
 export async function recordStackedApproval(
   input: RecordStackedApprovalInput,
 ): Promise<StackedApproval> {
@@ -244,6 +244,6 @@ export async function recordStackedApproval(
   });
   await writeApprovalSeal(root, copyFolder, config, digest, mode, hash);
   await writeApprover(vcs, copyFolder);
-  await fs.writeFile(path.join(copyFolder, '.run', 'stacked-on'), formatStackedOn(awaited), 'utf8');
+  await writeStackedOnFile(copyFolder, formatStackedOn(awaited));
   return { path: root, copyFolder };
 }

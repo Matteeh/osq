@@ -10,6 +10,7 @@ import { parseFrontmatter } from '../spec/parser.js';
 import { readDependencyState } from '../spec/stack-dependencies.js';
 import { selectVcs } from '../vcs/select.js';
 import { type LocatedChange, locateFolder } from './change-locations.js';
+import { unlandedDependencies } from './landed-dependencies.js';
 import { type SpecState, deriveSpecState, readChangeFolder } from './state.js';
 import { hasFailedArchiveCommit } from './steering-change.js';
 import { isChangeSyncVerifyRed } from './steering.js';
@@ -47,7 +48,11 @@ function steeringDetail(id: string, state: SpecState): string {
   return 'needs steering';
 }
 
-async function readActiveNextStep(projectRoot: string, folderPath: string): Promise<NextStep> {
+async function readActiveNextStep(
+  projectRoot: string,
+  folderPath: string,
+  config: OsqConfig,
+): Promise<NextStep> {
   const snapshot = await readChangeFolder(projectRoot, folderPath);
   const state = deriveSpecState(snapshot);
   const id = state.id;
@@ -93,12 +98,16 @@ async function readActiveNextStep(projectRoot: string, folderPath: string): Prom
   }
 
   if (state.status === 'blocked' || snapshot.unmetDependencies.size > 0) {
-    const unmet = [...snapshot.unmetDependencies];
-    return {
-      state: 'blocked',
-      command: `osq show ${unmet[0]}`,
-      detail: `waiting for ${unmet.join(', ')}`,
-    };
+    const unlanded = await unlandedDependencies(projectRoot, config, [
+      ...snapshot.unmetDependencies,
+    ]);
+    if (unlanded.length > 0) {
+      return {
+        state: 'blocked',
+        command: `osq show ${unlanded[0]}`,
+        detail: `waiting for ${unlanded.join(', ')}`,
+      };
+    }
   }
 
   const pause = await readActivePause(folderPath, Date.now());
@@ -160,6 +169,7 @@ async function readArchivedNextStep(
  * @scenario status-inspection: Planner that stopped
  * @scenario status-inspection: Paused format
  * @scenario status-inspection: Passed pause format
+ * @scenario status-inspection: Landed dependency is not waited for
  * @adr 018
  * @adr 019
  */
@@ -172,7 +182,7 @@ export async function readNextStep(
   if (located?.location === 'archived') {
     return readArchivedNextStep(projectRoot, located, config);
   }
-  return readActiveNextStep(projectRoot, folderPath);
+  return readActiveNextStep(projectRoot, folderPath, config);
 }
 
 /**

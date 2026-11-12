@@ -51,13 +51,6 @@ async function git(args: string[], cwd: string): Promise<string> {
   return stdout.trim();
 }
 
-async function exists(target: string): Promise<boolean> {
-  return fs.access(target).then(
-    () => true,
-    () => false,
-  );
-}
-
 async function writeAt(root: string, relative: string, content: string): Promise<void> {
   const target = path.join(root, relative);
   await fs.mkdir(path.dirname(target), { recursive: true });
@@ -339,21 +332,6 @@ async function markDone(worktree: string, folder: string, task: string): Promise
   await writeAt(worktree, path.posix.join(CHANGES, folder, '.run', 'done', task), 'done\n');
 }
 
-/** Parse a change stream into its event objects. */
-function parseEvents(content: string): Array<{ type: string; data: Record<string, unknown> }> {
-  return content
-    .split('\n')
-    .filter((line) => line.trim().length > 0)
-    .map((line) => JSON.parse(line) as { type: string; data: Record<string, unknown> });
-}
-
-async function eventsOf(worktree: string, folder: string): Promise<string> {
-  return fs.readFile(
-    path.join(worktree, CHANGES, folder, '.run', 'events', 'change.jsonl'),
-    'utf8',
-  );
-}
-
 describe('syncChange on request', () => {
   it('syncs an active change and reports the merge', async () => {
     const project = await setupProject([PAIR]);
@@ -492,36 +470,6 @@ describe('syncChange on request', () => {
     await assert.rejects(
       () => syncChange(project.repo, off, '001'),
       /osq sync needs vcs\.enabled and git/,
-    );
-  });
-
-  it('records a stop for an active change without halting it', async () => {
-    const project = await setupProject([PAIR]);
-    const worktree = worktreeOf(project, PAIR.folder);
-    await commitOnBranch(worktree, 'src/one.txt', 'branch\n');
-    const before = await git(['rev-parse', 'HEAD'], worktree);
-    await landOnMain(project.repo, 'src/one.txt', 'main\n');
-
-    await assert.rejects(
-      () => syncChange(project.repo, project.config, '001'),
-      /src\/one\.txt conflict with main/,
-    );
-
-    assert.equal(await git(['rev-parse', 'HEAD'], worktree), before);
-    assert.equal(
-      await exists(path.join(worktree, CHANGES, PAIR.folder, '.run', 'regressed', 'change.md')),
-      false,
-    );
-    const events = parseEvents(await eventsOf(worktree, PAIR.folder));
-    const last = events.at(-1);
-    assert.equal(last?.type, 'sync_stopped');
-    assert.equal(last?.data.reason, 'sync_conflict');
-    assert.match(String(last?.data.message), /src\/one\.txt conflict with main/);
-    assert.equal(last?.data.defaultBranch, 'main');
-    const eventsRel = `${CHANGES}/${PAIR.folder}/.run/events/change.jsonl`;
-    assert.ok(
-      (await statusLines(worktree)).some((line) => line.endsWith(eventsRel)),
-      'the sync_stopped event stays uncommitted',
     );
   });
 

@@ -12,6 +12,7 @@ import {
   parseStackedOn,
   readDependencyState,
 } from './stack-dependencies.js';
+import { hasStackedOnFile } from './stacked-on-file.js';
 
 /** The stacked-specific halt reasons a cut can report. */
 export type StackCutReason = 'dependency_changed' | 'dependency_diverged';
@@ -124,11 +125,13 @@ async function resolveArchivedBase(
  *
  * @scenario watcher-and-harness: Overlapping changes approved at once
  * @scenario watcher-and-harness: Overlap lines in the cut
+ * @scenario watcher-and-harness: Stacked copy still being written
  * @adr 003
  */
 export async function decideStackCut(input: StackCutInput): Promise<StackCutDecision> {
   const { projectRoot, config, change, vcs } = input;
   const id = specIdOf(change.folderName);
+  if (!(await hasStackedOnFile(change.folderPath))) return { kind: 'wait' };
   const entries = await readStackedOn(change.folderPath);
   const kept: CutEntry[] = [];
   for (const entry of entries) {

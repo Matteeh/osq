@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:63187782a2a0a5b2ebeb09534eb3cd2307bfdbbb340dde97fbd87fd63f8313b9"
+build_stamp: "e0436928"
+project_commit: "5201351e"
+exit_code: 0
+scope_files: {"src/core/spec/stack-cut.ts":"sha256:a512200a1eebcc4dc3fc776528ea2bd77e6baf26ae5872ed490f61b7a788cf50","src/core/spec/stack-dependencies.ts":"sha256:5d2afdf5499c1acbe2007ed8b8d3b63c70d5de9403fdab6feeb438b1f077ec27","src/core/spec/stacked-on-file.ts":"sha256:159ba5817ee1ae019c0670544070f46c4b777a3d2d82a1ef18be4eaf8c1a5366","tests/stack-copy-written.test.ts":"sha256:f25752eb57b5d88c547878b0b92fefd377edfee5765537bab10029de4d286c8e"}
+---
+2026-11-12T10:03:16.030Z

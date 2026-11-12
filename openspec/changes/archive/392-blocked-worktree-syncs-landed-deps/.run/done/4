@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:6f1647b0b7c2250641a359ddebd36ac2c654c107eca8b5a8183a742eb42b941e"
+build_stamp: "e0436928"
+project_commit: "76323aeb"
+exit_code: 0
+scope_files: {"src/core/vcs/sync-change.ts":"sha256:d37944e1a86d5cd65081702ddb5bfcbc545bd0a7b879173df4ad9be10f086771","tests/vcs-sync-command.test.ts":"sha256:60020a9e8d0d9f4552bf23a634eb217d89f318d221e7d1e79de2342bcf7bab70","tests/vcs-sync-steering-stop.test.ts":"sha256:5bfbf06126775543b6c1b6352b8ea71d6feeb9def44b79aa0381a003bb16ecd1"}
+---
+2026-11-12T10:31:08.639Z

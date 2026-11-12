@@ -33,7 +33,13 @@ import {
   handleStaleBuild,
   startStaleCheck,
 } from './stale-pass.js';
-import { checkSync, checkTrialMerge, haltTrialConflict, syncBeforeSpawn } from './sync-run.js';
+import {
+  checkSync,
+  checkTrialMerge,
+  haltTrialConflict,
+  syncBeforeSpawn,
+  syncLandedDependencies,
+} from './sync-run.js';
 import { findActivePause, removePassedPauses } from './usage-pause.js';
 import { commitPendingVerifiedTasks, commitWorktreeDeadTask } from './worktree-commit.js';
 import { approvalCommitted, checkWorktree, haltWorktreeChange } from './worktree-run.js';
@@ -327,7 +333,17 @@ async function advanceChange(change: LocatedChange, context: CycleContext): Prom
   if (reconciled === null) {
     return ZERO_ADVANCE;
   }
-  const { specState, retried } = reconciled;
+  const { retried } = reconciled;
+  const specState = await syncLandedDependencies(
+    context.projectRoot,
+    change,
+    reconciled.specState,
+    context.config,
+    context.logger,
+  );
+  if (specState === null) {
+    return ZERO_ADVANCE;
+  }
   const approvedWaiting = isApprovedWaiting(specState) ? 1 : 0;
 
   if (specState.status === 'pending' && specState.nextTask) {
