@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:d3d1a23cf2a44488ac3d2d0a5d77831ab75c2978792f15b0c3491637a0acaba2"
+build_stamp: "155489c2"
+project_commit: "3e1b690c"
+exit_code: 0
+scope_files: {"crates/features/retry/Cargo.toml":"sha256:1cb2ff00c22b487a2e0dc24f03c0cf5c370c80af8764c79e451576bea33e2585","crates/features/retry/src/retry/conflict.rs":"sha256:da94fd2eb4a33e90f9b51c3bb95da2f1eb6f49c62579c2b05e5cfb6007280bce","crates/features/retry/src/retry/conflict/reopen.rs":"sha256:9a25e93fb8da33b3dde2c77f05e4d7370e302c9f740cfd2859ceaca1e8273369","crates/features/retry/src/retry/conflict/stop.rs":"sha256:224b1e621c7e6474305d6bf600faa82bc13350bafdc687b5ff4383b320e82364","crates/features/retry/src/retry/conflict/sync.rs":"sha256:a0033b63ec09bd1aa78d41262ab719640aad01df3d3cd79167aca68696e2e243","crates/features/retry/src/retry/conflict/tasks.rs":"sha256:4dce0046e9159ac7b23534c929d39c2fbbdc7ab9986becdfb9636ca0442d983b","crates/features/retry/tests/retry_conflict_reopen.rs":"sha256:b36e15fe93d842e33abf10a88319a1fd88776c3cf827710d92604af17d05b81d"}
+---
+2026-11-12T12:21:38.555Z

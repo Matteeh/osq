@@ -12,6 +12,8 @@ checks:
   - crates/kernel/loop/tests/pass_land.rs
   - crates/features/archive/tests/archive_reaction.rs
   - crates/features/archive/tests/archive_delivery.rs
+  - crates/features/retry/tests/retry_conflict.rs
+  - crates/features/retry/tests/retry_conflict_reopen.rs
 ---
 # 031. Rust loop pass
 
@@ -219,6 +221,11 @@ the sync's, which stepped on each other in change 326.
   archive once per event.
 - `crates/features/archive/tests/archive_delivery.rs` proves the reaction
   through `run_command` and through a loop pass.
+- `crates/features/retry/tests/retry_conflict.rs` proves retry's reaction to
+  a found conflict stops the change for planning when no task owns a
+  conflicted file, and passes over a conflict that waits or is gone.
+- `crates/features/retry/tests/retry_conflict_reopen.rs` proves it syncs the
+  change and reopens the owning tasks.
 - Trial merges: `rust-vcs-trial-merge`.
 
 Not enforced yet; each queue item adds its tests to this ADR's `checks`:
@@ -231,8 +238,7 @@ Not enforced yet; each queue item adds its tests to this ADR's `checks`:
   state.
 - Findings and the gate rule: `rust-gate-findings`, then the hook points,
   overrides and the validator as a gate.
-- The reactions, one item each: retry to a found conflict, plan, validator,
-  autopilot.
+- The reactions, one item each: plan, validator, autopilot.
 
 ## Consequences
 

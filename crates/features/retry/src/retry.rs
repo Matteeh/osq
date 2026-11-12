@@ -3,6 +3,7 @@
 mod approval;
 mod archive_commit;
 mod args;
+mod conflict;
 mod dead;
 mod excerpt;
 mod find;

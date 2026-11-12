@@ -9,15 +9,17 @@ use osq_core::{Envelope, FeatureError, parse_event_line};
 use super::args::CHANGE;
 
 /// Retries each of an approved event's targets that still holds a failure,
-/// and hands a dead event to the dead reaction.
+/// and hands a dead or conflict event to its reaction.
 ///
 /// # Errors
 ///
 /// Returns the first retry refusal or write error, leaving the targets before
-/// it retired and the ones after it untouched.
+/// it retired and the ones after it untouched, or the conflict reaction's
+/// failure.
 ///
 /// Implements: rust-retry/approval-reaction
 /// Implements: rust-retry/dead-reaction
+/// Implements: rust-retry/conflict-reaction
 pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(), FeatureError> {
     match &envelope.event {
         Event::Approved(approved) => {
@@ -32,6 +34,7 @@ pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(),
             Ok(())
         }
         Event::Dead(_) => super::dead::run(root, change, envelope),
+        Event::ConflictFound(_) => super::conflict::run(root, change, envelope),
         _ => Ok(()),
     }
 }

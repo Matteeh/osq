@@ -39,15 +39,20 @@ impl Feature for RetryFeature {
         ]
     }
 
-    /// Reacts to an `approved` event and a `dead` event, in that order.
+    /// Reacts to an `approved`, `dead` and `conflict_found` event, in that order.
     ///
     /// Implements: rust-retry/approval-reaction
     fn reacts_to(&self) -> Vec<EventKind> {
-        vec![EventKind::Approved, EventKind::Dead]
+        vec![
+            EventKind::Approved,
+            EventKind::Dead,
+            EventKind::ConflictFound,
+        ]
     }
 
     /// Retires the steering triggers an `approved` event names, retries an
-    /// eligible dead task, and does nothing for any other event.
+    /// eligible dead task, handles a conflict, and does nothing for any other
+    /// event.
     ///
     /// # Errors
     ///
@@ -56,6 +61,7 @@ impl Feature for RetryFeature {
     ///
     /// Implements: rust-retry/approval-reaction
     /// Implements: rust-retry/dead-reaction
+    /// Implements: rust-retry/conflict-reaction
     fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
         retry::react(reaction.root, reaction.change, reaction.envelope).map(|()| Output::text(""))
     }

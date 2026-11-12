@@ -113,14 +113,18 @@ fn retries(change: &Path, target: &str) -> Vec<RetryData> {
         .collect()
 }
 
-/// Proves the retry feature reacts to `approved` then `dead`.
+/// Proves the retry feature reacts to `approved`, `dead` then `conflict_found`.
 ///
 /// Covers: rust-retry/retry-reacts-to-approvals
 #[test]
 fn retry_reacts_to_approvals() {
     assert_eq!(
         RetryFeature.reacts_to(),
-        vec![EventKind::Approved, EventKind::Dead]
+        vec![
+            EventKind::Approved,
+            EventKind::Dead,
+            EventKind::ConflictFound,
+        ]
     );
 }
 
