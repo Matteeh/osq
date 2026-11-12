@@ -1,0 +1,6 @@
+{"type":"tool","timestamp":"2026-11-11T22:49:05.846Z","data":{"tool":"Read","summary":"openspec/c"}}
+{"type":"tool","timestamp":"2026-11-11T22:49:06.626Z","data":{"tool":"Read","summary":"openspec/c"}}
+{"type":"tool","timestamp":"2026-11-11T22:49:06.634Z","data":{"tool":"Read","summary":"tests/osq-"}}
+{"type":"usage_limit","timestamp":"2026-11-11T22:49:06.976Z","data":{"resetsAt":"2026-11-11T22:50:00.000Z"}}
+{"type":"text","timestamp":"2026-11-11T22:49:06.976Z","data":{"text":"You've hit your session limit · resets 12:50am (Europe/Helsinki)"}}
+{"type":"tokens","timestamp":"2026-11-11T22:49:06.984Z","data":{"promptTokens":7981,"candidateTokens":294,"totalTokens":8275,"model":"claude-sonnet-5-5","cachedTokens":4993,"reasoningTokens":0,"cost":0.0153873}}

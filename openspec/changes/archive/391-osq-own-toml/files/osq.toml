@@ -1,0 +1,56 @@
+## osq.toml: the settings Rust osq reads for osq's own repository.
+## Written by hand (ADR 025) and kept equal to osq.config.ts, which
+## TypeScript osq reads, by tests/osq-own-toml.test.ts.
+maxConcurrency = 3
+
+[executor]
+harness = "pi"
+
+[validator]
+harness = "claude"
+model = "claude-sonnet-5-5"
+
+[timeouts]
+verifyTimeoutSeconds = 6400
+taskTimeoutSeconds = 3600
+staleLockSeconds = 4500
+
+[vcs]
+enabled = true
+author = "osq <osq@noreply.invalid>"
+prepare = "pnpm install --frozen-lockfile"
+afterLand = "pnpm build"
+
+[pi]
+provider = "deepseek"
+model = "deepseek-flash"
+thinking = "high"
+
+[opencode]
+bin = "opencode"
+agent = "osq-coder"
+
+[traceability]
+capabilities = ["traceability"]
+mode = "warn"
+focusedTests = "node --import tsx --import ./tests/git-test-env.ts --test --test-reporter=tap {files}"
+
+[traceability.mutation]
+command = "npx stryker run"
+budgetSeconds = 300
+
+[[bannedWords]]
+word = "skipped"
+paths = ["src/**"]
+
+## Settings of osq.config.ts that Rust osq cannot read yet. Each is a
+## candidate queue item, and none is a key here until rust-config reads it.
+## - harness: the OSQ_HARNESS environment variable that overrides it
+## - gates.baselineVerify
+## - gates.formatCommand
+## - capabilities.requireGroups
+## - opencode.model
+## - opencode.variant
+## - notices.rulePaths
+## - queue.maxPlanningSessions
+## - queue.maxPlanningCost
