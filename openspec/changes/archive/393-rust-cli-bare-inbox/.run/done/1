@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:0514503f564e8ae3842c400426af87dceb42a5c18599cf737c4f93134a709c5a"
+build_stamp: "c0f5bd98"
+project_commit: "2b394c4f"
+exit_code: 0
+scope_files: {"crates/apps/cli/src/lib.rs":"sha256:c5c6ff80e9091534281920b36c11bd19fef15819dfa11f8e1828d665dd8993a1","crates/apps/cli/tests/bare_inbox.rs":"sha256:3b5087758f3b862e7e42d33384d5a968996974df46d4cfdfa2506f7b704c3182","crates/apps/cli/tests/dispatch.rs":"sha256:038f9a41978592b3e19213254a51de2f2a0a4a9e9ed2343e5a21ede7496fba01"}
+---
+2026-11-16T13:58:46.612Z

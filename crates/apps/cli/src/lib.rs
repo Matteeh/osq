@@ -27,6 +27,9 @@ use osq_feature_watch::WatchFeature;
 /// The first line of the top-level help.
 const TOP_USAGE: &str = "Usage: osq-rs <command> [args]";
 
+/// The line under the usage line that tells a new user where to start.
+const TOP_HINT: &str = "Run osq with no command first: it shows what needs you.";
+
 /// The result of running one command line.
 ///
 /// Implements: rust-cli/command-line-result
@@ -65,19 +68,28 @@ pub fn features() -> Vec<Box<dyn Feature>> {
 
 /// Runs one command line, `args` without the program name.
 ///
-/// No arguments, or a help flag first, give the top-level help; a help flag
+/// No arguments, or `--json` alone, run the inbox as the named `inbox`
+/// command would. A help flag first gives the top-level help; a help flag
 /// second gives the named command's help. `--help --json` or `-h --json` give
 /// the reference document instead. Anything else is dispatched to the first
 /// feature that lists the command.
+///
+/// # Panics
+///
+/// Panics only if a command line that is not bare has no first argument, which
+/// the bare-command check above rules out.
 ///
 /// Implements: rust-cli/command-line-result
 /// Implements: rust-cli/cli-help
 /// Implements: rust-cli/command-dispatch
 #[must_use]
 pub fn run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) -> CliResult {
-    let Some(first) = args.first() else {
-        return help(&top_help(features));
-    };
+    if let Some(name) = bare_command(args) {
+        return dispatch(features, root, name, args);
+    }
+    let (first, rest) = args
+        .split_first()
+        .expect("a command line that is not bare names its command");
     if args.len() == 2 && is_help(first) && args.get(1).is_some_and(|argument| argument == "--json")
     {
         return help(&format!("{}\n", reference::json(features)));
@@ -90,7 +102,7 @@ pub fn run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) -> C
     {
         return help(&command_help(&command));
     }
-    dispatch(features, root, first, &args[1..])
+    dispatch(features, root, first, rest)
 }
 
 /// A successful result with help text on stdout.
@@ -150,7 +162,7 @@ fn find_command(features: &[Box<dyn Feature>], name: &str) -> Option<Command> {
 
 /// The top-level help, built from every registered command.
 fn top_help(features: &[Box<dyn Feature>]) -> String {
-    let mut text = format!("{TOP_USAGE}\n\nCommands:\n");
+    let mut text = format!("{TOP_USAGE}\n\n{TOP_HINT}\n\nCommands:\n");
     for feature in features {
         for command in feature.commands() {
             text.push_str(&command_line(&command));
@@ -191,4 +203,13 @@ fn usage_suffix(usage: &str) -> String {
 /// Whether an argument asks for help.
 fn is_help(argument: &str) -> bool {
     argument == "--help" || argument == "-h"
+}
+
+/// The command a bare command line runs, or `None` when it names a command.
+fn bare_command(args: &[String]) -> Option<&'static str> {
+    match args {
+        [] => Some("inbox"),
+        [argument] if argument == "--json" => Some("inbox"),
+        _ => None,
+    }
 }

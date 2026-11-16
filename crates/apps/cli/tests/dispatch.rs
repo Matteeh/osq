@@ -9,8 +9,7 @@ use osq_cli::{CliResult, features, run_cli};
 use osq_core::{Command, Feature, FeatureError, Invocation, Output};
 
 /// The top-level help the two test features give.
-const TOP_HELP: &str =
-    "Usage: osq-rs <command> [args]\n\nCommands:\n  one <id>  does one\n  two  does two\n";
+const TOP_HELP: &str = "Usage: osq-rs <command> [args]\n\nRun osq with no command first: it shows what needs you.\n\nCommands:\n  one <id>  does one\n  two  does two\n";
 
 /// The help for the `one` test command.
 const ONE_HELP: &str = "Usage: osq-rs one <id>\n\ndoes one\n";
@@ -159,8 +158,7 @@ fn run_through_the_registry() {
 #[test]
 fn help_from_the_features_data() {
     let registry = two_features();
-    let cases: [(&[&str], &str); 5] = [
-        (&[], TOP_HELP),
+    let cases: [(&[&str], &str); 4] = [
         (&["--help"], TOP_HELP),
         (&["-h"], TOP_HELP),
         (&["one", "--help"], ONE_HELP),
@@ -199,9 +197,14 @@ fn help_lists_every_registered_command() {
         Some("Usage: osq-rs <command> [args]")
     );
     assert_eq!(lines.get(1).copied(), Some(""));
-    assert_eq!(lines.get(2).copied(), Some("Commands:"));
-    assert_eq!(lines.len(), 3 + commands.len(), "one line per command");
-    for (line, command) in lines[3..].iter().zip(&commands) {
+    assert_eq!(
+        lines.get(2).copied(),
+        Some("Run osq with no command first: it shows what needs you.")
+    );
+    assert_eq!(lines.get(3).copied(), Some(""));
+    assert_eq!(lines.get(4).copied(), Some("Commands:"));
+    assert_eq!(lines.len(), 5 + commands.len(), "one line per command");
+    for (line, command) in lines[5..].iter().zip(&commands) {
         let usage = if command.usage.is_empty() {
             String::new()
         } else {
