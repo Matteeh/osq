@@ -1,0 +1,43 @@
+# This file is hand-written for the crate layer gate fixture.
+version = 4
+
+[[package]]
+name = "osq-cli"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "osq-feature-run",
+ "osq-kernel-vcs",
+]
+
+[[package]]
+name = "osq-core"
+version = "0.0.0"
+
+[[package]]
+name = "osq-feature-run"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-storage",
+]
+
+[[package]]
+name = "osq-kernel-storage"
+version = "0.0.0"
+dependencies = [
+ "osq-kernel-vcs",
+]
+
+[[package]]
+name = "osq-kernel-vcs"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "serde_json",
+]
+
+[[package]]
+name = "serde_json"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"

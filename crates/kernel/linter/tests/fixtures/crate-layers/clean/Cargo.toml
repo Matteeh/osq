@@ -1,0 +1,10 @@
+# A fixture workspace whose layers and lints are clean. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/kernel/vcs",
+    "crates/kernel/storage",
+    "crates/features/run",
+    "crates/apps/cli",
+]

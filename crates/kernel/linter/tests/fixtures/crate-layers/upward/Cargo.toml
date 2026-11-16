@@ -1,0 +1,10 @@
+# A fixture workspace whose members depend on their own or a higher layer.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/kernel/vcs",
+    "crates/features/run",
+    "crates/apps/cli",
+    "crates/apps/server",
+]

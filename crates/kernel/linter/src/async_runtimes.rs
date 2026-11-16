@@ -163,7 +163,7 @@ fn runtime_path(graph: &BTreeMap<String, Vec<String>>, member: &str) -> Option<V
 }
 
 /// Returns the text after a `key =` on a line, if the line holds one.
-fn value_after<'line>(line: &'line str, key: &str) -> Option<&'line str> {
+pub(crate) fn value_after<'line>(line: &'line str, key: &str) -> Option<&'line str> {
     let rest = line.strip_prefix(key)?;
     let rest = rest.trim_start();
     let rest = rest.strip_prefix('=')?;
@@ -171,7 +171,7 @@ fn value_after<'line>(line: &'line str, key: &str) -> Option<&'line str> {
 }
 
 /// Returns a line without its `#` comment.
-fn strip_comment(line: &str) -> &str {
+pub(crate) fn strip_comment(line: &str) -> &str {
     match line.find('#') {
         Some(index) => &line[..index],
         None => line,

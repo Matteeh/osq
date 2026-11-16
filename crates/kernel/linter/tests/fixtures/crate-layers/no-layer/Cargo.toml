@@ -1,0 +1,7 @@
+# A fixture workspace with a member under no layer folder. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "tools/gen",
+]

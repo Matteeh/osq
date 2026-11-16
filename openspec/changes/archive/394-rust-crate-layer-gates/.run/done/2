@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:b886f4bba2b04d61a798dddc05e63a1ebc2303016bbe03fa26984b733c82b944"
+build_stamp: "c0f5bd98"
+project_commit: "fecfaf6e"
+exit_code: 0
+scope_files: {"decisions/022-rust-feature-crates.md":"sha256:0c959fffd9fb7a0e6483b5bb0eac63cd7d321634755e0a8dee86cc403256dce1","decisions/023-rust-code-style.md":"sha256:34a72c624e3fa0f50180b69a20f0ffa9f20049c49a97cb38a24b90e98d69b23c","tests/rust-adrs.test.ts":"sha256:b38d59578d480bc84160555173979e3aa1a32ffa9c7e5afbd99eb1c651c15b40"}
+---
+2026-11-16T14:40:11.399Z

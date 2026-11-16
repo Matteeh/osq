@@ -594,8 +594,9 @@ accepted, applying to the capability group `rust` through
 `applies_to: [group:rust]`, so they govern every capability whose sidecar
 names group `rust` and nothing under `src/`, naming `tests/rust-adrs.test.ts`
 in its checks, and causing no decision problem. ADR 022 SHALL also name
-`crates/core/tests/no_io.rs`, ADR 023 the workspace lint and clippy
-settings tests, ADR 024 the linter kernel's link gate
+`crates/core/tests/no_io.rs` and the linter kernel's crate layer corpus
+test, ADR 023 the workspace lint and clippy settings tests and that same
+corpus test, ADR 024 the linter kernel's link gate
 tests, ADR 025 `crates/core/tests/event_corpus.rs`, and ADR 026 the specs
 kernel's golden, validation, replay and parity tests and the linter
 kernel's no-runtime-Node test. ADR 027, scheduling, SHALL also name core's
@@ -625,8 +626,8 @@ not change, since none applies to all.
 
 | ADR | File | Checks |
 |---|---|---|
-| 022 | `022-rust-feature-crates.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/no_io.rs` |
-| 023 | `023-rust-code-style.md` | `tests/rust-adrs.test.ts`, `tests/rust-workspace-lints.test.ts`, `tests/rust-clippy-settings.test.ts` |
+| 022 | `022-rust-feature-crates.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/no_io.rs`, `crates/kernel/linter/tests/crate_layers_corpus.rs` |
+| 023 | `023-rust-code-style.md` | `tests/rust-adrs.test.ts`, `tests/rust-workspace-lints.test.ts`, `tests/rust-clippy-settings.test.ts`, `crates/kernel/linter/tests/crate_layers_corpus.rs` |
 | 024 | `024-rust-link-enforcement.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/link_gates.rs`, `crates/kernel/linter/tests/link_gates_corpus.rs` |
 | 025 | `025-rust-on-disk-format.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/event_corpus.rs` |
 | 026 | `026-openspec-in-rust.md` | `tests/rust-adrs.test.ts`, `crates/kernel/specs/tests/golden_corpus.rs`, `crates/kernel/specs/tests/validate_corpus.rs`, `crates/kernel/specs/tests/replay_corpus.rs`, `crates/kernel/specs/tests/openspec_validate_parity_corpus.rs`, `crates/kernel/specs/tests/openspec_archive_parity_corpus.rs`, `crates/kernel/linter/tests/node_spawn_corpus.rs` |

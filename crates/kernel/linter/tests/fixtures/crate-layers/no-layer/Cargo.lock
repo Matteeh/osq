@@ -1,0 +1,16 @@
+# This file is hand-written for the crate layer gate fixture.
+version = 4
+
+[[package]]
+name = "osq-core"
+version = "0.0.0"
+dependencies = [
+ "osq-gen",
+]
+
+[[package]]
+name = "osq-gen"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+]

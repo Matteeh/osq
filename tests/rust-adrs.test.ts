@@ -24,7 +24,11 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '022',
     file: '022-rust-feature-crates.md',
-    checks: ['tests/rust-adrs.test.ts', 'crates/core/tests/no_io.rs'],
+    checks: [
+      'tests/rust-adrs.test.ts',
+      'crates/core/tests/no_io.rs',
+      'crates/kernel/linter/tests/crate_layers_corpus.rs',
+    ],
   },
   {
     number: '023',
@@ -33,6 +37,7 @@ const ROWS: readonly RustAdrRow[] = [
       'tests/rust-adrs.test.ts',
       'tests/rust-workspace-lints.test.ts',
       'tests/rust-clippy-settings.test.ts',
+      'crates/kernel/linter/tests/crate_layers_corpus.rs',
     ],
   },
   {

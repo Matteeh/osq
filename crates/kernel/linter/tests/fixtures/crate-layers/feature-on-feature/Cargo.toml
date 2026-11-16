@@ -1,0 +1,7 @@
+# A fixture workspace where one feature depends on another. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    "crates/features/land",
+    "crates/features/run",
+]

@@ -1,0 +1,6 @@
+[package]
+name = "osq-feature-land"
+version = "0.0.0"
+
+[lints]
+workspace = true

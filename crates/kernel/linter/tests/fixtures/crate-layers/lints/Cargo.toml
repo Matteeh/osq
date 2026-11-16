@@ -1,0 +1,12 @@
+# A fixture workspace whose members inherit the lints in different ways.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/kernel/vcs",
+    "crates/kernel/storage",
+    "crates/kernel/specs",
+    "crates/apps/cli",
+    "crates/features/land",
+    "crates/features/run",
+]

@@ -6,10 +6,13 @@ checks:
   - tests/rust-adrs.test.ts
   - tests/rust-workspace-lints.test.ts
   - tests/rust-clippy-settings.test.ts
+  - crates/kernel/linter/tests/crate_layers_corpus.rs
 ---
 # 023. Rust code style, layered named functions and required docs
 
 Date: 2026-10-17
+
+Amended 2026-11-16 (change 394): the linter kernel's crate layer gate checks that every crate inherits the workspace lints.
 
 ## Status
 
@@ -95,10 +98,11 @@ with chosen lints at deny, `unsafe_code = "forbid"`, and size limits such as
 - `tests/rust-workspace-lints.test.ts` and `tests/rust-clippy-settings.test.ts`
   pin the lint levels in `Cargo.toml` and `allow-unwrap-in-tests` in
   `clippy.toml` that the 2026-11-03 amendment adds.
-- An osq lint gate checks that every crate's `Cargo.toml` has
-  `lints.workspace = true` and no local `[lints]` that weakens a workspace
-  entry, and that no file uses `#[allow(...)]` for a denied lint without a
-  reason comment.
+- `crates/kernel/linter/tests/crate_layers_corpus.rs` proves that every
+  crate's `Cargo.toml` inherits the workspace lints.
+- An osq lint gate checks that no crate has a local `[lints]` that weakens a
+  workspace entry, and that no file uses `#[allow(...)]` for a denied lint
+  without a reason comment.
 - An osq lint gate on leaf purity: functions in `core` may not call `std::fs`,
   `std::process`, `std::env`, `std::net` or the clock. Core has no IO
   dependencies in `Cargo.toml`, so Cargo enforces most of this, and the gate

@@ -1,0 +1,6 @@
+[package]
+name = "osq-kernel-specs"
+version = "0.0.0"
+
+[dependencies]
+workspace = true

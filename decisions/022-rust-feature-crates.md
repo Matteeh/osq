@@ -5,12 +5,15 @@ rule: A feature is one crate on the kernel; features never call each other, they
 checks:
   - tests/rust-adrs.test.ts
   - crates/core/tests/no_io.rs
+  - crates/kernel/linter/tests/crate_layers_corpus.rs
 ---
 # 022. Rust feature crates, events and the read model
 
 Date: 2026-10-17
 
 Amended 2026-10-25 (change 345): the kernel lists name the config kernel (ADR 029) and the sync kernel, which takes the default branch into a change's branch for every caller.
+
+Amended 2026-11-16 (change 394): the layer direction is checked by the linter kernel's crate layer gate, since Cargo refuses only a cycle.
 
 ## Status
 
@@ -54,7 +57,7 @@ core      types, state machines, traits, no IO
 
 A crate depends only on layers below it. Kernel crates never depend on a
 feature crate, and core depends on nothing in the workspace. Cargo refuses
-anything else, so no test is needed to check it.
+only a cycle, so the linter kernel's crate layer gate checks the rest.
 
 ```
 crates/core/
@@ -110,11 +113,9 @@ on that model, such as `changes_needing_you()` or
 
 ## Enforcement
 
-- Cargo enforces the layer direction: a kernel crate can't depend on a feature
-  crate, and core depends on nothing in the workspace.
-- An osq lint gate reads every crate's `Cargo.toml` and refuses a feature
-  crate that depends on another feature crate, and an app that depends on
-  anything but features, kernel and core.
+- `crates/kernel/linter/tests/crate_layers_corpus.rs` proves that every crate
+  sits in a layer folder and that none depends on a crate of its own or a
+  higher layer, a kernel crate on a kernel crate being allowed.
 - An osq lint gate on core: no IO in its dependencies or code, such as
   `std::fs`, `std::process`, `tokio` or `reqwest`.
 - An osq lint gate that each feature crate exposes exactly one public item,

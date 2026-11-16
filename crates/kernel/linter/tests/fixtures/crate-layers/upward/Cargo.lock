@@ -1,0 +1,35 @@
+# This file is hand-written for the crate layer gate fixture.
+version = 4
+
+[[package]]
+name = "osq-cli"
+version = "0.0.0"
+
+[[package]]
+name = "osq-core"
+version = "0.0.0"
+dependencies = [
+ "osq-kernel-vcs",
+]
+
+[[package]]
+name = "osq-feature-run"
+version = "0.0.0"
+dependencies = [
+ "osq-cli",
+]
+
+[[package]]
+name = "osq-kernel-vcs"
+version = "0.0.0"
+dependencies = [
+ "osq-feature-run",
+ "osq-cli",
+]
+
+[[package]]
+name = "osq-server"
+version = "0.0.0"
+dependencies = [
+ "osq-cli",
+]

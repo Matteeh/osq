@@ -1,0 +1,4 @@
+# A fixture workspace with no Cargo.lock. Nothing builds it.
+[workspace]
+resolver = "3"
+members = ["crates/core"]
