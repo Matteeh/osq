@@ -74,7 +74,7 @@ fn proc_check(proc_root: &Path) -> ReapCheck<'_> {
         proc_root,
         own_pid: 4300,
         lane_live: false,
-        stale: Duration::from_secs(2700),
+        stale: Duration::from_mins(45),
         grace: Duration::from_secs(2),
         now_ms: NOW,
     }
@@ -215,7 +215,7 @@ fn real_check(lane_live: bool) -> ReapCheck<'static> {
         proc_root: Path::new("/proc"),
         own_pid: std::process::id(),
         lane_live,
-        stale: Duration::from_secs(2700),
+        stale: Duration::from_mins(45),
         grace: Duration::from_secs(2),
         now_ms: now_ms(),
     }

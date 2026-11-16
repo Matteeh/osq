@@ -11,6 +11,8 @@
 # it (ADR 024), so a missed mutant or a timeout in the change's own lines fails
 # the verify; without OSQ_DIFF there is nothing to mutate, the step prints
 # `mutation check not run: OSQ_DIFF is not set`, and the script exits 0.
+# Every build or test call passes --locked, so a Cargo.lock that does not match
+# the manifests fails instead of being rewritten.
 # CI and osq change verifies run this one script so they cannot drift apart.
 # It first refuses a cargo on PATH that is not the version rust-toolchain.toml pins.
 set -eu
@@ -22,9 +24,9 @@ if [ "$found" != "$pinned" ]; then
     exit 1
 fi
 cargo fmt --all --check
-cargo clippy --workspace --all-targets -- -D warnings
-RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
-cargo test --workspace -- --include-ignored
+cargo clippy --workspace --all-targets --locked -- -D warnings
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
+cargo test --workspace --locked -- --include-ignored
 if [ -z "${OSQ_DIFF:-}" ]; then
     echo "OpenSpec parity not run: OSQ_DIFF is not set"
 elif grep -Eq '^diff --git (a/crates/kernel/specs/|[^ ]+ b/crates/kernel/specs/)' "$OSQ_DIFF"; then
@@ -33,8 +35,8 @@ elif grep -Eq '^diff --git (a/crates/kernel/specs/|[^ ]+ b/crates/kernel/specs/)
         echo "OpenSpec parity needs the pinned OpenSpec at $openspec_bin; run pnpm install" >&2
         exit 1
     fi
-    cargo clippy -p osq-kernel-specs --features parity --all-targets -- -D warnings
-    cargo test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus -- --include-ignored
+    cargo clippy -p osq-kernel-specs --features parity --all-targets --locked -- -D warnings
+    cargo test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus --locked -- --include-ignored
 else
     echo "OpenSpec parity not run: the diff touches nothing under crates/kernel/specs/"
 fi

@@ -29,13 +29,13 @@ exit 0
 `;
 
 const FORMAT_COMMAND = 'fmt --all --check';
-const CLIPPY_COMMAND = 'clippy --workspace --all-targets -- -D warnings';
-const DOC_COMMAND = 'doc --workspace --no-deps';
-const TEST_COMMAND = 'test --workspace -- --include-ignored';
+const CLIPPY_COMMAND = 'clippy --workspace --all-targets --locked -- -D warnings';
+const DOC_COMMAND = 'doc --workspace --no-deps --locked';
+const TEST_COMMAND = 'test --workspace --locked -- --include-ignored';
 const PARITY_CLIPPY_COMMAND =
-  'clippy -p osq-kernel-specs --features parity --all-targets -- -D warnings';
+  'clippy -p osq-kernel-specs --features parity --all-targets --locked -- -D warnings';
 const PARITY_TEST_COMMAND =
-  'test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus -- --include-ignored';
+  'test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus --locked -- --include-ignored';
 const SKIP_UNSET_LINE = 'OpenSpec parity not run: OSQ_DIFF is not set';
 const SKIP_OTHER_LINE =
   'OpenSpec parity not run: the diff touches nothing under crates/kernel/specs/';

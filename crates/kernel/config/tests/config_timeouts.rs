@@ -11,8 +11,8 @@ use osq_kernel_config::{ConfigError, Timeouts, parse_config};
 #[test]
 fn timeout_defaults() {
     let expected = Timeouts {
-        stale_lock: Duration::from_secs(2700),
-        task_timeout: Duration::from_secs(1800),
+        stale_lock: Duration::from_mins(45),
+        task_timeout: Duration::from_mins(30),
         verify_timeout: Duration::from_secs(600),
         harness_preflight: Duration::from_secs(10),
         harness_kill_grace: Duration::from_millis(5000),
@@ -21,7 +21,7 @@ fn timeout_defaults() {
         git_remote: Duration::from_secs(120),
         change_lock_wait: Duration::from_secs(30),
         change_lock_retry: Duration::from_millis(100),
-        task_stall: Duration::from_secs(900),
+        task_stall: Duration::from_mins(15),
         output_poll: Duration::from_millis(200),
     };
     let texts = [
@@ -53,8 +53,8 @@ fn every_timeout_set() {
         config.timeouts,
         Timeouts {
             stale_lock: Duration::from_secs(3600),
-            task_timeout: Duration::from_secs(2400),
-            verify_timeout: Duration::from_secs(900),
+            task_timeout: Duration::from_mins(40),
+            verify_timeout: Duration::from_mins(15),
             harness_preflight: Duration::from_secs(20),
             harness_kill_grace: Duration::from_millis(2500),
             git: Duration::from_secs(15),

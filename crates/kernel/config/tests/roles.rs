@@ -97,7 +97,7 @@ fn every_role_key_set() {
             enabled: true,
             harness: Some(Harness::Claude),
             model: Some("claude-opus-5-5".to_owned()),
-            timeout: Duration::from_secs(1200),
+            timeout: Duration::from_mins(20),
         })
     );
 }
@@ -146,7 +146,7 @@ fn role_tables_with_defaults() {
             enabled: true,
             harness: Some(Harness::Claude),
             model: Some("m".to_owned()),
-            timeout: Duration::from_secs(900),
+            timeout: Duration::from_mins(15),
         })
     );
 
@@ -157,7 +157,7 @@ fn role_tables_with_defaults() {
             enabled: false,
             harness: None,
             model: None,
-            timeout: Duration::from_secs(900),
+            timeout: Duration::from_mins(15),
         })
     );
 }

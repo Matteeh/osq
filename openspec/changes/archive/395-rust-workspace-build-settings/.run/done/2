@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:c04657cf1ce196bc254760a7227328414321283fc3592befa61a5c2d35d9abfd"
+build_stamp: "c0f5bd98"
+project_commit: "5f7dadcb"
+exit_code: 0
+scope_files: {"Cargo.toml":"sha256:ebca83a766b16463f1b08748c21607a4dd67c09d1b4e83dbdb0ae2d4a94c9975","crates/core/tests/backtrace_lines.rs":"sha256:c2ef27be2f0c4bb887f181a0cefa2ecec6ae20ddfc1452ddfb0f85f8560d8640","crates/features/report/Cargo.toml":"sha256:b7cd3ec89f23f204bbedba647bb7cc61de3c4a44e45d5f2c3afd91a3c0492979","tests/rust-workspace-settings.test.ts":"sha256:daea4bfc11c96e982430cc80d36c22aa42ae97909f36678f32b3df93e731da39"}
+---
+2026-11-16T15:17:52.841Z

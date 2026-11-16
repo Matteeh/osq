@@ -23,7 +23,7 @@ use support::{FOLDER, TASK};
 const ERROR: &str = "429 Monthly usage limit reached";
 
 /// TypeScript's default usage-limit wait.
-const WAIT: Duration = Duration::from_secs(1800);
+const WAIT: Duration = Duration::from_mins(30);
 
 /// The fake pi's executable path, made absolute for `pi.bin`.
 fn limit_pi() -> String {

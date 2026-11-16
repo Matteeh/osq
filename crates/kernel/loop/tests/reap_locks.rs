@@ -67,7 +67,7 @@ fn check(proc_root: &Path, lane_live: bool) -> ReapCheck<'_> {
         proc_root,
         own_pid: 4300,
         lane_live,
-        stale: Duration::from_secs(2700),
+        stale: Duration::from_mins(45),
         grace: Duration::from_secs(2),
         now_ms: NOW,
     }

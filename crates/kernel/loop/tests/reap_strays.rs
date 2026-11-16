@@ -44,7 +44,7 @@ fn reap_check(lane_live: bool) -> ReapCheck<'static> {
         proc_root: Path::new("/proc"),
         own_pid: std::process::id(),
         lane_live,
-        stale: Duration::from_secs(2700),
+        stale: Duration::from_mins(45),
         grace: Duration::from_secs(2),
         now_ms: now_ms(),
     }

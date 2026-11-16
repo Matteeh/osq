@@ -17,7 +17,7 @@ use super::{events, pause, scope, text, time};
 const HARNESS: &str = "pi";
 
 /// TypeScript's default `gates.usageLimitWaitSeconds`.
-const USAGE_LIMIT_WAIT: Duration = Duration::from_secs(1800);
+const USAGE_LIMIT_WAIT: Duration = Duration::from_mins(30);
 
 /// Everything one executor start needs.
 pub(crate) struct Start<'a> {

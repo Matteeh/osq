@@ -274,7 +274,7 @@ fn each_role_gets_its_harness_and_model() {
 fn stall_and_record_reach_each_start() {
     let mut settings = retry_settings();
     settings.start_retries = 1;
-    settings.stall = Some(Duration::from_secs(900));
+    settings.stall = Some(Duration::from_mins(15));
     let record_path = PathBuf::from("/x/.run/running/1.process.json");
     let mut request = task(Role::Executor);
     request.record = Some(record_path.clone());
@@ -297,7 +297,7 @@ fn stall_and_record_reach_each_start() {
     let record = record.borrow();
     assert_eq!(record.requests.len(), 2);
     for request in &record.requests {
-        assert_eq!(request.stall, Some(Duration::from_secs(900)));
+        assert_eq!(request.stall, Some(Duration::from_mins(15)));
         assert_eq!(request.record.as_ref(), Some(&record_path));
     }
 }

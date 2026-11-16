@@ -36,7 +36,7 @@ members = [
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
-rust-version = "1.89"
+rust-version = "1.99.1"
 license = "MIT"
 publish = false
 
@@ -77,9 +77,12 @@ yaml-rust2 = "0.13"
 syn = { version = "2", features = ["full", "visit"] }
 proc-macro2 = { version = "1", features = ["span-locations"] }
 proptest = "1"
-insta = "1"
 toml = { version = "1", default-features = false, features = ["parse", "std", "serde"] }
 notify = "8.2.1"
+
+# Line tables keep test binaries small while a backtrace still names file and line.
+[profile.dev]
+debug = "line-tables-only"
 
 # The rulebook (ADR 023). Every crate inherits it with `[lints] workspace = true`
 # and may not loosen an entry. The 2026-11-03 amendment adds the restriction

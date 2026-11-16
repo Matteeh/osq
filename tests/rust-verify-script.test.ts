@@ -29,9 +29,9 @@ exit 0
 `;
 
 const FORMAT_COMMAND = 'fmt --all --check';
-const CLIPPY_COMMAND = 'clippy --workspace --all-targets -- -D warnings';
-const DOC_COMMAND = 'doc --workspace --no-deps';
-const TEST_COMMAND = 'test --workspace -- --include-ignored';
+const CLIPPY_COMMAND = 'clippy --workspace --all-targets --locked -- -D warnings';
+const DOC_COMMAND = 'doc --workspace --no-deps --locked';
+const TEST_COMMAND = 'test --workspace --locked -- --include-ignored';
 const SKIP_LINE = 'mutation check not run: OSQ_DIFF is not set';
 const PINNED_VERSION = 'cargo 1.99.1 (stub)';
 

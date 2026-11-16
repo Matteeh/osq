@@ -50,8 +50,8 @@ fn verify_runs_corpus_tests() {
         fs::read_to_string(&script).unwrap_or_else(|error| panic!("{}: {error}", script.display()));
     assert!(
         text.lines()
-            .any(|line| line.trim() == "cargo test --workspace -- --include-ignored"),
-        "{} does not run `cargo test --workspace -- --include-ignored`",
+            .any(|line| line.trim() == "cargo test --workspace --locked -- --include-ignored"),
+        "{} does not run `cargo test --workspace --locked -- --include-ignored`",
         script.display()
     );
 }

@@ -18,9 +18,9 @@ const TOOLCHAIN = 'rustup toolchain install';
 const TOOLCHAIN_STEP = 'Install the pinned toolchain';
 const CACHE = 'Swatinem/rust-cache@';
 const PARITY_CLIPPY =
-  'cargo clippy -p osq-kernel-specs --features parity --all-targets -- -D warnings';
+  'cargo clippy -p osq-kernel-specs --features parity --all-targets --locked -- -D warnings';
 const PARITY_TEST =
-  'cargo test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus -- --include-ignored';
+  'cargo test -p osq-kernel-specs --features parity --test openspec_validate_parity_corpus --test openspec_archive_parity_corpus --locked -- --include-ignored';
 const INSTALL_LATEST =
   'npm install --prefix "$RUNNER_TEMP/openspec-latest" @fission-ai/openspec@latest';
 const SETUP_NODE = 'actions/setup-node@';
