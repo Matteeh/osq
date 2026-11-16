@@ -14,7 +14,7 @@ osq reads only the `## [slug]` items below. Everything above the first item is f
 
 ## [rust-nextest-verify] Rust verify runs its tests with cargo-nextest
 
-Depends on: rust-workspace-build-settings
+Depends on: nothing
 
 ### Goal
 
