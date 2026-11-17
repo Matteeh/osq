@@ -1,4 +1,4 @@
-//! Source and workspace Node-spawn scan tests.
+//! Source Node-spawn scan tests.
 
 use osq_kernel_linter::{NodeSpawn, ScanError, node_spawns};
 use std::path::PathBuf;
@@ -159,6 +159,3 @@ fn scan_errors_name_their_path() {
     };
     assert_eq!("Cargo.toml: none", manifest.to_string());
 }
-
-#[path = "node_spawns_workspace.rs"]
-mod workspace;

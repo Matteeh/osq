@@ -305,7 +305,9 @@ fn fake_pi() -> PathBuf {
 
 /// The row's scratch root under `CARGO_TARGET_TMPDIR`.
 fn root(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("doctor_harness")
+        .join(name)
 }
 
 /// The managed files doctor checks, paired with their test fixture copies.

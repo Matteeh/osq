@@ -5,3 +5,7 @@
 # It is empty: every mutant cargo-mutants makes in the workspace is caught by a
 # test.
 exclude_re = []
+
+# Each mutant's tests run under cargo-nextest, in separate processes and
+# without the ignored corpus tests, which have their own per-mutant isolation.
+test_tool = "nextest"

@@ -158,11 +158,16 @@ struct Started {
 /// A counter that keeps each start's temporary folder apart.
 static NEXT_FOLDER: AtomicU64 = AtomicU64::new(0);
 
-/// Creates a fresh temporary folder under the crate's target folder.
+/// Creates a fresh temporary folder under the crate's target folder, one
+/// folder per running test so two tests never share it.
 fn temporary_folder(name: &str) -> PathBuf {
     let number = NEXT_FOLDER.fetch_add(1, Ordering::SeqCst);
+    let test = std::thread::current()
+        .name()
+        .map_or_else(|| "main".to_owned(), str::to_owned);
     let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join("pi_harness_run")
+        .join(test)
         .join(format!("{name}-{number}"));
     let _ = fs::remove_dir_all(&folder);
     fs::create_dir_all(&folder).expect("the temporary folder is created");

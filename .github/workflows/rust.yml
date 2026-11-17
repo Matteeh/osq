@@ -19,6 +19,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Install cargo-nextest
+        run: cargo install cargo-nextest --version 0.9.152 --locked
+
       - name: Format, clippy and test
         run: sh scripts/verify-rust.sh
 
@@ -33,6 +36,9 @@ jobs:
         run: rustup toolchain install
 
       - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-nextest
+        run: cargo install cargo-nextest --version 0.9.152 --locked
 
       - name: Install cargo-mutants
         run: cargo install cargo-mutants --version 27.1.0 --locked

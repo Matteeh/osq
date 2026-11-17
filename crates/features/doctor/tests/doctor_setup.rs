@@ -372,7 +372,9 @@ fn scratch(name: &str) -> PathBuf {
 
 /// The row's scratch folder without touching its contents.
 fn base(name: &str) -> PathBuf {
-    Path::new(env!("CARGO_TARGET_TMPDIR")).join(name)
+    Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("doctor_setup")
+        .join(name)
 }
 
 /// The folder no repository holds, inside the row's ceiling folder.

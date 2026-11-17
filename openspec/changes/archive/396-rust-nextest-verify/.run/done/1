@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:7fe1cc05d71f442f7f7742082335e08c08fbf36624e2c0f34181cbdbe63ebf01"
+build_stamp: "c0f5bd98"
+project_commit: "82f86797"
+exit_code: 0
+scope_files: {"crates/features/doctor/tests/doctor_harness.rs":"sha256:f14703f186de14493abea8406f35b895e209afd661296dcc2718110a36820e8c","crates/features/doctor/tests/doctor_setup.rs":"sha256:65bd5abbb164f22e062021769f57139062523637a185ba289d5758980e1ba0a8","crates/features/report/tests/query_json.rs":"sha256:7c22dfb45a44289a5ad77ad22bf30cd0adcab5d0f16adcc2602b992543aa193a","crates/kernel/harnesses/tests/pi_harness_run.rs":"sha256:267397ca11b122be90986bf05f484739e794ac216eb667bc405b5841c96d60d4","crates/kernel/linter/tests/node_spawns.rs":"sha256:65612c419f3eb7160aa44712a8b6185d741ab0acc1c6026038e8c226384df2d8"}
+---
+2026-11-16T21:24:40.815Z

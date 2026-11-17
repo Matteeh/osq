@@ -9,13 +9,17 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Answers `--version` with `CARGO_VERSION_TEXT` without recording it, records
- * each other cargo invocation, writes `RUSTDOCFLAGS` for `doc` and answers the
- * mutants status it is given.
+ * Answers `--version` with `CARGO_VERSION_TEXT` and `nextest --version` with the
+ * pinned release, neither recorded, records each other cargo invocation, writes
+ * `RUSTDOCFLAGS` for `doc` and answers the mutants status it is given.
  */
 const CARGO_STUB = `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then
   printf '%s\\n' "\${CARGO_VERSION_TEXT}"
+  exit 0
+fi
+if [ "\${1:-}" = "nextest" ] && [ "\${2:-}" = "--version" ]; then
+  printf '%s\\n' 'cargo-nextest 0.9.152 (stub)'
   exit 0
 fi
 printf '%s\\n' "$*" >> "$CARGO_LOG_FILE"
@@ -31,7 +35,8 @@ exit 0
 const FORMAT_COMMAND = 'fmt --all --check';
 const CLIPPY_COMMAND = 'clippy --workspace --all-targets --locked -- -D warnings';
 const DOC_COMMAND = 'doc --workspace --no-deps --locked';
-const TEST_COMMAND = 'test --workspace --locked -- --include-ignored';
+const TEST_COMMAND = 'nextest run --workspace --locked --run-ignored all';
+const DOCTEST_COMMAND = 'test --workspace --doc --locked';
 const SKIP_LINE = 'mutation check not run: OSQ_DIFF is not set';
 const PINNED_VERSION = 'cargo 1.99.1 (stub)';
 
@@ -126,17 +131,18 @@ describe('rust-core: Verify script steps', () => {
         assert.equal(commands[1], CLIPPY_COMMAND, 'clippy runs second');
         assert.equal(commands[2], DOC_COMMAND, 'the rustdoc check runs third');
         assert.equal(commands[3], TEST_COMMAND, 'the workspace tests run fourth');
+        assert.equal(commands[4], DOCTEST_COMMAND, 'the doctests run fifth');
 
         if (row.mutates) {
-          assert.equal(commands.length, 5, 'the mutation check runs after the tests');
-          const mutants = commands[4] ?? '';
-          assert.match(mutants, /^mutants /, `the fifth call is cargo mutants: ${mutants}`);
+          assert.equal(commands.length, 6, 'the mutation check runs after the doctests');
+          const mutants = commands[5] ?? '';
+          assert.match(mutants, /^mutants /, `the sixth call is cargo mutants: ${mutants}`);
           assert.ok(
             mutants.includes(`--in-diff ${stub.diff}`),
             `the mutants call names the diff: ${mutants}`,
           );
         } else {
-          assert.equal(commands.length, 4, 'no mutation check runs without a diff');
+          assert.equal(commands.length, 5, 'no mutation check runs without a diff');
         }
       });
     });
@@ -182,7 +188,7 @@ describe('rust-core: Verify script refuses another toolchain', () => {
       version: PINNED_VERSION,
       exit: 0,
       output: SKIP_LINE,
-      commands: [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND],
+      commands: [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND, DOCTEST_COMMAND],
     },
     {
       name: 'one patch behind',

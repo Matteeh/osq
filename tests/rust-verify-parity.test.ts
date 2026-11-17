@@ -9,13 +9,17 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * Answers `--version` with `CARGO_VERSION_TEXT` without recording it, records
- * each other cargo invocation, and exits with the parity, mutants or zero
- * status it is given.
+ * Answers `--version` with `CARGO_VERSION_TEXT` and `nextest --version` with the
+ * pinned release, neither recorded, records each other cargo invocation, and
+ * exits with the parity, mutants or zero status it is given.
  */
 const CARGO_STUB = `#!/bin/sh
 if [ "\${1:-}" = "--version" ]; then
   printf '%s\\n' "\${CARGO_VERSION_TEXT}"
+  exit 0
+fi
+if [ "\${1:-}" = "nextest" ] && [ "\${2:-}" = "--version" ]; then
+  printf '%s\\n' 'cargo-nextest 0.9.152 (stub)'
   exit 0
 fi
 printf '%s\\n' "$*" >> "$CARGO_LOG_FILE"
@@ -31,7 +35,8 @@ exit 0
 const FORMAT_COMMAND = 'fmt --all --check';
 const CLIPPY_COMMAND = 'clippy --workspace --all-targets --locked -- -D warnings';
 const DOC_COMMAND = 'doc --workspace --no-deps --locked';
-const TEST_COMMAND = 'test --workspace --locked -- --include-ignored';
+const TEST_COMMAND = 'nextest run --workspace --locked --run-ignored all';
+const DOCTEST_COMMAND = 'test --workspace --doc --locked';
 const PARITY_CLIPPY_COMMAND =
   'clippy -p osq-kernel-specs --features parity --all-targets --locked -- -D warnings';
 const PARITY_TEST_COMMAND =
@@ -190,11 +195,11 @@ describe('rust-core: Parity step by diff', () => {
 
         const commands = await recordedCommands(stub.log);
         assert.deepEqual(
-          commands.slice(0, 4),
-          [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND],
+          commands.slice(0, 5),
+          [FORMAT_COMMAND, CLIPPY_COMMAND, DOC_COMMAND, TEST_COMMAND, DOCTEST_COMMAND],
           'the workspace checks run before the parity step',
         );
-        const after = commands.slice(4);
+        const after = commands.slice(5);
         const mutantsPrefix = 'mutants --workspace --jobs 4 --output ';
         switch (row.after) {
           case 'none':

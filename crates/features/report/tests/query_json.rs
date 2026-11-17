@@ -278,7 +278,7 @@ fn integers_beyond_javascript_s_safe_range() {
 #[test]
 fn reals_as_javascript_writes_them() {
     let case = named("reals");
-    let root = scratch(&case.fixture, "query-json-reals");
+    let root = scratch(&case.fixture, "query-json-reals-alone");
     let output = run_json(&root, case.select.as_deref())
         .expect("the reals query succeeds")
         .text;

@@ -11,6 +11,7 @@ const toolchainPath = path.join(repoRoot, 'rust-toolchain.toml');
 const mutantsConfigPath = path.join(repoRoot, '.cargo', 'mutants.toml');
 
 const VERIFY_RUST = 'sh scripts/verify-rust.sh';
+const INSTALL_NEXTEST = 'cargo install cargo-nextest --version 0.9.152 --locked';
 const INSTALL_MUTANTS = 'cargo install cargo-mutants --version 27.1.0 --locked';
 const MUTANTS_RUN = 'sh scripts/mutants-rust.sh';
 const CHECKOUT = 'actions/checkout@';
@@ -66,6 +67,13 @@ function stepRunning(job: string, marker: string): WorkflowStep {
   const step = stepsOf(job).find((entry) => (entry.run ?? '').includes(marker));
   assert.ok(step, `job ${job} must have a step running ${marker}`);
   return step;
+}
+
+/** Every index in `job`'s steps whose `run` text contains `marker`. */
+function indexesRunning(job: string, marker: string): readonly number[] {
+  return stepsOf(job).flatMap((entry, index) =>
+    (entry.run ?? '').includes(marker) ? [index] : [],
+  );
 }
 
 /** The one step of `job` that uses an action named `prefix`. */
@@ -165,6 +173,57 @@ describe('rust-core: Rust CI runs the mutation check', () => {
   it('mutates the whole workspace on the schedule', () => {
     const step = scheduleStep('mutants', true);
     assert.equal((step.run ?? '').trim(), MUTANTS_RUN, 'the schedule run takes no argument');
+  });
+});
+
+describe('rust-core: Rust CI installs cargo-nextest', () => {
+  it('installs it in the cargo job after the cache and before the verify script', () => {
+    const steps = stepsOf('cargo');
+    const installIndex = steps.findIndex((step) => (step.run ?? '').trim() === INSTALL_NEXTEST);
+    assert.ok(installIndex >= 0, `the cargo job must run ${INSTALL_NEXTEST}`);
+
+    const cacheIndex = steps.findIndex((step) => (step.uses ?? '').startsWith(CACHE));
+    assert.ok(
+      cacheIndex < installIndex,
+      'the cargo job must install cargo-nextest after the cache',
+    );
+
+    const verifyIndex = steps.findIndex((step) => (step.run ?? '').includes(VERIFY_RUST));
+    assert.ok(
+      installIndex < verifyIndex,
+      `the cargo job must install cargo-nextest before ${VERIFY_RUST}`,
+    );
+  });
+
+  it('installs it in the mutants job after the cache and before both mutation runs', () => {
+    const steps = stepsOf('mutants');
+    const installIndex = steps.findIndex((step) => (step.run ?? '').trim() === INSTALL_NEXTEST);
+    assert.ok(installIndex >= 0, `the mutants job must run ${INSTALL_NEXTEST}`);
+
+    const cacheIndex = steps.findIndex((step) => (step.uses ?? '').startsWith(CACHE));
+    assert.ok(
+      cacheIndex < installIndex,
+      'the mutants job must install cargo-nextest after the cache',
+    );
+
+    const runIndexes = indexesRunning('mutants', MUTANTS_RUN);
+    assert.ok(runIndexes.length >= 2, 'the mutants job must run the mutation script twice');
+    for (const index of runIndexes) {
+      assert.ok(
+        installIndex < index,
+        'the mutants job must install cargo-nextest before every mutation run',
+      );
+    }
+  });
+
+  it('names no nextest in the parity job', () => {
+    for (const step of stepsOf('parity')) {
+      assert.equal(
+        (step.run ?? '').includes('nextest') || (step.name ?? '').includes('nextest'),
+        false,
+        'the parity job must not name nextest',
+      );
+    }
   });
 });
 
@@ -314,6 +373,19 @@ describe('rust-core: Rust toolchain is pinned once', () => {
         );
       }
     }
+  });
+});
+
+describe('rust-core: Mutation settings use nextest', () => {
+  it('sets test_tool to nextest', async () => {
+    const text = await fs.readFile(mutantsConfigPath, 'utf8');
+    const assignments = text
+      .replace(/#.*$/gm, '')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith('test_tool'));
+
+    assert.deepEqual(assignments, ['test_tool = "nextest"']);
   });
 });
 
