@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 
 /// The glob characters that make a named path a pattern.
 const GLOB_CHARACTERS: [char; 2] = ['*', '?'];

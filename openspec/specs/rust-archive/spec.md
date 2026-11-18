@@ -492,7 +492,7 @@ paths the command names that the tree's root does not hold, as TypeScript's
 command is split at whitespace outside single or double quotes, the quote
 characters dropped; a token names a path when it holds `/` or `\`, does not
 start with `-` or `/`, holds no `=` and starts with no URL scheme; a named
-path holding `*` or `?` is present when rust-loop `scope_files` gives a
+path holding `*` or `?` is present when rust-specs `scope_files` gives a
 regular file for it, any other when it exists under the root; each missing
 path is listed once, in command order.
 

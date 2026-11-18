@@ -1,14 +1,14 @@
 //! Resolving the scope entries of a task file into the files they cover.
 //!
-//! Implements: rust-loop/scope-files
+//! Implements: rust-specs/scope-files
 
 mod files;
 
 use std::path::Path;
 
-use osq_kernel_specs::{js_trim, scope_covers_path};
-
-use crate::scope::files::regular_files_under;
+use crate::js_trim;
+use crate::owners::glob::scope_covers_path;
+use crate::owners::scope::files::regular_files_under;
 
 /// The glob characters that make an entry a pattern.
 const GLOB_CHARACTERS: [char; 2] = ['*', '?'];
@@ -42,7 +42,7 @@ impl Entry {
 /// its search root; one that matches no file, or whose search root leaves the
 /// project, gives itself. The result has no duplicates and is sorted by bytes.
 ///
-/// Implements: rust-loop/scope-files
+/// Implements: rust-specs/scope-files
 #[must_use]
 pub fn scope_files(project_root: &Path, scope: &[String]) -> Vec<String> {
     let mut found = Vec::new();

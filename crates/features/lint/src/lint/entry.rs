@@ -6,7 +6,7 @@ use std::path::{Component, Path, PathBuf};
 
 use osq_core::scope_covers_path;
 use osq_kernel_config::Config;
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{js_trim, parse_task_file};
 use osq_kernel_storage::{ChangeEntry, list_changes};
 use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};

@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use osq_core::scope_covers_path;
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 
 use super::regular_file;
 

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{js_trim, parse_frontmatter, parse_task_file};
 use yaml_rust2::yaml::{Hash, Yaml};
 

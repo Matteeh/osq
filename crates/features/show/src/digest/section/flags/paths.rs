@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{js_trim, scope_covers_path};
 
 /// The glob characters that mark a scope entry as a pattern.

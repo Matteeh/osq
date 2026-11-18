@@ -81,6 +81,7 @@ const EXPORTS: &[(&str, &[&str])] = &[
             "owner_capabilities",
             "read_capability_ownership",
             "scope_covers_path",
+            "scope_files",
         ],
     ),
     (

@@ -7,12 +7,10 @@ use std::fmt;
 use std::path::Path;
 
 use osq_core::{Dependency, QueuedChange, RunningChange, ScheduleState, schedule};
-use osq_kernel_specs::{SpecsError, read_proposal};
+use osq_kernel_specs::{SpecsError, read_proposal, scope_files};
 use osq_kernel_storage::{
     ChangeEntry, ChangeSnapshot, Location, StorageError, list_changes, read_change,
 };
-
-use crate::scope_files;
 
 /// One active change's state.
 #[derive(Clone, Debug, PartialEq, Eq)]

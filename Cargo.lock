@@ -516,7 +516,6 @@ dependencies = [
  "osq-core",
  "osq-kernel-config",
  "osq-kernel-linter",
- "osq-kernel-loop",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-vcs",
@@ -591,7 +590,6 @@ dependencies = [
  "osq-core",
  "osq-kernel-config",
  "osq-kernel-harnesses",
- "osq-kernel-loop",
  "osq-kernel-runners",
  "osq-kernel-specs",
  "osq-kernel-storage",
@@ -608,7 +606,6 @@ version = "0.0.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
- "osq-kernel-loop",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-vcs",

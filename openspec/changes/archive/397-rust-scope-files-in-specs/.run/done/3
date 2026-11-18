@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:bae0914122b0b86bc8944741c649c59cc005cb5e5f100922d69ba809012d4f44"
+build_stamp: "c0f5bd98"
+project_commit: "bfa05841"
+exit_code: 0
+scope_files: {"crates/kernel/loop/src/lib.rs":"sha256:7c87f966c7c9fbc627b382c2b9897b423fec3665f4afda28790c660bdf841899"}
+---
+2026-11-17T18:27:31.184Z

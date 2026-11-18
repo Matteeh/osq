@@ -29,6 +29,7 @@ pub use merge::{
 };
 pub use owners::{
     CapabilityOwnership, owner_capabilities, read_capability_ownership, scope_covers_path,
+    scope_files,
 };
 pub use read::{
     SpecsError, read_delta, read_living_spec, read_proposal, read_sidecar, read_task_file,

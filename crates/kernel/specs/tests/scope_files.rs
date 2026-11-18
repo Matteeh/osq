@@ -3,11 +3,11 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 
 /// The fixture repository every table row resolves against.
 fn repository() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/repo")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/scope-repo")
 }
 
 /// Builds one row's scope entries.
@@ -18,7 +18,7 @@ fn scope(entries: &[&str]) -> Vec<String> {
 /// Proves every row of "Scope files of the fixture repository", and that a
 /// search root outside the project is not walked.
 ///
-/// Covers: rust-loop/scope-files-of-the-fixture-repository
+/// Covers: rust-specs/scope-files-of-the-fixture-repository
 #[test]
 fn scope_files_of_the_fixture_repository() {
     let rows: &[(&[&str], &[&str])] = &[

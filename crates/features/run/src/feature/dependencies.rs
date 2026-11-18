@@ -7,7 +7,7 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_core::event::{DeadReason, DependenciesAddedData, Event};
 use osq_kernel_config::Config;
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{Adr, TaskFile, read_decisions};
 use osq_kernel_storage::ChangeEntry;
 use osq_kernel_vcs::{GitVcs, Vcs};

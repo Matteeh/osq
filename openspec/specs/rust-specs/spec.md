@@ -1034,7 +1034,7 @@ a change that edits this table.
 | `document` | `ChecklistItem`, `Frontmatter`, `LandField`, `Proposal`, `ProposalLand`, `Sidecar`, `SidecarError`, `SyntaxError`, `TaskFile`, `VerifyStarts`, `parse_frontmatter`, `parse_proposal`, `parse_sidecar`, `parse_task_file`, `parse_task_list`, `read_proposal_land` |
 | `markdown` | `Delta`, `LivingSpec`, `Outcome`, `Rename`, `RenameSide`, `Requirement`, `Scenario`, `UnpairedRename`, `code_ownership`, `js_trim`, `normalize_requirement_name`, `parse_delta`, `parse_living_spec`, `parse_requirement`, `parse_scenario`, `section` |
 | `merge` | `MergeChangeError`, `MergeError`, `MergedSpec`, `merge_change`, `merge_delta`, `merge_living_spec` |
-| `owners` | `CapabilityOwnership`, `owner_capabilities`, `read_capability_ownership`, `scope_covers_path` |
+| `owners` | `CapabilityOwnership`, `owner_capabilities`, `read_capability_ownership`, `scope_covers_path`, `scope_files` |
 | `read` | `SpecsError`, `read_delta`, `read_living_spec`, `read_proposal`, `read_sidecar`, `read_task_file`, `read_task_list` |
 | `validate` | `FindingCode`, `SpecFinding`, `check_delta_targets`, `validate_change`, `validate_delta`, `validate_living_spec`, `validate_living_specs`, `validate_merged_change` |
 
@@ -1336,3 +1336,43 @@ empty once trimmed, and `None` otherwise.
 #### Scenario: Land keys without frontmatter
 - **WHEN** `read_proposal_land` reads `## Goal\n`, and then `---\nland: [\n---\n`
 - **THEN** each gives `land` `Absent` and `try_text` `None`
+
+### Requirement: Scope files
+`scope_files(root, scope)` in `osq-kernel-specs` SHALL resolve the scope
+entries of task files against the files under the project root `root`
+and return the project-relative POSIX paths they give, without
+duplicates, sorted by bytes. Each entry is first normalized as the specs
+kernel's `scope_covers_path` normalizes it: trimmed, backslashes turned
+to `/`, and leading `./` removed. An entry holding `*` or `?`, or ending
+in `/`, is a pattern; any other entry is exact.
+
+- An exact entry gives itself, normalized, whether or not the file exists.
+- A pattern gives every regular file, not following symbolic links,
+  under its search root that `scope_covers_path` matches with that entry.
+  The search root is the directory part of the entry before its first
+  `*` or `?`, or the entry without its trailing `/` when it has neither.
+- A pattern that matches no file gives itself, normalized, so a change
+  that will create files under a locked crate still holds that crate.
+- A pattern whose search root starts with `..` or `/` is not walked and
+  gives itself, normalized.
+
+#### Scenario: Scope files of the fixture repository
+- **WHEN** `scope_files` reads each scope below on `crates/kernel/specs/tests/fixtures/scope-repo/`, which holds the files `src/a.ts`, `src/b.ts`, `crates/kernel/demo/src/lib.rs`, `crates/kernel/demo/src/read.rs` and `crates/kernel/demo/tests/reading.rs`
+- **THEN** it returns the row's files, in this order:
+
+| Scope | Files |
+|---|---|
+| `src/a.ts` | `src/a.ts` |
+| `./src/b.ts` | `src/b.ts` |
+| `src\b.ts` | `src/b.ts` |
+| `src/missing.ts` | `src/missing.ts` |
+| `crates/kernel/demo/src/*.rs` | `crates/kernel/demo/src/lib.rs`, `crates/kernel/demo/src/read.rs` |
+| `crates/kernel/demo/` | `crates/kernel/demo/src/lib.rs`, `crates/kernel/demo/src/read.rs`, `crates/kernel/demo/tests/reading.rs` |
+| `crates/kernel/demo/**/*.rs` | `crates/kernel/demo/src/lib.rs`, `crates/kernel/demo/src/read.rs`, `crates/kernel/demo/tests/reading.rs` |
+| `crates/kernel/*/src/lib.rs` | `crates/kernel/demo/src/lib.rs` |
+| `src/?.ts` | `src/a.ts`, `src/b.ts` |
+| `docs/*.md` | `docs/*.md` |
+| `../outside/*.ts` | `../outside/*.ts` |
+| `src/b.ts`, `src/a.ts`, `src/a.ts` | `src/a.ts`, `src/b.ts` |
+| `src/*.ts`, `src/a.ts` | `src/a.ts`, `src/b.ts` |
+| none | none |

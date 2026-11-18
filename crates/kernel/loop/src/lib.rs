@@ -9,7 +9,6 @@ mod land;
 mod pass;
 mod pass_input;
 mod reap;
-mod scope;
 mod wake;
 mod worktrees;
 
@@ -28,6 +27,5 @@ pub use pass_input::{
     read_holds,
 };
 pub use reap::{ChangeReap, ReapCheck, ReapedLock, StoppedGroup, reap_change};
-pub use scope::scope_files;
 pub use wake::{Wake, WakeError, WakeSender, Woke};
 pub use worktrees::{WorktreeOutcome, WorktreeRebuild, rebuild_worktrees};

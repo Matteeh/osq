@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_kernel_loop::scope_files;
+use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{
     AppliesTo, parse_delta, parse_frontmatter, parse_task_file, read_decisions, section,
 };
