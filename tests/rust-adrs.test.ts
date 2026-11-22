@@ -149,6 +149,11 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/features/watch/tests/watch_service.rs',
     ],
   },
+  {
+    number: '033',
+    file: '033-rust-autopilot.md',
+    checks: ['tests/rust-adrs.test.ts'],
+  },
 ];
 
 /** The number of times the decisions index links `file`. */
@@ -206,7 +211,7 @@ describe('rust-core: Rules block without the Rust ADRs', () => {
 });
 
 describe('rust-core: Rust ADR check files exist', () => {
-  it('has every check file named by ADRs 022 to 032', async () => {
+  it('has every check file named by ADRs 022 to 033', async () => {
     const records = await readDecisions(repoRoot, DEFAULT_CONFIG);
     for (const row of ROWS) {
       const adr = records.adrs.find((entry) => entry.number === row.number);
