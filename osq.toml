@@ -4,7 +4,7 @@
 maxConcurrency = 3
 
 [executor]
-harness = "pi"
+harness = "opencode"
 
 [validator]
 harness = "claude"
