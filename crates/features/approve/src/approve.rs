@@ -3,6 +3,7 @@
 mod default_branch;
 mod lint;
 mod lookup;
+mod planner;
 mod refuse;
 mod stack;
 mod steered;
@@ -44,6 +45,7 @@ pub(crate) struct ApproveOptions {
 /// fails, or when its marker cannot be written.
 ///
 /// Implements: rust-approve/approve-lookup
+/// Implements: rust-approve/live-planner-refusal
 /// Implements: rust-approve/steering-refusal
 /// Implements: rust-approve/steered-approval
 /// Implements: rust-approve/default-branch-approval
@@ -67,6 +69,7 @@ pub(crate) fn run_approve(
             .ok_or_else(|| failed(&error.to_string()))?,
     };
     let entry = &found.entry;
+    planner::refuse(&entry.path, &entry.folder, Path::new("/proc"))?;
     let snapshot = read_change(entry).map_err(|error| failed(&error.to_string()))?;
     let in_worktree = found
         .tree

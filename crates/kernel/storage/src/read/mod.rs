@@ -46,6 +46,7 @@
 //! Implements: rust-storage/task-event-files
 //! Implements: rust-storage/capability-sidecars
 //! Implements: rust-storage/recorded-osq-pids
+//! Implements: rust-storage/plan-run-record
 
 mod change_files;
 mod coverage;
@@ -57,6 +58,7 @@ mod lookup;
 mod manual;
 mod now;
 mod pending;
+mod plan_run;
 mod planning_models;
 mod queue;
 mod recorded_pids;
@@ -88,6 +90,7 @@ pub use pending::{
     AfterLandFailure, AutopilotStop, PauseRecord, read_after_land_failure, read_autopilot_stop,
     read_usage_pause, watch_state_dir,
 };
+pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
 pub use planning_models::planning_token_models;
 pub use queue::{QueueTitle, read_queue_titles};
 pub use recorded_pids::read_recorded_pids;

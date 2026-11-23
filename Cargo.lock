@@ -516,6 +516,7 @@ dependencies = [
  "osq-core",
  "osq-kernel-config",
  "osq-kernel-linter",
+ "osq-kernel-loop",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-vcs",
@@ -549,9 +550,12 @@ version = "0.0.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
+ "osq-kernel-harnesses",
+ "osq-kernel-runners",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-vcs",
+ "serde_json",
  "sha2",
  "yaml-rust2",
 ]

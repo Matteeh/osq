@@ -70,6 +70,9 @@ says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
 `change.jsonl`, as rust-loop "Pass conflicts" and "Loop pass" say, and
 `lock_reaped` and `stray_stopped`, to the task's `.run/events/<task>.jsonl`,
 as rust-loop "Lock reaping" and "Stray groups" say.
+Only the Rust plan feature writes `plan_ran`, and only the Rust lint
+feature writes `plan_linted`, each to the change folder's `change.jsonl`, as
+rust-plan "Plan run worker" and rust-lint "Plan run lint reaction" say.
 
 | Type | Required data fields | Optional data fields |
 |---|---|---|
@@ -114,10 +117,13 @@ as rust-loop "Lock reaping" and "Stray groups" say.
 | `lane_failed` | `message` | |
 | `lock_reaped` | `task`, `reason`, `pid`, `startedAt` | |
 | `stray_stopped` | `task`, `pid`, `pgid` | |
+| `plan_ran` | `outcome`, `harness`, `model` (or null), `duration`, `exitCode` (or null), `changed` | `output` |
+| `plan_linted` | `outcome`, `errors` | |
 
 Each field below SHALL hold its enum, not a string. The enum's variants are
 exactly the values in the table of "Reason and outcome values", the codes
-TypeScript writes. Each variant SHALL read from and write back as its string.
+TypeScript writes, except `PlanRunOutcome` and `PlanLintOutcome`, which only
+Rust writes and whose values "Plan event lines" lists. Each variant SHALL read from and write back as its string.
 Each enum SHALL list every variant in a constant `ALL`, in the table's order,
 and `as_str` SHALL give a variant's string. A new value is a spec change.
 The `reason` of `done_manual` and `rejected` stays free text.
@@ -139,6 +145,8 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `auto_steer_ran` `outcome` | `AutoSteerOutcome` |
 | `sync_stopped` `reason` | `SyncStopReason` |
 | `verification_recorded` `outcome` | `VerificationOutcome` |
+| `plan_ran` `outcome` | `PlanRunOutcome` |
+| `plan_linted` `outcome` | `PlanLintOutcome` |
 
 #### Scenario: Every event type parses
 - **WHEN** a line `{"type":<type>,"timestamp":"2026-10-17T10:00:00.000Z","data":<data>}` is parsed for each row below
@@ -240,6 +248,21 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `lock_reaped` | `{"task":"1","reason":"sleepy","pid":4242,"startedAt":1}` | `EventError` |
 | `stray_stopped` | `{"task":"1","pid":4243,"pgid":4243}` | `Event::StrayStopped` with `task` `1`, `pid` 4243 and `pgid` 4243, kind `EventKind::StrayStopped` |
 | `stray_stopped` | `{"task":"1","pid":4243,"pgid":4243,"extra":1}` | `EventError` |
+
+#### Scenario: Plan event lines
+- **WHEN** the line `{"type":<type>,"timestamp":"2026-11-21T10:00:00.000Z","data":<data>}` is parsed for each row below, and `PlanRunOutcome::ALL` and `PlanLintOutcome::ALL` are read
+- **THEN** each line gives the row's result; for an event, its `kind()` is the row's kind, named as the line's `type`, and writing it back gives a JSON value equal to the line; the `as_str` of `PlanRunOutcome::ALL` are `planned`, `unchanged`, `failed`, `timed_out` in that order, and of `PlanLintOutcome::ALL` are `ready`, `lint_red`:
+
+| Type | Data | Result |
+|---|---|---|
+| `plan_ran` | `{"outcome":"planned","harness":"pi","model":"m","duration":12,"exitCode":0,"changed":["proposal.md","tasks/1.md"]}` | `Event::PlanRan` with `outcome` `PlanRunOutcome::Planned`, `model` `m`, `exitCode` 0 and the two changed paths, kind `EventKind::PlanRan` |
+| `plan_ran` | `{"outcome":"timed_out","harness":"pi","model":null,"duration":1800,"exitCode":null,"changed":[],"output":"timed out"}` | `Event::PlanRan` with `outcome` `PlanRunOutcome::TimedOut`, no model, no exit code, no changed paths and `output` `timed out`, kind `EventKind::PlanRan` |
+| `plan_ran` | `{"outcome":"ready","harness":"pi","model":"m","duration":1,"exitCode":0,"changed":[]}` | `EventError` |
+| `plan_ran` | `{"outcome":"planned","harness":"pi","model":"m","duration":1,"exitCode":0}` | `EventError` |
+| `plan_linted` | `{"outcome":"lint_red","errors":["proposal.md: missing ## Surface"]}` | `Event::PlanLinted` with `outcome` `PlanLintOutcome::LintRed` and one error, kind `EventKind::PlanLinted` |
+| `plan_linted` | `{"outcome":"ready","errors":[]}` | `Event::PlanLinted` with `outcome` `PlanLintOutcome::Ready` and no errors, kind `EventKind::PlanLinted` |
+| `plan_linted` | `{"outcome":"ready"}` | `EventError` |
+| `plan_linted` | `{"outcome":"ready","errors":[],"extra":1}` | `EventError` |
 
 ### Requirement: Event lines round-trip
 `parse_event_line` SHALL read one JSON line with exactly the keys `type`,

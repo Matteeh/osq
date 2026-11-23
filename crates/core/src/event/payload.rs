@@ -11,8 +11,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use super::outcomes::{
-    AutoSteerOutcome, BaselineOutcome, FocusedOutcome, MutationOutcome, RecertificationOutcome,
-    ValidatorOutcome, VerificationOutcome,
+    AutoSteerOutcome, BaselineOutcome, FocusedOutcome, MutationOutcome, PlanLintOutcome,
+    PlanRunOutcome, RecertificationOutcome, ValidatorOutcome, VerificationOutcome,
 };
 use super::reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -809,4 +809,35 @@ pub struct VerificationRecordedData {
         deserialize_with = "de_opt_nullable"
     )]
     pub note: Option<Nullable<String>>,
+}
+
+/// Payload of a `plan_ran` event.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlanRanData {
+    /// The planner run outcome.
+    pub outcome: PlanRunOutcome,
+    /// The planner harness.
+    pub harness: String,
+    /// The planner model, or `null`.
+    pub model: Nullable<String>,
+    /// The wall seconds the run took.
+    pub duration: serde_json::Number,
+    /// The planner's exit code, or `null`.
+    pub exit_code: Nullable<i64>,
+    /// The changed paths.
+    pub changed: Vec<String>,
+    /// The failure output.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output: Option<String>,
+}
+
+/// Payload of a `plan_linted` event.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlanLintedData {
+    /// The lint outcome.
+    pub outcome: PlanLintOutcome,
+    /// The error messages.
+    pub errors: Vec<String>,
 }

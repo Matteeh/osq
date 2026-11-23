@@ -6,6 +6,7 @@ mod entry;
 mod finding;
 mod json;
 mod land;
+mod plan_run;
 mod proposal;
 mod tasks;
 mod text;
@@ -14,14 +15,15 @@ mod verify;
 use std::fs;
 use std::path::Path;
 
-use osq_core::{FeatureError, Output};
+use osq_core::event::{AutoSteerOutcome, PlanRunOutcome};
+use osq_core::{Envelope, Event, FeatureError, Output};
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_linter::change_link_gates;
 use osq_kernel_specs::{
     MergeChangeError, ProposalLand, SyntaxError, parse_frontmatter, parse_proposal, read_decisions,
     read_proposal_land, validate_change, validate_living_specs, validate_merged_change,
 };
-use osq_kernel_storage::{ChangeEntry, Location, find_change, list_changes};
+use osq_kernel_storage::{ChangeEntry, Location, find_change, list_changes, read_plan_run_record};
 use osq_kernel_vcs::project_git_root;
 
 use finding::{Finding, ReportFinding, Severity};
@@ -70,13 +72,62 @@ pub(crate) fn run_lint(
     let selected = select_changes(&changes, ids)?;
     let mut checked = Vec::new();
     for entry in &selected {
-        checked.push(check_change(root, entry, &config, git_root.as_deref())?);
+        checked.push(check_change(
+            root,
+            &entry.path,
+            &entry.folder,
+            &config,
+            git_root.as_deref(),
+        )?);
     }
     let repository = repository_findings(root, &changes, &selected)?;
     if json {
         return Ok(json::output(&checked, &repository));
     }
     render(root, &checked, &repository, show_repository).map(Output::text)
+}
+
+/// Lints a change a headless planner changed, then finishes its plan-run
+/// record and appends `plan_linted`.
+///
+/// Acts only for a `plan_ran` event whose outcome is `planned`, and only while
+/// the change's plan-run record is `running`, so a second delivery writes
+/// nothing.
+///
+/// # Errors
+///
+/// Returns a `Failed` error for the command `lint` when the config, the change
+/// lookup, a check, the seal, the record or the event fails.
+///
+/// Implements: rust-lint/plan-run-lint-reaction
+pub(crate) fn react(root: &Path, change: &Path, envelope: &Envelope) -> Result<(), FeatureError> {
+    let Event::PlanRan(ran) = &envelope.event else {
+        return Ok(());
+    };
+    if ran.outcome != PlanRunOutcome::Planned {
+        return Ok(());
+    }
+    let Some(record) = read_plan_run_record(change) else {
+        return Ok(());
+    };
+    if record.outcome != AutoSteerOutcome::Running {
+        return Ok(());
+    }
+    let config = load_config(root).map_err(|error| failed(error.to_string()))?;
+    let git_root = project_git_root(root, &config).map_err(|error| failed(error.to_string()))?;
+    let folder = change
+        .file_name()
+        .expect("a change folder has a name")
+        .to_string_lossy()
+        .into_owned();
+    let report = check_change(root, change, &folder, &config, git_root.as_deref())?;
+    let errors: Vec<String> = report
+        .findings
+        .iter()
+        .filter(|finding| finding.severity == Severity::Error)
+        .map(|finding| finding.message.clone())
+        .collect();
+    plan_run::finish(change, &ran.changed, &errors, plan_run::now_ms())
 }
 
 /// The changes the ids name, or every active change when there is no id.
@@ -136,20 +187,19 @@ impl ChangeReport {
 /// Checks one change's own findings in the order "Lint findings" gives them.
 fn check_change(
     root: &Path,
-    entry: &ChangeEntry,
+    change: &Path,
+    folder: &str,
     config: &Config,
     git_root: Option<&Path>,
 ) -> Result<ChangeReport, FeatureError> {
-    let change = root.join(OPENSPEC).join("changes").join(&entry.folder);
-    let mut findings: Vec<ReportFinding> =
-        rule_findings(root, &change, &entry.folder, config, git_root)
-            .into_iter()
-            .map(ReportFinding::rule)
-            .collect();
-    findings.extend(spec_findings(root, entry)?);
-    findings.extend(link_findings(root, &entry.folder)?);
+    let mut findings: Vec<ReportFinding> = rule_findings(root, change, folder, config, git_root)
+        .into_iter()
+        .map(ReportFinding::rule)
+        .collect();
+    findings.extend(spec_findings(root, change)?);
+    findings.extend(link_findings(root, folder)?);
     Ok(ChangeReport {
-        folder: entry.folder.clone(),
+        folder: folder.to_owned(),
         findings,
     })
 }
@@ -405,17 +455,16 @@ fn written_capabilities(change: &Path) -> Vec<String> {
 /// Validates the change's delta specs, then their merge when the deltas are clean.
 ///
 /// Implements: rust-lint/lint-findings
-fn spec_findings(root: &Path, entry: &ChangeEntry) -> Result<Vec<ReportFinding>, FeatureError> {
+fn spec_findings(root: &Path, change: &Path) -> Result<Vec<ReportFinding>, FeatureError> {
     let specs = root.join(OPENSPEC).join(SPECS);
-    let findings =
-        validate_change(&entry.path, &specs).map_err(|error| failed(error.to_string()))?;
+    let findings = validate_change(change, &specs).map_err(|error| failed(error.to_string()))?;
     if !findings.is_empty() {
         return Ok(findings
             .into_iter()
             .map(|finding| ReportFinding::spec(root, finding))
             .collect());
     }
-    match validate_merged_change(&entry.path, &specs) {
+    match validate_merged_change(change, &specs) {
         Ok(findings) => Ok(findings
             .into_iter()
             .map(|finding| ReportFinding::spec(root, finding))

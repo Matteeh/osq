@@ -217,6 +217,68 @@ impl AutoSteerOutcome {
     }
 }
 
+/// What one planner run left behind.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanRunOutcome {
+    /// The planner changed the plan.
+    Planned,
+    /// The planner changed nothing.
+    Unchanged,
+    /// The planner run failed.
+    Failed,
+    /// The planner run timed out.
+    TimedOut,
+}
+
+impl PlanRunOutcome {
+    /// Every plan run outcome, in "Plan event lines" order.
+    pub const ALL: [Self; 4] = [Self::Planned, Self::Unchanged, Self::Failed, Self::TimedOut];
+
+    /// The string the event line carries.
+    ///
+    /// Implements: rust-core/event-types
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Planned => "planned",
+            Self::Unchanged => "unchanged",
+            Self::Failed => "failed",
+            Self::TimedOut => "timed_out",
+        }
+    }
+}
+
+/// What linting a planner's result found.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlanLintOutcome {
+    /// The planner's plan lints clean.
+    Ready,
+    /// The planner's plan has an error finding.
+    LintRed,
+}
+
+impl PlanLintOutcome {
+    /// Every plan lint outcome, in "Plan event lines" order.
+    pub const ALL: [Self; 2] = [Self::Ready, Self::LintRed];
+
+    /// The string the event line carries.
+    ///
+    /// Implements: rust-core/event-types
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ready => "ready",
+            Self::LintRed => "lint_red",
+        }
+    }
+}
+
 /// What a recorded verification found.
 ///
 /// Implements: rust-core/event-types

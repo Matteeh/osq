@@ -1,19 +1,23 @@
 //! The plan feature's `Feature` implementation.
 
+use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::arguments::{Arguments, parse};
+use crate::run;
 use crate::{new, next, queue, steer};
 
 /// The plan feature.
 ///
 /// Implements: rust-plan/plan-feature
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlanFeature {
     /// The fixed clock, or `None` to read the system clock at each run.
     now_ms: Option<i64>,
+    /// The program a detached planner starts, or `None` for this executable.
+    program: Option<PathBuf>,
 }
 
 impl PlanFeature {
@@ -32,7 +36,17 @@ impl PlanFeature {
     pub fn at(now_ms: i64) -> Self {
         Self {
             now_ms: Some(now_ms),
+            program: None,
         }
+    }
+
+    /// Sets the program a detached planner starts, which tests use.
+    ///
+    /// Implements: rust-plan/plan-run-start
+    #[must_use]
+    pub fn with_program(mut self, program: impl Into<PathBuf>) -> Self {
+        self.program = Some(program.into());
+        self
     }
 }
 
@@ -110,6 +124,25 @@ impl Feature for PlanFeature {
                 }
                 None => steer::run_steer(&invocation.root, &name, print).map(Output::text),
             },
+            Arguments::Run {
+                name,
+                notes,
+                worker,
+            } => {
+                if worker {
+                    run::run_plan(&invocation.root, &name, notes.as_deref(), now_ms)
+                        .map(Output::text)
+                } else {
+                    run::start(
+                        &invocation.root,
+                        &name,
+                        notes.as_deref(),
+                        now_ms,
+                        self.program.as_deref(),
+                    )
+                    .map(Output::text)
+                }
+            }
         }
     }
 }

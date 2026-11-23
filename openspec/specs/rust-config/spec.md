@@ -42,7 +42,7 @@ fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `gates`, `planning`, `banned_words`, `traceability`, `land` and `watch`,
 as the
 requirements of each key
-say. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
+say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
 `Config::default()` SHALL equal `parse_config("")`.
 
@@ -883,3 +883,21 @@ listed. The value of a listed setting is not compared.
 #### Scenario: Rust reads the repository's file
 - **WHEN** a corpus test reads the repository root's `osq.toml` with `load_config`
 - **THEN** the file exists, the result is `Ok`, and its `max_concurrency` is 3
+
+### Requirement: Named planner
+`Config.planner_named: bool` SHALL be `true` exactly when `osq.toml` holds a
+`[planner]` table, which "Role settings" reads with its `harness` and
+`model` both required, and `false` when the planner follows the executor.
+`Config::default()` holds `false`. ADR 033 decision 2 lets a headless
+planner start only with a named planner.
+
+#### Scenario: Planner named or following
+- **WHEN** `parse_config` reads each row's text
+- **THEN** `planner_named` is the row's:
+
+| Text | Planner named |
+|---|---|
+| the empty text | `false` |
+| `[executor]\nharness = "pi"\nmodel = "deepseek-flash"` | `false` |
+| `[planner]\nharness = "pi"\nmodel = "deepseek-v4-pro"` | `true` |
+| `[executor]\nharness = "pi"\n[planner]\nharness = "claude"\nmodel = "claude-opus-5-5"` | `true` |

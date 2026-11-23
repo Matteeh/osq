@@ -20,18 +20,18 @@ use serde_json::{Map, Value};
 
 pub use kind::EventKind;
 pub use outcomes::{
-    AutoSteerOutcome, BaselineOutcome, FocusedOutcome, MutationOutcome, RecertificationOutcome,
-    ValidatorOutcome, VerificationOutcome,
+    AutoSteerOutcome, BaselineOutcome, FocusedOutcome, MutationOutcome, PlanLintOutcome,
+    PlanRunOutcome, RecertificationOutcome, ValidatorOutcome, VerificationOutcome,
 };
 pub use payload::{
     ApprovedData, ArchivedData, AutoSteerRanData, BaselineRanData, ChangeVerifyRerunData,
     ConflictFoundData, DeadData, DependenciesAddedData, DoneData, DoneManualData,
     ExitContinuedData, ExitedData, FileChangedData, FocusedRanData, FormatRanData,
     HarnessRetryData, InstructionsChangedData, LaneFailedData, LockReapedData, MeasuresData,
-    MutationRanData, Nullable, PausedData, RecertificationData, RegressedData, RejectedData,
-    ResultWrittenData, RetryData, ScopeViolationData, StartedData, StrayStoppedData, StuckData,
-    SyncStoppedData, SyncedData, TextData, TokensData, ToolData, UsageLimitData, ValidatorRanData,
-    VcsViolationData, VerificationRecordedData, VerifyRanData,
+    MutationRanData, Nullable, PausedData, PlanLintedData, PlanRanData, RecertificationData,
+    RegressedData, RejectedData, ResultWrittenData, RetryData, ScopeViolationData, StartedData,
+    StrayStoppedData, StuckData, SyncStoppedData, SyncedData, TextData, TokensData, ToolData,
+    UsageLimitData, ValidatorRanData, VcsViolationData, VerificationRecordedData, VerifyRanData,
 };
 pub use reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -123,6 +123,10 @@ pub enum Event {
     LockReaped(LockReapedData),
     /// A `stray_stopped` event.
     StrayStopped(StrayStoppedData),
+    /// A `plan_ran` event.
+    PlanRan(PlanRanData),
+    /// A `plan_linted` event.
+    PlanLinted(PlanLintedData),
 }
 
 impl Event {
@@ -173,6 +177,8 @@ impl Event {
             Self::LaneFailed(_) => EventKind::LaneFailed,
             Self::LockReaped(_) => EventKind::LockReaped,
             Self::StrayStopped(_) => EventKind::StrayStopped,
+            Self::PlanRan(_) => EventKind::PlanRan,
+            Self::PlanLinted(_) => EventKind::PlanLinted,
         }
     }
 
@@ -225,6 +231,8 @@ impl Event {
             Self::LaneFailed(data) => payload_value(data),
             Self::LockReaped(data) => payload_value(data),
             Self::StrayStopped(data) => payload_value(data),
+            Self::PlanRan(data) => payload_value(data),
+            Self::PlanLinted(data) => payload_value(data),
         }
     }
 }
@@ -371,6 +379,8 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
         "lane_failed" => Event::LaneFailed(parse_data(kind, data)?),
         "lock_reaped" => Event::LockReaped(parse_data(kind, data)?),
         "stray_stopped" => Event::StrayStopped(parse_data(kind, data)?),
+        "plan_ran" => Event::PlanRan(parse_data(kind, data)?),
+        "plan_linted" => Event::PlanLinted(parse_data(kind, data)?),
         other => {
             return Err(EventError::UnknownType {
                 kind: other.to_owned(),

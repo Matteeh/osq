@@ -96,6 +96,10 @@ pub enum EventKind {
     LockReaped,
     /// A `stray_stopped` event.
     StrayStopped,
+    /// A `plan_ran` event.
+    PlanRan,
+    /// A `plan_linted` event.
+    PlanLinted,
 }
 
 impl EventKind {
@@ -146,6 +150,8 @@ impl EventKind {
             Self::LaneFailed => "lane_failed",
             Self::LockReaped => "lock_reaped",
             Self::StrayStopped => "stray_stopped",
+            Self::PlanRan => "plan_ran",
+            Self::PlanLinted => "plan_linted",
         }
     }
 }

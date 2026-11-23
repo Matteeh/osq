@@ -1,5 +1,7 @@
 //! Reading a `plan` invocation's arguments into its mode.
 
+use std::collections::BTreeSet;
+
 use osq_core::FeatureError;
 
 /// What a `plan` invocation asks the feature to do.
@@ -23,19 +25,24 @@ pub(crate) enum Arguments {
         /// Whether to print the prompt instead of writing and handing it off.
         print: bool,
     },
+    /// Start one headless planner for the active change matching this name.
+    Run {
+        /// The change's trimmed name.
+        name: String,
+        /// The notes the planner's prompt ends with.
+        notes: Option<String>,
+        /// Whether to run the worker in this process rather than detached.
+        worker: bool,
+    },
 }
 
 /// The raw values a `plan` invocation's arguments give.
 #[derive(Debug, Default)]
 struct Flags {
-    /// Whether `--next` was given.
-    next: bool,
+    /// The flags given, by name, so a second occurrence is refused.
+    seen: BTreeSet<&'static str>,
     /// The value after `--next` when it does not start with `-`.
     slug: Option<String>,
-    /// Whether `--replan` was given.
-    replan: bool,
-    /// Whether `--print` or `-p` was given.
-    print: bool,
     /// The value after `--brief`, if given.
     brief: Option<String>,
     /// The value after `--notes`, if given.
@@ -55,12 +62,14 @@ pub(crate) fn parse(args: &[String]) -> Result<Arguments, FeatureError> {
         let argument = args[index].as_str();
         match argument {
             "--next" => {
-                once(&mut flags.next)?;
+                once(&mut flags.seen, "next")?;
                 flags.slug = take_slug(args, &mut index);
                 continue;
             }
-            "--replan" => once(&mut flags.replan)?,
-            "--print" | "-p" => once(&mut flags.print)?,
+            "--replan" => once(&mut flags.seen, "replan")?,
+            "--run" => once(&mut flags.seen, "run")?,
+            "--worker" => once(&mut flags.seen, "worker")?,
+            "--print" | "-p" => once(&mut flags.seen, "print")?,
             "--brief" => {
                 if flags.brief.is_some() {
                     return Err(usage());
@@ -92,17 +101,23 @@ pub(crate) fn parse(args: &[String]) -> Result<Arguments, FeatureError> {
         .map(|name| name.trim().to_owned())
         .filter(|name| !name.is_empty());
     refuse_combinations(&flags, name.as_deref())?;
-    if flags.next {
+    if flags.seen.contains("run") {
+        Ok(Arguments::Run {
+            name: name.unwrap_or_default(),
+            notes: flags.notes,
+            worker: flags.seen.contains("worker"),
+        })
+    } else if flags.seen.contains("next") {
         Ok(Arguments::Next {
             slug: flags.slug,
-            replan: flags.replan,
-            print: flags.print,
+            replan: flags.seen.contains("replan"),
+            print: flags.seen.contains("print"),
         })
     } else {
         Ok(Arguments::Steer {
             name: name.unwrap_or_default(),
             brief: flags.brief,
-            print: flags.print,
+            print: flags.seen.contains("print"),
         })
     }
 }
@@ -110,12 +125,11 @@ pub(crate) fn parse(args: &[String]) -> Result<Arguments, FeatureError> {
 /// Marks a flag as given, refusing a second occurrence.
 ///
 /// Implements: rust-plan/plan-arguments
-fn once(seen: &mut bool) -> Result<(), FeatureError> {
-    if *seen {
-        return Err(usage());
+fn once(seen: &mut BTreeSet<&'static str>, flag: &'static str) -> Result<(), FeatureError> {
+    if seen.insert(flag) {
+        return Ok(());
     }
-    *seen = true;
-    Ok(())
+    Err(usage())
 }
 
 /// Takes the argument after a value flag, advancing past both.
@@ -143,10 +157,24 @@ fn take_slug(args: &[String], index: &mut usize) -> Option<String> {
 ///
 /// Implements: rust-plan/plan-arguments
 fn refuse_combinations(flags: &Flags, name: Option<&str>) -> Result<(), FeatureError> {
-    if flags.notes.is_some() {
+    let run = flags.seen.contains("run");
+    let next = flags.seen.contains("next");
+    if flags.notes.is_some() && !run {
         return Err(refusal("`--notes` is valid only with `--run`"));
     }
-    if flags.next {
+    if run && flags.seen.contains("print") {
+        return Err(refusal("`--run` cannot be combined with `--print`"));
+    }
+    if run && flags.brief.is_some() {
+        return Err(refusal("`--run` cannot be combined with `--brief`"));
+    }
+    if run && next {
+        return Err(refusal("`--run` cannot be combined with `--next`"));
+    }
+    if flags.seen.contains("worker") && !run {
+        return Err(refusal("`--worker` is valid only with `--run`"));
+    }
+    if next {
         if name.is_some() {
             return Err(refusal(
                 "`plan --next` cannot be combined with a change name",
@@ -155,7 +183,7 @@ fn refuse_combinations(flags: &Flags, name: Option<&str>) -> Result<(), FeatureE
         if flags.brief.is_some() {
             return Err(refusal("`plan --next` cannot be combined with --brief"));
         }
-    } else if flags.replan {
+    } else if flags.seen.contains("replan") {
         return Err(refusal("`--replan` is valid only with `plan --next`"));
     } else if name.is_none() {
         return Err(refusal("Provide a change name or use `plan --next`"));

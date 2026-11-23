@@ -1,6 +1,8 @@
 //! The lint feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+};
 
 use crate::lint;
 
@@ -34,6 +36,25 @@ impl Feature for LintFeature {
             .with_option("--json", "print findings as JSON")
             .with_option("--repository", "list every repository finding"),
         ]
+    }
+
+    /// Reacts to a `plan_ran` event.
+    ///
+    /// Implements: rust-lint/plan-run-lint-reaction
+    fn reacts_to(&self) -> Vec<EventKind> {
+        vec![EventKind::PlanRan]
+    }
+
+    /// Lints a planned change, finishes its plan-run record and appends
+    /// `plan_linted`, doing nothing for any other event.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first config, lookup, check or write failure.
+    ///
+    /// Implements: rust-lint/plan-run-lint-reaction
+    fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
+        lint::react(reaction.root, reaction.change, reaction.envelope).map(|()| Output::text(""))
     }
 
     /// Runs `lint` with its flags and change ids.

@@ -56,6 +56,9 @@ pub struct Config {
     pub executor: ExecutorConfig,
     /// The harness, model and agent that plan a change.
     pub planner: PlannerConfig,
+    /// Whether `osq.toml` holds a `[planner]` table, rather than the planner
+    /// following the executor.
+    pub planner_named: bool,
     /// The validator's settings, absent when osq runs no validator.
     pub validator: Option<ValidatorConfig>,
     /// The pi harness's settings.
@@ -92,6 +95,7 @@ impl Default for Config {
             timeouts: Timeouts::default(),
             vcs: VcsConfig::default(),
             planner: PlannerConfig::following(&executor),
+            planner_named: false,
             executor,
             validator: None,
             pi: PiConfig::default(),
@@ -153,6 +157,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         vcs: run.vcs,
         executor: roles.executor,
         planner: roles.planner,
+        planner_named: table.contains_key("planner"),
         validator: roles.validator,
         pi: harnesses.pi,
         agy: harnesses.agy,
