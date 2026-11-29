@@ -403,6 +403,7 @@ dependencies = [
  "osq-core",
  "osq-feature-approve",
  "osq-feature-archive",
+ "osq-feature-capability",
  "osq-feature-doctor",
  "osq-feature-inbox",
  "osq-feature-init",
@@ -457,6 +458,17 @@ dependencies = [
  "osq-kernel-sync",
  "osq-kernel-vcs",
  "serde_json",
+ "yaml-rust2",
+]
+
+[[package]]
+name = "osq-feature-capability"
+version = "0.0.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-config",
+ "osq-kernel-specs",
+ "osq-kernel-storage",
  "yaml-rust2",
 ]
 

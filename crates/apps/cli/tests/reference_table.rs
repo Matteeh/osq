@@ -19,7 +19,7 @@ struct Row {
 }
 
 /// The reference table of every registered command, in registry and command order.
-const TABLE: [Row; 21] = [
+const TABLE: [Row; 22] = [
     Row {
         name: "queue",
         group: CommandGroup::Plumbing,
@@ -151,10 +151,16 @@ const TABLE: [Row; 21] = [
         arguments: &[],
         options: &["--background", "--stop"],
     },
+    Row {
+        name: "capability",
+        group: CommandGroup::Plumbing,
+        arguments: &["<old>", "<new>"],
+        options: &["--change <id>", "--map <file>"],
+    },
 ];
 
 /// The arguments of every accepted-option run, one row each.
-const ACCEPTED: [&[&str]; 17] = [
+const ACCEPTED: [&[&str]; 19] = [
     &["plan", "--next"],
     &["plan", "--next", "x", "--replan"],
     &["plan", "1", "--print"],
@@ -172,6 +178,16 @@ const ACCEPTED: [&[&str]; 17] = [
     &["init", "--refresh-schema"],
     &["watch", "--background"],
     &["watch", "--stop"],
+    &["capability", "rename", "a", "b", "--change", "1"],
+    &[
+        "capability",
+        "split",
+        "a",
+        "--map",
+        "m.yml",
+        "--change",
+        "1",
+    ],
 ];
 
 /// The distinct words in `text` that start with `--`, sorted.

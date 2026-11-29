@@ -11,6 +11,7 @@ use std::path::Path;
 use osq_core::{Command, Feature, Invocation};
 use osq_feature_approve::ApproveFeature;
 use osq_feature_archive::ArchiveFeature;
+use osq_feature_capability::CapabilityFeature;
 use osq_feature_doctor::DoctorFeature;
 use osq_feature_inbox::InboxFeature;
 use osq_feature_init::InitFeature;
@@ -63,6 +64,7 @@ pub fn features() -> Vec<Box<dyn Feature>> {
         Box::new(ManualFeature::new()),
         Box::new(InitFeature::new()),
         Box::new(WatchFeature::new(features)),
+        Box::new(CapabilityFeature::new()),
     ]
 }
 

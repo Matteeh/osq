@@ -1,0 +1,4 @@
+wrote specs/gadgets/spec.md
+wrote specs/widgets/osq.yml
+wrote specs/widgets/spec.md
+4 file(s) outside the specs name gadgets; proposal.md lists them

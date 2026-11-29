@@ -1,0 +1,13 @@
+counting:
+  purpose: Counting gadgets.
+  source: [src/counting/**]
+  group: tally
+  requirements: [Count]
+costing:
+  purpose: Costing gadgets.
+  source: [src/costing/**, tests/costing*.test.ts]
+  requirements: [Price]
+stocking:
+  purpose: Stocking gadgets.
+  source: [src/stocking/**, tests/stocking*.test.ts, fixture/stocking/**]
+  requirements: [Stock]

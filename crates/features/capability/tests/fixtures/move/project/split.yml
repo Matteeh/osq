@@ -1,0 +1,7 @@
+counting:
+  purpose: Counting gadgets.
+  source: [src/counting/**]
+  group: tally
+  requirements: [Count]
+pricing:
+  requirements: [Price]

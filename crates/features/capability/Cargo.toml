@@ -1,0 +1,18 @@
+[package]
+name = "osq-feature-capability"
+description = "The capability feature: generates the deltas that rename or split a capability into a change."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+osq-core.workspace = true
+osq-kernel-config.workspace = true
+osq-kernel-specs.workspace = true
+osq-kernel-storage.workspace = true
+yaml-rust2.workspace = true
