@@ -10,7 +10,7 @@ use osq_kernel_vcs::{GitVcs, MergeOutcome, Vcs};
 use crate::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, SyncStop};
 
 use super::{
-    active, check, event, files, locks, prepare, recertify, specs,
+    active, bridge, check, event, files, locks, prepare, recertify, specs,
     stop::{self, Stop},
     text, verify,
 };
@@ -51,6 +51,8 @@ struct Sync<'a> {
     change_rel: String,
     /// The default branch the sync merges.
     default_branch: &'a str,
+    /// The worktree's HEAD, or `HEAD` while the branch holds no commit.
+    head: String,
     /// The conflicted paths the caller resolves to the default branch.
     listed: &'a [String],
     /// The change stream's path in the change folder.
@@ -92,8 +94,9 @@ pub(crate) fn run(
     let (change, change_rel) = change_path(request.worktree, request.folder, request.kind);
     let events = change.join(".run").join("events").join("change.jsonl");
     let kept_events = files::read(&events);
+    let head_ref = head.as_deref().unwrap_or("HEAD");
     let commits = vcs
-        .count_commits(head.as_deref().unwrap_or("HEAD"), request.default_branch)
+        .count_commits(head_ref, request.default_branch)
         .map_err(|error| failed(error.to_string()))?;
     let mut context = Sync {
         options: &request.options,
@@ -104,6 +107,7 @@ pub(crate) fn run(
         change,
         change_rel,
         default_branch: request.default_branch,
+        head: head_ref.to_owned(),
         listed: paths,
         events,
         kept_events,
@@ -171,7 +175,20 @@ impl Sync<'_> {
     /// Returns the stop a step raises.
     fn run(&mut self) -> Result<SyncOutcome, SyncStop> {
         let start = Instant::now();
-        let merge = match self.vcs.merge(self.default_branch, false) {
+        let target = match bridge::sync_bridge(
+            &self.vcs,
+            self.default_branch,
+            &self.head,
+            self.folder,
+            &self.author,
+        ) {
+            Ok(target) => target,
+            Err(error) => {
+                let stop = Stop::vcs(&error);
+                return Err(self.finish(&stop));
+            }
+        };
+        let merge = match self.vcs.merge(&target, false) {
             Ok(merge) => merge,
             Err(error) => {
                 let stop = Stop::vcs(&error);

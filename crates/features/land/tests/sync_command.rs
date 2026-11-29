@@ -215,85 +215,32 @@ fn spawn_home_child() {
     assert!(status.success(), "the isolated-home child fails");
 }
 
-/// Proves every row of "Sync refusals Rust adds".
+/// Proves a stacked change syncs as any other change does.
 ///
 /// Covers: rust-land/sync-refusals-rust-adds
 #[test]
 fn sync_refusals_rust_adds() {
-    let rows = [
-        (
-            "archived",
-            "000-base sha256:x\n000-more sha256:y\n",
-            "001-alpha-orders is stacked on 000-base, 000-more; Rust sync does not sync stacked changes yet",
-        ),
-        (
-            "active",
-            "000-base sha256:x\n",
-            "001-alpha-orders is stacked on 000-base; Rust sync does not sync stacked changes yet",
-        ),
-    ];
-    for (name, stacked, message) in rows {
-        let repo = LandRepo::new(&format!("sync-refusal-{name}"));
-        let change = if name == "active" {
-            repo.add_change_files(
-                FIXTURE_FOLDER,
-                &[
-                    (
-                        "openspec/changes/001-alpha-orders/proposal.md",
-                        b"---\ntitle: A\n---\n",
-                    ),
-                    (
-                        "openspec/changes/001-alpha-orders/.run/approved",
-                        b"sha256:aaaa\n",
-                    ),
-                    (
-                        "openspec/changes/001-alpha-orders/.run/stacked-on",
-                        stacked.as_bytes(),
-                    ),
-                ],
-            )
-        } else {
-            let change = repo.add_fixture_change_committed();
-            repo.write(
-                &change.path,
-                &format!("{}/.run/stacked-on", archived()),
-                stacked,
-            );
-            repo.commit_all(&change.path, "record the stack");
-            change
-        };
-        repo.main_file("other.txt", "other\n", "main adds other");
-        let tip = repo.branch_head(&format!("osq/{FIXTURE_FOLDER}"));
-        let status = repo.git(
-            &change.path,
-            &["status", "--porcelain", "--untracked-files=all"],
-        );
-        let error = run_args(repo.checkout(), "sync", &["1"]).expect_err(name);
-        match &error {
-            FeatureError::Failed {
-                command,
-                message: actual,
-                ..
-            } => {
-                assert_eq!(command, "sync", "{name}: command");
-                assert_eq!(actual, message, "{name}: message");
-            }
-            other => panic!("{name}: expected a failed error, got {other:?}"),
-        }
-        assert_eq!(
-            repo.branch_head(&format!("osq/{FIXTURE_FOLDER}")),
-            tip,
-            "{name}: tip unchanged"
-        );
-        assert_eq!(
-            repo.git(
-                &change.path,
-                &["status", "--porcelain", "--untracked-files=all"]
-            ),
-            status,
-            "{name}: status unchanged"
-        );
-    }
+    let repo = LandRepo::new("sync-refusal-stacked");
+    let change = repo.add_fixture_change_committed();
+    repo.write(
+        &change.path,
+        &format!("{}/.run/stacked-on", archived()),
+        "000-base sha256:x\n000-more sha256:y\n",
+    );
+    repo.commit_all(&change.path, "record the stack");
+    repo.main_file("other.txt", "other\n", "main adds other");
+    let main_tip = repo.branch_head("main");
+    let output = run_args(repo.checkout(), "sync", &["1"]).expect("a stacked change syncs");
+    assert_eq!(
+        output.text, "Synced osq/001-alpha-orders with main\n",
+        "the stacked change's sync output"
+    );
+    assert_eq!(
+        repo.git(repo.checkout(), &["rev-parse", "osq/001-alpha-orders^2"])
+            .trim(),
+        main_tip,
+        "the sync commit's second parent is main's tip"
+    );
 }
 
 /// Proves `sync` refuses a root without a git repository.

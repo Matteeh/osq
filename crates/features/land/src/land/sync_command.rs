@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, Output};
 use osq_kernel_config::load_config;
-use osq_kernel_storage::{read_land_facts, read_now_facts, read_watch_state};
+use osq_kernel_storage::{read_now_facts, read_watch_state};
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, append_sync_stopped};
 use osq_kernel_vcs::{Vcs, project_git_root};
 
@@ -42,10 +42,6 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
     let folder = change.path.join(&change_rel);
     refuse_watcher(root, change, query)?;
     if let Some(message) = running_task(&folder, query) {
-        return Err(failed_in(SYNC, message));
-    }
-    let facts = read_land_facts(&folder);
-    if let Some(message) = checks::stacked_sync(&change.folder, &facts) {
         return Err(failed_in(SYNC, message));
     }
     let status = git_vcs(&change.path, &timeouts)

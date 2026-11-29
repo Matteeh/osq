@@ -3,6 +3,7 @@
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
 mod active;
+mod bridge;
 mod check;
 mod command;
 mod event;
@@ -23,6 +24,8 @@ use std::path::Path;
 use osq_core::event::{Envelope, Event, SyncStopReason, SyncStoppedData, event_line};
 use osq_kernel_config::{Limits, Timeouts, VcsConfig};
 use osq_kernel_storage::append_line;
+
+pub use bridge::sync_bridge;
 
 /// The kind of change a sync takes the default branch into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

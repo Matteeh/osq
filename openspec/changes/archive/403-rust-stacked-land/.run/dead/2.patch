@@ -1,0 +1,633 @@
+diff --git a/crates/features/land/src/land.rs b/crates/features/land/src/land.rs
+index d5cc1c675..6aed8dfbe 100644
+--- a/crates/features/land/src/land.rs
++++ b/crates/features/land/src/land.rs
+@@ -247,8 +247,21 @@ fn check_refusals(
+ ) -> Result<(), FeatureError> {
+     if !located.landed {
+         let facts = facts.expect("a change that has not landed sits in a worktree");
+-        if let Some(message) = checks::stacked(&located.folder, facts) {
+-            return Err(failed(message));
++        let branch = format!("osq/{}", located.folder);
++        for base in &facts.stacked_on {
++            let path = format!("openspec/changes/archive/{base}");
++            let held = vcs
++                .path_exists(&branch, &path)
++                .map_err(|error| failed(error.to_string()))?;
++            if !held {
++                continue;
++            }
++            let landed = vcs
++                .path_exists(default_branch, &path)
++                .map_err(|error| failed(error.to_string()))?;
++            if !landed {
++                return Err(failed(checks::unlanded_base(&located.folder, base)));
++            }
+         }
+     }
+ 
+diff --git a/crates/features/land/src/land/checks.rs b/crates/features/land/src/land/checks.rs
+index 4fa4c5a4f..b02a6aeea 100644
+--- a/crates/features/land/src/land/checks.rs
++++ b/crates/features/land/src/land/checks.rs
+@@ -20,43 +20,11 @@ pub(crate) struct ComparedChange {
+     pub(crate) approved: bool,
+ }
+ 
+-/// The stacked-change refusal, unless the change names no base.
++/// The refusal for a base whose archive the change's branch still holds.
+ ///
+ /// Implements: rust-land/land-refusals
+-pub(crate) fn stacked(folder: &str, facts: &LandFacts) -> Option<String> {
+-    if facts.stacked_on.is_empty() {
+-        return None;
+-    }
+-    Some(format!(
+-        "{folder} is stacked on {}; Rust land does not land stacked changes yet",
+-        facts.stacked_on.join(", ")
+-    ))
+-}
+-
+-/// The stacked-change refusal for `sync`, unless the change names no base.
+-///
+-/// Implements: rust-land/sync-command
+-pub(crate) fn stacked_sync(folder: &str, facts: &LandFacts) -> Option<String> {
+-    if facts.stacked_on.is_empty() {
+-        return None;
+-    }
+-    Some(format!(
+-        "{folder} is stacked on {}; Rust sync does not sync stacked changes yet",
+-        facts.stacked_on.join(", ")
+-    ))
+-}
+-
+-/// The stacked-change refusal for `message`, unless the change names no base.
+-///
+-/// Implements: rust-land/message-command
+-pub(crate) fn stacked_message(folder: &str, facts: &LandFacts) -> Option<String> {
+-    if facts.stacked_on.is_empty() {
+-        return None;
+-    }
+-    Some(format!(
+-        "{folder} is stacked on {}; Rust message does not build stacked changes' messages yet",
+-        facts.stacked_on.join(", ")
+-    ))
++pub(crate) fn unlanded_base(folder: &str, base: &str) -> String {
++    format!("{folder} is stacked on {base}, which has not landed; land {base} first")
+ }
+ 
+ /// The checkout-branch refusal, unless HEAD is on the default branch.
+diff --git a/crates/features/land/src/land/message_command.rs b/crates/features/land/src/land/message_command.rs
+index da046a37c..6d366a175 100644
+--- a/crates/features/land/src/land/message_command.rs
++++ b/crates/features/land/src/land/message_command.rs
+@@ -8,7 +8,7 @@ use osq_kernel_config::load_config;
+ use osq_kernel_storage::read_land_facts;
+ use osq_kernel_vcs::project_git_root;
+ 
+-use super::{change_archive, checks, failed_in, find, git_vcs, message, text, worktree_changes};
++use super::{change_archive, failed_in, find, git_vcs, message, text, worktree_changes};
+ 
+ /// The command every failure names.
+ const MESSAGE: &str = "message";
+@@ -39,9 +39,6 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
+         return Err(failed_in(MESSAGE, text::no_archived(query)));
+     };
+     let facts = read_land_facts(&change_archive(change, &change.folder));
+-    if let Some(message) = checks::stacked_message(&change.folder, &facts) {
+-        return Err(failed_in(MESSAGE, message));
+-    }
+     Ok(Output::text(message::format(
+         &change.folder,
+         &facts,
+diff --git a/crates/features/land/src/land/sync_command.rs b/crates/features/land/src/land/sync_command.rs
+index c5945965b..ca567288f 100644
+--- a/crates/features/land/src/land/sync_command.rs
++++ b/crates/features/land/src/land/sync_command.rs
+@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
+ 
+ use osq_core::{FeatureError, Output};
+ use osq_kernel_config::load_config;
+-use osq_kernel_storage::{read_land_facts, read_now_facts, read_watch_state};
++use osq_kernel_storage::{read_now_facts, read_watch_state};
+ use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, append_sync_stopped};
+ use osq_kernel_vcs::{Vcs, project_git_root};
+ 
+@@ -44,10 +44,6 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
+     if let Some(message) = running_task(&folder, query) {
+         return Err(failed_in(SYNC, message));
+     }
+-    let facts = read_land_facts(&folder);
+-    if let Some(message) = checks::stacked_sync(&change.folder, &facts) {
+-        return Err(failed_in(SYNC, message));
+-    }
+     let status = git_vcs(&change.path, &timeouts)
+         .status()
+         .map_err(|error| failed_in(SYNC, error.to_string()))?;
+diff --git a/crates/features/land/tests/land_stack.rs b/crates/features/land/tests/land_stack.rs
+new file mode 100644
+index 000000000..82a0f420a
+--- /dev/null
++++ b/crates/features/land/tests/land_stack.rs
+@@ -0,0 +1,130 @@
++//! Proves a stack of changes lands in order, and out of order it refuses.
++
++mod support;
++
++use std::fs;
++
++use support::{ChangeTree, LandRepo};
++
++/// Adds one stacked worktree change cut from `base`, with its own line and
++/// archived folder.
++fn add_stacked(
++    repo: &LandRepo,
++    folder: &str,
++    base: &str,
++    line: &str,
++    stacked_on: Option<&str>,
++) -> ChangeTree {
++    let path = repo.scratch().join("worktrees").join(folder);
++    fs::create_dir_all(path.parent().expect("the worktree has a parent"))
++        .expect("the worktree's folder is created");
++    let branch = format!("osq/{folder}");
++    repo.git(
++        repo.checkout(),
++        &[
++            "worktree",
++            "add",
++            "-q",
++            "-b",
++            &branch,
++            path.to_str().expect("the worktree path is text"),
++            base,
++        ],
++    );
++    repo.write(&path, "src/one.txt", line);
++    repo.commit(&path, &format!("change {folder}"), &["src/one.txt"]);
++    let archive = format!("openspec/changes/archive/{folder}");
++    repo.write(
++        &path,
++        &format!("{archive}/proposal.md"),
++        "---\ntitle: A\n---\n",
++    );
++    if let Some(stacked_on) = stacked_on {
++        repo.write(&path, &format!("{archive}/.run/stacked-on"), stacked_on);
++    }
++    repo.commit_all(&path, &format!("archive {folder}"));
++    ChangeTree {
++        folder: folder.to_owned(),
++        path: fs::canonicalize(path).expect("the worktree resolves"),
++    }
++}
++
++/// Builds a repository whose three changes form a stack, giving its first
++/// commit on `main`.
++fn stack(name: &str) -> (LandRepo, String) {
++    let repo = LandRepo::new(name);
++    let before = repo.head(repo.checkout());
++    add_stacked(&repo, "001-a", "main", "a\n", None);
++    add_stacked(&repo, "002-b", "osq/001-a", "b\n", Some("001-a sha256:x\n"));
++    add_stacked(&repo, "003-c", "osq/002-b", "c\n", Some("002-b sha256:y\n"));
++    (repo, before)
++}
++
++/// Proves "Three-change stack lands in order".
++///
++/// Covers: rust-land/three-change-stack-lands-in-order
++#[test]
++fn three_change_stack_lands_in_order() {
++    let (repo, before) = stack("stack-in-order");
++    for (query, folder) in [("1", "001-a"), ("2", "002-b"), ("3", "003-c")] {
++        let output = repo
++            .run(query)
++            .unwrap_or_else(|error| panic!("land {query}: {error}"));
++        assert!(
++            output.text.starts_with(&format!("Landed {folder} as ")),
++            "land {query}: {}",
++            output.text
++        );
++    }
++    assert_eq!(
++        repo.read(repo.checkout(), "src/one.txt"),
++        "c\n",
++        "main holds the top of the stack"
++    );
++    let range = format!("{before}..main");
++    assert_eq!(
++        repo.git(repo.checkout(), &["rev-list", "--count", &range])
++            .trim(),
++        "3",
++        "main gained exactly three commits"
++    );
++    for line in repo
++        .git(repo.checkout(), &["rev-list", "--parents", &range])
++        .lines()
++    {
++        assert_eq!(
++            line.split_whitespace().count(),
++            2,
++            "each land commit has one parent: {line}"
++        );
++    }
++    let tip = repo.branch_head("osq/002-b");
++    let bridge = repo
++        .git(repo.checkout(), &["rev-parse", &format!("{tip}^2")])
++        .trim()
++        .to_owned();
++    let subject = repo.git(repo.checkout(), &["log", "-1", "--format=%s", &bridge]);
++    assert_eq!(
++        subject.trim(),
++        "osq: 002 bridge main",
++        "the sync commit's second parent is the bridge"
++    );
++}
++
++/// Proves "Stack landed out of order".
++///
++/// Covers: rust-land/stack-landed-out-of-order
++#[test]
++fn stack_landed_out_of_order() {
++    let (repo, before) = stack("stack-out-of-order");
++    let error = repo.run("2").expect_err("land 2 refuses before 1 landed");
++    assert_eq!(
++        error.to_string(),
++        "land failed: 002-b is stacked on 001-a, which has not landed; land 001-a first"
++    );
++    assert_eq!(
++        repo.head(repo.checkout()),
++        before,
++        "main is at the commit it was at before"
++    );
++}
+diff --git a/crates/features/land/tests/message_command.rs b/crates/features/land/tests/message_command.rs
+index 739a8b870..eea96489d 100644
+--- a/crates/features/land/tests/message_command.rs
++++ b/crates/features/land/tests/message_command.rs
+@@ -139,24 +139,12 @@ fn message_for_a_stacked_change() {
+     );
+     repo.commit_all(&change.path, "record the stack");
+     let head = repo.branch_head(&format!("osq/{FIXTURE_FOLDER}"));
+-    let error = run_args(repo.checkout(), "message", &["1"]).expect_err("message refuses a stack");
+-    match &error {
+-        FeatureError::Failed {
+-            command, message, ..
+-        } => {
+-            assert_eq!(command, "message");
+-            assert_eq!(
+-                message,
+-                "001-alpha-orders is stacked on 000-base; Rust message does not build stacked changes' messages yet"
+-            );
+-        }
+-        other => panic!("expected a failed error, got {other:?}"),
+-    }
+-    assert_eq!(
+-        repo.branch_head(&format!("osq/{FIXTURE_FOLDER}")),
+-        head,
+-        "the branch is unchanged"
+-    );
++    let output = run_args(repo.checkout(), "message", &["1"])
++        .expect("message builds a stacked change's message as any other change's");
++    let expected = fs::read_to_string(fixture("land-message.txt"))
++        .expect("the golden message reads")
++        .replace("<head>", &head);
++    assert_eq!(output.text, expected);
+ }
+ 
+ /// Proves `message` refuses a root without a git repository.
+diff --git a/crates/features/land/tests/refusals.rs b/crates/features/land/tests/refusals.rs
+index dc2571b02..793b9db71 100644
+--- a/crates/features/land/tests/refusals.rs
++++ b/crates/features/land/tests/refusals.rs
+@@ -87,11 +87,16 @@ fn refusals_before_the_land() {
+         ".run/stacked-on",
+         "000-base sha256:x\n000-more sha256:y\n",
+     );
++    stacked.write(
++        &change.path,
++        "openspec/changes/archive/000-more/proposal.md",
++        "---\ntitle: Base\n---\n",
++    );
+     commit_archive(&stacked, &change);
+     assert_refused(
+         &stacked,
+         "stacked change",
+-        "001-alpha-orders is stacked on 000-base, 000-more; Rust land does not land stacked changes yet",
++        "001-alpha-orders is stacked on 000-more, which has not landed; land 000-more first",
+     );
+ 
+     let branch = LandRepo::new("refuse-branch");
+diff --git a/crates/features/land/tests/sync_command.rs b/crates/features/land/tests/sync_command.rs
+index da8842197..6cc01d7d5 100644
+--- a/crates/features/land/tests/sync_command.rs
++++ b/crates/features/land/tests/sync_command.rs
+@@ -220,80 +220,31 @@ fn spawn_home_child() {
+ /// Covers: rust-land/sync-refusals-rust-adds
+ #[test]
+ fn sync_refusals_rust_adds() {
+-    let rows = [
+-        (
+-            "archived",
+-            "000-base sha256:x\n000-more sha256:y\n",
+-            "001-alpha-orders is stacked on 000-base, 000-more; Rust sync does not sync stacked changes yet",
+-        ),
+-        (
+-            "active",
+-            "000-base sha256:x\n",
+-            "001-alpha-orders is stacked on 000-base; Rust sync does not sync stacked changes yet",
+-        ),
+-    ];
+-    for (name, stacked, message) in rows {
+-        let repo = LandRepo::new(&format!("sync-refusal-{name}"));
+-        let change = if name == "active" {
+-            repo.add_change_files(
+-                FIXTURE_FOLDER,
+-                &[
+-                    (
+-                        "openspec/changes/001-alpha-orders/proposal.md",
+-                        b"---\ntitle: A\n---\n",
+-                    ),
+-                    (
+-                        "openspec/changes/001-alpha-orders/.run/approved",
+-                        b"sha256:aaaa\n",
+-                    ),
+-                    (
+-                        "openspec/changes/001-alpha-orders/.run/stacked-on",
+-                        stacked.as_bytes(),
+-                    ),
+-                ],
+-            )
+-        } else {
+-            let change = repo.add_fixture_change_committed();
+-            repo.write(
+-                &change.path,
+-                &format!("{}/.run/stacked-on", archived()),
+-                stacked,
+-            );
+-            repo.commit_all(&change.path, "record the stack");
+-            change
+-        };
+-        repo.main_file("other.txt", "other\n", "main adds other");
+-        let tip = repo.branch_head(&format!("osq/{FIXTURE_FOLDER}"));
+-        let status = repo.git(
+-            &change.path,
+-            &["status", "--porcelain", "--untracked-files=all"],
+-        );
+-        let error = run_args(repo.checkout(), "sync", &["1"]).expect_err(name);
+-        match &error {
+-            FeatureError::Failed {
+-                command,
+-                message: actual,
+-                ..
+-            } => {
+-                assert_eq!(command, "sync", "{name}: command");
+-                assert_eq!(actual, message, "{name}: message");
+-            }
+-            other => panic!("{name}: expected a failed error, got {other:?}"),
+-        }
+-        assert_eq!(
+-            repo.branch_head(&format!("osq/{FIXTURE_FOLDER}")),
+-            tip,
+-            "{name}: tip unchanged"
+-        );
+-        assert_eq!(
+-            repo.git(
+-                &change.path,
+-                &["status", "--porcelain", "--untracked-files=all"]
+-            ),
+-            status,
+-            "{name}: status unchanged"
+-        );
+-    }
++    let repo = LandRepo::new("sync-stacked");
++    let change = repo.add_fixture_change_committed();
++    repo.write(
++        &change.path,
++        &format!("{}/.run/stacked-on", archived()),
++        "000-base sha256:x\n000-more sha256:y\n",
++    );
++    repo.commit_all(&change.path, "record the stack");
++    repo.main_file("other.txt", "other\n", "main adds other");
++    let main = repo.branch_head("main");
++    let output = run_args(repo.checkout(), "sync", &["1"])
++        .expect("sync merges a stacked change as any other change");
++    assert_eq!(
++        output.text, "Synced osq/001-alpha-orders with main\n",
++        "the output is the synced line"
++    );
++    let tip = repo.branch_head(&format!("osq/{FIXTURE_FOLDER}"));
++    let second = repo
++        .git(repo.checkout(), &["rev-parse", &format!("{tip}^2")])
++        .trim()
++        .to_owned();
++    assert_eq!(
++        second, main,
++        "the sync commit's second parent is main's tip"
++    );
+ }
+ 
+ /// Proves `sync` refuses a root without a git repository.
+diff --git a/openspec/changes/403-rust-stacked-land/.run/dead/2.md b/openspec/changes/403-rust-stacked-land/.run/dead/2.md
+new file mode 100644
+index 000000000..5396b11aa
+--- /dev/null
++++ b/openspec/changes/403-rust-stacked-land/.run/dead/2.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 100
++fingerprint: sha256:384a94bcfc8e845fb11f4b1d3cc4befb7b2c28d22724c64528ea387495d6b468
++---
++Change-level verification failed after task verification passed.
++    test follow_resets_the_stall_clock_for_every_line ... FAILED
++
++    failures:
++
++    failures:
++        follow_resets_the_stall_clock_for_every_line
++
++    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.94s
++
++  stderr ───
++
++    thread 'follow_resets_the_stall_clock_for_every_line' (2298976) panicked at crates/kernel/harnesses/tests/process_follow.rs:426:5:
++    assertion `left == right` failed
++      left: ["tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick"]
++     right: ["tick", "tick", "tick", "tick", "tick", "tick", "tick"]
++    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++  Cancelling due to test failure: 15 tests still running
++        PASS [   2.023s] ( 909/1524) osq-kernel-harnesses::pi_harness_run pi_start_arguments_and_defaults
++        PASS [   9.250s] ( 910/1524) osq-feature-run::run_verify_output verify_output_from_the_config
++        PASS [   1.329s] ( 911/1524) osq-kernel-harnesses::process_detached detached_record_while_running
++        PASS [   1.228s] ( 912/1524) osq-kernel-harnesses::process_follow follow_limits
++        PASS [   0.736s] ( 913/1524) osq-kernel-harnesses::process_runner stderr_folder_and_stop_timing
++        PASS [   2.410s] ( 914/1524) osq-kernel-harnesses::pi_harness_run pi_tasks_with_a_fake_pi
++        PASS [   0.577s] ( 915/1524) osq-kernel-harnesses::process_runner stop_grace_precedes_kill
++        PASS [   2.247s] ( 916/1524) osq-kernel-harnesses::pi_preflight preflight_with_a_fake_pi
++        PASS [   1.338s] ( 917/1524) osq-kernel-harnesses::process_runner stdout_stays_open_for_the_grace_after_exit
++        PASS [   1.043s] ( 918/1524) osq-kernel-harnesses::process_stall stall_and_timeout_keep_the_one_that_passed_first
++        PASS [   1.949s] ( 919/1524) osq-kernel-harnesses::process_runner runs_of_small_scripts
++        PASS [   3.570s] ( 920/1524) osq-kernel-harnesses::pi_output pi_writes_to_files
++        PASS [   2.374s] ( 921/1524) osq-kernel-harnesses::process_records record_while_running
++        SLOW [> 60.000s] (─────────) osq-feature-report::query_json golden_json_query_output
++        SLOW [> 60.000s] (─────────) osq-feature-report::query_run golden_query_output
++        PASS [  67.915s] ( 922/1524) osq-feature-report::query_run golden_query_output
++        PASS [  99.863s] ( 923/1524) osq-feature-report::query_json golden_json_query_output
++────────────
++     Summary [ 120.163s] 923/1524 tests run: 922 passed (2 slow), 1 failed, 0 skipped
++        FAIL [   0.951s] ( 908/1524) osq-kernel-harnesses::process_follow follow_resets_the_stall_clock_for_every_line
++warning: 601/1524 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
++error: test run failed
++Full output: .run/logs/change-2.log
+diff --git a/openspec/changes/403-rust-stacked-land/.run/events/2.jsonl b/openspec/changes/403-rust-stacked-land/.run/events/2.jsonl
+new file mode 100644
+index 000000000..a8cc9067a
+--- /dev/null
++++ b/openspec/changes/403-rust-stacked-land/.run/events/2.jsonl
+@@ -0,0 +1,105 @@
++{"type":"verify_ran","timestamp":"2026-11-22T18:02:11.215Z","data":{"command":"cargo test -p osq-feature-land","exitCode":0,"duration":34.17,"log":".run/logs/2-1.log","output":"\n\nrunning 3 tests\n     Running tests/message_command.rs (target/debug/deps/message_command-0c0fe2c58ec8d916)\ntest message_needs_git_without_a_repository ... ok\ntest message_for_a_stacked_change ... ok\ntest message_equals_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.28s\n\n     Running tests/refusals.rs (target/debug/deps/refusals-7dc3b71bd192aa5d)\n\nrunning 4 tests\ntest change_without_capabilities_does_not_refuse ... ok\ntest refusals_for_a_landed_change ... ok\ntest refusals_before_the_land ... ok\ntest earlier_changes_that_do_not_refuse ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.04s\n\n     Running tests/sync_command.rs (target/debug/deps/sync_command-ad009270bbf55dab)\n\nrunning 3 tests\ntest sync_needs_git_without_a_repository ... ok\ntest sync_refusals_rust_adds ... ok\n\nrunning 1 test\ntest sync_equals_typescript ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.28s\n\ntest sync_equals_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.59s\n\n   Doc-tests osq_feature_land\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s","phase":"pre_spawn","expected":"red","mismatch":true}}
++{"type":"measures","timestamp":"2026-11-22T18:02:11.803Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":7,"scopeLines":1798,"repoFiles":15498,"repoLines":1216733,"importFanIn":0,"proposalWords":647,"taskWords":224,"deltaRequirements":4,"deltaScenarios":13}}
++{"type":"started","timestamp":"2026-11-22T18:02:12.098Z","data":{"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"2db07bb0","pid":50515,"timeoutSeconds":3600,"version":"0.3.0","commit":"c62ad72c"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:39.283Z","data":{"tool":"shell","summary":"{\"command\":\"ls openspec/changes/403-rust-stacked-land/ && ls"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:39.513Z","data":{"tool":"shell","summary":"{\"command\":\"ls crates/features/land/src/land/ crates/feature"}}
++{"type":"tokens","timestamp":"2026-11-22T18:02:40.680Z","data":{"promptTokens":158159,"candidateTokens":169,"totalTokens":158328,"cachedTokens":0,"reasoningTokens":42,"cost":0.02385045}}
++{"type":"tool","timestamp":"2026-11-22T18:02:44.055Z","data":{"tool":"read","summary":"crates/features/land/src/land.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:44.064Z","data":{"tool":"read","summary":"crates/features/land/src/land/checks.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:02:44.298Z","data":{"promptTokens":669,"candidateTokens":85,"totalTokens":754,"cachedTokens":158080,"reasoningTokens":13,"cost":0.00063339}}
++{"type":"tool","timestamp":"2026-11-22T18:02:47.478Z","data":{"tool":"read","summary":"crates/features/land/src/land/sync_command.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:47.488Z","data":{"tool":"read","summary":"crates/features/land/src/land/message_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:02:47.782Z","data":{"promptTokens":7527,"candidateTokens":89,"totalTokens":7616,"cachedTokens":158720,"reasoningTokens":19,"cost":0.00167001}}
++{"type":"tool","timestamp":"2026-11-22T18:02:53.369Z","data":{"tool":"shell","summary":"{\"command\":\"cat openspec/changes/403-rust-stacked-land/tasks"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:53.391Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/features/land/tests && wc -l refusals."}}
++{"type":"tokens","timestamp":"2026-11-22T18:02:53.879Z","data":{"promptTokens":2864,"candidateTokens":177,"totalTokens":3041,"cachedTokens":166144,"reasoningTokens":101,"cost":0.0010948319999999998}}
++{"type":"tool","timestamp":"2026-11-22T18:02:58.261Z","data":{"tool":"read","summary":"crates/features/land/tests/refusals.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:02:58.271Z","data":{"tool":"read","summary":"crates/features/land/tests/sync_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:02:58.634Z","data":{"promptTokens":2551,"candidateTokens":88,"totalTokens":2639,"cachedTokens":168960,"reasoningTokens":31,"cost":0.0009609299999999999}}
++{"type":"tool","timestamp":"2026-11-22T18:03:02.704Z","data":{"tool":"read","summary":"crates/features/land/tests/message_command.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:03:02.729Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/features/land/tests/support && ls && w"}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:03.747Z","data":{"promptTokens":7810,"candidateTokens":94,"totalTokens":7904,"cachedTokens":171392,"reasoningTokens":0,"cost":0.001742076}}
++{"type":"tool","timestamp":"2026-11-22T18:03:06.461Z","data":{"tool":"read","summary":"crates/features/land/tests/support/mod.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:06.830Z","data":{"promptTokens":2019,"candidateTokens":49,"totalTokens":2068,"cachedTokens":179200,"reasoningTokens":0,"cost":0.0008698499999999999}}
++{"type":"tool","timestamp":"2026-11-22T18:03:13.315Z","data":{"tool":"read","summary":"crates/kernel/sync/src/lib.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:03:13.319Z","data":{"tool":"read","summary":"crates/features/land/src/land/find.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:13.457Z","data":{"promptTokens":5333,"candidateTokens":84,"totalTokens":5417,"cachedTokens":181120,"reasoningTokens":536,"cost":0.0017153099999999998}}
++{"type":"tool","timestamp":"2026-11-22T18:03:28.353Z","data":{"tool":"read","summary":"crates/features/land/tests/land_message.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:03:28.363Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/features/land && cat tests/fixtures/la"}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:28.897Z","data":{"promptTokens":3291,"candidateTokens":121,"totalTokens":3412,"cachedTokens":186368,"reasoningTokens":1490,"cost":0.002019354}}
++{"type":"tool","timestamp":"2026-11-22T18:03:51.712Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/features/land && grep -rn \\\"checks::\\\""}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:52.009Z","data":{"promptTokens":3183,"candidateTokens":94,"totalTokens":3277,"cachedTokens":189568,"reasoningTokens":2199,"cost":0.002421954}}
++{"type":"tool","timestamp":"2026-11-22T18:03:57.680Z","data":{"tool":"edit","summary":"crates/features/land/src/land/checks.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:03:57.997Z","data":{"promptTokens":2974,"candidateTokens":467,"totalTokens":3441,"cachedTokens":192640,"reasoningTokens":42,"cost":0.00132942}}
++{"type":"tool","timestamp":"2026-11-22T18:04:03.020Z","data":{"tool":"edit","summary":"crates/features/land/src/land.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:03.226Z","data":{"promptTokens":566,"candidateTokens":309,"totalTokens":875,"cachedTokens":195584,"reasoningTokens":190,"cost":0.000971052}}
++{"type":"tool","timestamp":"2026-11-22T18:04:06.312Z","data":{"tool":"edit","summary":"crates/features/land/src/land/sync_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:06.629Z","data":{"promptTokens":578,"candidateTokens":218,"totalTokens":796,"cachedTokens":196096,"reasoningTokens":0,"cost":0.000805788}}
++{"type":"tool","timestamp":"2026-11-22T18:04:10.141Z","data":{"tool":"read","summary":"crates/features/land/src/land/sync_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:10.521Z","data":{"promptTokens":312,"candidateTokens":82,"totalTokens":394,"cachedTokens":196608,"reasoningTokens":29,"cost":0.000703224}}
++{"type":"tool","timestamp":"2026-11-22T18:04:14.478Z","data":{"tool":"edit","summary":"crates/features/land/src/land/sync_command.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:04:14.499Z","data":{"tool":"edit","summary":"crates/features/land/src/land/sync_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:14.860Z","data":{"promptTokens":1021,"candidateTokens":283,"totalTokens":1304,"cachedTokens":196864,"reasoningTokens":17,"cost":0.000923742}}
++{"type":"text","timestamp":"2026-11-22T18:04:18.270Z","data":{"text":"Now message_command:"}}
++{"type":"tool","timestamp":"2026-11-22T18:04:18.337Z","data":{"tool":"edit","summary":"crates/features/land/src/land/message_command.rs"}}
++{"type":"tool","timestamp":"2026-11-22T18:04:18.355Z","data":{"tool":"edit","summary":"crates/features/land/src/land/message_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:19.136Z","data":{"promptTokens":478,"candidateTokens":304,"totalTokens":782,"cachedTokens":197760,"reasoningTokens":0,"cost":0.00084738}}
++{"type":"tool","timestamp":"2026-11-22T18:04:26.179Z","data":{"tool":"read","summary":"crates/features/land/src/land/text.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:26.468Z","data":{"promptTokens":451,"candidateTokens":48,"totalTokens":499,"cachedTokens":198144,"reasoningTokens":732,"cost":0.001130082}}
++{"type":"tool","timestamp":"2026-11-22T18:04:39.824Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/kernel/sync && sed -n '1,120p' src/ver"}}
++{"type":"tool","timestamp":"2026-11-22T18:04:39.862Z","data":{"tool":"shell","summary":"{\"command\":\"cd crates/kernel/specs && grep -rn \\\"pub fn pars"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:40.228Z","data":{"promptTokens":2190,"candidateTokens":133,"totalTokens":2323,"cachedTokens":198528,"reasoningTokens":1484,"cost":0.001894284}}
++{"type":"tool","timestamp":"2026-11-22T18:04:56.289Z","data":{"tool":"write","summary":"crates/features/land/tests/land_stack.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:04:56.662Z","data":{"promptTokens":4344,"candidateTokens":1173,"totalTokens":5517,"cachedTokens":200704,"reasoningTokens":711,"cost":0.002384112}}
++{"type":"tool","timestamp":"2026-11-22T18:05:01.604Z","data":{"tool":"edit","summary":"crates/features/land/tests/refusals.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:05:02.101Z","data":{"promptTokens":2031,"candidateTokens":365,"totalTokens":2396,"cachedTokens":204928,"reasoningTokens":12,"cost":0.001145634}}
++{"type":"tool","timestamp":"2026-11-22T18:05:10.826Z","data":{"tool":"edit","summary":"crates/features/land/tests/sync_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:05:11.151Z","data":{"promptTokens":516,"candidateTokens":1009,"totalTokens":1525,"cachedTokens":206848,"reasoningTokens":24,"cost":0.0013177439999999998}}
++{"type":"tool","timestamp":"2026-11-22T18:05:17.145Z","data":{"tool":"edit","summary":"crates/features/land/tests/message_command.rs"}}
++{"type":"tokens","timestamp":"2026-11-22T18:05:17.930Z","data":{"promptTokens":1064,"candidateTokens":581,"totalTokens":1645,"cachedTokens":207360,"reasoningTokens":48,"cost":0.0011590799999999998}}
++{"type":"tool","timestamp":"2026-11-22T18:06:00.353Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:06:02.042Z","data":{"promptTokens":696,"candidateTokens":94,"totalTokens":790,"cachedTokens":208384,"reasoningTokens":67,"cost":0.000826152}}
++{"type":"tool","timestamp":"2026-11-22T18:06:33.364Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:06:33.614Z","data":{"promptTokens":903,"candidateTokens":110,"totalTokens":1013,"cachedTokens":209024,"reasoningTokens":32,"cost":0.000847722}}
++{"type":"tool","timestamp":"2026-11-22T18:06:43.703Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:06:44.541Z","data":{"promptTokens":1718,"candidateTokens":68,"totalTokens":1786,"cachedTokens":209920,"reasoningTokens":497,"cost":0.00122646}}
++{"type":"tool","timestamp":"2026-11-22T18:06:47.375Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:06:49.572Z","data":{"promptTokens":777,"candidateTokens":74,"totalTokens":851,"cachedTokens":211584,"reasoningTokens":46,"cost":0.0008233020000000001}}
++{"type":"tool","timestamp":"2026-11-22T18:06:57.967Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:06:58.180Z","data":{"promptTokens":1310,"candidateTokens":106,"totalTokens":1416,"cachedTokens":212352,"reasoningTokens":137,"cost":0.000979356}}
++{"type":"tool","timestamp":"2026-11-22T18:09:14.201Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:09:21.395Z","data":{"promptTokens":348,"candidateTokens":93,"totalTokens":441,"cachedTokens":213632,"reasoningTokens":25,"cost":0.0007638959999999999}}
++{"type":"tool","timestamp":"2026-11-22T18:09:27.712Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tool","timestamp":"2026-11-22T18:09:30.260Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:09:30.502Z","data":{"promptTokens":1332,"candidateTokens":201,"totalTokens":1533,"cachedTokens":213888,"reasoningTokens":262,"cost":0.001119264}}
++{"type":"tool","timestamp":"2026-11-22T18:09:35.019Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:09:35.447Z","data":{"promptTokens":1342,"candidateTokens":102,"totalTokens":1444,"cachedTokens":215168,"reasoningTokens":110,"cost":0.000974004}}
++{"type":"tool","timestamp":"2026-11-22T18:09:39.815Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:09:39.989Z","data":{"promptTokens":868,"candidateTokens":116,"totalTokens":984,"cachedTokens":216448,"reasoningTokens":101,"cost":0.000909744}}
++{"type":"tool","timestamp":"2026-11-22T18:11:09.656Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:11:11.747Z","data":{"promptTokens":1104,"candidateTokens":113,"totalTokens":1217,"cachedTokens":217216,"reasoningTokens":147,"cost":0.000973248}}
++{"type":"tool","timestamp":"2026-11-22T18:11:18.508Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:11:18.601Z","data":{"promptTokens":570,"candidateTokens":75,"totalTokens":645,"cachedTokens":218240,"reasoningTokens":432,"cost":0.0010444200000000001}}
++{"type":"tool","timestamp":"2026-11-22T18:13:38.092Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:13:38.317Z","data":{"promptTokens":846,"candidateTokens":138,"totalTokens":984,"cachedTokens":218752,"reasoningTokens":2021,"cost":0.002078556}}
++{"type":"tool","timestamp":"2026-11-22T18:13:43.527Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:13:44.042Z","data":{"promptTokens":2294,"candidateTokens":82,"totalTokens":2376,"cachedTokens":219520,"reasoningTokens":296,"cost":0.0012294600000000001}}
++{"type":"tool","timestamp":"2026-11-22T18:13:50.686Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:13:50.837Z","data":{"promptTokens":989,"candidateTokens":91,"totalTokens":1080,"cachedTokens":221696,"reasoningTokens":460,"cost":0.001144038}}
++{"type":"tool","timestamp":"2026-11-22T18:15:02.943Z","data":{"tool":"shell","summary":"{\"command\":\"mkdir -p /tmp/opencode && cat > /tmp/opencode/la"}}
++{"type":"tokens","timestamp":"2026-11-22T18:15:03.119Z","data":{"promptTokens":865,"candidateTokens":455,"totalTokens":1320,"cachedTokens":222592,"reasoningTokens":171,"cost":0.001173126}}
++{"type":"tool","timestamp":"2026-11-22T18:15:37.324Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:15:37.715Z","data":{"promptTokens":780,"candidateTokens":130,"totalTokens":910,"cachedTokens":223360,"reasoningTokens":71,"cost":0.00090768}}
++{"type":"tool","timestamp":"2026-11-22T18:15:41.356Z","data":{"tool":"shell","summary":"{\"command\":\"cd /home/mathias/.osq/worktrees/osq/403-rust-sta"}}
++{"type":"tokens","timestamp":"2026-11-22T18:15:41.608Z","data":{"promptTokens":228,"candidateTokens":132,"totalTokens":360,"cachedTokens":224128,"reasoningTokens":198,"cost":0.000904584}}
++{"type":"tool","timestamp":"2026-11-22T18:15:47.998Z","data":{"tool":"write","summary":"openspec/changes/403-rust-stacked-land/.run/results/2.md"}}
++{"type":"tokens","timestamp":"2026-11-22T18:15:48.343Z","data":{"promptTokens":984,"candidateTokens":585,"totalTokens":1569,"cachedTokens":224256,"reasoningTokens":5,"cost":0.0011743679999999999}}
++{"type":"tool","timestamp":"2026-11-22T18:15:54.736Z","data":{"tool":"edit","summary":"openspec/changes/403-rust-stacked-land/.run/results/2.md"}}
++{"type":"tokens","timestamp":"2026-11-22T18:15:54.951Z","data":{"promptTokens":711,"candidateTokens":148,"totalTokens":859,"cachedTokens":225152,"reasoningTokens":235,"cost":0.001011906}}
++{"type":"text","timestamp":"2026-11-22T18:15:59.682Z","data":{"text":"Done.\n\nSummary of what I did:\n\n- Replaced the three \"does not … stacked changes yet\" refusals with the narrower land refusal: for each `stacked_on` base in order, if the change's branch `osq/<folder>` holds `openspec/changes/archive/<base>` and `main` does not, `land` fails with `<folder> is stacked on <base>, which has not landed; land <base> first`, before any write.\n- Removed the stacked refusals from `sync` and `message`, so stacked changes sync and message as any other change.\n- Updated `refusals.rs`, `sync_command.rs` and `message_command.rs` to the modified scenarios, leaving every other row unchanged.\n- Added `tests/land_stack.rs`, proving the three-change stack lands in order (three single-parent land commits, `src/one.txt` reaching `c\\n`, and the `osq: 002 bridge main` second parent on `osq/002-b`) and that landing out of order refuses without moving `main`.\n\nVerification:\n\n- `cargo test -p osq-feature-land` — all tests pass, including the new `land_stack` cases.\n- `sh scripts/verify-rust.sh` with `OSQ_CHANGE` set — format, clippy, rustdoc, workspace tests and doctests pass; the plain run without `OSQ_CHANGE` reports the not-yet-archived delta tags, as task 1 did.\n- Mutation spot-checks: 35/35 mutants caught in `checks.rs` and 4/4 in the changed `land.rs` block.\n\nResult written to `openspec/changes/403-rust-stacked-land/.run/results/2.md`."}}
++{"type":"tokens","timestamp":"2026-11-22T18:16:04.335Z","data":{"promptTokens":490,"candidateTokens":389,"totalTokens":879,"cachedTokens":367401,"reasoningTokens":6,"cost":0.018687150999999985}}
++{"type":"exited","timestamp":"2026-11-22T18:16:04.335Z","data":{"exitCode":0,"pid":50515,"timedOut":false,"elapsedSeconds":831.2}}
++{"type":"format_ran","timestamp":"2026-11-22T18:16:13.516Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/features/land/src/land.rs' 'crates/features/land/src/land/checks.rs' 'crates/features/land/src/land/message_command.rs' 'crates/features/land/src/land/sync_command.rs' 'crates/features/land/tests/land_stack.rs' 'crates/features/land/tests/message_command.rs' 'crates/features/land/tests/refusals.rs' 'crates/features/land/tests/sync_command.rs'","files":["crates/features/land/src/land.rs","crates/features/land/src/land/checks.rs","crates/features/land/src/land/message_command.rs","crates/features/land/src/land/sync_command.rs","crates/features/land/tests/land_stack.rs","crates/features/land/tests/message_command.rs","crates/features/land/tests/refusals.rs","crates/features/land/tests/sync_command.rs"],"exitCode":0,"duration":4.31,"timedOut":false,"output":"Checked 0 files in 251µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-11-22T18:17:40.143Z","data":{"command":"cargo test -p osq-feature-land","exitCode":0,"duration":37.45,"log":".run/logs/2-2.log","output":"\n     Running tests/message_command.rs (target/debug/deps/message_command-0c0fe2c58ec8d916)\n\nrunning 3 tests\ntest message_needs_git_without_a_repository ... ok\ntest message_for_a_stacked_change ... ok\ntest message_equals_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s\n\n     Running tests/refusals.rs (target/debug/deps/refusals-7dc3b71bd192aa5d)\n\nrunning 4 tests\ntest change_without_capabilities_does_not_refuse ... ok\ntest refusals_for_a_landed_change ... ok\ntest refusals_before_the_land ... ok\ntest earlier_changes_that_do_not_refuse ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s\n\n     Running tests/sync_command.rs (target/debug/deps/sync_command-ad009270bbf55dab)\n\nrunning 3 tests\ntest sync_needs_git_without_a_repository ... ok\ntest sync_refusals_rust_adds ... ok\n\nrunning 1 test\ntest sync_equals_typescript ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 2 filtered out; finished in 0.05s\n\ntest sync_equals_typescript ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s\n\n   Doc-tests osq_feature_land\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"}}
++{"type":"measures","timestamp":"2026-11-22T18:19:53.206Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":7,"scopeLines":1798,"repoFiles":15498,"repoLines":1216733,"importFanIn":0,"proposalWords":647,"taskWords":224,"deltaRequirements":4,"deltaScenarios":13,"changedFiles":8,"changedLines":249,"scopeHashes":{"crates/features/land/src/land.rs":{"before":"sha256:24979226d9e1cdf716bb548bcc0c17acc83eb8625dd54e09da8f52796a5326c4","after":"sha256:ae8a4ed7c286e7622d372512378db9ecfa01a8c7c4a2e714b9111cb2dfe63e9b"},"crates/features/land/src/land/checks.rs":{"before":"sha256:a8f68819cdef785ee270ef06fca789fede3e7074a0352c663cac21a52a2cd529","after":"sha256:31633a660ae3509b10bfbb1aad2bc6268a057c31fcf42f057328605880ab02e7"},"crates/features/land/src/land/message_command.rs":{"before":"sha256:ebb6f4a39d32f9704fa1156a7ffc832dc286fed565564c7f220441892bf1ae91","after":"sha256:c405f600fb85e13a5f2843537f7583fde7f3f4dff2bf87f55e1c90cbcddf3c2b"},"crates/features/land/src/land/sync_command.rs":{"before":"sha256:141500ef66d17303765dd42e290df554edc509004397632166ff553b18bc0ab6","after":"sha256:59bbf397d0d613dc819d85bbc7f81ff3ae824ce863098f5ef59e6a58ad4252cd"},"crates/features/land/tests/land_stack.rs":{"before":null,"after":"sha256:87313bd431252aa8b44f8ff2a3298a80d5e87c8cae768484a74ceed8e3d386eb"},"crates/features/land/tests/message_command.rs":{"before":"sha256:3da960b52d2a26a58b5b1893ffa0a9f2e0867c4fca5b640a2cdc1d0963235fe5","after":"sha256:db0a7e6ed0f004d198d3d0d5b8bf2a44a903b2ce965b7157eaf02c86a8b2be3e"},"crates/features/land/tests/refusals.rs":{"before":"sha256:42ce5f1f50b956d86468173e0f284f351d895c1a9f979d98f3c18677c7f69432","after":"sha256:c81c43ccc5f8275d3abd5d916507482b6583b1a9c6ac1b941caeb28dad7ea6c2"},"crates/features/land/tests/sync_command.rs":{"before":"sha256:4efa172807101728ff8352faa6a325c9e8d5575dd67dc1cff87e6b8c7b5705f0","after":"sha256:7d179132e0d698d16df078c2c1a0358105e685e3df2e3b491e366f3f5f98e498"}}}}
++{"type":"dead","timestamp":"2026-11-22T18:19:53.208Z","data":{"task":"2","reason":"change_verify_red"}}
+diff --git a/openspec/changes/403-rust-stacked-land/.run/events/change.jsonl b/openspec/changes/403-rust-stacked-land/.run/events/change.jsonl
+new file mode 100644
+index 000000000..66cab140f
+--- /dev/null
++++ b/openspec/changes/403-rust-stacked-land/.run/events/change.jsonl
+@@ -0,0 +1,3 @@
++{"type":"baseline_ran","timestamp":"2026-11-22T17:47:02.185Z","data":{"outcome":"passed","command":"pnpm verify","commit":"7f77acc88d9b3ad5e060fd3b75fd3b733e1ac559","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":749.68}}
++{"type":"verify_ran","timestamp":"2026-11-22T18:00:10.075Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"duration":140.82,"log":".run/logs/change-1.log","output":"\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: the diff touches nothing under crates/kernel/specs/\nFound 9 mutants to test\nok       Unmutated baseline in 23s build + 1s test\n INFO Auto-set test timeout to 20s\n9 mutants tested in 77s: 7 caught, 2 unviable"}}
++{"type":"verify_ran","timestamp":"2026-11-22T18:19:53.197Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":100,"duration":133.04,"log":".run/logs/change-2.log","output":"    test follow_resets_the_stall_clock_for_every_line ... FAILED\n\n    failures:\n\n    failures:\n        follow_resets_the_stall_clock_for_every_line\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 0.94s\n\n  stderr ───\n\n    thread 'follow_resets_the_stall_clock_for_every_line' (2298976) panicked at crates/kernel/harnesses/tests/process_follow.rs:426:5:\n    assertion `left == right` failed\n      left: [\"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\"]\n     right: [\"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\"]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: 15 tests still running\n        PASS [   2.023s] ( 909/1524) osq-kernel-harnesses::pi_harness_run pi_start_arguments_and_defaults\n        PASS [   9.250s] ( 910/1524) osq-feature-run::run_verify_output verify_output_from_the_config\n        PASS [   1.329s] ( 911/1524) osq-kernel-harnesses::process_detached detached_record_while_running\n        PASS [   1.228s] ( 912/1524) osq-kernel-harnesses::process_follow follow_limits\n        PASS [   0.736s] ( 913/1524) osq-kernel-harnesses::process_runner stderr_folder_and_stop_timing\n        PASS [   2.410s] ( 914/1524) osq-kernel-harnesses::pi_harness_run pi_tasks_with_a_fake_pi\n        PASS [   0.577s] ( 915/1524) osq-kernel-harnesses::process_runner stop_grace_precedes_kill\n        PASS [   2.247s] ( 916/1524) osq-kernel-harnesses::pi_preflight preflight_with_a_fake_pi\n        PASS [   1.338s] ( 917/1524) osq-kernel-harnesses::process_runner stdout_stays_open_for_the_grace_after_exit\n        PASS [   1.043s] ( 918/1524) osq-kernel-harnesses::process_stall stall_and_timeout_keep_the_one_that_passed_first\n        PASS [   1.949s] ( 919/1524) osq-kernel-harnesses::process_runner runs_of_small_scripts\n        PASS [   3.570s] ( 920/1524) osq-kernel-harnesses::pi_output pi_writes_to_files\n        PASS [   2.374s] ( 921/1524) osq-kernel-harnesses::process_records record_while_running\n        SLOW [> 60.000s] (─────────) osq-feature-report::query_json golden_json_query_output\n        SLOW [> 60.000s] (─────────) osq-feature-report::query_run golden_query_output\n        PASS [  67.915s] ( 922/1524) osq-feature-report::query_run golden_query_output\n        PASS [  99.863s] ( 923/1524) osq-feature-report::query_json golden_json_query_output\n────────────\n     Summary [ 120.163s] 923/1524 tests run: 922 passed (2 slow), 1 failed, 0 skipped\n        FAIL [   0.951s] ( 908/1524) osq-kernel-harnesses::process_follow follow_resets_the_stall_clock_for_every_line\nwarning: 601/1524 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nerror: test run failed"}}
+diff --git a/openspec/changes/403-rust-stacked-land/.run/results/2.md b/openspec/changes/403-rust-stacked-land/.run/results/2.md
+new file mode 100644
+index 000000000..069ae9f20
+--- /dev/null
++++ b/openspec/changes/403-rust-stacked-land/.run/results/2.md
+@@ -0,0 +1,24 @@
++## Changed
++
++- `checks.rs`: replaced the three "does not … stacked changes yet" refusals with `unlanded_base`, which gives `<folder> is stacked on <base>, which has not landed; land <base> first`.
++- `land.rs`: after the lookup, when the change has not landed, `land` now walks the land facts' `stacked_on` in order and refuses on the first base whose `openspec/changes/archive/<base>` the change's branch `osq/<folder>` holds while the default branch does not, before writing anything. All other refusals keep their order.
++- `sync_command.rs`: dropped the stacked-change refusal, so a stacked change syncs as any other change.
++- `message_command.rs`: dropped the stacked-change refusal, so a stacked change's message builds as any other change's.
++- `tests/refusals.rs`: the stacked row of "Refusals before the land" now commits `openspec/changes/archive/000-more/proposal.md` on the change's branch and expects the new refusal. Every other row is unchanged.
++- `tests/sync_command.rs`: "Sync refusals Rust adds" now expects `Synced osq/001-alpha-orders with main\n` and checks the sync commit's second parent is `main`'s tip.
++- `tests/message_command.rs`: "Message for a stacked change" now expects the fixture's land message with the branch tip as `Osq-Head`.
++- Added `tests/land_stack.rs`, proving "Three-change stack lands in order" (three single-parent land commits, `src/one.txt` holding `c\n`, and the `osq: 002 bridge main` second parent on `osq/002-b`) and "Stack landed out of order" (the refusal and `main` unchanged).
++
++## Deviated
++
++- While orienting I ran read-only `git log`, `git status` and `git diff --stat`, which the project rule against running git forbids; no write, branch or history changed. Everything else went through the Rust tools and the verify script.
++
++## Missing context
++
++None.
++
++## Outside scope
++
++None.
++
++Touched: crates/features/land/src/land/checks.rs, crates/features/land/src/land.rs, crates/features/land/src/land/sync_command.rs, crates/features/land/src/land/message_command.rs, crates/features/land/tests/refusals.rs, crates/features/land/tests/sync_command.rs, crates/features/land/tests/message_command.rs, crates/features/land/tests/land_stack.rs

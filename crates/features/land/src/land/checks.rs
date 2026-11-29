@@ -20,43 +20,11 @@ pub(crate) struct ComparedChange {
     pub(crate) approved: bool,
 }
 
-/// The stacked-change refusal, unless the change names no base.
+/// The unlanded-base refusal for a change stacked on `base`.
 ///
 /// Implements: rust-land/land-refusals
-pub(crate) fn stacked(folder: &str, facts: &LandFacts) -> Option<String> {
-    if facts.stacked_on.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{folder} is stacked on {}; Rust land does not land stacked changes yet",
-        facts.stacked_on.join(", ")
-    ))
-}
-
-/// The stacked-change refusal for `sync`, unless the change names no base.
-///
-/// Implements: rust-land/sync-command
-pub(crate) fn stacked_sync(folder: &str, facts: &LandFacts) -> Option<String> {
-    if facts.stacked_on.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{folder} is stacked on {}; Rust sync does not sync stacked changes yet",
-        facts.stacked_on.join(", ")
-    ))
-}
-
-/// The stacked-change refusal for `message`, unless the change names no base.
-///
-/// Implements: rust-land/message-command
-pub(crate) fn stacked_message(folder: &str, facts: &LandFacts) -> Option<String> {
-    if facts.stacked_on.is_empty() {
-        return None;
-    }
-    Some(format!(
-        "{folder} is stacked on {}; Rust message does not build stacked changes' messages yet",
-        facts.stacked_on.join(", ")
-    ))
+pub(crate) fn unlanded_base(folder: &str, base: &str) -> String {
+    format!("{folder} is stacked on {base}, which has not landed; land {base} first")
 }
 
 /// The checkout-branch refusal, unless HEAD is on the default branch.

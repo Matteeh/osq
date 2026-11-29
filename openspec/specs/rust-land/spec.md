@@ -275,9 +275,14 @@ After the lookup finds the change, and before it reports a landed change
 or writes anything, `land` SHALL refuse, writing nothing, in this order,
 as TypeScript's `landChange` and `buildSquashMessage` refuse:
 
-- When the change has not landed and its land facts' `stacked_on` is not
-  empty: `<folder> is stacked on <names joined by ", ">; Rust land does not
-  land stacked changes yet`.
+- When the change has not landed and, for a folder `<base>` of its land
+  facts' `stacked_on`, in order, the branch `osq/<folder>` holds
+  `openspec/changes/archive/<base>` and the default branch does not, as
+  the vcs kernel's `path_exists` reads them: `<folder> is stacked on
+  <base>, which has not landed; land <base> first`, for the first such
+  `<base>`. A change stacked on one that has landed, or that was cut from
+  the default branch, lands as any other change does, its sync merging the
+  bridge rust-sync "Sync bridge" gives.
 - When the checkout's HEAD branch is not the default branch: `osq land
   runs on <default branch>; the checkout is on <branch>`, or `the checkout
   is on a detached HEAD` when HEAD names no branch.
@@ -311,7 +316,7 @@ stops only for those in files the land writes.
 
 | State | Message |
 |---|---|
-| the fixture change's archived folder also holds `.run/stacked-on` holding `000-base sha256:x\n000-more sha256:y\n`, committed | `001-alpha-orders is stacked on 000-base, 000-more; Rust land does not land stacked changes yet` |
+| the fixture change's archived folder also holds `.run/stacked-on` holding `000-base sha256:x\n000-more sha256:y\n`, and its branch also holds `openspec/changes/archive/000-more/proposal.md`, committed | `001-alpha-orders is stacked on 000-more, which has not landed; land 000-more first` |
 | the checkout is on a new branch `feature` cut from `main` | `osq land runs on main; the checkout is on feature` |
 | the checkout's HEAD is detached at `main` | `osq land runs on main; the checkout is on a detached HEAD` |
 | the fixture change's worktree has an untracked `notes.txt` | `<wt> has uncommitted changes: notes.txt; commit or discard them first` |
@@ -351,6 +356,14 @@ stops only for those in files the land writes.
 | `---\nreason: commit_failed\n---\nrefused by hook\n` | `001-alpha-orders's archive commit failed; fix the cause, then run osq retry 001 change` |
 | `---\nreason:  commit_failed \n---\n` | `001-alpha-orders's archive commit failed; fix the cause, then run osq retry 001 change` |
 | `---\nreason: sync_conflict\n---\nconflict\n` | `<wt> has uncommitted changes: openspec/changes/archive/001-alpha-orders/.run/regressed/change.md; commit or discard them first` |
+
+#### Scenario: Three-change stack lands in order
+- **WHEN** a test builds a land repository whose `main` holds `src/one.txt` with `one\n`, cuts `osq/001-a` from `main`, `osq/002-b` from `osq/001-a`'s tip and `osq/003-c` from `osq/002-b`'s tip, each in its worktree with a commit that writes the line `a\n`, `b\n` or `c\n` to `src/one.txt` and a commit archiving its change, `002-b` and `003-c` with `.run/stacked-on` naming the change below them, and runs `land` with `1`, `2` and `3` in that order
+- **THEN** each land succeeds, `src/one.txt` on `main` holds `c\n`, `main` gained exactly three commits, each with one parent, and the sync commit on `osq/002-b` has as its second parent a commit whose subject is `osq: 002 bridge main`
+
+#### Scenario: Stack landed out of order
+- **WHEN** a test builds the repository of "Three-change stack lands in order" and runs `land` with `2` before `1` has landed
+- **THEN** it fails with `002-b is stacked on 001-a, which has not landed; land 001-a first`, and `main` is at the commit it was at before
 
 ### Requirement: Land git limits
 `land` SHALL build every `GitVcs` it runs, at the root and in a change's
@@ -695,7 +708,7 @@ TypeScript's `writeVerifyLog` and `tailVerifyOutput` with those limits,
 `sync <id>` SHALL take the default branch into a change's branch without
 landing it, as TypeScript's `syncChange` does for a change in an osq
 worktree, failing with the first message in this order and writing nothing
-before step 8:
+before step 7:
 
 1. It SHALL read the root's settings as "Land settings" says, and fail
    with `osq sync needs vcs.enabled and git` when `vcs.enabled` is false
@@ -719,11 +732,7 @@ before step 8:
    gives a task that is `running` and neither `regressed`, `done` nor
    `dead`, it SHALL fail with `<folder> has a task running; run osq sync
    <query> after it ends`, with the query as given.
-5. When rust-storage `read_land_facts` of the change folder in the
-   worktree gives a `stacked_on` that is not empty, it SHALL fail with
-   `<folder> is stacked on <names joined by ", ">; Rust sync does not sync
-   stacked changes yet`.
-6. It SHALL read `status` with a `GitVcs` at the worktree's path built as
+5. It SHALL read `status` with a `GitVcs` at the worktree's path built as
    "Land git limits" says. Each entry's `path`, and its `from` when it has
    one, counts unless it is `<change>/tasks.md` or starts with
    `<change>/.run/`, where `<change>` is the change folder's path relative
@@ -731,8 +740,8 @@ before step 8:
    has uncommitted changes: <the counted paths, without repeats, in byte
    order, joined by ", ">; commit or discard them first`, where
    `<worktree>` is the worktree's path as `worktree_list` gives it.
-7. The default branch SHALL be the one "Land settings" names.
-8. For an archived change it SHALL run "Land sync", with "Land sync
+6. The default branch SHALL be the one "Land settings" names.
+7. For an archived change it SHALL run "Land sync", with "Land sync
    verify" in its step 5, on the worktree exactly as `land` runs it, except
    that no stop SHALL write the record "Land stop record" names: a stop
    undoes its own writes as "Land sync" says and fails `sync` with the
@@ -741,6 +750,9 @@ before step 8:
    worktree's HEAD, the output SHALL be `osq/<folder> already has <default
    branch>` and a newline; when it commits, the output SHALL be `Synced
    osq/<folder> with <default branch>` and a newline.
+
+A change stacked on another syncs as any other change does, its sync
+merging the bridge rust-sync "Sync bridge" gives.
 
 `sync` SHALL never write the checkout, the default branch, or another
 worktree, and SHALL not run "Land commit". TypeScript's progress line on
@@ -773,12 +785,11 @@ folder holding the record the script writes with the child's own pid, and
 
 #### Scenario: Sync refusals Rust adds
 - **WHEN** `sync` runs with the query `1` on a land repository holding the row's change after `main` gained a commit that writes `other.txt` holding `other\n`
-- **THEN** it gives a `Failed` error for the command `sync` with the row's message, and the change's branch tip and worktree status are what they were before `sync` ran:
+- **THEN** it syncs as for any other change: its output is `Synced osq/001-alpha-orders with main` and a newline, and the branch's tip is a sync commit whose second parent is `main`'s tip:
 
-| Change | Message |
-|---|---|
-| the fixture change, whose archived folder also holds `.run/stacked-on` holding `000-base sha256:x\n000-more sha256:y\n`, committed | `001-alpha-orders is stacked on 000-base, 000-more; Rust sync does not sync stacked changes yet` |
-| `001-alpha-orders`, whose worktree holds it under `openspec/changes/001-alpha-orders` with `proposal.md`, `.run/approved` and `.run/stacked-on` holding `000-base sha256:x\n`, committed, and not under the archive | `001-alpha-orders is stacked on 000-base; Rust sync does not sync stacked changes yet` |
+| Change |
+|---|
+| the fixture change, whose archived folder also holds `.run/stacked-on` holding `000-base sha256:x\n000-more sha256:y\n`, committed |
 
 ### Requirement: Message command
 `message <id>` SHALL print the message "Land message" builds for an
@@ -796,10 +807,8 @@ with the first message in this order:
    whose worktree holds `openspec/changes/archive/<folder>`, and with none
    it SHALL fail with `No archived change "<query>" in an osq worktree`,
    with the query as given.
-3. When rust-storage `read_land_facts` of the archived folder in the
-   worktree gives a `stacked_on` that is not empty, it SHALL fail with
-   `<folder> is stacked on <names joined by ", ">; Rust message does not
-   build stacked changes' messages yet`.
+
+A change stacked on another gets its message as any other change does.
 
 The output SHALL be the message "Land message" builds from those facts,
 with the worktree change's `worktree_list` head as `Osq-Head`. Whether the
@@ -820,7 +829,7 @@ line on stderr is not part of the output.
 
 #### Scenario: Message for a stacked change
 - **WHEN** `message` runs with the query `1` on a land repository holding the fixture change, whose archived folder also holds `.run/stacked-on` holding `000-base sha256:x\n`, committed
-- **THEN** it gives a `Failed` error for the command `message` with the message `001-alpha-orders is stacked on 000-base; Rust message does not build stacked changes' messages yet`
+- **THEN** its output text is the bytes of `tests/fixtures/land-message.txt` with `<head>` replaced by the tip `osq/001-alpha-orders` had before the run, as for the change without `.run/stacked-on`
 
 ### Requirement: Land cleanup
 The cleanup SHALL remove the change's worktree as TypeScript's

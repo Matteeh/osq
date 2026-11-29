@@ -87,11 +87,16 @@ fn refusals_before_the_land() {
         ".run/stacked-on",
         "000-base sha256:x\n000-more sha256:y\n",
     );
+    stacked.write(
+        &change.path,
+        "openspec/changes/archive/000-more/proposal.md",
+        "---\ntitle: More\n---\n",
+    );
     commit_archive(&stacked, &change);
     assert_refused(
         &stacked,
         "stacked change",
-        "001-alpha-orders is stacked on 000-base, 000-more; Rust land does not land stacked changes yet",
+        "001-alpha-orders is stacked on 000-more, which has not landed; land 000-more first",
     );
 
     let branch = LandRepo::new("refuse-branch");

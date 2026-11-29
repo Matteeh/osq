@@ -8,7 +8,7 @@ use osq_kernel_config::load_config;
 use osq_kernel_storage::read_land_facts;
 use osq_kernel_vcs::project_git_root;
 
-use super::{change_archive, checks, failed_in, find, git_vcs, message, text, worktree_changes};
+use super::{change_archive, failed_in, find, git_vcs, message, text, worktree_changes};
 
 /// The command every failure names.
 const MESSAGE: &str = "message";
@@ -39,9 +39,6 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<Output, FeatureError> {
         return Err(failed_in(MESSAGE, text::no_archived(query)));
     };
     let facts = read_land_facts(&change_archive(change, &change.folder));
-    if let Some(message) = checks::stacked_message(&change.folder, &facts) {
-        return Err(failed_in(MESSAGE, message));
-    }
     Ok(Output::text(message::format(
         &change.folder,
         &facts,

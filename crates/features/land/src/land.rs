@@ -247,8 +247,18 @@ fn check_refusals(
 ) -> Result<(), FeatureError> {
     if !located.landed {
         let facts = facts.expect("a change that has not landed sits in a worktree");
-        if let Some(message) = checks::stacked(&located.folder, facts) {
-            return Err(failed(message));
+        let branch = format!("osq/{}", located.folder);
+        for base in &facts.stacked_on {
+            let path = format!("openspec/changes/archive/{base}");
+            let held = vcs
+                .path_exists(&branch, &path)
+                .map_err(|error| failed(error.to_string()))?;
+            let landed = vcs
+                .path_exists(default_branch, &path)
+                .map_err(|error| failed(error.to_string()))?;
+            if held && !landed {
+                return Err(failed(checks::unlanded_base(&located.folder, base)));
+            }
         }
     }
 

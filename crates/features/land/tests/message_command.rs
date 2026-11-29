@@ -138,25 +138,14 @@ fn message_for_a_stacked_change() {
         "000-base sha256:x\n",
     );
     repo.commit_all(&change.path, "record the stack");
-    let head = repo.branch_head(&format!("osq/{FIXTURE_FOLDER}"));
-    let error = run_args(repo.checkout(), "message", &["1"]).expect_err("message refuses a stack");
-    match &error {
-        FeatureError::Failed {
-            command, message, ..
-        } => {
-            assert_eq!(command, "message");
-            assert_eq!(
-                message,
-                "001-alpha-orders is stacked on 000-base; Rust message does not build stacked changes' messages yet"
-            );
-        }
-        other => panic!("expected a failed error, got {other:?}"),
-    }
-    assert_eq!(
-        repo.branch_head(&format!("osq/{FIXTURE_FOLDER}")),
-        head,
-        "the branch is unchanged"
-    );
+    let branch = format!("osq/{FIXTURE_FOLDER}");
+    let head = repo.branch_head(&branch);
+    let output = run_args(repo.checkout(), "message", &["1"]).expect("a stacked change's message");
+    let expected = fs::read_to_string(fixture("land-message.txt"))
+        .expect("the land message fixture reads")
+        .replace("<head>", &head);
+    assert_eq!(output.text, expected, "the stacked change's message");
+    assert_eq!(repo.branch_head(&branch), head, "the branch is unchanged");
 }
 
 /// Proves `message` refuses a root without a git repository.
