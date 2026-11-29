@@ -2,9 +2,9 @@
 
 pub(crate) mod copy;
 pub(crate) mod markers;
-mod path;
-mod prepare;
-pub(super) mod record;
+pub(crate) mod path;
+pub(crate) mod prepare;
+pub(crate) mod record;
 pub(crate) mod text;
 
 use std::fs;
@@ -108,13 +108,31 @@ fn commit(
     timeouts: &Timeouts,
     recorder: &Recorder,
 ) -> Result<(), VcsError> {
+    commit_change(worktree, folder, config, timeouts)?;
+    recorder.record("commit", worktree);
+    Ok(())
+}
+
+/// Commits the change folder in `worktree` as `osq: <id> approved`.
+///
+/// # Errors
+///
+/// Returns the git error that cannot commit the folder.
+///
+/// Implements: rust-approve/worktree-approval
+/// Implements: rust-approve/stacked-cut
+pub(crate) fn commit_change(
+    worktree: &Path,
+    folder: &str,
+    config: &Config,
+    timeouts: &Timeouts,
+) -> Result<(), VcsError> {
     let vcs = GitVcs::new(worktree).with_timeouts(timeouts);
     let author = config.vcs.author.as_deref().unwrap_or_default();
     let message = format!("osq: {} approved", text::change_id(folder));
     let relative = relative(folder);
-    vcs.commit(&[relative.as_str()], &message, author)?;
-    recorder.record("commit", worktree);
-    Ok(())
+    vcs.commit(&[relative.as_str()], &message, author)
+        .map(|_| ())
 }
 
 /// Commits a steered worktree change and records the commit for its root.

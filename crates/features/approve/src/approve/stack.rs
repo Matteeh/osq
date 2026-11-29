@@ -8,8 +8,6 @@ mod capabilities;
 mod changes;
 #[path = "stack/select.rs"]
 mod select;
-#[path = "stack/state.rs"]
-mod state;
 #[path = "stack/text.rs"]
 mod text;
 

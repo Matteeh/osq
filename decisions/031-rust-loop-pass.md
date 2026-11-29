@@ -21,6 +21,8 @@ Date: 2026-10-27
 
 Amended 2026-11-11 (change 386): an `auto` change lands as a scheduled start, not as land's reaction to `archived`; sections 1, 2 and 5 say so.
 
+Amended 2026-11-22 (change 402): a stacked approval is cut into its worktree, or halted, as a scheduled start that runs approve <id> --cut; section 2 says so.
+
 ## Status
 
 Accepted by Mathias on 2026-10-27 on approving change 359,
@@ -90,7 +92,8 @@ A loop pass runs these steps in this order:
 3. Schedule: ADR 027's rule picks what may start, with the holds as input.
    Each start runs a feature command through `run_command`, with its gates
    inside. It also starts `land` for at most one archived `auto` change
-   (section 5).
+   (section 5). It also starts approve <id> --cut for each stacked approval
+   its dependencies let it cut or make it halt.
 4. Deliver: new events go to reactions once (ADR 030). Events a reaction
    appends wait for the next pass.
 5. Wait for a wake signal or the poll, as ADR 032 decides.

@@ -71,6 +71,9 @@ impl Feature for ApproveFeature {
                         format!("expected one change id, got {}", ids.len()),
                     ));
                 }
+                if options.cut {
+                    return approve::run_cut(&invocation.root, ids[0]).map(Output::text);
+                }
                 approve::run_approve(&invocation.root, ids[0], options).map(Output::text)
             }
             "reject" => reject::run_reject(&invocation.root, &invocation.args).map(Output::text),
@@ -79,7 +82,7 @@ impl Feature for ApproveFeature {
     }
 }
 
-/// Splits an `approve` invocation into its change ids and its two flags.
+/// Splits an `approve` invocation into its change ids and its flags.
 ///
 /// Implements: rust-approve/approve-arguments
 fn approve_arguments(args: &[String]) -> (Vec<&str>, ApproveOptions) {
@@ -89,6 +92,7 @@ fn approve_arguments(args: &[String]) -> (Vec<&str>, ApproveOptions) {
         match arg.as_str() {
             "--base-ok" => options.base_ok = true,
             "--ignore-dirty" => options.ignore_dirty = true,
+            "--cut" => options.cut = true,
             id => ids.push(id),
         }
     }

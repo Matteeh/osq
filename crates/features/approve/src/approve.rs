@@ -1,5 +1,6 @@
 //! Running `approve`: find the active change, refuse steering, then seal it.
 
+mod cut;
 mod default_branch;
 mod lint;
 mod lookup;
@@ -23,7 +24,9 @@ use osq_kernel_storage::{
 };
 use osq_kernel_vcs::project_git_root;
 
-/// The two flags an `approve` invocation may carry anywhere.
+pub(crate) use cut::run as run_cut;
+
+/// The flags an `approve` invocation may carry anywhere.
 ///
 /// Implements: rust-approve/approve-arguments
 #[derive(Clone, Copy, Debug, Default)]
@@ -32,6 +35,8 @@ pub(crate) struct ApproveOptions {
     pub(crate) base_ok: bool,
     /// Approve despite uncommitted changes in task scope.
     pub(crate) ignore_dirty: bool,
+    /// Cut a stacked approval instead of approving a change.
+    pub(crate) cut: bool,
 }
 
 /// Runs `approve` for one query, returning the approval lines.

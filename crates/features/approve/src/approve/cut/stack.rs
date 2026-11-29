@@ -1,0 +1,129 @@
+//! Cutting a stacked approval into its branch and worktree.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use osq_kernel_config::Config;
+use osq_kernel_storage::write_durable;
+use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
+
+use crate::approve::worktree;
+
+/// The change's leading digits, or its whole name when it leads with none.
+///
+/// Implements: rust-approve/stacked-cut
+pub(super) fn id(folder: &str) -> String {
+    worktree::text::change_id(folder).to_owned()
+}
+
+/// Cuts `copy` into `osq/<folder>` at `base`, giving the worktree's path.
+///
+/// # Errors
+///
+/// Returns the message of the step that failed, keeping the branch, the
+/// worktree it added and the stacked approval.
+///
+/// Implements: rust-approve/stacked-cut
+pub(super) fn cut(
+    root: &Path,
+    repo: &Path,
+    home: &Path,
+    config: &Config,
+    checkout: &GitVcs,
+    copy: &Path,
+    base: &str,
+) -> Result<PathBuf, String> {
+    let folder = folder_of(copy)?;
+    if config.vcs.author.as_deref().is_none() {
+        return Err("vcs.author is required when vcs.enabled is true".to_owned());
+    }
+    let branch = format!("osq/{folder}");
+    let worktree = worktree::path::worktree(&config.vcs, repo, &folder);
+    create_branch(checkout, &branch, base)?;
+    add_worktree(root, repo, checkout, &branch, &worktree, config)?;
+    if let Some(command) = &config.vcs.prepare {
+        worktree::prepare::run(&worktree, command, &config.timeouts)?;
+    }
+    if !checkout
+        .path_exists(&branch, &format!("openspec/changes/{folder}/.run/approved"))
+        .map_err(|error| error.to_string())?
+    {
+        write_copy(&folder, copy, &worktree, config)?;
+    }
+    worktree::copy::remove(&stacked_root(&config.vcs, repo, home).join(&folder))
+        .map_err(|error| error.to_string())?;
+    Ok(worktree)
+}
+
+/// The copied change folder's name.
+fn folder_of(copy: &Path) -> Result<String, String> {
+    copy.file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("cannot name the stacked copy {}", copy.display()))
+}
+
+/// Creates `branch` at `base` unless that branch already exists.
+fn create_branch(checkout: &GitVcs, branch: &str, base: &str) -> Result<(), String> {
+    let exists = checkout
+        .list_branches(branch)
+        .map_err(|error| error.to_string())?
+        .iter()
+        .any(|found| found == branch);
+    if exists {
+        return Ok(());
+    }
+    checkout
+        .create_branch(branch, base)
+        .map_err(|error| error.to_string())
+}
+
+/// Adds `worktree` for `branch` unless a worktree already has that branch.
+fn add_worktree(
+    root: &Path,
+    repo: &Path,
+    checkout: &GitVcs,
+    branch: &str,
+    worktree: &Path,
+    config: &Config,
+) -> Result<(), String> {
+    let checked_out = checkout
+        .worktree_list()
+        .map_err(|error| error.to_string())?
+        .into_iter()
+        .any(|entry| entry.branch.as_deref() == Some(branch));
+    if checked_out {
+        return Ok(());
+    }
+    if let Some(parent) = worktree.parent() {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    checkout
+        .worktree_add(&worktree.to_string_lossy(), branch)
+        .map_err(|error| error.to_string())?;
+    let recorder = worktree::record::Recorder::new(repo, &config.timeouts)?;
+    recorder.record("worktree-add", root);
+    Ok(())
+}
+
+/// Replaces the worktree's change folder with `copy`, writes `.run/base` and
+/// commits it.
+fn write_copy(folder: &str, copy: &Path, worktree: &Path, config: &Config) -> Result<(), String> {
+    let target = worktree.join("openspec").join("changes").join(folder);
+    worktree::copy::replace(copy, &target).map_err(|error| error.to_string())?;
+    write_base(&target, worktree, config)?;
+    worktree::commit_change(worktree, folder, config, &config.timeouts)
+        .map_err(|error| error.to_string())
+}
+
+/// Writes the worktree's HEAD commit and a newline to `target`'s `.run/base`.
+fn write_base(target: &Path, worktree: &Path, config: &Config) -> Result<(), String> {
+    let head = GitVcs::new(worktree)
+        .with_timeouts(&config.timeouts)
+        .head()
+        .map_err(|error| error.to_string())?;
+    let run = target.join(".run");
+    fs::create_dir_all(&run).map_err(|error| error.to_string())?;
+    let base = format!("{}\n", head.sha.unwrap_or_default());
+    write_durable(&run.join("base"), base.as_bytes()).map_err(|error| error.to_string())
+}

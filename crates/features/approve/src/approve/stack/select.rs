@@ -4,13 +4,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{FeatureError, parse_change_id};
+use osq_core::{DependencyState, FeatureError, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_proposal;
 use osq_kernel_storage::{ChangeEntry, Location, changes_named};
-use osq_kernel_vcs::GitVcs;
+use osq_kernel_vcs::{GitVcs, read_dependency_state};
 
-use super::{Awaited, capabilities, changes, state};
+use super::super::failed;
+use super::{Awaited, capabilities, changes};
 
 /// The reads shared by one selection: the repository, its changes and their
 /// first paths.
@@ -94,6 +95,38 @@ fn first_paths(entries: &[ChangeEntry]) -> BTreeMap<String, PathBuf> {
     paths
 }
 
+/// The approved or archived hash of `folder`'s state, or none when `approve`
+/// awaits that folder not.
+///
+/// # Errors
+///
+/// Returns a `Failed` error with the command `approve` and a git error's
+/// display when the state cannot be read.
+///
+/// Implements: rust-approve/stacked-approval
+fn approved_hash(context: &Context<'_>, folder: &str) -> Result<Option<String>, FeatureError> {
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let state = read_dependency_state(
+        context.vcs,
+        &context.config.vcs,
+        context.repo,
+        &home,
+        folder,
+    )
+    .map_err(|error| failed(&error.to_string()))?;
+    Ok(awaiting_hash(&state).map(str::to_owned))
+}
+
+/// The hash `approve` awaits from `state`, or none when it awaits it not.
+///
+/// Implements: rust-approve/stacked-approval
+fn awaiting_hash(state: &DependencyState) -> Option<&str> {
+    match state {
+        DependencyState::Approved(hash) | DependencyState::Archived(hash) => Some(hash),
+        DependencyState::Landed | DependencyState::Unapproved => None,
+    }
+}
+
 /// The entries one change folder at `path` waits for.
 ///
 /// Implements: rust-approve/stacked-approval
@@ -120,10 +153,7 @@ fn read_entries(context: &Context<'_>, path: &Path) -> Result<Vec<Awaited>, Feat
         if named.contains(&entry.folder) {
             continue;
         }
-        let Some(hash) = state::read(context.vcs, context.config, context.repo, &entry.folder)?
-            .hash()
-            .map(str::to_owned)
-        else {
+        let Some(hash) = approved_hash(context, &entry.folder)? else {
             continue;
         };
         named.insert(entry.folder.clone());
@@ -143,10 +173,7 @@ fn read_entries(context: &Context<'_>, path: &Path) -> Result<Vec<Awaited>, Feat
         if named.contains(folder) {
             continue;
         }
-        if state::read(context.vcs, context.config, context.repo, folder)?
-            .hash()
-            .is_none()
-        {
+        if approved_hash(context, folder)?.is_none() {
             continue;
         }
         named.insert(folder.to_owned());
@@ -190,10 +217,7 @@ fn overlaps(
         if shared.is_empty() {
             continue;
         }
-        let Some(hash) = state::read(context.vcs, context.config, context.repo, &entry.folder)?
-            .hash()
-            .map(str::to_owned)
-        else {
+        let Some(hash) = approved_hash(context, &entry.folder)? else {
             continue;
         };
         overlaps.push(Awaited {

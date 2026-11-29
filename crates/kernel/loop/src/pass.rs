@@ -4,6 +4,7 @@
 //! Implements: rust-loop/loop-pass
 //! Implements: rust-loop/lanes
 
+mod cut;
 mod housekeeping;
 mod land;
 mod lane;

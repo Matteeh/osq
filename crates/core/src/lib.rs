@@ -14,6 +14,7 @@ pub mod managed;
 pub mod schedule;
 pub mod scope;
 pub mod seal;
+pub mod stack_cut;
 
 pub use change::{ApproveError, Approved, ArchiveError, Archived, Change, Draft};
 pub use change_id::{ChangeId, ChangeIdError, ChangeNotFound, parse_change_id};
@@ -40,3 +41,7 @@ pub use scope::{
     scope_covers_path,
 };
 pub use seal::{ComputedSeal, Seal, SealError, compute_seal};
+pub use stack_cut::{
+    DependencyState, StackCut, StackedOnLine, decide_stack_cut, parse_stacked_on,
+    stack_archive_checks,
+};

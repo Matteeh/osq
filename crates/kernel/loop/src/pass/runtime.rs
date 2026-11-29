@@ -8,10 +8,12 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use osq_core::{LandCandidate, Output, land_next};
+use osq_core::{LandCandidate, Output, StackCut, land_next};
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::timestamp_ms;
+use osq_kernel_vcs::{GitVcs, project_git_root, read_stack_cut, stacked_root};
 
+use super::cut::{self, CutJob};
 use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_lane_failures};
 use super::land::{self, LandJob};
 use super::lane::{self, LaneJob};
@@ -117,6 +119,7 @@ impl Loop {
             self.schedule(&changes, &reap.adoptable)?
         };
         self.start_land(&config, &mut started)?;
+        self.start_cuts(&config, &mut started)?;
 
         steps.push(PassStep::Deliver);
         let (failures, warnings) = self.deliver();
@@ -314,6 +317,84 @@ impl Loop {
         Ok(())
     }
 
+    /// Starts one cut lane for each stacked approval that may cut or must halt.
+    ///
+    /// It visits the folders directly under the stacked root in name order,
+    /// skipping a halted copy and one whose cut lane is live, and reads each
+    /// other copy's decision through rust-vcs `read_stack_cut`. A git error
+    /// passes over that folder for this pass.
+    ///
+    /// Implements: rust-loop/cut-starts
+    fn start_cuts(&mut self, config: &Config, started: &mut Vec<String>) -> Result<(), PassError> {
+        if !config.vcs.enabled {
+            return Ok(());
+        }
+        let Ok(Some(repo)) = project_git_root(&self.root, config) else {
+            return Ok(());
+        };
+        let home = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
+        let stacked = stacked_root(&config.vcs, &repo, &home);
+        let Ok(entries) = fs::read_dir(&stacked) else {
+            return Ok(());
+        };
+        let mut folders: Vec<(String, PathBuf)> = entries
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .map(|entry| {
+                (
+                    entry.file_name().to_string_lossy().into_owned(),
+                    entry.path(),
+                )
+            })
+            .collect();
+        folders.sort_by(|left, right| left.0.cmp(&right.0));
+        let vcs = GitVcs::new(&self.root).with_timeouts(&config.timeouts);
+        let mut cuts = Vec::new();
+        for (folder, tree) in folders {
+            let copy = tree.join("openspec").join("changes").join(&folder);
+            if !copy.is_dir() || self.lanes.contains_key(&folder) {
+                continue;
+            }
+            if copy
+                .join(".run")
+                .join("regressed")
+                .join("change.md")
+                .exists()
+            {
+                continue;
+            }
+            let Ok(decision) = read_stack_cut(&vcs, &config.vcs, &repo, &home, &copy) else {
+                continue;
+            };
+            if matches!(decision, StackCut::Wait) {
+                continue;
+            }
+            self.start_cut_lane(&folder)?;
+            cuts.push(folder);
+        }
+        started.extend(cuts);
+        Ok(())
+    }
+
+    /// Starts one cut lane thread for a stacked approval folder.
+    ///
+    /// Implements: rust-loop/cut-starts
+    fn start_cut_lane(&mut self, folder: &str) -> Result<(), PassError> {
+        let handle = cut::spawn(CutJob {
+            root: self.root.clone(),
+            registry: self.registry,
+            id: leading_id(folder),
+            folder: folder.to_owned(),
+            sender: self.sender.clone(),
+        })
+        .map_err(|error| PassError::Io {
+            file: self.root.clone(),
+            message: error.to_string(),
+        })?;
+        self.lanes.insert(folder.to_owned(), handle);
+        Ok(())
+    }
+
     /// Delivers the root's new events with a fresh registry.
     fn deliver(&self) -> (Vec<ReactionFailure>, Vec<String>) {
         let features = (self.registry)();
@@ -361,6 +442,18 @@ impl Loop {
 /// Implements: rust-loop/land-starts
 fn chosen(candidate: &LandCandidate, id: &str) -> bool {
     land_next(std::slice::from_ref(candidate), false) == Some(id)
+}
+
+/// A folder's leading digits, or the whole name when it leads with none.
+///
+/// Implements: rust-loop/cut-starts
+fn leading_id(folder: &str) -> String {
+    let digits: String = folder.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        folder.to_owned()
+    } else {
+        digits
+    }
 }
 
 /// Whether this pass's reaping left one change's task for adoption.
