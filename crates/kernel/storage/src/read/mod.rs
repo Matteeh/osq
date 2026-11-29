@@ -30,6 +30,8 @@
 //! Implements: rust-storage/autopilot-stop-record
 //! Implements: rust-storage/after-land-failure-record
 //! Implements: rust-storage/queue-item-titles
+//! Implements: rust-storage/queue-item-hashes
+//! Implements: rust-storage/queue-approval-record
 //! Implements: rust-storage/retry-context
 //! Implements: rust-storage/dead-marker-output
 //! Implements: rust-storage/change-folder-files
@@ -61,6 +63,7 @@ mod pending;
 mod plan_run;
 mod planning_models;
 mod queue;
+mod queue_approval;
 mod recorded_pids;
 mod rejection;
 mod results;
@@ -92,7 +95,11 @@ pub use pending::{
 };
 pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
 pub use planning_models::planning_token_models;
-pub use queue::{QueueTitle, read_queue_titles};
+pub use queue::{QueueEntry, QueueTitle, read_queue_entries, read_queue_titles};
+pub use queue_approval::{
+    ItemApproval, QueueApproval, QueueApprovalEntry, item_approval, read_queue_approval,
+    write_queue_approval,
+};
 pub use recorded_pids::read_recorded_pids;
 pub use rejection::read_rejection_planner;
 pub use results::{TaskDisclosure, read_result_disclosures};

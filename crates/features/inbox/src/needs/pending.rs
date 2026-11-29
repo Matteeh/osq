@@ -3,9 +3,12 @@
 //! Both are pure functions of the snapshots, the records and the queue titles.
 
 use osq_core::parse_change_id;
-use osq_kernel_storage::{AfterLandFailure, AutopilotStop, ChangeSnapshot, Location, QueueTitle};
+use osq_kernel_storage::{
+    AfterLandFailure, AutopilotStop, ChangeSnapshot, ItemApproval, Location, QueueApproval,
+    QueueEntry, QueueTitle, item_approval,
+};
 
-use super::{AutopilotFacts, Item, Kind};
+use super::{AutopilotFacts, Item, Kind, QueueApprovalState, QueueFacts};
 
 /// The one item a failed after-land command contributes.
 ///
@@ -58,6 +61,43 @@ pub(crate) fn autopilot_stopped(
         Kind::AutopilotStopped(facts),
         stop.command.clone(),
     )
+}
+
+/// The items of the queue entries the approval does not cover.
+///
+/// Implements: rust-inbox/queue-approval-items
+pub(crate) fn queue_items(entries: &[QueueEntry], approval: Option<&QueueApproval>) -> Vec<Item> {
+    entries
+        .iter()
+        .filter_map(|entry| queue_item(entry, approval))
+        .collect()
+}
+
+/// One queue entry's item, or `None` when the approval covers it.
+///
+/// Implements: rust-inbox/queue-approval-items
+fn queue_item(entry: &QueueEntry, approval: Option<&QueueApproval>) -> Option<Item> {
+    let state = match item_approval(approval, &entry.slug, &entry.hash) {
+        ItemApproval::Approved => return None,
+        ItemApproval::Changed => QueueApprovalState::Changed,
+        ItemApproval::Unapproved => QueueApprovalState::Unapproved,
+    };
+    let title = if entry.title.is_empty() {
+        entry.slug.clone()
+    } else {
+        entry.title.clone()
+    };
+    let facts = QueueFacts {
+        slug: entry.slug.clone(),
+        approval: state,
+    };
+    Some(Item::new(
+        &entry.slug,
+        &title,
+        None,
+        Kind::QueueItem(facts),
+        String::from("osq queue approve"),
+    ))
 }
 
 /// The title of the first listed change whose folder the change id names.

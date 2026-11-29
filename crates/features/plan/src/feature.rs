@@ -63,7 +63,7 @@ impl Feature for PlanFeature {
     /// Implements: rust-plan/plan-feature
     fn commands(&self) -> Vec<Command> {
         vec![
-            Command::new("queue", "print the read-only brief queue projection", "")
+            Command::new("queue", "print the read-only brief queue projection", "[approve]")
                 .in_group(CommandGroup::Plumbing),
             Command::new(
                 "plan",
@@ -93,6 +93,7 @@ impl Feature for PlanFeature {
     ///
     /// Implements: rust-plan/plan-feature
     /// Implements: rust-plan/queue-arguments
+    /// Implements: rust-plan/queue-approve
     /// Implements: rust-plan/plan-arguments
     /// Implements: rust-plan/steering-lookup
     /// Implements: rust-plan/steering-prompt
@@ -102,6 +103,10 @@ impl Feature for PlanFeature {
             return Err(FeatureError::unknown_command(invocation.command.as_str()));
         }
         if invocation.command == "queue" {
+            if invocation.args.len() == 1 && invocation.args[0] == "approve" {
+                let now_ms = self.now_ms.unwrap_or_else(system_now_ms);
+                return queue::run_approve(&invocation.root, now_ms).map(Output::text);
+            }
             if !invocation.args.is_empty() {
                 return Err(FeatureError::usage(
                     "queue",

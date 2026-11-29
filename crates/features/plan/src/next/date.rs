@@ -9,10 +9,25 @@ pub(crate) fn utc_date(now_ms: i64) -> String {
     format!("{year:04}-{month:02}-{day:02}")
 }
 
+/// The `YYYY-MM-DDTHH:MM:SS.mmmZ` UTC time of an epoch-millisecond time, as
+/// JavaScript's `toISOString` writes it.
+///
+/// Implements: rust-plan/queue-approve
+pub(crate) fn utc_timestamp(now_ms: i64) -> String {
+    let days = now_ms.div_euclid(86_400_000);
+    let millis = now_ms.rem_euclid(86_400_000);
+    let (year, month, day) = civil_from_days(days);
+    let hour = millis / 3_600_000;
+    let minute = (millis % 3_600_000) / 60_000;
+    let second = (millis % 60_000) / 1_000;
+    let millisecond = millis % 1_000;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millisecond:03}Z")
+}
+
 /// The civil date a count of days from 1970-01-01 gives.
 ///
 /// Implements: rust-plan/change-folder-files
-fn civil_from_days(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted - era * 146_097;

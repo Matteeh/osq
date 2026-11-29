@@ -14,7 +14,10 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
-use osq_kernel_storage::{read_after_land_failure, read_autopilot_stop, read_queue_titles};
+use osq_kernel_storage::{
+    read_after_land_failure, read_autopilot_stop, read_queue_approval, read_queue_entries,
+    read_queue_titles,
+};
 
 /// The inbox command: lists what needs a human.
 ///
@@ -118,6 +121,7 @@ impl Feature for InboxFeature {
     /// Implements: rust-inbox/paused-items
     /// Implements: rust-inbox/after-land-failed-item
     /// Implements: rust-inbox/autopilot-stopped-item
+    /// Implements: rust-inbox/queue-approval-items
     /// Implements: rust-inbox/needs-you-order
     /// Implements: rust-inbox/typescript-inbox-parity
     /// Implements: rust-inbox/stray-processes-item
@@ -150,6 +154,10 @@ impl Feature for InboxFeature {
         }
         if let Some(stop) = stop.as_ref() {
             items.push(needs::autopilot_stopped(&changes.all, &queue, stop));
+        }
+        if let Some(approval) = read_queue_approval(&invocation.root).as_ref() {
+            let entries = read_queue_entries(&invocation.root);
+            items.extend(needs::queue_items(&entries, Some(approval)));
         }
         let mut needs_you = needs::sort(items);
         if let Some(item) = strays::item(

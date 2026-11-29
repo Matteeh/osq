@@ -34,6 +34,7 @@ pub(crate) fn render(item: &Item) -> String {
                 facts.reason, item.command
             )
         }
+        Kind::QueueItem(facts) => format!("{head} — {} — {}", facts.approval.words(), item.command),
         Kind::StrayProcesses { count } => stray(*count),
     }
 }

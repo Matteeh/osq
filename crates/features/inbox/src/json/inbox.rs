@@ -80,6 +80,15 @@ fn needs_item(item: &Item) -> Json {
         Kind::AutopilotStopped(facts) => {
             members.push(("autopilotStopped", autopilot_stopped(facts)));
         }
+        Kind::QueueItem(facts) => {
+            members.push((
+                "queueItem",
+                Json::Object(vec![
+                    ("slug", Json::String(facts.slug.clone())),
+                    ("approval", Json::String(facts.approval.name().to_owned())),
+                ]),
+            ));
+        }
         _ => {}
     }
     Json::Object(members)

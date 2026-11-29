@@ -152,7 +152,12 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '033',
     file: '033-rust-autopilot.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: [
+      'tests/rust-adrs.test.ts',
+      'crates/kernel/storage/tests/queue_approval.rs',
+      'crates/features/plan/tests/queue_approve.rs',
+      'crates/features/inbox/tests/inbox_queue.rs',
+    ],
   },
 ];
 

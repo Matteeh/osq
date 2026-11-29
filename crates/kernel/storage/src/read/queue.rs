@@ -1,13 +1,28 @@
-//! Reading `openspec/queue.md` into the slugs and titles of its items.
+//! Reading `openspec/queue.md` into the slugs, titles and hashes of its items.
 //!
 //! Every rule mirrors TypeScript's `parseQueue`, and one malformed item leaves
-//! no titles at all.
+//! no entry at all.
 //!
 //! Implements: rust-storage/queue-item-titles
+//! Implements: rust-storage/queue-item-hashes
 
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
+
+use sha2::{Digest, Sha256};
+
+/// One queue item's slug, title and raw-section hash.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QueueEntry {
+    /// The item's slug, trimmed.
+    pub slug: String,
+    /// The item's title, trimmed.
+    pub title: String,
+    /// `sha256:` and the hex SHA-256 of the item's raw text.
+    pub hash: String,
+}
 
 /// One queue item's slug and title.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,12 +33,12 @@ pub struct QueueTitle {
     pub title: String,
 }
 
-/// Reads `<project_root>/openspec/queue.md` into its item titles, in file
-/// order, and reads nothing when the file or any item is unusable.
+/// Reads `<project_root>/openspec/queue.md` into its items, in file order, and
+/// reads nothing when the file or any item is unusable.
 ///
-/// Implements: rust-storage/queue-item-titles
+/// Implements: rust-storage/queue-item-hashes
 #[must_use]
-pub fn read_queue_titles(project_root: &Path) -> Vec<QueueTitle> {
+pub fn read_queue_entries(project_root: &Path) -> Vec<QueueEntry> {
     let path = project_root.join("openspec").join("queue.md");
     let Ok(content) = fs::read_to_string(path) else {
         return Vec::new();
@@ -31,8 +46,33 @@ pub fn read_queue_titles(project_root: &Path) -> Vec<QueueTitle> {
     parse_queue(&content).unwrap_or_default()
 }
 
+/// Reads `<project_root>/openspec/queue.md` into its item titles, in file
+/// order, and reads nothing when the file or any item is unusable.
+///
+/// Implements: rust-storage/queue-item-titles
+#[must_use]
+pub fn read_queue_titles(project_root: &Path) -> Vec<QueueTitle> {
+    read_queue_entries(project_root)
+        .into_iter()
+        .map(|entry| QueueTitle {
+            slug: entry.slug,
+            title: entry.title,
+        })
+        .collect()
+}
+
+/// `sha256:` and the lowercase hex SHA-256 of one item's raw text.
+fn section_hash(raw: &str) -> String {
+    let digest = Sha256::digest(raw.as_bytes());
+    let mut hash = String::from("sha256:");
+    for byte in digest {
+        let _ = write!(hash, "{byte:02x}");
+    }
+    hash
+}
+
 /// Parses every item of a queue file, or `None` when one is malformed.
-fn parse_queue(content: &str) -> Option<Vec<QueueTitle>> {
+fn parse_queue(content: &str) -> Option<Vec<QueueEntry>> {
     let starts = item_starts(content);
     let mut items = Vec::new();
     let mut seen = HashSet::new();
@@ -70,7 +110,7 @@ fn is_item_like(line: &str) -> bool {
 }
 
 /// Parses one item's raw text, including its heading, dependency and fixes.
-fn parse_section(raw: &str, seen: &HashSet<String>) -> Option<QueueTitle> {
+fn parse_section(raw: &str, seen: &HashSet<String>) -> Option<QueueEntry> {
     let lines: Vec<&str> = raw.split('\n').collect();
     let heading = strip_cr(lines.first().copied().unwrap_or_default());
     let (slug_text, title) = parse_heading(heading)?;
@@ -102,9 +142,10 @@ fn parse_section(raw: &str, seen: &HashSet<String>) -> Option<QueueTitle> {
     {
         return None;
     }
-    Some(QueueTitle {
+    Some(QueueEntry {
         slug: slug.to_owned(),
         title: title.to_owned(),
+        hash: section_hash(raw),
     })
 }
 

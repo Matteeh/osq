@@ -1,5 +1,6 @@
 //! The queue command: reading `openspec/queue.md` and printing its items.
 
+mod approve;
 mod links;
 mod parse;
 mod text;
@@ -9,11 +10,14 @@ use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::{Config, load_config};
-use osq_kernel_storage::{ChangeEntry, frontmatter_string, list_changes, list_tree_changes};
+use osq_kernel_storage::{
+    ChangeEntry, frontmatter_string, list_changes, list_tree_changes, read_queue_approval,
+};
 use osq_kernel_vcs::{GitVcs, Vcs, project_git_root};
 
 use crate::trees;
 
+pub(crate) use approve::run_approve;
 pub(crate) use links::{Folder, Groups, change_id};
 pub(crate) use parse::QueueItem;
 pub(crate) use text::QueueRow;
@@ -71,7 +75,14 @@ pub(crate) struct QueueState {
 /// Implements: rust-plan/queue-states
 pub(crate) fn run_queue(root: &Path) -> Result<String, FeatureError> {
     let state = read_state(root, "queue")?;
-    Ok(text::format(&state.rows))
+    match read_queue_approval(root) {
+        Some(approval) => Ok(text::format_with_approval(
+            &state.rows,
+            &state.items,
+            &approval,
+        )),
+        None => Ok(text::format(&state.rows)),
+    }
 }
 
 /// Reads the root's config, its change folders and, with vcs enabled, the git
@@ -141,15 +152,7 @@ pub(crate) fn read_state_with(
     command: &str,
     scan: &Scan,
 ) -> Result<QueueState, FeatureError> {
-    let path = root.join("openspec").join("queue.md");
-    let Ok(content) = std::fs::read_to_string(&path) else {
-        return Err(FeatureError::failed(
-            command,
-            format!("Queue file not found: {}", path.display()),
-        ));
-    };
-    let items = parse::parse_queue(&content)
-        .map_err(|detail| FeatureError::failed(command, format!("{}: {detail}", path.display())))?;
+    let items = read_queue_file(root, command)?;
     let mut groups = scan_folders(scan);
     let mut choices = BTreeMap::new();
     for item in &items {
@@ -174,6 +177,22 @@ pub(crate) fn read_state_with(
         groups,
         rows,
     })
+}
+
+/// Reads and parses `<root>/openspec/queue.md`, or fails as `queue` does.
+///
+/// Implements: rust-plan/queue-items
+/// Implements: rust-plan/queue-refusals
+pub(crate) fn read_queue_file(root: &Path, command: &str) -> Result<Vec<QueueItem>, FeatureError> {
+    let path = root.join("openspec").join("queue.md");
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return Err(FeatureError::failed(
+            command,
+            format!("Queue file not found: {}", path.display()),
+        ));
+    };
+    parse::parse_queue(&content)
+        .map_err(|detail| FeatureError::failed(command, format!("{}: {detail}", path.display())))
 }
 
 /// Reads every change folder a scan read whose brief names a queue item.

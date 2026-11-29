@@ -649,7 +649,9 @@ follow tests, the loop kernel's lock reaping, stray group, pass reaping,
 lock adoption and pass adoption tests, the run feature's stall, reaped
 lock and adoption tests, and the watch feature's loop, supervisor and
 service tests.
-ADR 033, Rust autopilot, SHALL name only `tests/rust-adrs.test.ts`.
+ADR 033, Rust autopilot, SHALL also name the storage kernel's queue
+approval test, the plan feature's queue approve test and the inbox
+feature's queue items test.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -670,7 +672,7 @@ not change, since none applies to all.
 | 030 | `030-rust-feature-events.md` | `tests/rust-adrs.test.ts`, `crates/core/tests/feature_reactions.rs`, `crates/kernel/loop/tests/delivery.rs`, `crates/kernel/storage/tests/durable_write.rs` |
 | 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts`, `crates/kernel/loop/tests/loop_dependencies.rs`, `crates/kernel/loop/tests/pass_steps.rs`, `crates/kernel/loop/tests/pass_conflicts.rs`, `crates/core/tests/land_schedule.rs`, `crates/kernel/loop/tests/land_candidates.rs`, `crates/kernel/loop/tests/pass_land.rs`, `crates/features/archive/tests/archive_reaction.rs`, `crates/features/archive/tests/archive_delivery.rs`, `crates/features/retry/tests/retry_conflict.rs`, `crates/features/retry/tests/retry_conflict_reopen.rs` |
 | 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs`, `crates/kernel/loop/tests/loop_wake.rs`, `crates/kernel/loop/tests/loop_wake_files.rs`, `crates/kernel/linter/tests/notify_users_corpus.rs`, `crates/kernel/harnesses/tests/process_groups.rs`, `crates/kernel/harnesses/tests/process_stall.rs`, `crates/kernel/harnesses/tests/process_records.rs`, `crates/features/run/tests/run_stall.rs`, `crates/kernel/harnesses/tests/process_stop.rs`, `crates/kernel/loop/tests/reap_locks.rs`, `crates/kernel/loop/tests/reap_strays.rs`, `crates/kernel/loop/tests/pass_reap.rs`, `crates/features/run/tests/run_reaped.rs`, `crates/kernel/harnesses/tests/process_detached.rs`, `crates/kernel/harnesses/tests/process_follow.rs`, `crates/kernel/loop/tests/reap_adoption.rs`, `crates/kernel/loop/tests/pass_adoption.rs`, `crates/features/run/tests/run_adoption.rs`, `crates/features/watch/tests/watch_loop.rs`, `crates/features/watch/tests/watch_supervisor.rs`, `crates/features/watch/tests/watch_service.rs` |
-| 033 | `033-rust-autopilot.md` | `tests/rust-adrs.test.ts` |
+| 033 | `033-rust-autopilot.md` | `tests/rust-adrs.test.ts`, `crates/kernel/storage/tests/queue_approval.rs`, `crates/features/plan/tests/queue_approve.rs`, `crates/features/inbox/tests/inbox_queue.rs` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions

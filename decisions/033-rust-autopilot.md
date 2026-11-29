@@ -4,6 +4,9 @@ applies_to: [group:rust]
 rule: With autopilot on, a human approves the queue once; osq plans and approves eligible items in parallel, keeps every gate and land mode, and stops for a human.
 checks:
   - tests/rust-adrs.test.ts
+  - crates/kernel/storage/tests/queue_approval.rs
+  - crates/features/plan/tests/queue_approve.rs
+  - crates/features/inbox/tests/inbox_queue.rs
 ---
 # 033. Rust autopilot
 
@@ -106,13 +109,18 @@ item adds no judgement that the queue session did not already give.
 
 - `tests/rust-adrs.test.ts` proves ADR 033 is accepted for group `rust`,
   names its checks and is linked from the index once.
+- `crates/kernel/storage/tests/queue_approval.rs` proves the queue approval
+  record keeps TypeScript's bytes and tells each item's approval.
+- `crates/features/plan/tests/queue_approve.rs` proves `osq queue approve`
+  records every item's hash and clears an autopilot stop, and `osq queue`
+  shows each item's approval.
+- `crates/features/inbox/tests/inbox_queue.rs` proves the inbox shows each
+  item the approval does not cover.
 
 Not enforced yet. Each queue item adds its tests to this ADR's `checks`:
 
 - The headless planner, its named harness and its outcome event:
   `rust-plan-run`.
-- The queue approval record and the inbox's approved, unapproved and
-  changed items: `rust-queue-approve`.
 - The `[autopilot]` table, `maxPlanners`, the planner start in the schedule
   step, the approve reaction, the queue stop and the doctor check:
   `rust-autopilot`.

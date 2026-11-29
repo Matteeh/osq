@@ -35,8 +35,12 @@ fn plan_feature_commands() {
     assert_eq!(commands.len(), 2, "two commands");
     assert_eq!(
         commands[0],
-        Command::new("queue", "print the read-only brief queue projection", "",)
-            .in_group(CommandGroup::Plumbing),
+        Command::new(
+            "queue",
+            "print the read-only brief queue projection",
+            "[approve]",
+        )
+        .in_group(CommandGroup::Plumbing),
         "the queue command"
     );
     assert_eq!(

@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use super::links::Choice;
 use super::parse::QueueItem;
+use osq_kernel_storage::{ItemApproval, QueueApproval, item_approval};
 
 /// One line's worth of a queue item.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,18 +76,62 @@ pub(super) fn format(rows: &[QueueRow]) -> String {
         lines.push("  (no items)".to_owned());
     }
     for row in rows {
-        let mut line = format!("  {}: {} [{}]", row.slug, row.title, row.state);
-        if let Some(change) = &row.change {
-            let _ = write!(line, " change: {change}");
-        }
-        let _ = write!(line, " rejections: {}", row.rejections);
-        if !row.unmet.is_empty() {
-            let _ = write!(line, " unmet: {}", row.unmet.join(", "));
-        }
-        if row.changed_since_planned {
-            line.push_str(" changed since planned");
-        }
+        lines.push(item_line(row));
+    }
+    lines.join("\n")
+}
+
+/// Formats queue rows with the approval line and each item's approval words.
+///
+/// Implements: rust-plan/queue-approval-text
+pub(super) fn format_with_approval(
+    rows: &[QueueRow],
+    items: &[QueueItem],
+    approval: &QueueApproval,
+) -> String {
+    let mut lines = vec![
+        "Queue:".to_owned(),
+        format!(
+            "Approved by {} at {} ({})",
+            approval.approver, approval.approved_at, approval.hash
+        ),
+    ];
+    if rows.is_empty() {
+        lines.push("  (no items)".to_owned());
+    }
+    for (row, item) in rows.iter().zip(items) {
+        let mut line = item_line(row);
+        line.push_str(approval_words(approval, &item.slug, &item.hash));
         lines.push(line);
     }
     lines.join("\n")
+}
+
+/// One item's line without its approval words.
+///
+/// Implements: rust-plan/queue-text
+fn item_line(row: &QueueRow) -> String {
+    let mut line = format!("  {}: {} [{}]", row.slug, row.title, row.state);
+    if let Some(change) = &row.change {
+        let _ = write!(line, " change: {change}");
+    }
+    let _ = write!(line, " rejections: {}", row.rejections);
+    if !row.unmet.is_empty() {
+        let _ = write!(line, " unmet: {}", row.unmet.join(", "));
+    }
+    if row.changed_since_planned {
+        line.push_str(" changed since planned");
+    }
+    line
+}
+
+/// The words an item's line ends with, for its approval.
+///
+/// Implements: rust-plan/queue-approval-text
+fn approval_words(approval: &QueueApproval, slug: &str, hash: &str) -> &'static str {
+    match item_approval(Some(approval), slug, hash) {
+        ItemApproval::Approved => " approved",
+        ItemApproval::Changed => " changed since approval",
+        ItemApproval::Unapproved => " not approved",
+    }
 }

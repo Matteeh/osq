@@ -10,7 +10,7 @@ mod pending;
 mod placeholder;
 pub(crate) mod steering;
 
-pub(crate) use pending::{after_land, autopilot_stopped};
+pub(crate) use pending::{after_land, autopilot_stopped, queue_items};
 
 use std::cmp::Ordering;
 
@@ -38,6 +38,42 @@ pub(crate) struct AutopilotFacts {
     pub(crate) change: Option<String>,
     /// The record's detail, as written, or `None` without one.
     pub(crate) detail: Option<String>,
+}
+
+/// How one queue item stands against the approval an item carries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum QueueApprovalState {
+    /// The record does not name the item.
+    Unapproved,
+    /// The record names the item with another hash.
+    Changed,
+}
+
+impl QueueApprovalState {
+    /// The approval's name in the JSON object and the line.
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Unapproved => "unapproved",
+            Self::Changed => "changed",
+        }
+    }
+
+    /// The words the item's line uses.
+    pub(crate) fn words(self) -> &'static str {
+        match self {
+            Self::Unapproved => "not approved",
+            Self::Changed => "changed since approval",
+        }
+    }
+}
+
+/// The queue item facts a queue-item carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct QueueFacts {
+    /// The queue item's slug.
+    pub(crate) slug: String,
+    /// How the item stands against the approval.
+    pub(crate) approval: QueueApprovalState,
 }
 
 /// One needs-you item: the facts both its line and its JSON object print.
@@ -121,6 +157,8 @@ pub(crate) enum Kind {
     ValidatorFailing(ValidatorFacts),
     /// The one recorded autopilot stop.
     AutopilotStopped(AutopilotFacts),
+    /// A queue item the approval does not cover.
+    QueueItem(QueueFacts),
     /// Processes osq started that outlived their run.
     StrayProcesses {
         /// How many strays the check found.
@@ -141,6 +179,7 @@ impl Kind {
             Self::AfterLandFailed => "after-land-failed",
             Self::ValidatorFailing(_) => "validator-failing",
             Self::AutopilotStopped(_) => "autopilot-stopped",
+            Self::QueueItem(_) => "queue-item",
             Self::StrayProcesses { .. } => "stray-processes",
         }
     }
