@@ -11,7 +11,7 @@ use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
 
-use super::{events, pause, scope, text, time};
+use super::{events, pause, restore, scope, text, time};
 
 /// The harness every Rust run starts for now.
 const HARNESS: &str = "pi";
@@ -86,16 +86,18 @@ pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
 /// Returns a `Failed` error when the output files or the before snapshot
 /// cannot be written.
 pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, FeatureError> {
+    let mut prompt = start.prompt.to_owned();
     if !adopt {
         scope::prepare_output(start.folder, start.task)?;
         let snapshot = scope::snapshot(start.root)?;
         scope::write_before(start.folder, start.task, &snapshot)?;
+        prompt = restore::prompt(start, &snapshot)?;
     }
     let source_env: BTreeMap<String, String> = std::env::vars().collect();
     Ok(TaskRequest {
         role: Role::Executor,
         task: start.task.to_owned(),
-        prompt: start.prompt.to_owned(),
+        prompt,
         cwd: start.root.to_path_buf(),
         source_env,
         extra_env: BTreeMap::new(),

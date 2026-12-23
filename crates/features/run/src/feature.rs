@@ -19,6 +19,7 @@ mod pause;
 mod pre_spawn;
 mod reaped;
 mod refusals;
+mod restore;
 mod run;
 mod scope;
 mod start;

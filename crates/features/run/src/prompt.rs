@@ -31,6 +31,14 @@ impl Default for PriorAttempt {
     }
 }
 
+/// The work a retry restored from a dead attempt's patch.
+pub struct RestoredWork {
+    /// The project-relative path of the patch the retry restored.
+    pub patch: String,
+    /// The paths the restore left out because they would break a gate again.
+    pub left_out: Vec<String>,
+}
+
 /// One delta spec the change writes.
 struct Delta {
     /// The capability name, the directory under `<change>/specs`.
@@ -55,6 +63,35 @@ pub fn executor_prompt(
     change: &Path,
     task: &str,
     prior: &PriorAttempt,
+) -> Result<String, SpecsError> {
+    build_prompt(project_root, change, task, prior, None)
+}
+
+/// Builds the executor prompt for a retry whose dead patch was restored.
+///
+/// # Errors
+///
+/// Returns the error `read_task_file` gives when the task file cannot be read
+/// or parsed.
+///
+/// Implements: rust-run/prompt-restored-work
+pub fn executor_prompt_restored(
+    project_root: &Path,
+    change: &Path,
+    task: &str,
+    prior: &PriorAttempt,
+    restored: &RestoredWork,
+) -> Result<String, SpecsError> {
+    build_prompt(project_root, change, task, prior, Some(restored))
+}
+
+/// Builds the executor prompt, adding the restored-work section when given.
+fn build_prompt(
+    project_root: &Path,
+    change: &Path,
+    task: &str,
+    prior: &PriorAttempt,
+    restored: Option<&RestoredWork>,
 ) -> Result<String, SpecsError> {
     let change = project_root.join(change);
     let task_file = read_task_file(&change.join("tasks").join(format!("{task}.md")))?;
@@ -90,6 +127,9 @@ pub fn executor_prompt(
         format!("Result Destination: {}", relative(project_root, &result)),
     ];
     prompt.extend(prior_context(prior, prior_result.as_deref()));
+    if let Some(restored) = restored {
+        push_restored_work(&mut prompt, restored);
+    }
     push_section(&mut prompt, "Delta Specs:", &paths(&deltas));
     push_section(&mut prompt, "Living Capability Specs:", &living);
     prompt.push(String::new());
@@ -105,6 +145,20 @@ pub fn executor_prompt(
         relative(project_root, &result)
     ));
     Ok(prompt.join("\n"))
+}
+
+/// Adds the restored-work section for a retry that restored a dead patch.
+fn push_restored_work(prompt: &mut Vec<String>, restored: &RestoredWork) {
+    prompt.push(String::new());
+    prompt.push("Restored Work:".to_owned());
+    prompt.push(format!("- Patch: {}", restored.patch));
+    for path in &restored.left_out {
+        prompt.push(format!("- Left Out: {path}"));
+    }
+    prompt.push(
+        "- The working tree already holds the patch's changes to every path it does not leave out. Keep what serves the task, finish it within Scope, and change no left-out path."
+            .to_owned(),
+    );
 }
 
 /// Adds a blank line, a heading and its `- ` lines, or nothing for an empty list.

@@ -35,12 +35,12 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
 `limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
-`watch`, `autopilot` and `format` into
+`watch`, `autopilot`, `format` and `retry` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
 `gates`, `planning`, `banned_words`, `traceability`, `land`, `watch`,
-`autopilot` and `format`,
+`autopilot`, `format` and `retry`,
 as the
 requirements of each key
 say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
@@ -1010,3 +1010,30 @@ table gives `FormatConfig::default()`, with no command.
 | `[format]\nrust = 1` | `WrongType { key: "format.rust", expected: "a string" }` |
 | `[format]\njava = "x {files}"` | `UnknownKey { key: "format.java" }` |
 | `format = "x {files}"` | `WrongType { key: "format", expected: "a table" }` |
+
+### Requirement: Retry settings
+`parse_config` SHALL read the `[retry]` table, whose one key is
+`fromDeadPatch`, a boolean, `false` by default. A value that is not a
+boolean SHALL be `WrongType` with the key `retry.fromDeadPatch` and
+`a boolean`, and the table's other errors are those every table gives.
+
+`Config.retry` SHALL be a `RetryConfig`, exported from the crate root,
+deriving `Debug`, `Clone`, `Copy`, `PartialEq`, `Eq` and `Default`, whose
+`from_dead_patch: bool` holds the key's value. An absent table gives
+`RetryConfig::default()`, with `from_dead_patch` false. TypeScript has no
+such setting; it is Rust's opt-in for rust-run "Restore from the dead
+patch".
+
+#### Scenario: Retry keys
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table:
+
+| Text | Result |
+|---|---|
+| empty | `from_dead_patch` false |
+| `[retry]` | `from_dead_patch` false |
+| `[retry]\nfromDeadPatch = true` | `from_dead_patch` true |
+| `[retry]\nfromDeadPatch = false` | `from_dead_patch` false |
+| `[retry]\nfromDeadPatch = "yes"` | `WrongType { key: "retry.fromDeadPatch", expected: "a boolean" }` |
+| `[retry]\nfromPatch = true` | `UnknownKey { key: "retry.fromPatch" }` |
+| `retry = true` | `WrongType { key: "retry", expected: "a table" }` |

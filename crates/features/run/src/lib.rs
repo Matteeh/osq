@@ -7,5 +7,5 @@ mod prompt;
 mod tick;
 
 pub use feature::RunFeature;
-pub use prompt::{PriorAttempt, executor_prompt};
+pub use prompt::{PriorAttempt, RestoredWork, executor_prompt, executor_prompt_restored};
 pub use tick::tick_task_checkbox;

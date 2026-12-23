@@ -284,6 +284,23 @@ pub(crate) fn audit(
     )
 }
 
+/// The audit facts every scope decision shares, for one change folder path.
+fn audit_for(
+    root: &Path,
+    folder: &Path,
+    task_file: &TaskFile,
+    changes: Vec<ChangedPath>,
+) -> ScopeAudit {
+    ScopeAudit {
+        scope: task_file.scope.clone(),
+        tests_modify: task_file.tests_modify,
+        change_folder: relative(root, folder),
+        test_folders: test_folders(root, &changes),
+        lock_rules: lock_rules(),
+        changes,
+    }
+}
+
 /// The audit facts every scope decision shares.
 fn audit_input(
     root: &Path,
@@ -291,14 +308,24 @@ fn audit_input(
     task_file: &TaskFile,
     changes: Vec<ChangedPath>,
 ) -> ScopeAudit {
-    ScopeAudit {
-        scope: task_file.scope.clone(),
-        tests_modify: task_file.tests_modify,
-        change_folder: relative(root, &entry.path),
-        test_folders: test_folders(root, &changes),
-        lock_rules: lock_rules(),
-        changes,
-    }
+    audit_for(root, &entry.path, task_file, changes)
+}
+
+/// Every path the scope audit disallows for `changes` in `folder`, sorted.
+///
+/// Implements: rust-run/restore-from-the-dead-patch
+pub(crate) fn disallowed(
+    root: &Path,
+    folder: &Path,
+    task_file: &TaskFile,
+    changes: Vec<ChangedPath>,
+) -> Vec<String> {
+    let audit = audit_for(root, folder, task_file, changes);
+    let paths: BTreeSet<String> = audit_scope(&audit)
+        .into_iter()
+        .map(|item| item.path)
+        .collect();
+    paths.into_iter().collect()
 }
 
 /// Every path a verified task's commit holds, relative to `root`, sorted and

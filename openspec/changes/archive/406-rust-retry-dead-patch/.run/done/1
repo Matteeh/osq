@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:0dda1a52dc0d22cd07fcd3c49fd4c9849d159541a48864e0fb80ef169bef81f3"
+build_stamp: "900ea9d0"
+project_commit: "d9670cee"
+exit_code: 0
+scope_files: {"crates/kernel/vcs/src/git.rs":"sha256:c45dadb7ea225d32b1d0c3d47d158f13bdf677b0a1a994aed54117bd598eaa45","crates/kernel/vcs/src/git/patch_and_discard.rs":"sha256:193fa6d7502eb92c31f86d70c8190fad7b312198a36aaa4b3b0a88bc26a2c3b0","crates/kernel/vcs/src/port.rs":"sha256:39c342e32f38e84bd9d410a5a49404816bd22867089af8f621ec18094f47a93b","crates/kernel/vcs/tests/patch_apply.rs":"sha256:ec757cb5cc0de985f007adb1d3efc8728e22cc5e543ee86301ed78f6c4bb41c7"}
+---
+2026-12-23T13:09:27.560Z

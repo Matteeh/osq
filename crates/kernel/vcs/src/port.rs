@@ -384,6 +384,17 @@ pub trait Vcs {
     /// Implements: rust-vcs/patch-and-discard
     fn patch(&self, base: Option<&str>) -> Result<String, VcsError>;
 
+    /// Applies `patch` to the working tree only, leaving the index as it was
+    /// and every path matching a pattern of `exclude` untouched.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses the patch, and
+    /// [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/patch-apply
+    fn apply(&self, patch: &str, exclude: &[&str]) -> Result<(), VcsError>;
+
     /// Returns `paths` to HEAD's state in an osq worktree.
     ///
     /// # Errors

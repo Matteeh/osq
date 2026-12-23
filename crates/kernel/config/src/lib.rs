@@ -10,7 +10,7 @@ mod roles;
 pub use blocks::{
     AgyConfig, AutopilotConfig, BannedWord, ClaudeConfig, CodexConfig, FormatConfig, Gates,
     LandConfig, Limits, ManualEdits, MutationConfig, OpencodeConfig, PiConfig, Planning,
-    PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord, Timeouts,
+    PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord, RetryConfig, Timeouts,
     TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode, VcsConfig, WatchConfig,
     autopilot_blocker,
 };

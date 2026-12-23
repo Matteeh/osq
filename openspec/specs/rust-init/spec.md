@@ -147,3 +147,7 @@ the executor's.
 #### Scenario: Config template notes the format commands
 - **WHEN** a test reads the lines of `crates/features/init/src/osq.toml`
 - **THEN** exactly one of them starts with `## [format]`, it is the line `## [format] sets each language's format command, which osq runs on a task's changed files of that language before its verify, such as rust = "rustfmt --edition 2024 {files}"; none is set by default.`, and it comes after the line `# maxPlanners = 1`
+
+#### Scenario: Config template lists the retry setting
+- **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [retry]` up to the next empty line or the end of the file
+- **THEN** they are `# [retry]` and `# fromDeadPatch = false`, in that order, the line just before `# [retry]` is `## [retry] fromDeadPatch lets a retry of a task that died only on its scope or test gate start from that attempt's saved patch, without the paths that broke the gate.`, and both come after the line that starts with `## [format]`

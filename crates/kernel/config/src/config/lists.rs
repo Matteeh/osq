@@ -3,7 +3,8 @@
 use toml::Table;
 
 use crate::blocks::{
-    self, AutopilotConfig, BannedWord, FormatConfig, LandConfig, TraceabilityConfig, WatchConfig,
+    self, AutopilotConfig, BannedWord, FormatConfig, LandConfig, RetryConfig, TraceabilityConfig,
+    WatchConfig,
 };
 use crate::error::ConfigError;
 
@@ -26,6 +27,8 @@ pub(super) struct ListSettings {
     pub(super) autopilot: AutopilotConfig,
     /// Each language's format command.
     pub(super) format: FormatConfig,
+    /// The retry settings.
+    pub(super) retry: RetryConfig,
 }
 
 /// Reads `bannedWords`, `traceability`, `land`, `watch`, `autopilot` and
@@ -54,6 +57,12 @@ pub(super) fn read_lists(table: &Table) -> Result<ListSettings, ConfigError> {
         blocks::format::read_format,
         FormatConfig::default,
     )?;
+    let retry = table_or(
+        table,
+        "retry",
+        blocks::retry::read_retry,
+        RetryConfig::default,
+    )?;
     Ok(ListSettings {
         banned_words,
         traceability,
@@ -61,5 +70,6 @@ pub(super) fn read_lists(table: &Table) -> Result<ListSettings, ConfigError> {
         watch,
         autopilot,
         format,
+        retry,
     })
 }

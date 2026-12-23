@@ -140,6 +140,23 @@ pub(super) fn patch(vcs: &GitVcs, base: Option<&str>) -> Result<String, VcsError
     result
 }
 
+/// The arguments that apply a patch, leaving out each pattern of `exclude`.
+fn apply_args(exclude: &[&str]) -> Vec<String> {
+    let mut args = vec!["apply".to_owned(), "--whitespace=nowarn".to_owned()];
+    for pattern in exclude {
+        args.push(format!("--exclude={pattern}"));
+    }
+    args.push("-".to_owned());
+    args
+}
+
+/// Applies `patch` to the working tree only, leaving out `exclude`.
+pub(super) fn apply(vcs: &GitVcs, patch: &str, exclude: &[&str]) -> Result<(), VcsError> {
+    let args = apply_args(exclude);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    vcs.write(&args, &[], Some(patch)).map(|_| ())
+}
+
 /// Returns `paths` to HEAD's state in an osq worktree.
 pub(super) fn discard(vcs: &GitVcs, paths: &[&str]) -> Result<(), VcsError> {
     if paths.is_empty() {

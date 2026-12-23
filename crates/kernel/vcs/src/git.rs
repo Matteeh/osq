@@ -497,6 +497,17 @@ impl Vcs for GitVcs {
         patch_and_discard::patch(self, base)
     }
 
+    /// Applies a patch to the working tree only.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses the patch.
+    ///
+    /// Implements: rust-vcs/patch-apply
+    fn apply(&self, patch: &str, exclude: &[&str]) -> Result<(), VcsError> {
+        patch_and_discard::apply(self, patch, exclude)
+    }
+
     /// Returns paths to HEAD's state in an osq worktree.
     ///
     /// # Errors

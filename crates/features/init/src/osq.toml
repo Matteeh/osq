@@ -126,3 +126,7 @@ harness = "pi"
 # maxPlanners = 1
 
 ## [format] sets each language's format command, which osq runs on a task's changed files of that language before its verify, such as rust = "rustfmt --edition 2024 {files}"; none is set by default.
+
+## [retry] fromDeadPatch lets a retry of a task that died only on its scope or test gate start from that attempt's saved patch, without the paths that broke the gate.
+# [retry]
+# fromDeadPatch = false
