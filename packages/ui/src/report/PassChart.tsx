@@ -4,10 +4,10 @@ import { formatCount, formatRate } from './format.js';
 import type { PassWindow } from './landed.js';
 import { bandScale, linearScale, round } from './scales.js';
 
-const AXIS_STYLE: CSSProperties = { stroke: 'var(--border)' };
+const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
 const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
 const MUTED_FILL: CSSProperties = { fill: 'var(--muted)' };
-const TEXT_STYLE: CSSProperties = { fill: 'var(--text)' };
+const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
 
 const WIDTH = 720;
 const HEIGHT = 220;

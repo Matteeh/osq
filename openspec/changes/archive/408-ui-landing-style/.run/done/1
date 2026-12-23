@@ -1,0 +1,47 @@
+---
+scope_resolver: 2
+scope_hash: sha256:49a2d548f6d5c3af429aad17218c3c06afb62bfae6c336ed1065f7b2be55c567
+build_stamp: 900ea9d0
+project_commit: 3e1bb6b0
+exit_code: 0
+scope_files:
+  docs/src/styles/tokens.css: sha256:3d8bff30e487e703c9dc86231cd64eabfbba6b4adf6f589e90c270b93f32b53d
+  packages/ui/public/licenses/host-grotesk-OFL.txt: sha256:552a7a934f1051e2375c395a77958cc25cc02bba1a66a0186c1e6f019f979d4e
+  packages/ui/public/licenses/ibm-plex-mono-OFL.txt: sha256:23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f
+  packages/ui/public/licenses/ibm-plex-sans-OFL.txt: sha256:d0283623ef57e722fd0eb688a8041589670c608ab780cd3612d06ba6f153d3fd
+  packages/ui/src/change/actions.css: sha256:a48838fccd6cefd75305b45746cd59e8acfd2ca8131cf35e80409bacf40aef73
+  packages/ui/src/change/land.css: sha256:f794fe91c1030aca30502cfebcfabf3df509a6126912fd9fd0915c37802e7974
+  packages/ui/src/change/notices.css: sha256:ebfff58ed95170a1beb722885b90290443a7432561c430ac0c165fce66c5fb1c
+  packages/ui/src/change/page.css: sha256:c1de085b22885208396bc18255070a24f032ddb69df67e2a4b159994ac8d3c58
+  packages/ui/src/change/review.css: sha256:a6d309f00f893d87330ad055de47eb9d9ace92a83330e62327865503e21f49e1
+  packages/ui/src/docs/docs.css: sha256:7dfb8a1f30946e3d9e02bb49371106b22aad93bcb65b190482d364c0d238a9a1
+  packages/ui/src/graph/CapabilityPanel.tsx: sha256:eca623a113af28c901d6c5db0afc9f4f703d39f1296589d2f7dedc5ae7fffebc
+  packages/ui/src/graph/ChangeMark.tsx: sha256:1016758aa46951e606a7004a72f5a32f6300a225a63d8821c7b73bb9efe437b0
+  packages/ui/src/graph/GraphCanvas.tsx: sha256:482a3b30884cbcd5fae4285ca018422cbe02939551627812a32311ceb4612ada
+  packages/ui/src/graph/GraphControlsBar.tsx: sha256:e46e8ee344bf9199860b76a9caa3f00eeed304d1baf64d8add81b4916474d8ee
+  packages/ui/src/graph/GraphView.tsx: sha256:0aef5cf45be3cc44f9079f4cc2286f6718ae0208a3c9ef2458b0c409f6dff595
+  packages/ui/src/report/CostChart.tsx: sha256:4cc2bc3a12444d2714d600b12360cfcc14d664ad1863e4660fb0aab8bb443c92
+  packages/ui/src/report/DurationChart.tsx: sha256:2b57add67347a923a6e82d015a4de90e08b223920bec0c3fada2c7fe3db3100f
+  packages/ui/src/report/Figure.tsx: sha256:7ef134e072926208abbc6d9cfcc4a25c6ceb560e6da415827aa5a55baf59a34f
+  packages/ui/src/report/PassChart.tsx: sha256:bb58ce29311026a80958d505c312414ffad5281d8c9dca100c267ab9286df21f
+  packages/ui/src/report/ReportView.tsx: sha256:a8fb9c5835cf12eb642d3415112bccc83de5dce03481d49e9054aa2946073731
+  packages/ui/src/report/RepositoryTotals.tsx: sha256:a712e67fb256b31943490e68f3dc0dec55836c4195720fea9454b1aac3a8f627
+  packages/ui/src/report/ScopePanel.tsx: sha256:a4642c892d49304a2e7ccd19033d90fa202309a33b31b198ee280454d9f86cda
+  packages/ui/src/report/TokenChart.tsx: sha256:87ad50fa1b2f37b6ec850de418d8511b95f94208fe4df3908603b3c89b7d5275
+  packages/ui/src/report/WritesChart.tsx: sha256:4fa24cc1f65dc1212b57e24c822e53a1da590136436856b5d62977595ec3e486
+  packages/ui/src/server/server.css: sha256:9138e3e3c18d007f909dad06d3192fef8d8520fe14827759d96762127199c942
+  packages/ui/src/styles.css: sha256:be7e38a06e9c076f95fc372a4e295fb5537e238f84ac46971d3257a25f46de94
+  packages/ui/theme/fonts.css: sha256:1902cb1fe6594c34117748f4063682729cff235a7ea1ad951666111ade8213ca
+  packages/ui/theme/host-grotesk-latin-500-normal.woff2: sha256:f0ed67e22922ca7d77363ab42e5981f2c92cf96c517d2a3a9621cdf09e6769b7
+  packages/ui/theme/host-grotesk-latin-600-normal.woff2: sha256:be6b550178aff1ae9cf95c2efa5ad761c05557fc1d1ce129fe341b97b76e9d5e
+  packages/ui/theme/ibm-plex-mono-latin-400-normal.woff2: sha256:c1dd3fcb62def1a5bfc5147830295744a4e106bd9d354c7520b9c4a94387ec34
+  packages/ui/theme/ibm-plex-sans-latin-400-normal.woff2: sha256:f543dd7f3d94a815974c60aa4520f52ff7faa31b6edd4f892ed65a79e78a3d6e
+  packages/ui/theme/ibm-plex-sans-latin-600-normal.woff2: sha256:7b697ff95225ccf0ea2d2a168a16886d2051020d2e5bb7ca412db1f24c135ce5
+  packages/ui/theme/tokens.css: sha256:49ac89ec55499f03720a86b36ac984060133442785be4a6b9a18a33cf0d013fe
+  tests/ui-status-theme.test.tsx: sha256:29c80e7f97c006deb42f809010c5d62e7fc2371ba31536b2d9096825ff6b0898
+  tests/ui-status.test.tsx: sha256:18c14444bdd3762232475267779d48815b9a892479ab3e17d9b167c33d05395e
+original_scope_hash: sha256:489183c1a6226af8060fd86081ca48a24760e4a265d1e1b26586c4f66750afc0
+recertified_at: 2026-12-23T00:23:17.200Z
+recertification_count: 1
+---
+2026-12-23T00:11:34.825Z

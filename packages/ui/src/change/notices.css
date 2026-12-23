@@ -10,8 +10,6 @@
 .notice {
   margin-top: 0.5rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 0.35rem;
   overflow-wrap: anywhere;
 }
 

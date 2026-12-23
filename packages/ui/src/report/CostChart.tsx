@@ -15,9 +15,9 @@ const BAR_HEIGHT = ROW_HEIGHT - 8;
 
 const EXECUTION_FILL: CSSProperties = { fill: 'var(--accent)' };
 const PLANNING_FILL: CSSProperties = { fill: 'url(#cost-planning-hatch)' };
-const AXIS_STYLE: CSSProperties = { stroke: 'var(--border)' };
+const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
 const RULE_STYLE: CSSProperties = { stroke: 'var(--status-regressed)' };
-const TEXT_STYLE: CSSProperties = { fill: 'var(--text)' };
+const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
 const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
 
 export interface CostChartProps {

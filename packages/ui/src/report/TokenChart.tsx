@@ -6,7 +6,7 @@ import { linearScale, round } from './scales.js';
 
 const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
 const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
-const TEXT_STYLE: CSSProperties = { fill: 'var(--text)' };
+const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
 
 const WIDTH = 720;
 const ROW_HEIGHT = 44;

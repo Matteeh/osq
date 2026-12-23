@@ -1,0 +1,130 @@
+/* The landing page's buttons, pills and cards, on the shared tokens. */
+
+/* Every button is the secondary one; the primary classes below fill it. */
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--accent);
+  font: 600 14px / 1 var(--display);
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.page-button,
+.action-button {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+
+.page-button:hover:not(:disabled),
+.action-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-verified,
+.status-manual {
+  background: var(--status-verified-soft);
+  color: var(--status-verified);
+}
+
+.status-dead {
+  background: var(--status-dead-soft);
+  color: var(--status-dead);
+}
+
+.status-regressed {
+  background: var(--status-regressed-soft);
+  color: var(--status-regressed);
+}
+
+.status-running {
+  background: var(--status-running-soft);
+  color: var(--status-running);
+}
+
+.status-pending {
+  background: var(--status-pending-soft);
+  color: var(--status-pending);
+}
+
+/* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+:where(
+    .home-group,
+    .report-figure,
+    .service-panel,
+    .page-fold,
+    .handoff,
+    .notice,
+    .action-result,
+    .graph-capability
+  ) {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.home-group,
+.report-figure {
+  margin: 1rem 0 0;
+  padding: 1rem;
+}
+
+.home-group > h2 {
+  margin: 0 0 0.5rem;
+}
+
+.home-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-list > li {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+input {
+  accent-color: var(--accent);
+}

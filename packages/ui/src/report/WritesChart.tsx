@@ -13,11 +13,11 @@ const PLOT_LEFT = MARGIN.left;
 const PLOT_RIGHT = WIDTH - MARGIN.right;
 const DASHES = ['', '6 3', '2 3', '8 3 2 3'];
 const MIN_LABEL_GAP = 24;
-const AXIS_STYLE: CSSProperties = { stroke: 'var(--border)' };
+const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
 const ACCENT_STROKE: CSSProperties = { stroke: 'var(--accent)' };
 const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
 const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
-const TEXT_STYLE: CSSProperties = { fill: 'var(--text)' };
+const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
 
 export interface WritesChartProps {
   readonly series: readonly CapabilitySeries[];

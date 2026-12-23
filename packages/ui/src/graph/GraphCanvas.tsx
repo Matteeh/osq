@@ -56,7 +56,7 @@ export function GraphCanvas({
             markerHeight="7"
             orient="auto-start-reverse"
           >
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#6b7280" />
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--accent)" />
           </marker>
           <marker
             id="graph-arrow-reads"
@@ -67,15 +67,15 @@ export function GraphCanvas({
             markerHeight="7"
             orient="auto-start-reverse"
           >
-            <path d="M 0 0 L 10 5 L 0 10 z" fill="#8a5a2f" />
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
           </marker>
           <pattern id="graph-fill-missing" width="6" height="6" patternUnits="userSpaceOnUse">
-            <rect width="6" height="6" fill="#e3e3de" />
-            <path d="M0,6 L6,0" stroke="#8a8a86" strokeWidth="1" />
+            <rect width="6" height="6" fill="var(--pill)" />
+            <path d="M0,6 L6,0" stroke="var(--muted)" strokeWidth="1" />
           </pattern>
           <pattern id="graph-fill-partial" width="6" height="6" patternUnits="userSpaceOnUse">
-            <rect width="6" height="6" fill="#b9cbdb" />
-            <path d="M0,6 L6,0" stroke="#2f5d8a" strokeWidth="1" />
+            <rect width="6" height="6" fill="var(--accent-soft)" />
+            <path d="M0,6 L6,0" stroke="var(--accent)" strokeWidth="1" />
           </pattern>
         </defs>
 

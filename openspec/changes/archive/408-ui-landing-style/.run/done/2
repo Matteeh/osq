@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:66c0e89cd887ca06c4489b7670a448f67913b7ffadc5f5819d36640f1da376ad"
+build_stamp: "900ea9d0"
+project_commit: "af763038"
+exit_code: 0
+scope_files: {"packages/ui/src/change/actions.css":"sha256:a48838fccd6cefd75305b45746cd59e8acfd2ca8131cf35e80409bacf40aef73","packages/ui/src/change/notices.css":"sha256:ebfff58ed95170a1beb722885b90290443a7432561c430ac0c165fce66c5fb1c","packages/ui/src/change/page.css":"sha256:c1de085b22885208396bc18255070a24f032ddb69df67e2a4b159994ac8d3c58","packages/ui/src/look.css":"sha256:9ce2d7ae7dd574536a9a0de4c8f279968118985e2d215a0f8733a1b1cedb5ba9","packages/ui/src/server/server.css":"sha256:9138e3e3c18d007f909dad06d3192fef8d8520fe14827759d96762127199c942","packages/ui/src/styles.css":"sha256:be7e38a06e9c076f95fc372a4e295fb5537e238f84ac46971d3257a25f46de94","tests/ui-look.test.tsx":"sha256:361da2c5bb3f9f33cb618a52dc3138dd2c22e21a8517dde28c32df2a58698ae0"}
+---
+2026-12-23T00:23:15.722Z

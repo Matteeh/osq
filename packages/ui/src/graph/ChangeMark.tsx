@@ -15,7 +15,7 @@ const DOT_RADIUS = 10;
 function paint(mark: GraphMark): string {
   if (mark.fill.state === 'missing') return 'url(#graph-fill-missing)';
   if (mark.fill.state === 'partial') return 'url(#graph-fill-partial)';
-  return mark.fill.mode === 'cost' ? '#2f5d8a' : '#8a5a2f';
+  return mark.fill.mode === 'cost' ? 'var(--accent)' : 'var(--blue-fg)';
 }
 
 /**

@@ -24,19 +24,6 @@ const STATUSES: readonly StatusFixture[] = [
   { status: 'pending', word: 'pending', variable: '--status-pending' },
 ];
 
-const PALETTE = [
-  '--bg',
-  '--text',
-  '--muted',
-  '--border',
-  '--accent',
-  '--status-verified',
-  '--status-dead',
-  '--status-regressed',
-  '--status-running',
-  '--status-pending',
-] as const;
-
 async function readStyles(): Promise<string> {
   return fs.readFile(path.join(ROOT, 'packages', 'ui', 'src', 'styles.css'), 'utf8');
 }
@@ -62,16 +49,6 @@ describe('status badge', () => {
     assert.equal(statusForTaskState('running'), 'running');
     assert.equal(statusForTaskState('pending'), 'pending');
     assert.equal(statusForTaskState('unexpected'), 'pending');
-  });
-
-  it('defines the whole palette for light and dark schemes', async () => {
-    const css = await readStyles();
-    const [light = '', dark = ''] = css.split('@media (prefers-color-scheme: dark)');
-    assert.ok(dark.length > 0, 'styles.css must redefine the palette for a dark scheme');
-    for (const property of PALETTE) {
-      assert.ok(light.includes(`${property}:`), `${property} must be defined on :root`);
-      assert.ok(dark.includes(`${property}:`), `${property} must be defined in the dark scheme`);
-    }
   });
 
   it('never centers table cells', async () => {

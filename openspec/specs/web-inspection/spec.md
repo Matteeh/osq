@@ -91,8 +91,9 @@ return the hash-routed application shell. The index SHALL revalidate while
 fingerprinted assets MAY use immutable caching.
 
 The HTML response SHALL use a self-only content security policy compatible
-with the generated build. The application SHALL use system fonts and same-
-origin APIs and SHALL make no external request.
+with the generated build. The application SHALL bundle its fonts, with their
+licence texts, as its own files, SHALL use same-origin APIs, and SHALL make no
+external request.
 
 #### Scenario: Packaged index
 - **WHEN** a consumer requests `/` from an installed package
@@ -101,6 +102,10 @@ origin APIs and SHALL make no external request.
 #### Scenario: Static path escape
 - **WHEN** an encoded or literal path would leave `ui/dist`
 - **THEN** static serving rejects it without disclosing a file or directory listing
+
+#### Scenario: Bundled fonts
+- **WHEN** the font faces in `packages/ui/theme/fonts.css` are read
+- **THEN** they are Host Grotesk 500 and 600, IBM Plex Sans 400 and 600, and IBM Plex Mono 400, and each source is a relative path to a woff2 file that exists
 
 ### Requirement: Typed UI data boundary
 The React application SHALL have one data module that owns every report, graph,
@@ -360,17 +365,21 @@ group by descending id.
 - **THEN** its row reads `in progress` and `2 of 4`
 
 ### Requirement: Dashboard status palette and hierarchy
-Every task status in the dashboard SHALL render through one status
-badge: a dot in the status color followed by the status word. `styles.css`
-SHALL define one palette as custom properties for verified, dead, regressed,
-running, and pending, each with a light value and a `prefers-color-scheme:
-dark` value. Tables SHALL be left-aligned, full-width within the content
-column, with right-aligned tabular numbers and a distinct header row. Headings
-SHALL set the hierarchy through size and weight.
+Every task status SHALL render through one status badge: a pill with a soft
+background, holding a dot in the status color, then the status word.
+`styles.css` SHALL map verified, dead, regressed, running and pending onto the
+theme tokens, each to its own text color and soft background, none of them the
+accent. Tables SHALL be left-aligned and full-width, with right-aligned tabular
+numbers and a distinct header row. Headings SHALL set the hierarchy through
+size and weight.
 
 #### Scenario: Same status, every view
 - **WHEN** a dead task appears on the home view and on its change page
 - **THEN** both render the same badge with the word `dead`
+
+#### Scenario: Statuses stay apart
+- **WHEN** the status colors are resolved in light and in dark
+- **THEN** the five text colors differ from each other and from the accent, and so do the five soft backgrounds
 
 ### Requirement: Static dashboard export
 `exportDashboard` SHALL write the built UI into an empty or missing target
@@ -1744,3 +1753,57 @@ The home view SHALL label an `overlap-reapproved` item
 #### Scenario: Overlap approved again label
 - **WHEN** `needsYouKindLabel('overlap-reapproved')` is called
 - **THEN** it returns `overlap approved again`
+
+### Requirement: Dashboard theme tokens
+`packages/ui/theme/tokens.css` SHALL define every color and font family the
+dashboard and the landing page share, for light and for dark. `styles.css`
+SHALL import it. No file below `packages/ui/src` SHALL define one of its tokens
+or contain a literal color. Every text color SHALL have a contrast of at least
+4.5 to 1 against each background it is used on, in both themes.
+
+#### Scenario: One copy of each token
+- **WHEN** the sources below `packages/ui/src` are scanned
+- **THEN** none defines a token of `tokens.css`, and none contains a hex, `rgb(` or `hsl(` color
+
+#### Scenario: Both themes are complete
+- **WHEN** `tokens.css` is read
+- **THEN** each color token has a light value and a dark value, and the system dark block and the `data-theme` dark block are equal
+
+#### Scenario: Readable contrast
+- **WHEN** the contrast of each pair below is computed in light and in dark
+- **THEN** each is at least 4.5
+
+| text | background |
+| --- | --- |
+| `--fg` | `--bg` |
+| `--fg` | `--surface` |
+| `--muted` | `--bg` |
+| `--muted` | `--surface` |
+| `--accent` | `--bg` |
+| `--accent` | `--surface` |
+| `--surface` | `--accent` |
+| `--surface` | `--accent-hover` |
+| `--green-fg` | `--green` |
+| `--red-fg` | `--red` |
+| `--amber-fg` | `--amber` |
+| `--blue-fg` | `--blue` |
+| `--pill-fg` | `--pill` |
+| `--red-fg` | `--bg` |
+| `--red-fg` | `--surface` |
+| `--amber-fg` | `--bg` |
+| `--amber-fg` | `--surface` |
+
+### Requirement: Dashboard look
+`packages/ui/src/look.css` SHALL give the dashboard the landing page's pieces.
+A button SHALL be at least 44px tall with a 6px radius in the display font: a
+main action filled with the accent, any other on the surface with a line
+border. A card SHALL sit on the surface with a line border and an 8px radius.
+Headings SHALL use the display font, and code the mono font.
+
+#### Scenario: Main and other buttons
+- **WHEN** the button rules are read
+- **THEN** `.page-button` and `.action-button` have the accent background and surface text, and a plain `button` has the surface background and accent text
+
+#### Scenario: A card keeps its notice stripe
+- **WHEN** a notice with severity red, amber or grey is shown as a card
+- **THEN** the card rule has no specificity, so the stripe color in `notices.css` wins
