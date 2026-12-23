@@ -10,6 +10,7 @@ pub mod feature;
 pub mod fold;
 pub mod graph;
 pub mod land;
+pub mod language;
 pub mod managed;
 pub mod schedule;
 pub mod scope;
@@ -27,6 +28,7 @@ pub use fold::{
 };
 pub use graph::{Edge, EdgeKind, Finding, Graph, Location, Node, NodeId, Rule, run_rules, tag_id};
 pub use land::{LandCandidate, LandMode, land_next};
+pub use language::{Language, language_of};
 pub use managed::{
     AGENTS_BLOCK, CLAUDE_PLAN_COMMAND, GITATTRIBUTES_BLOCK, PLANNER_BLOCK, TraceabilityFile,
     apply_gitattributes_block, apply_rules_block, apply_traceability_block, managed_file,

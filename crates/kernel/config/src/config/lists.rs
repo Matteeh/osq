@@ -3,7 +3,7 @@
 use toml::Table;
 
 use crate::blocks::{
-    self, AutopilotConfig, BannedWord, LandConfig, TraceabilityConfig, WatchConfig,
+    self, AutopilotConfig, BannedWord, FormatConfig, LandConfig, TraceabilityConfig, WatchConfig,
 };
 use crate::error::ConfigError;
 
@@ -24,10 +24,12 @@ pub(super) struct ListSettings {
     pub(super) watch: WatchConfig,
     /// The autopilot settings.
     pub(super) autopilot: AutopilotConfig,
+    /// Each language's format command.
+    pub(super) format: FormatConfig,
 }
 
-/// Reads `bannedWords`, `traceability`, `land`, `watch` and `autopilot` in the
-/// config file's order.
+/// Reads `bannedWords`, `traceability`, `land`, `watch`, `autopilot` and
+/// `format` in the config file's order.
 ///
 /// # Errors
 ///
@@ -46,11 +48,18 @@ pub(super) fn read_lists(table: &Table) -> Result<ListSettings, ConfigError> {
         blocks::autopilot::read_autopilot,
         AutopilotConfig::default,
     )?;
+    let format = table_or(
+        table,
+        "format",
+        blocks::format::read_format,
+        FormatConfig::default,
+    )?;
     Ok(ListSettings {
         banned_words,
         traceability,
         land,
         watch,
         autopilot,
+        format,
     })
 }

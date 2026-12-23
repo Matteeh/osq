@@ -1,0 +1,74 @@
+diff --git a/openspec/changes/405-rust-run-format-step/.run/dead/1.md b/openspec/changes/405-rust-run-format-step/.run/dead/1.md
+new file mode 100644
+index 00000000..4b58e38a
+--- /dev/null
++++ b/openspec/changes/405-rust-run-format-step/.run/dead/1.md
+@@ -0,0 +1,48 @@
++---
++reason: baseline_red
++command: "pnpm verify"
++exit_code: 2
++fingerprint: sha256:de3e9206d8e6abc12077bcca66747b90574eaba4a74c9828405c53245a1828cc
++---
++tree was red before this change started
++baseline command "pnpm verify" exited 2; fix the tree, then run osq retry 405 1.
++
++> @matteeh/osq@0.3.0 verify .
++> pnpm typecheck:cli && pnpm typecheck:ui && pnpm build && pnpm test && pnpm lint
++
++
++> @matteeh/osq@0.3.0 typecheck:cli .
++> tsc --noEmit -p packages/ui/tsconfig.cli.json
++
++
++> @matteeh/osq@0.3.0 typecheck:ui .
++> pnpm --filter @osq/ui typecheck
++
++
++> @osq/ui@0.0.0 typecheck packages/ui
++> tsc --noEmit -p tsconfig.json
++
++../../tests/ui-look.test.tsx(6,26): error TS2307: Cannot find module '@matteeh/osq/testing' or its corresponding type declarations.
++../../tests/ui-look.test.tsx(150,12): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-look.test.tsx(150,17): error TS7031: Binding element 'then' implicitly has an 'any' type.
++../../tests/ui-look.test.tsx(173,12): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-look.test.tsx(173,17): error TS7031: Binding element 'then' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(6,26): error TS2307: Cannot find module '@matteeh/osq/testing' or its corresponding type declarations.
++../../tests/ui-status-theme.test.tsx(266,12): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(266,17): error TS7031: Binding element 'then' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(282,12): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(282,17): error TS7031: Binding element 'then' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(294,83): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(294,88): error TS7031: Binding element 'each' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(295,45): error TS7006: Parameter 'row' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(304,81): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(304,86): error TS7031: Binding element 'then' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(310,15): error TS7006: Parameter 'face' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(326,12): error TS7031: Binding element 'run' implicitly has an 'any' type.
++../../tests/ui-status-theme.test.tsx(326,17): error TS7031: Binding element 'then' implicitly has an 'any' type.
++packages/ui:
++ ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @osq/ui@0.0.0 typecheck: `tsc --noEmit -p tsconfig.json`
++Exit status 2
++ ELIFECYCLE  Command failed with exit code 2.
++ ELIFECYCLE  Command failed with exit code 2.
++Full output: the baseline_ran event in .run/events/change.jsonl
+diff --git a/openspec/changes/405-rust-run-format-step/.run/events/1.jsonl b/openspec/changes/405-rust-run-format-step/.run/events/1.jsonl
+new file mode 100644
+index 00000000..82489317
+--- /dev/null
++++ b/openspec/changes/405-rust-run-format-step/.run/events/1.jsonl
+@@ -0,0 +1 @@
++{"type":"dead","timestamp":"2026-12-23T11:27:18.610Z","data":{"task":"1","reason":"baseline_red"}}
+diff --git a/openspec/changes/405-rust-run-format-step/.run/events/change.jsonl b/openspec/changes/405-rust-run-format-step/.run/events/change.jsonl
+index e1a38bab..c1e608c5 100644
+--- a/openspec/changes/405-rust-run-format-step/.run/events/change.jsonl
++++ b/openspec/changes/405-rust-run-format-step/.run/events/change.jsonl
+@@ -1,2 +1,4 @@
+ {"type":"regressed","timestamp":"2026-12-23T11:10:07.256Z","data":{"task":"change","reason":"requirement_changed","output":"405-rust-run-format-step: main changed requirements this change rewrites since it was approved: rust-config: Config file, rust-init: Init config file; run osq plan 405 to revise the plan against main"}}
+ {"type":"synced","timestamp":"2026-12-23T11:27:01.124Z","data":{"defaultBranch":"main","commits":2,"duration":875}}
++{"type":"retry","data":{"target":"change","reason":"requirement_changed","attempt":2},"timestamp":"2026-12-23T11:27:01.187Z"}
++{"type":"baseline_ran","timestamp":"2026-12-23T11:27:18.605Z","data":{"outcome":"failed","command":"pnpm verify","commit":"9e3583878094257ccbb43b3610465f2fa72eac5b","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":2,"durationSeconds":10.49,"output":"\n> @matteeh/osq@0.3.0 verify .\n> pnpm typecheck:cli && pnpm typecheck:ui && pnpm build && pnpm test && pnpm lint\n\n\n> @matteeh/osq@0.3.0 typecheck:cli .\n> tsc --noEmit -p packages/ui/tsconfig.cli.json\n\n\n> @matteeh/osq@0.3.0 typecheck:ui .\n> pnpm --filter @osq/ui typecheck\n\n\n> @osq/ui@0.0.0 typecheck packages/ui\n> tsc --noEmit -p tsconfig.json\n\n../../tests/ui-look.test.tsx(6,26): error TS2307: Cannot find module '@matteeh/osq/testing' or its corresponding type declarations.\n../../tests/ui-look.test.tsx(150,12): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-look.test.tsx(150,17): error TS7031: Binding element 'then' implicitly has an 'any' type.\n../../tests/ui-look.test.tsx(173,12): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-look.test.tsx(173,17): error TS7031: Binding element 'then' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(6,26): error TS2307: Cannot find module '@matteeh/osq/testing' or its corresponding type declarations.\n../../tests/ui-status-theme.test.tsx(266,12): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(266,17): error TS7031: Binding element 'then' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(282,12): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(282,17): error TS7031: Binding element 'then' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(294,83): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(294,88): error TS7031: Binding element 'each' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(295,45): error TS7006: Parameter 'row' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(304,81): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(304,86): error TS7031: Binding element 'then' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(310,15): error TS7006: Parameter 'face' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(326,12): error TS7031: Binding element 'run' implicitly has an 'any' type.\n../../tests/ui-status-theme.test.tsx(326,17): error TS7031: Binding element 'then' implicitly has an 'any' type.\npackages/ui:\n ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  @osq/ui@0.0.0 typecheck: `tsc --noEmit -p tsconfig.json`\nExit status 2\n ELIFECYCLE  Command failed with exit code 2.\n ELIFECYCLE  Command failed with exit code 2.\n"}}
+diff --git a/openspec/changes/405-rust-run-format-step/.run/regressed/change.md b/openspec/changes/405-rust-run-format-step/.run/regressed/change.1.md
+similarity index 100%
+rename from openspec/changes/405-rust-run-format-step/.run/regressed/change.md
+rename to openspec/changes/405-rust-run-format-step/.run/regressed/change.1.md

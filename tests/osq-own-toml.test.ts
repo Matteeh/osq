@@ -21,7 +21,6 @@ const NOTE = [
   '## candidate queue item, and none is a key here until rust-config reads it.',
   '## - harness: the OSQ_HARNESS environment variable that overrides it',
   '## - gates.baselineVerify',
-  '## - gates.formatCommand',
   '## - capabilities.requireGroups',
   '## - opencode.model',
   '## - opencode.variant',
@@ -39,6 +38,9 @@ const TABLE_KEYS = {
   mutation: ['command', 'budgetSeconds'],
 } as const;
 
+/** The Rust-only format command osq's own repository sets beside biome. */
+const RUST_FORMAT_COMMAND = 'rustfmt --edition 2024 {files}';
+
 /** The settings the rust-config table gives to Rust, by their dotted path. */
 const GIVEN = new Set([
   'maxConcurrency',
@@ -50,6 +52,7 @@ const GIVEN = new Set([
   'vcs.author',
   'vcs.prepare',
   'vcs.afterLand',
+  'gates.formatCommand',
   'pi.provider',
   'pi.model',
   'pi.thinking',
@@ -65,7 +68,6 @@ const GIVEN = new Set([
 /** The settings the note lists because rust-config cannot read them yet. */
 const LISTED = new Set([
   'gates.baselineVerify',
-  'gates.formatCommand',
   'capabilities.requireGroups',
   'opencode.model',
   'opencode.variant',
@@ -160,6 +162,14 @@ function buildOsqToml(config: Block): string {
 
   const vcs = blockOf(config, 'vcs');
   if (vcs !== undefined) lines.push('[vcs]', ...tableLines(vcs, TABLE_KEYS.vcs), '');
+
+  const gates = blockOf(config, 'gates');
+  const formatLines: string[] = [];
+  if (gates !== undefined && gates.formatCommand !== undefined) {
+    formatLines.push(`typescript = ${tomlValue(gates.formatCommand)}`);
+  }
+  formatLines.push(`rust = ${tomlValue(RUST_FORMAT_COMMAND)}`);
+  lines.push('[format]', ...formatLines, '');
 
   const pi = blockOf(config, 'pi');
   if (pi !== undefined) lines.push('[pi]', ...tableLines(pi, TABLE_KEYS.pi), '');
@@ -282,6 +292,14 @@ describe('rust-config: A changed setting is caught', () => {
     const config = changedConfig();
     (config.bannedWords as unknown[]).push({ word: 'x', paths: ['a'] });
     assert.notEqual(buildOsqToml(config), await fs.readFile(TOML_PATH, 'utf8'));
+  });
+
+  it('gates.formatCommand is x {files}: the text differs and holds typescript = "x {files}"', async () => {
+    const config = changedConfig();
+    (config.gates as Block).formatCommand = 'x {files}';
+    const text = buildOsqToml(config);
+    assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
+    assert.ok(text.includes('typescript = "x {files}"'));
   });
 
   it('queue.maxPlanningCost is 30: the text equals osq.toml', async () => {

@@ -8,6 +8,7 @@ mod commit;
 mod dead;
 mod done;
 mod events;
+mod format;
 mod halt;
 mod lock;
 mod log;

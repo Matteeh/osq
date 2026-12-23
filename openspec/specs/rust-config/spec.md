@@ -35,12 +35,12 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
 `limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
-`watch` and `autopilot` into
+`watch`, `autopilot` and `format` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
-`gates`, `planning`, `banned_words`, `traceability`, `land`, `watch` and
-`autopilot`,
+`gates`, `planning`, `banned_words`, `traceability`, `land`, `watch`,
+`autopilot` and `format`,
 as the
 requirements of each key
 say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
@@ -846,11 +846,17 @@ and no other key:
 | `traceability.capabilities`, `traceability.mode`, `traceability.focusedTests` | the same keys under `[traceability]` |
 | `traceability.mutation.command`, `traceability.mutation.budgetSeconds` | the same keys under `[traceability.mutation]` |
 | each entry of `bannedWords` | one `[[bannedWords]]` table with `word` and `paths` |
+| `gates.formatCommand` | `typescript` under `[format]` |
+
+The `[format]` table, written right after `[vcs]`, SHALL also hold `rust`
+set to `rustfmt --edition 2024 {files}`, a Rust-only setting with no
+`osq.config.ts` counterpart, since TypeScript's one `gates.formatCommand`
+formats every file and biome leaves `crates/` alone.
 
 Each setting of `osq.config.ts` that rust-config cannot read SHALL be one
 `## - <setting>` line at the end of the file, under a note that says so:
 the `OSQ_HARNESS` environment variable that overrides `harness`,
-`gates.baselineVerify`, `gates.formatCommand`,
+`gates.baselineVerify`,
 `capabilities.requireGroups`, `opencode.model`, `opencode.variant`,
 `notices.rulePaths`, `queue.maxPlanningSessions` and
 `queue.maxPlanningCost`.
@@ -877,6 +883,7 @@ listed. The value of a listed setting is not compared.
 | `pi.model` is `other` | the text differs from `osq.toml` |
 | `timeouts.gitSeconds` is 20 | the text differs from `osq.toml`, and holds the line `gitSeconds = 20` |
 | `bannedWords` gains `{ word: 'x', paths: ['a'] }` | the text differs from `osq.toml` |
+| `gates.formatCommand` is `x {files}` | the text differs from `osq.toml`, and holds the line `typescript = "x {files}"` |
 | `queue.maxPlanningCost` is 30 | the text equals `osq.toml` |
 | `limits` is `{ maxScopeFiles: 9 }` | building throws an error whose message holds `limits.maxScopeFiles` |
 | `vcs.defaultBranch` is `trunk` | building throws an error whose message holds `vcs.defaultBranch` |
@@ -969,3 +976,37 @@ The doctor and the plan feature both word a blocked autopilot with it.
 | `[planner]\nharness = "pi"\nmodel = "m"` | `Some("vcs.enabled is off; autopilot plans in git worktrees")` |
 | `[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |
 | `[autopilot]\nenabled = true\n[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |
+
+### Requirement: Format settings
+`parse_config` SHALL read the `[format]` table, the format command of each
+language, which Rust reads in place of TypeScript's one
+`gates.formatCommand`. Its keys are the `id`s of rust-core "Languages", in
+their order: `typescript`, `rust`, `python` and `go`. Each value is a
+string holding `{files}`, kept trimmed, as TypeScript checks
+`gates.formatCommand`. A value that is not a string SHALL be `WrongType`
+with the key, such as `format.rust`, and `a string`; a string without
+`{files}` SHALL be `InvalidValue` with the key and the reason
+`must be a command containing {files}`; and the table's other errors are
+those every table gives.
+
+`Config.format` SHALL be a `FormatConfig`, exported from the crate root,
+deriving `Debug`, `Clone`, `PartialEq`, `Eq` and `Default`, whose
+`command(&self, language: Language) -> Option<&str>` gives the trimmed
+command of that language, or `None` when its key is unset. An absent
+table gives `FormatConfig::default()`, with no command.
+
+#### Scenario: Format commands
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table, where a list names `command` for `TypeScript`, `Rust`, `Python` and `Go`:
+
+| Text | Result |
+|---|---|
+| empty | none, none, none, none |
+| `[format]` | none, none, none, none |
+| `[format]\nrust = "rustfmt --edition 2024 {files}"` | none, `rustfmt --edition 2024 {files}`, none, none |
+| `[format]\ntypescript = "  biome format --write {files}  "\ngo = "gofmt -w {files}"` | `biome format --write {files}`, none, none, `gofmt -w {files}` |
+| `[format]\npython = "ruff format {files}"` | none, none, `ruff format {files}`, none |
+| `[format]\nrust = "cargo fmt"` | `InvalidValue { key: "format.rust", reason: "must be a command containing {files}" }` |
+| `[format]\nrust = 1` | `WrongType { key: "format.rust", expected: "a string" }` |
+| `[format]\njava = "x {files}"` | `UnknownKey { key: "format.java" }` |
+| `format = "x {files}"` | `WrongType { key: "format", expected: "a table" }` |

@@ -15,8 +15,8 @@ use osq_kernel_specs::{TaskFile, read_task_file};
 use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
 
 use super::{
-    adopt, audit, commit, dead, done, lock, pre_spawn, refusals, scope, start, sync, text, verdict,
-    worktree,
+    adopt, audit, commit, dead, done, format, lock, pre_spawn, refusals, scope, start, sync, text,
+    verdict, worktree,
 };
 use crate::prompt::{PriorAttempt, executor_prompt};
 
@@ -155,6 +155,7 @@ pub(crate) struct Finish<'a> {
 ///
 /// Implements: rust-run/executor-start
 /// Implements: rust-run/run-scope-audit
+/// Implements: rust-run/format-step
 /// Implements: rust-run/dependency-gate
 /// Implements: rust-run/run-verdict
 /// Implements: rust-run/done-record
@@ -199,7 +200,9 @@ pub(crate) fn finish(finish: Finish<'_>) -> Result<String, FeatureError> {
         return Err(failed(text::cannot_start(task, &entry.folder)));
     }
     let changes = scope::changed(before, &after);
+    let format_files = format::files(root, task_file, &changes);
     scope::audit(root, entry, task, task_file, changes, death)?;
+    format::run(root, entry, task, config, &format_files)?;
     dependencies::check(root, entry, task, task_file, config, death)?;
     verdict::judge(root, entry, task, task_file, config, death)?;
     done::record(root, entry, task, task_file)?;

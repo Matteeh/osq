@@ -21,6 +21,10 @@ author = "osq <osq@noreply.invalid>"
 prepare = "pnpm install --frozen-lockfile"
 afterLand = "pnpm build"
 
+[format]
+typescript = "pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched {files}"
+rust = "rustfmt --edition 2024 {files}"
+
 [pi]
 provider = "deepseek"
 model = "deepseek-flash"
@@ -47,7 +51,6 @@ paths = ["src/**"]
 ## candidate queue item, and none is a key here until rust-config reads it.
 ## - harness: the OSQ_HARNESS environment variable that overrides it
 ## - gates.baselineVerify
-## - gates.formatCommand
 ## - capabilities.requireGroups
 ## - opencode.model
 ## - opencode.variant

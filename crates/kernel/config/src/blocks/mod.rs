@@ -2,6 +2,7 @@
 
 pub(crate) mod autopilot;
 pub(crate) mod banned_words;
+pub(crate) mod format;
 pub(crate) mod gates;
 pub(crate) mod harnesses;
 pub(crate) mod land;
@@ -16,6 +17,7 @@ pub(crate) mod watch;
 
 pub use autopilot::{AutopilotConfig, autopilot_blocker};
 pub use banned_words::BannedWord;
+pub use format::FormatConfig;
 pub use gates::Gates;
 pub use harnesses::{AgyConfig, ClaudeConfig, CodexConfig, OpencodeConfig};
 pub use land::LandConfig;

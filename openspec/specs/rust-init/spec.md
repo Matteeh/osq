@@ -143,3 +143,7 @@ the executor's.
 #### Scenario: Config template lists autopilot
 - **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [autopilot]` up to the next empty line or the end of the file
 - **THEN** they are `# [autopilot]`, `# enabled = false` and `# maxPlanners = 1`, in that order
+
+#### Scenario: Config template notes the format commands
+- **WHEN** a test reads the lines of `crates/features/init/src/osq.toml`
+- **THEN** exactly one of them starts with `## [format]`, it is the line `## [format] sets each language's format command, which osq runs on a task's changed files of that language before its verify, such as rust = "rustfmt --edition 2024 {files}"; none is set by default.`, and it comes after the line `# maxPlanners = 1`
