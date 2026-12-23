@@ -32,11 +32,13 @@ pub(crate) fn run_approve(root: &Path, now_ms: i64) -> Result<String, FeatureErr
     let approval = write_queue_approval(root, &entries, &approver, &approved_at)
         .map_err(|error| FeatureError::failed(COMMAND, error.to_string()))?;
     clear_stop(root)?;
-    Ok(format!(
-        "Approved {} queue items ({})",
-        entries.len(),
-        approval.hash
-    ))
+    let mut text = format!("Approved {} queue items ({})", entries.len(), approval.hash);
+    if !scan.config.autopilot.enabled {
+        text.push_str(
+            "\nAutopilot is off; set enabled under [autopilot] in osq.toml to run the queue",
+        );
+    }
+    Ok(text)
 }
 
 /// The git user as `Name <email>` from the project's git root, or empty.

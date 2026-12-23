@@ -8,10 +8,10 @@ mod error;
 mod roles;
 
 pub use blocks::{
-    AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig, Limits, ManualEdits,
-    MutationConfig, OpencodeConfig, PiConfig, Planning, PlanningDisclosures, PlanningHistory,
-    PlanningPrice, PlanningRecord, Timeouts, TraceabilityCapabilities, TraceabilityConfig,
-    TraceabilityMode, VcsConfig, WatchConfig,
+    AgyConfig, AutopilotConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig, Limits,
+    ManualEdits, MutationConfig, OpencodeConfig, PiConfig, Planning, PlanningDisclosures,
+    PlanningHistory, PlanningPrice, PlanningRecord, Timeouts, TraceabilityCapabilities,
+    TraceabilityConfig, TraceabilityMode, VcsConfig, WatchConfig, autopilot_blocker,
 };
 pub use config::{Config, load_config, parse_config};
 pub use error::ConfigError;

@@ -103,11 +103,15 @@ pub struct HeldPause {
 }
 
 /// Every condition that holds starts.
+///
+/// The autopilot stop holds only autopilot's own start, rust-loop "Autopilot
+/// starts", and its approval, rust-approve "Autopilot approval", as ADR 033
+/// decision 9 says, so it never holds a task, land or cut start.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Holds {
     /// The first live usage pause, in listing order.
     pub pause: Option<HeldPause>,
-    /// The autopilot stop record.
+    /// The autopilot stop record, which holds only autopilot's start and approval.
     pub autopilot_stop: Option<AutopilotStop>,
 }
 
@@ -232,6 +236,10 @@ fn candidate(worktree: &Worktree) -> TreeCandidate {
 }
 
 /// Reads the conditions that hold starts into one value.
+///
+/// The autopilot stop holds only autopilot's own start, rust-loop "Autopilot
+/// starts", and its approval, rust-approve "Autopilot approval", as ADR 033
+/// decision 9 says, so it never holds a task, land or cut start.
 ///
 /// Implements: rust-loop/pass-holds
 #[must_use]

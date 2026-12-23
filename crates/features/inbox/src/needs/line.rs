@@ -6,7 +6,12 @@ use super::{Item, Kind};
 pub(crate) fn render(item: &Item) -> String {
     let head = format!("  {}: {}", item.id, item.title);
     match &item.kind {
-        Kind::Planning => format!("{head} — unplanned — {}", item.command),
+        Kind::Planning => match &item.autopilot_planner {
+            Some(outcome) => {
+                format!("{head} — autopilot planner {outcome} — {}", item.command)
+            }
+            None => format!("{head} — unplanned — {}", item.command),
+        },
         Kind::Approval { steps_first: true } => format!(
             "{head} — do the steps before approval first — {}",
             item.command

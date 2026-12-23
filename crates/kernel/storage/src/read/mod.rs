@@ -28,6 +28,8 @@
 //! Implements: rust-storage/change-listing-across-trees
 //! Implements: rust-storage/usage-pause-record
 //! Implements: rust-storage/autopilot-stop-record
+//! Implements: rust-storage/autopilot-marker-record
+//! Implements: rust-storage/autopilot-stop-writer
 //! Implements: rust-storage/after-land-failure-record
 //! Implements: rust-storage/queue-item-titles
 //! Implements: rust-storage/queue-item-hashes
@@ -50,6 +52,7 @@
 //! Implements: rust-storage/recorded-osq-pids
 //! Implements: rust-storage/plan-run-record
 
+mod autopilot;
 mod change_files;
 mod coverage;
 mod error;
@@ -78,6 +81,9 @@ mod validation;
 mod validator;
 mod watch;
 
+pub use autopilot::{
+    AutopilotMarker, read_autopilot_marker, write_autopilot_marker, write_autopilot_stop,
+};
 pub use change_files::{ChangeFiles, DoneMarker, LockFile, read_change_files};
 pub use coverage::{
     CapabilitySidecars, TaskEventFile, read_capability_sidecars, read_task_event_files,

@@ -7,7 +7,8 @@ use osq_core::FeatureError;
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, TreeCandidate, change_trees,
-    list_changes, list_tree_changes, read_change, read_usage_pause,
+    list_changes, list_tree_changes, read_autopilot_marker, read_change, read_plan_run,
+    read_usage_pause,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root, stacked_root};
 
@@ -17,6 +18,8 @@ pub(crate) struct Changes {
     pub(crate) all: Vec<ChangeSnapshot>,
     /// Each entry's usage pause, aligned with `all`.
     pub(crate) pauses: Vec<Option<PauseRecord>>,
+    /// Each entry's autopilot planner outcome, aligned with `all`.
+    pub(crate) autopilot: Vec<Option<String>>,
     /// The project root's changes, for the landed group.
     pub(crate) root: Vec<ChangeSnapshot>,
     /// The archived worktree changes and their git facts.
@@ -59,12 +62,13 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
     let trees = change_trees(root, &candidates, &stacked);
     let entries = list_tree_changes(&trees);
     let paths = entries.iter().map(|entry| entry.path.clone()).collect();
-    let (snapshots, pauses) = read_entries(&entries)?;
-    let archived = archived_changes(&vcs, &config, &trees, &entries, &snapshots, &worktrees)?;
+    let read = read_entries(&entries)?;
+    let archived = archived_changes(&vcs, &config, &trees, &entries, &read.snapshots, &worktrees)?;
     Ok(Changes {
-        all: snapshots,
-        pauses,
-        root: read_root(root)?.0,
+        all: read.snapshots,
+        pauses: read.pauses,
+        autopilot: read.autopilot,
+        root: read_root(root)?.snapshots,
         archived,
         paths,
         config,
@@ -75,33 +79,68 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
 fn root_only(root: &Path, config: Config) -> Result<Changes, FeatureError> {
     let entries = list_changes(root);
     let paths = entries.iter().map(|entry| entry.path.clone()).collect();
-    let (snapshots, pauses) = read_entries(&entries)?;
+    let read = read_entries(&entries)?;
     Ok(Changes {
-        all: snapshots.clone(),
-        pauses,
-        root: snapshots,
+        all: read.snapshots.clone(),
+        pauses: read.pauses,
+        autopilot: read.autopilot,
+        root: read.snapshots,
         archived: Vec::new(),
         paths,
         config,
     })
 }
 
+/// The things read for a list of change entries, each aligned by entry order.
+struct Entries {
+    /// Each entry's snapshot.
+    snapshots: Vec<ChangeSnapshot>,
+    /// Each entry's usage pause.
+    pauses: Vec<Option<PauseRecord>>,
+    /// Each entry's autopilot planner outcome.
+    autopilot: Vec<Option<String>>,
+}
+
 /// Reads every change folder directly under the project root.
-fn read_root(root: &Path) -> Result<(Vec<ChangeSnapshot>, Vec<Option<PauseRecord>>), FeatureError> {
+fn read_root(root: &Path) -> Result<Entries, FeatureError> {
     read_entries(&list_changes(root))
 }
 
-/// Reads change entries and their usage pauses, in entry order.
-fn read_entries(
-    entries: &[ChangeEntry],
-) -> Result<(Vec<ChangeSnapshot>, Vec<Option<PauseRecord>>), FeatureError> {
+/// Reads change entries, usage pauses and autopilot outcomes, in entry order.
+fn read_entries(entries: &[ChangeEntry]) -> Result<Entries, FeatureError> {
     let mut snapshots = Vec::with_capacity(entries.len());
     let mut pauses = Vec::with_capacity(entries.len());
+    let mut autopilot = Vec::with_capacity(entries.len());
     for entry in entries {
-        snapshots.push(read(entry)?);
+        let snapshot = read(entry)?;
         pauses.push(read_usage_pause(&entry.path));
+        autopilot.push(autopilot_outcome(entry, &snapshot));
+        snapshots.push(snapshot);
     }
-    Ok((snapshots, pauses))
+    Ok(Entries {
+        snapshots,
+        pauses,
+        autopilot,
+    })
+}
+
+/// The autopilot planner outcome of an active, unapproved change whose plan
+/// run finished without `ready`.
+///
+/// Implements: rust-inbox/autopilot-planner-items
+fn autopilot_outcome(entry: &ChangeEntry, snapshot: &ChangeSnapshot) -> Option<String> {
+    if entry.location != Location::Active {
+        return None;
+    }
+    if snapshot.approved {
+        return None;
+    }
+    read_autopilot_marker(&entry.path)?;
+    let record = read_plan_run(&entry.path, Path::new("/proc"))?;
+    match record.outcome.as_str() {
+        "running" | "ready" => None,
+        outcome => Some(outcome.to_owned()),
+    }
 }
 
 /// Reads one change entry, refusing the storage error.

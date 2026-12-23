@@ -7,6 +7,18 @@ checks:
   - crates/kernel/storage/tests/queue_approval.rs
   - crates/features/plan/tests/queue_approve.rs
   - crates/features/inbox/tests/inbox_queue.rs
+  - crates/kernel/config/tests/planner_named.rs
+  - crates/kernel/storage/tests/plan_run_record.rs
+  - crates/features/plan/tests/plan_run_worker.rs
+  - crates/features/plan/tests/plan_run_start.rs
+  - crates/features/lint/tests/lint_plan_reaction.rs
+  - crates/kernel/config/tests/config_autopilot.rs
+  - crates/kernel/storage/tests/autopilot_records.rs
+  - crates/features/plan/tests/queue_autopilot.rs
+  - crates/kernel/loop/tests/pass_autopilot.rs
+  - crates/features/approve/tests/approve_autopilot.rs
+  - crates/features/doctor/tests/doctor_autopilot.rs
+  - crates/features/inbox/tests/inbox_autopilot.rs
 ---
 # 033. Rust autopilot
 
@@ -116,14 +128,21 @@ item adds no judgement that the queue session did not already give.
   shows each item's approval.
 - `crates/features/inbox/tests/inbox_queue.rs` proves the inbox shows each
   item the approval does not cover.
-
-Not enforced yet. Each queue item adds its tests to this ADR's `checks`:
-
-- The headless planner, its named harness and its outcome event:
-  `rust-plan-run`.
-- The `[autopilot]` table, `maxPlanners`, the planner start in the schedule
-  step, the approve reaction, the queue stop and the doctor check:
-  `rust-autopilot`.
+- `crates/kernel/config/tests/planner_named.rs`,
+  `crates/kernel/storage/tests/plan_run_record.rs`,
+  `crates/features/plan/tests/plan_run_worker.rs`,
+  `crates/features/plan/tests/plan_run_start.rs` and
+  `crates/features/lint/tests/lint_plan_reaction.rs` prove the headless
+  planner, its named harness and its outcome events.
+- `crates/kernel/config/tests/config_autopilot.rs`,
+  `crates/kernel/storage/tests/autopilot_records.rs`,
+  `crates/features/plan/tests/queue_autopilot.rs`,
+  `crates/kernel/loop/tests/pass_autopilot.rs`,
+  `crates/features/approve/tests/approve_autopilot.rs`,
+  `crates/features/doctor/tests/doctor_autopilot.rs` and
+  `crates/features/inbox/tests/inbox_autopilot.rs` prove the `[autopilot]`
+  table, `maxPlanners`, the planner start in the schedule step, the approve
+  reaction, the queue stop, the doctor check and the inbox's planner item.
 
 ## Consequences
 

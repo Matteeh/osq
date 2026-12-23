@@ -125,6 +125,7 @@ impl Feature for InboxFeature {
     /// Implements: rust-inbox/needs-you-order
     /// Implements: rust-inbox/typescript-inbox-parity
     /// Implements: rust-inbox/stray-processes-item
+    /// Implements: rust-inbox/autopilot-planner-items
     fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
         if invocation.command != "inbox" {
             return Err(FeatureError::unknown_command(invocation.command.as_str()));
@@ -144,7 +145,7 @@ impl Feature for InboxFeature {
             .and_then(|home| read_after_land_failure(&invocation.root, home));
         let stop = read_autopilot_stop(&invocation.root);
         let queue = read_queue_titles(&invocation.root);
-        let mut items = needs::needs_you(&changes.all);
+        let mut items = needs::needs_you(&changes.all, &changes.autopilot);
         items.extend(needs::archived(&changes.archived));
         if let Some(failure) = after_land.as_ref() {
             items.push(needs::after_land(&changes.root, failure));

@@ -1,6 +1,7 @@
 //! The queue command: reading `openspec/queue.md` and printing its items.
 
 mod approve;
+mod autopilot;
 mod links;
 mod parse;
 mod text;
@@ -18,6 +19,7 @@ use osq_kernel_vcs::{GitVcs, Vcs, project_git_root};
 use crate::trees;
 
 pub(crate) use approve::run_approve;
+pub(crate) use autopilot::run_autopilot;
 pub(crate) use links::{Folder, Groups, change_id};
 pub(crate) use parse::QueueItem;
 pub(crate) use text::QueueRow;

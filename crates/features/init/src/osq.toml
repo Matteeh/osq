@@ -119,3 +119,8 @@ harness = "pi"
 # restartMaxDelaySeconds = 300
 # stopWaitSeconds = 15
 # logMaxBytes = 10485760
+
+## [autopilot] lets osq plan and approve queue items by itself once the queue is approved (ADR 033).
+# [autopilot]
+# enabled = false
+# maxPlanners = 1

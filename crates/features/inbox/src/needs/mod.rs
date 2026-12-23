@@ -95,6 +95,8 @@ pub(crate) struct Item {
     pub(crate) need: Option<String>,
     /// The dead marker's fingerprint when the task died stuck.
     pub(crate) stuck: Option<String>,
+    /// The autopilot planner outcome, when the item reports one.
+    pub(crate) autopilot_planner: Option<String>,
 }
 
 impl Item {
@@ -115,6 +117,7 @@ impl Item {
             steering: None,
             need: None,
             stuck: None,
+            autopilot_planner: None,
         }
     }
 
@@ -193,14 +196,15 @@ impl Kind {
 /// Builds the needs-you items of every active change with a proposal.
 ///
 /// Implements: rust-inbox/needs-you-items
-pub(crate) fn needs_you(snapshots: &[ChangeSnapshot]) -> Vec<Item> {
+/// Implements: rust-inbox/autopilot-planner-items
+pub(crate) fn needs_you(snapshots: &[ChangeSnapshot], autopilot: &[Option<String>]) -> Vec<Item> {
     let mut items = Vec::new();
-    for snapshot in snapshots {
+    for (snapshot, outcome) in snapshots.iter().zip(autopilot) {
         if snapshot.location != Location::Active || !snapshot.proposal {
             continue;
         }
         let id = change_id(snapshot);
-        let mut entries = entry::change_entries(snapshot, &id);
+        let mut entries = entry::change_entries(snapshot, &id, outcome.as_deref());
         steering::apply(snapshot, &mut entries);
         items.extend(entries);
     }

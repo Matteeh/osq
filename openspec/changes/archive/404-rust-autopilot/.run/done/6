@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:0d7fd486b5e98dc8ef138fdfd2874563f3a5298a8c4005de40ca5349942fed70"
+build_stamp: "900ea9d0"
+project_commit: "27159cf8"
+exit_code: 0
+scope_files: {"crates/features/doctor/src/doctor.rs":"sha256:4949362f0d96f69b343bcf6c09d5e7c550478048a89679573cd7521a1e9587ff","crates/features/doctor/src/doctor/autopilot.rs":"sha256:b12f24f8f5766191191fc5f199e4d919a8dfc420b81cb030513081f55a113a16","crates/features/doctor/tests/doctor_autopilot.rs":"sha256:ee18423a92b85ee286866a3711c2e6939e0834fbf7e37c5623cfec0d37211c6e"}
+---
+2026-12-23T01:07:59.967Z

@@ -3,6 +3,7 @@
 //! The lines are pure text; only the orchestrator reads the config and starts
 //! a harness (ADR 023). Doctor writes no file (ADR 025).
 
+mod autopilot;
 mod changes;
 mod decisions;
 mod git;
@@ -21,6 +22,7 @@ use osq_core::FeatureError;
 use osq_kernel_config::{Config, Harness, load_config};
 use osq_kernel_vcs::project_git_root;
 
+use autopilot::autopilot_line;
 use changes::change_lines;
 use decisions::decisions_line;
 use git::git_lines;
@@ -55,6 +57,9 @@ pub(crate) fn run_doctor(root: &Path) -> Result<String, FeatureError> {
         lines.push(line);
     }
     lines.extend(validator_lines(root, &env, &config));
+    if let Some(line) = autopilot_line(&config) {
+        lines.push(line);
+    }
     if let Some(line) = strays::stray_line(root, &config, &env) {
         lines.push(line);
     }

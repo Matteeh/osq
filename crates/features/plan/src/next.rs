@@ -12,7 +12,7 @@ mod report;
 mod select;
 
 use std::collections::BTreeMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 
@@ -20,6 +20,18 @@ use crate::queue::{self, Groups};
 
 /// The refusal header for a failure that shows a red default branch.
 const RED_BRANCH: &str = "Queue planning is blocked by a red default branch:";
+
+/// A new queue change folder and the prompt `plan-prompt.md` holds.
+pub(crate) struct Created {
+    /// The change's numeric id, such as `001`.
+    pub(crate) id: String,
+    /// The new folder's name, such as `001-a`.
+    pub(crate) folder: String,
+    /// The new folder's path.
+    pub(crate) change: PathBuf,
+    /// The opening prompt with its sections.
+    pub(crate) prompt: String,
+}
 
 /// Runs `plan --next` on `root` at `now_ms`, returning the handoff text.
 ///
@@ -36,6 +48,35 @@ pub(crate) fn run_next(
     replan: bool,
     print: bool,
 ) -> Result<String, FeatureError> {
+    let created = create(root, now_ms, slug, replan, print)?;
+    if print {
+        return Ok(format!("{}\n", created.prompt));
+    }
+    let command = root
+        .join(".claude")
+        .join("commands")
+        .join("osq-plan.md")
+        .is_file();
+    Ok(handoff::format(
+        &created.change,
+        &created.id,
+        "unplanned",
+        command,
+    ))
+}
+
+/// Makes the new queue change folder as `plan --next` does, writing
+/// `plan-prompt.md` unless `print`.
+///
+/// Implements: rust-plan/change-folder-files
+/// Implements: rust-plan/plan-prompt
+pub(crate) fn create(
+    root: &Path,
+    now_ms: i64,
+    slug: Option<&str>,
+    replan: bool,
+    print: bool,
+) -> Result<Created, FeatureError> {
     let scan = queue::scan(root, "plan")?;
     let changes = failure::changes(&queue::scan_folders(&scan));
     let failures = failure::read(root, &changes);
@@ -75,16 +116,15 @@ pub(crate) fn run_next(
     let change = root.join("openspec").join("changes").join(&folder);
     write_folder(&change, &proposal, &brief)?;
     let text = format!("{prompt}\n\n{sections}");
-    if print {
-        return Ok(format!("{text}\n"));
+    if !print {
+        write(&change.join("plan-prompt.md"), &text)?;
     }
-    write(&change.join("plan-prompt.md"), &text)?;
-    let command = root
-        .join(".claude")
-        .join("commands")
-        .join("osq-plan.md")
-        .is_file();
-    Ok(handoff::format(&change, &number, "unplanned", command))
+    Ok(Created {
+        id: number,
+        folder,
+        change,
+        prompt: text,
+    })
 }
 
 /// Writes a new change folder's proposal, tasks, first task and brief.

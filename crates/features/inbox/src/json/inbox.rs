@@ -91,6 +91,12 @@ fn needs_item(item: &Item) -> Json {
         }
         _ => {}
     }
+    if let Some(outcome) = &item.autopilot_planner {
+        members.push((
+            "autopilotPlanner",
+            Json::Object(vec![("outcome", Json::String(outcome.clone()))]),
+        ));
+    }
     Json::Object(members)
 }
 

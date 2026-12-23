@@ -34,12 +34,13 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 `ConfigError::Syntax` with the parser's display text as `message`. It then
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
-`limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land` and
-`watch` into
+`limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
+`watch` and `autopilot` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
-`gates`, `planning`, `banned_words`, `traceability`, `land` and `watch`,
+`gates`, `planning`, `banned_words`, `traceability`, `land`, `watch` and
+`autopilot`,
 as the
 requirements of each key
 say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
@@ -901,3 +902,70 @@ planner start only with a named planner.
 | `[executor]\nharness = "pi"\nmodel = "deepseek-flash"` | `false` |
 | `[planner]\nharness = "pi"\nmodel = "deepseek-v4-pro"` | `true` |
 | `[executor]\nharness = "pi"\n[planner]\nharness = "claude"\nmodel = "claude-opus-5-5"` | `true` |
+
+### Requirement: Autopilot settings
+`parse_config` SHALL read the `[autopilot]` table, which turns ADR 033's
+autopilot on for one project. It has no TypeScript counterpart beyond
+`enabled`, the one key TypeScript's `autopilot` block takes:
+
+| Key | Field | Value | Default |
+|---|---|---|---|
+| `enabled` | `enabled`, a `bool` | a boolean | `false` |
+| `maxPlanners` | `max_planners`, a `u32` | a positive integer | `1` |
+
+`Config.autopilot` SHALL be an `AutopilotConfig` with those two fields, in
+the table's order, exported from the crate root and deriving `Debug`,
+`Clone`, `Copy`, `PartialEq`, `Eq` and `Default` as the table's defaults
+give it. The keys are read in the table's order. A value of the wrong type
+SHALL be `WrongType` with the key, such as `autopilot.enabled`, and
+`a boolean` or `an integer`; zero or a negative `maxPlanners` SHALL be
+`InvalidValue` with the key `autopilot.maxPlanners` and the reason
+`must be a positive integer`; and the table's other errors are those every
+table gives.
+
+#### Scenario: Autopilot keys
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table
+
+| Text | Result |
+|---|---|
+| empty | `autopilot` is `AutopilotConfig::default()`: `enabled` false, `max_planners` 1 |
+| `[autopilot]` | `enabled` false, `max_planners` 1 |
+| `[autopilot]\nenabled = true` | `enabled` true, `max_planners` 1 |
+| `[autopilot]\nenabled = true\nmaxPlanners = 3` | `enabled` true, `max_planners` 3 |
+| `[autopilot]\nenabled = "yes"` | `WrongType { key: "autopilot.enabled", expected: "a boolean" }` |
+| `[autopilot]\nmaxPlanners = 0` | `InvalidValue { key: "autopilot.maxPlanners", reason: "must be a positive integer" }` |
+| `[autopilot]\nmaxPlanners = -2` | `InvalidValue { key: "autopilot.maxPlanners", reason: "must be a positive integer" }` |
+| `[autopilot]\nmaxPlanners = "2"` | `WrongType { key: "autopilot.maxPlanners", expected: "an integer" }` |
+| `[autopilot]\nplanner = "pi"` | `UnknownKey { key: "autopilot.planner" }` |
+| `autopilot = true` | `WrongType { key: "autopilot", expected: "a table" }` |
+
+### Requirement: Autopilot blocker
+`autopilot_blocker(config: &Config) -> Option<String>` in `osq-kernel-config`
+SHALL be pure and give the reason autopilot cannot plan with this config,
+as ADR 033 decision 2 says, or `None` when it can. It checks, in this
+order, whether or not `autopilot.enabled` is set, and gives the first
+reason that holds:
+
+1. `planner_named` is `false`:
+   `osq.toml names no planner; add a [planner] table with harness and model`;
+2. the planner's harness is not `pi`:
+   `the [planner] harness is <name>; Rust autopilot plans with pi only`,
+   where `<name>` is the harness's `as_str()`;
+3. `vcs.enabled` is `false`:
+   `vcs.enabled is off; autopilot plans in git worktrees`.
+
+The doctor and the plan feature both word a blocked autopilot with it.
+
+#### Scenario: Autopilot blockers
+- **WHEN** `autopilot_blocker` reads the `Config` `parse_config` gives for each text below
+- **THEN** it gives the row's result
+
+| Text | Result |
+|---|---|
+| empty | `Some("osq.toml names no planner; add a [planner] table with harness and model")` |
+| `[executor]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `Some("osq.toml names no planner; add a [planner] table with harness and model")` |
+| `[planner]\nharness = "claude"\nmodel = "m"\n[vcs]\nenabled = true` | `Some("the [planner] harness is claude; Rust autopilot plans with pi only")` |
+| `[planner]\nharness = "pi"\nmodel = "m"` | `Some("vcs.enabled is off; autopilot plans in git worktrees")` |
+| `[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |
+| `[autopilot]\nenabled = true\n[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |

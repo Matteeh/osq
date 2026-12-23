@@ -1,5 +1,6 @@
 //! Running `approve`: find the active change, refuse steering, then seal it.
 
+pub(crate) mod autopilot;
 mod cut;
 mod default_branch;
 mod lint;

@@ -93,6 +93,7 @@ impl Feature for PlanFeature {
     ///
     /// Implements: rust-plan/plan-feature
     /// Implements: rust-plan/queue-arguments
+    /// Implements: rust-plan/autopilot-planner-starts
     /// Implements: rust-plan/queue-approve
     /// Implements: rust-plan/plan-arguments
     /// Implements: rust-plan/steering-lookup
@@ -106,6 +107,11 @@ impl Feature for PlanFeature {
             if invocation.args.len() == 1 && invocation.args[0] == "approve" {
                 let now_ms = self.now_ms.unwrap_or_else(system_now_ms);
                 return queue::run_approve(&invocation.root, now_ms).map(Output::text);
+            }
+            if invocation.args.len() == 1 && invocation.args[0] == "--autopilot" {
+                let now_ms = self.now_ms.unwrap_or_else(system_now_ms);
+                return queue::run_autopilot(&invocation.root, now_ms, self.program.as_deref())
+                    .map(Output::text);
             }
             if !invocation.args.is_empty() {
                 return Err(FeatureError::usage(

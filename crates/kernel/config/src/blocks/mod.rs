@@ -1,5 +1,6 @@
 //! The typed tables `osq.toml` holds and the readers they share.
 
+pub(crate) mod autopilot;
 pub(crate) mod banned_words;
 pub(crate) mod gates;
 pub(crate) mod harnesses;
@@ -13,6 +14,7 @@ pub(crate) mod value;
 pub(crate) mod vcs;
 pub(crate) mod watch;
 
+pub use autopilot::{AutopilotConfig, autopilot_blocker};
 pub use banned_words::BannedWord;
 pub use gates::Gates;
 pub use harnesses::{AgyConfig, ClaudeConfig, CodexConfig, OpencodeConfig};

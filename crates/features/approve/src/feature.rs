@@ -1,6 +1,8 @@
 //! The approve feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+};
 
 use crate::approve::{self, ApproveOptions};
 use crate::reject;
@@ -48,6 +50,27 @@ impl Feature for ApproveFeature {
             .with_argument("<id>", "the change's id or full folder name")
             .with_option("--reason <text>", "reason for rejecting the change"),
         ]
+    }
+
+    /// Reacts to a `plan_linted` event.
+    ///
+    /// Implements: rust-approve/autopilot-approval
+    fn reacts_to(&self) -> Vec<EventKind> {
+        vec![EventKind::PlanLinted]
+    }
+
+    /// Approves an autopilot change once lint reports its plan ready.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `Failed` error with the command `approve` when `osq.toml`
+    /// cannot be read, when the marker cannot be written, or every failure the
+    /// approval run it performs gives.
+    ///
+    /// Implements: rust-approve/autopilot-approval
+    fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
+        approve::autopilot::react(reaction.root, reaction.change, reaction.envelope)
+            .map(|()| Output::text(""))
     }
 
     /// Runs `approve` with one change id, or `reject` with an id and a reason.

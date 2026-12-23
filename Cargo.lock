@@ -438,6 +438,7 @@ dependencies = [
  "osq-core",
  "osq-kernel-config",
  "osq-kernel-harnesses",
+ "osq-kernel-loop",
  "osq-kernel-specs",
  "osq-kernel-storage",
  "osq-kernel-sync",

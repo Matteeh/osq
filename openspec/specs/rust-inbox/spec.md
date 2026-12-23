@@ -497,7 +497,7 @@ With `--json`, the inbox SHALL print TypeScript's
 each an array in the text's order, with two-space indentation and strings
 escaped as `JSON.stringify` escapes them.
 
-- A needs-you item is `kind`, `change` (`id`, `title`), `task` (`null`, or `number` and `title`), `command`, then each of these that the item has: `beforeApproval` (`true`, for an approval item with steps first), `stuck` (`fingerprint`, the dead marker's `fingerprint`, for a task that died stuck), `steering` (`trigger`, `reason`), `blocked` (`need`), `validatorFailing` (`outcome`, `runs`, `error`), `autopilotStopped` (`reason`, `item`, `change`, `detail`, the last two `null` when absent) and `queueItem` (`slug`, and `approval`, `unapproved` or `changed`).
+- A needs-you item is `kind`, `change` (`id`, `title`), `task` (`null`, or `number` and `title`), `command`, then each of these that the item has: `beforeApproval` (`true`, for an approval item with steps first), `stuck` (`fingerprint`, the dead marker's `fingerprint`, for a task that died stuck), `steering` (`trigger`, `reason`), `blocked` (`need`), `validatorFailing` (`outcome`, `runs`, `error`), `autopilotStopped` (`reason`, `item`, `change`, `detail`, the last two `null` when absent), `queueItem` (`slug`, and `approval`, `unapproved` or `changed`) and `autopilotPlanner` (`outcome`, for a planning item "Autopilot planner items" gives).
 - A `kind` is `planning`, `approval`, `task-dead`, `task-regressed`, `change-regressed`, `change-archived`, `after-land-failed`, `validator-failing`, `autopilot-stopped` or `queue-item`; an archived change that needs steering is a `change-regressed` item.
 - A blocked need in JSON is the stated text as read, its whitespace kept; only the text line collapses it.
 - A running item is `change`, `task`, `pid`, `startedAt` (the lock's time written as `toISOString()` writes it), `elapsedSeconds` and `command`; a paused item is `change`, `task`, `pausedUntil` (the pause's `until` as written) and `command`.
@@ -588,3 +588,39 @@ the title is empty, and its command `osq queue approve`. Its line is
 |---|---|---|---|---|
 | `queue-item` | `{"id":"b","title":"B"}` | `null` | `osq queue approve` | `{"slug":"b","approval":"changed"}` |
 | `queue-item` | `{"id":"c","title":"C"}` | `null` | `osq queue approve` | `{"slug":"c","approval":"unapproved"}` |
+
+### Requirement: Autopilot planner items
+An active change folder that is not approved, whose rust-storage
+`read_autopilot_marker` gives a marker, and whose `read_plan_run`, with the
+proc root `/proc`, gives a record whose outcome is neither `running` nor
+`ready`, SHALL contribute, in place of the planning or approval item of
+"Needs-you items", one planning item with the command `osq plan <id>`, so a
+human sees that autopilot's planner stopped on that item, as ADR 033
+decision 9 says. Its line is
+`  <id>: <title> — autopilot planner <outcome> — osq plan <id>`, where
+`<outcome>` is the record's outcome as the file writes it, such as
+`unchanged`, `failed`, `timed_out` or `lint_red`, and its JSON object
+holds `autopilotPlanner` with that `outcome`. A change without the marker,
+or whose record is `running` or `ready` or reads as none, keeps the item
+"Needs-you items" gives it.
+
+#### Scenario: Autopilot planner outcomes
+- **WHEN** `InboxFeature::new()` runs `inbox` on a scratch project with no `osq.toml` whose one change is the unapproved active `001-a`, titled `A`, whose proposal's `verify` is `cargo test` and which holds the row's files, where the marker is a `.run/autopilot.md` for the item `a`, and each plan-run record has the folder's seal text as its hash unless the row says otherwise
+- **THEN** its Needs you group holds exactly the row's line:
+
+| Files | Needs-you line |
+|---|---|
+| the marker, and a `failed` plan-run record | `  001: A — autopilot planner failed — osq plan 001` |
+| the marker, and an `unchanged` plan-run record | `  001: A — autopilot planner unchanged — osq plan 001` |
+| the marker, and a `lint_red` plan-run record | `  001: A — autopilot planner lint_red — osq plan 001` |
+| the marker, and a `timed_out` plan-run record | `  001: A — autopilot planner timed_out — osq plan 001` |
+| the marker, and a `running` plan-run record whose pid no process has | `  001: A — autopilot planner failed — osq plan 001` |
+| the marker, and a `running` plan-run record with the test process's pid | `  001: A — osq approve 001` |
+| the marker, and a `ready` plan-run record | `  001: A — osq approve 001` |
+| the marker, and a `failed` plan-run record with the hash `sha256:0` | `  001: A — osq approve 001` |
+| the marker, and no plan-run record | `  001: A — osq approve 001` |
+| a `failed` plan-run record, and no marker | `  001: A — osq approve 001` |
+
+#### Scenario: Autopilot planner item in JSON
+- **WHEN** `InboxFeature::new()` runs `inbox` with `--json` on the project of the first row of "Autopilot planner outcomes"
+- **THEN** its `needsYou` array holds one object, `{"kind": "planning", "change": {"id": "001", "title": "A"}, "task": null, "command": "osq plan 001", "autopilotPlanner": {"outcome": "failed"}}`, written with two-space indentation as "Inbox JSON" says

@@ -204,9 +204,12 @@ fn is_exponent(text: &str) -> bool {
 }
 
 /// A string value written as the `yaml` package writes it.
-fn yaml_string(value: &str) -> String {
+pub(super) fn yaml_string(value: &str) -> String {
     if value.is_empty() {
         return String::from("\"\"");
+    }
+    if needs_quotes(value) {
+        return format!("\"{value}\"");
     }
     if is_plain(value) {
         return value.to_owned();

@@ -149,9 +149,26 @@ fn queue_approved() {
     let root = scratch("approved");
     write_queue(&root, QUEUE);
     let output = run(&PlanFeature::at(NOW), &root, &["approve"]).expect("the queue is approved");
-    assert_eq!(output.text, format!("Approved 2 queue items ({HASH})"));
+    assert_eq!(
+        output.text,
+        format!(
+            "Approved 2 queue items ({HASH})\nAutopilot is off; set enabled under [autopilot] in osq.toml to run the queue"
+        )
+    );
     let record = fs::read_to_string(approval_path(&root)).expect("the record is written");
     assert_eq!(record, RECORD, "the record's bytes");
+}
+
+/// Proves "Queue approved with autopilot on".
+///
+/// Covers: rust-plan/queue-approved-with-autopilot-on
+#[test]
+fn queue_approved_with_autopilot_on() {
+    let root = scratch("approved_with_autopilot_on");
+    write_queue(&root, QUEUE);
+    write(&root, "osq.toml", "[autopilot]\nenabled = true\n");
+    let output = run(&PlanFeature::at(NOW), &root, &["approve"]).expect("the queue is approved");
+    assert_eq!(output.text, format!("Approved 2 queue items ({HASH})"));
 }
 
 /// Proves every row of "Queue approver from git".

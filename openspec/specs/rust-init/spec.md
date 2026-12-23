@@ -139,3 +139,7 @@ the executor's.
 #### Scenario: Config template lists the gates
 - **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [gates]` up to the next empty line
 - **THEN** they are `# [gates]`, `# autoRetries = 1`, `# commitRetries = 2`, `# providerRetries = 3` and `# providerRetryDelaySeconds = 300`, in that order
+
+#### Scenario: Config template lists autopilot
+- **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [autopilot]` up to the next empty line or the end of the file
+- **THEN** they are `# [autopilot]`, `# enabled = false` and `# maxPlanners = 1`, in that order

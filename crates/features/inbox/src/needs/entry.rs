@@ -7,11 +7,15 @@ use super::placeholder::is_placeholder;
 use super::{Item, Kind, TaskRef};
 
 /// The items one change contributes, in the order the requirement lists them.
-pub(crate) fn change_entries(snapshot: &ChangeSnapshot, id: &str) -> Vec<Item> {
+pub(crate) fn change_entries(
+    snapshot: &ChangeSnapshot,
+    id: &str,
+    autopilot: Option<&str>,
+) -> Vec<Item> {
     let title = snapshot.title.clone().unwrap_or_default();
     let mut entries = Vec::new();
     if !snapshot.approved {
-        entries.push(unapproved(snapshot, id, &title));
+        entries.push(unapproved(snapshot, id, &title, autopilot));
     }
     if snapshot.state.record().regressed {
         entries.push(Item::new(
@@ -66,7 +70,12 @@ pub(crate) fn change_entries(snapshot: &ChangeSnapshot, id: &str) -> Vec<Item> {
 }
 
 /// A planning or approval item for a change that is not approved.
-fn unapproved(snapshot: &ChangeSnapshot, id: &str, title: &str) -> Item {
+fn unapproved(snapshot: &ChangeSnapshot, id: &str, title: &str, autopilot: Option<&str>) -> Item {
+    if let Some(outcome) = autopilot {
+        let mut item = Item::new(id, title, None, Kind::Planning, format!("osq plan {id}"));
+        item.autopilot_planner = Some(outcome.to_owned());
+        return item;
+    }
     let verify = snapshot.verify.trim();
     if verify.is_empty() || is_placeholder(verify) {
         let command = if snapshot.brief {

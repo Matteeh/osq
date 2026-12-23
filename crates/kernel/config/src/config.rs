@@ -5,8 +5,9 @@ use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::blocks::{
-    self, AgyConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig, Limits,
-    OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig, WatchConfig,
+    self, AgyConfig, AutopilotConfig, BannedWord, ClaudeConfig, CodexConfig, Gates, LandConfig,
+    Limits, OpencodeConfig, PiConfig, Planning, Timeouts, TraceabilityConfig, VcsConfig,
+    WatchConfig,
 };
 use crate::error::ConfigError;
 use crate::roles::{ExecutorConfig, PlannerConfig, ValidatorConfig};
@@ -41,6 +42,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "traceability",
     "land",
     "watch",
+    "autopilot",
 ];
 
 /// The settings `osq.toml` holds.
@@ -85,6 +87,8 @@ pub struct Config {
     pub land: LandConfig,
     /// The watch settings.
     pub watch: WatchConfig,
+    /// The autopilot settings.
+    pub autopilot: AutopilotConfig,
 }
 
 impl Default for Config {
@@ -110,6 +114,7 @@ impl Default for Config {
             traceability: TraceabilityConfig::default(),
             land: LandConfig::default(),
             watch: WatchConfig::default(),
+            autopilot: AutopilotConfig::default(),
         }
     }
 }
@@ -171,6 +176,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         traceability: lists.traceability,
         land: lists.land,
         watch: lists.watch,
+        autopilot: lists.autopilot,
     })
 }
 

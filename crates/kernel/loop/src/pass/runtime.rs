@@ -9,21 +9,22 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use osq_core::{LandCandidate, Output, StackCut, land_next};
-use osq_kernel_config::{Config, load_config};
+use osq_kernel_config::{Config, autopilot_blocker, load_config};
 use osq_kernel_storage::timestamp_ms;
 use osq_kernel_vcs::{GitVcs, project_git_root, read_stack_cut, stacked_root};
 
+use super::autopilot::{self, AutopilotJob};
 use super::cut::{self, CutJob};
 use super::housekeeping::{AdoptableLock, earlier_deadline, reap_changes, record_lane_failures};
 use super::land::{self, LandJob};
 use super::lane::{self, LaneJob};
-use super::report::{LaneMode, LaneReport, LoopSetup, PassReport, PassStep, Registry};
+use super::report::{LaneMode, LaneOutcome, LaneReport, LoopSetup, PassReport, PassStep, Registry};
 use super::worktrees::reported;
 use crate::active::ActiveState;
 use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
 use crate::delivery::{CommandRun, ReactionFailure, deliver};
 use crate::land::{ArchivedChange, land_candidates};
-use crate::pass_input::{PassChanges, PassError, find_conflicts, pass_changes, read_holds};
+use crate::pass_input::{Holds, PassChanges, PassError, find_conflicts, pass_changes, read_holds};
 use crate::worktrees::rebuild_worktrees;
 
 /// The loop's live lanes, its report channel and its setup.
@@ -94,13 +95,19 @@ impl Loop {
     pub fn pass(&mut self, now_ms: i64) -> Result<PassReport, PassError> {
         let mut steps = Vec::new();
         steps.push(PassStep::Housekeeping);
-        let lanes = self.take_lanes();
+        let taken = self.take_lanes();
         let config = load_config(&self.root).map_err(PassError::Config)?;
         let home = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
         let rebuilds = rebuild_worktrees(&self.root, &config, &home)?;
         let worktrees = reported(&mut self.reported_worktrees, rebuilds);
         let changes = pass_changes(&self.root, &config)?;
-        record_lane_failures(&changes.changes, &lanes, now_ms)?;
+        record_lane_failures(&changes.changes, &taken, now_ms)?;
+        let lanes = taken
+            .into_iter()
+            .filter(|lane| {
+                lane.folder != autopilot::FOLDER || matches!(&lane.outcome, LaneOutcome::Failed(_))
+            })
+            .collect();
         let reap = reap_changes(
             &changes.changes,
             |change| self.lanes.contains_key(&change.folder),
@@ -120,6 +127,7 @@ impl Loop {
         };
         self.start_land(&config, &mut started)?;
         self.start_cuts(&config, &mut started)?;
+        self.start_autopilot(&config, &holds)?;
 
         steps.push(PassStep::Deliver);
         let (failures, warnings) = self.deliver();
@@ -392,6 +400,31 @@ impl Loop {
             message: error.to_string(),
         })?;
         self.lanes.insert(folder.to_owned(), handle);
+        Ok(())
+    }
+
+    /// Starts the autopilot lane when autopilot may plan and none is live.
+    ///
+    /// Implements: rust-loop/autopilot-starts
+    fn start_autopilot(&mut self, config: &Config, holds: &Holds) -> Result<(), PassError> {
+        if !config.autopilot.enabled
+            || autopilot_blocker(config).is_some()
+            || holds.autopilot_stop.is_some()
+            || holds.starts_held()
+            || self.lanes.contains_key(autopilot::FOLDER)
+        {
+            return Ok(());
+        }
+        let handle = autopilot::spawn(AutopilotJob {
+            root: self.root.clone(),
+            registry: self.registry,
+            sender: self.sender.clone(),
+        })
+        .map_err(|error| PassError::Io {
+            file: self.root.clone(),
+            message: error.to_string(),
+        })?;
+        self.lanes.insert(autopilot::FOLDER.to_owned(), handle);
         Ok(())
     }
 
