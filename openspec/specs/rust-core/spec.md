@@ -620,7 +620,7 @@ or archived change by hand, does not compile.
 - **THEN** each time `id` is `204-rust-core` and `tasks` is `1`, `2`
 
 ### Requirement: Rust rebuild decisions
-osq's decisions SHALL include the twelve Rust rebuild ADRs 022 to 033, each
+osq's decisions SHALL include the thirteen Rust rebuild ADRs 022 to 034, each
 accepted, applying to the capability group `rust` through
 `applies_to: [group:rust]`, so they govern every capability whose sidecar
 names group `rust` and nothing under `src/`, naming `tests/rust-adrs.test.ts`
@@ -659,6 +659,7 @@ test, the storage kernel's autopilot record test, the plan feature's
 autopilot step test, the loop kernel's pass autopilot test, the approve
 feature's autopilot test, the doctor feature's autopilot test and the
 inbox feature's autopilot planner test.
+ADR 034, the Rust server, SHALL name only `tests/rust-adrs.test.ts`.
 The index SHALL link each once, and AGENTS.md's project rules block SHALL
 not change, since none applies to all.
 
@@ -680,13 +681,14 @@ not change, since none applies to all.
 | 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts`, `crates/kernel/loop/tests/loop_dependencies.rs`, `crates/kernel/loop/tests/pass_steps.rs`, `crates/kernel/loop/tests/pass_conflicts.rs`, `crates/core/tests/land_schedule.rs`, `crates/kernel/loop/tests/land_candidates.rs`, `crates/kernel/loop/tests/pass_land.rs`, `crates/features/archive/tests/archive_reaction.rs`, `crates/features/archive/tests/archive_delivery.rs`, `crates/features/retry/tests/retry_conflict.rs`, `crates/features/retry/tests/retry_conflict_reopen.rs` |
 | 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs`, `crates/kernel/loop/tests/loop_wake.rs`, `crates/kernel/loop/tests/loop_wake_files.rs`, `crates/kernel/linter/tests/notify_users_corpus.rs`, `crates/kernel/harnesses/tests/process_groups.rs`, `crates/kernel/harnesses/tests/process_stall.rs`, `crates/kernel/harnesses/tests/process_records.rs`, `crates/features/run/tests/run_stall.rs`, `crates/kernel/harnesses/tests/process_stop.rs`, `crates/kernel/loop/tests/reap_locks.rs`, `crates/kernel/loop/tests/reap_strays.rs`, `crates/kernel/loop/tests/pass_reap.rs`, `crates/features/run/tests/run_reaped.rs`, `crates/kernel/harnesses/tests/process_detached.rs`, `crates/kernel/harnesses/tests/process_follow.rs`, `crates/kernel/loop/tests/reap_adoption.rs`, `crates/kernel/loop/tests/pass_adoption.rs`, `crates/features/run/tests/run_adoption.rs`, `crates/features/watch/tests/watch_loop.rs`, `crates/features/watch/tests/watch_supervisor.rs`, `crates/features/watch/tests/watch_service.rs` |
 | 033 | `033-rust-autopilot.md` | `tests/rust-adrs.test.ts`, `crates/kernel/storage/tests/queue_approval.rs`, `crates/features/plan/tests/queue_approve.rs`, `crates/features/inbox/tests/inbox_queue.rs`, `crates/kernel/config/tests/planner_named.rs`, `crates/kernel/storage/tests/plan_run_record.rs`, `crates/features/plan/tests/plan_run_worker.rs`, `crates/features/plan/tests/plan_run_start.rs`, `crates/features/lint/tests/lint_plan_reaction.rs`, `crates/kernel/config/tests/config_autopilot.rs`, `crates/kernel/storage/tests/autopilot_records.rs`, `crates/features/plan/tests/queue_autopilot.rs`, `crates/kernel/loop/tests/pass_autopilot.rs`, `crates/features/approve/tests/approve_autopilot.rs`, `crates/features/doctor/tests/doctor_autopilot.rs`, `crates/features/inbox/tests/inbox_autopilot.rs` |
+| 034 | `034-rust-server.md` | `tests/rust-adrs.test.ts` |
 
 #### Scenario: Rules block without the Rust ADRs
 - **WHEN** `renderRulesBlock` renders osq's own decisions
-- **THEN** no line ends in `ADR 022`, `ADR 023`, `ADR 024`, `ADR 025`, `ADR 026`, `ADR 027`, `ADR 028`, `ADR 029`, `ADR 030`, `ADR 031`, `ADR 032` or `ADR 033`, and `checkProjectRules` reports nothing
+- **THEN** no line ends in `ADR 022`, `ADR 023`, `ADR 024`, `ADR 025`, `ADR 026`, `ADR 027`, `ADR 028`, `ADR 029`, `ADR 030`, `ADR 031`, `ADR 032`, `ADR 033` or `ADR 034`, and `checkProjectRules` reports nothing
 
 #### Scenario: Rust ADR check files exist
-- **WHEN** every check file named by ADRs 022 to 033 is looked up from the repository root
+- **WHEN** every check file named by ADRs 022 to 034 is looked up from the repository root
 - **THEN** each one exists
 
 ### Requirement: Mutation script

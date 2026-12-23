@@ -171,6 +171,11 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/features/inbox/tests/inbox_autopilot.rs',
     ],
   },
+  {
+    number: '034',
+    file: '034-rust-server.md',
+    checks: ['tests/rust-adrs.test.ts'],
+  },
 ];
 
 /** The number of times the decisions index links `file`. */
@@ -228,7 +233,7 @@ describe('rust-core: Rules block without the Rust ADRs', () => {
 });
 
 describe('rust-core: Rust ADR check files exist', () => {
-  it('has every check file named by ADRs 022 to 033', async () => {
+  it('has every check file named by ADRs 022 to 034', async () => {
     const records = await readDecisions(repoRoot, DEFAULT_CONFIG);
     for (const row of ROWS) {
       const adr = records.adrs.find((entry) => entry.number === row.number);
