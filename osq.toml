@@ -5,6 +5,7 @@ maxConcurrency = 3
 
 [executor]
 harness = "opencode"
+model = "opencode-go/deepseek-v4.1-flash"
 
 [validator]
 harness = "claude"
@@ -33,6 +34,7 @@ thinking = "high"
 [opencode]
 bin = "opencode"
 agent = "osq-coder"
+variant = "high"
 
 [traceability]
 capabilities = ["traceability"]
@@ -52,8 +54,6 @@ paths = ["src/**"]
 ## - harness: the OSQ_HARNESS environment variable that overrides it
 ## - gates.baselineVerify
 ## - capabilities.requireGroups
-## - opencode.model
-## - opencode.variant
 ## - notices.rulePaths
 ## - queue.maxPlanningSessions
 ## - queue.maxPlanningCost

@@ -841,3 +841,17 @@ pub struct PlanLintedData {
     /// The error messages.
     pub errors: Vec<String>,
 }
+
+/// Payload of a `trial_conflict` event.
+///
+/// Implements: rust-core/event-types
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TrialConflictData {
+    /// The default branch or the other change's folder.
+    pub side: String,
+    /// Whether the conflict is with the default branch or a change.
+    pub kind: String,
+    /// The conflicted paths.
+    pub paths: Vec<String>,
+}

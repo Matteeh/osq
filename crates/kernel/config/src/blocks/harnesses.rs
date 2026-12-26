@@ -10,7 +10,7 @@ use super::value;
 const AGY_KEYS: &[&str] = &["dangerouslySkipPermissions"];
 
 /// The `opencode` keys `osq.toml` may hold, in reading order.
-const OPENCODE_KEYS: &[&str] = &["bin", "agent"];
+const OPENCODE_KEYS: &[&str] = &["bin", "agent", "variant"];
 
 /// The `codex` keys `osq.toml` may hold, in reading order.
 const CODEX_KEYS: &[&str] = &["bin"];
@@ -35,6 +35,8 @@ pub struct OpencodeConfig {
     pub bin: Option<String>,
     /// The agent opencode runs.
     pub agent: String,
+    /// The model variant opencode runs, absent while unset.
+    pub variant: Option<String>,
 }
 
 impl Default for OpencodeConfig {
@@ -42,6 +44,7 @@ impl Default for OpencodeConfig {
         Self {
             bin: None,
             agent: DEFAULT_OPENCODE_AGENT.to_owned(),
+            variant: None,
         }
     }
 }
@@ -90,6 +93,7 @@ pub(crate) fn read_opencode(table: &Table) -> Result<OpencodeConfig, ConfigError
     Ok(OpencodeConfig {
         bin: value::non_empty_string(table, "opencode.bin")?,
         agent: value::non_empty_string(table, "opencode.agent")?.unwrap_or(defaults.agent),
+        variant: value::non_empty_string(table, "opencode.variant")?,
     })
 }
 

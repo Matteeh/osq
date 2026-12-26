@@ -1,13 +1,14 @@
 //! Everything `run` refuses before it writes anything.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
-use osq_kernel_config::{Config, Harness, load_config};
+use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::{ChangeEntry, Location, find_change as storage_find_change, list_changes};
 use osq_kernel_vcs::project_git_root;
 
-use super::{catch_up, checks, lock, text, worktree};
+use super::{catch_up, checks, lock, start, text, worktree};
 
 /// The change, the config and the root of the tree the change lives in.
 pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
@@ -17,7 +18,7 @@ pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
 /// # Errors
 ///
 /// Returns a `Failed` error with the command `run` for a config error, an id
-/// that names no active change, a missing task file, a non-pi executor
+/// that names no active change, a missing task file, an unsupported executor
 /// harness, a root outside git, a failed worktree check, and a task that is
 /// already done, dead or regressed.
 ///
@@ -31,7 +32,7 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
     if !task_file(&entry, task).is_file() {
         return Err(failed(text::missing_task(task, &entry.folder)));
     }
-    if config.executor.harness != Harness::Pi {
+    if start::adapter(&config, &BTreeMap::new()).is_none() {
         return Err(failed(text::unsupported_harness(
             config.executor.harness.as_str(),
         )));

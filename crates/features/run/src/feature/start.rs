@@ -1,20 +1,17 @@
-//! Starting pi once for a task and appending the start's events.
+//! Starting the executor's harness once for a task and appending the start's events.
 
 use std::collections::BTreeMap;
 use std::time::Duration;
 
 use osq_core::FeatureError;
 use osq_core::event::{Event, ExitedData, StartedData};
-use osq_kernel_config::Config;
-use osq_kernel_harnesses::PiHarness;
+use osq_kernel_config::{Config, Harness as ConfigHarness};
+use osq_kernel_harnesses::{OpencodeHarness, PiHarness};
 use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
 
 use super::{events, pause, restore, scope, text, time};
-
-/// The harness every Rust run starts for now.
-const HARNESS: &str = "pi";
 
 /// TypeScript's default `gates.usageLimitWaitSeconds`.
 const USAGE_LIMIT_WAIT: Duration = Duration::from_mins(30);
@@ -57,7 +54,21 @@ pub(crate) struct Exit {
     pub(crate) stalled: bool,
 }
 
-/// Starts pi once as the executor, appending its events to the task's stream.
+/// Maps the config's executor harness to its adapter, or `None` when unsupported.
+///
+/// Implements: rust-run/executor-harness
+/// Implements: rust-run/run-refusals
+pub(crate) fn adapter(config: &Config, env: &BTreeMap<String, String>) -> Option<Box<dyn Harness>> {
+    match config.executor.harness {
+        ConfigHarness::Pi => Some(Box::new(PiHarness::from_config(config, env))),
+        ConfigHarness::Opencode => Some(Box::new(OpencodeHarness::from_config(config, env))),
+        ConfigHarness::Agy | ConfigHarness::Mock | ConfigHarness::Codex | ConfigHarness::Claude => {
+            None
+        }
+    }
+}
+
+/// Starts the executor's harness once, appending its events to the task's stream.
 ///
 /// Implements: rust-run/executor-start
 /// Implements: rust-run/task-output-files
@@ -65,7 +76,8 @@ pub(crate) struct Exit {
 /// # Errors
 ///
 /// Returns a `Failed` error when an event cannot be written, when the runner
-/// cannot find pi, and on a usage limit, which fails the run without a marker.
+/// cannot find the harness program, and on a usage limit, which fails the run
+/// without a marker.
 pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
     let request = request(start, false)?;
     events::append(
@@ -121,14 +133,16 @@ pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, Fea
 /// # Errors
 ///
 /// Returns a `Failed` error when an event cannot be written, when the runner
-/// cannot find pi, and on a usage limit, which fails the run without a marker.
+/// cannot find the harness program, and on a usage limit, which fails the run
+/// without a marker.
 pub(crate) fn drive(start: &Start<'_>, request: &TaskRequest) -> Result<Started, FeatureError> {
     let settings = runner_settings(start.config);
+    let name = start.config.executor.harness.as_str();
+    let Some(adapter) = adapter(start.config, &request.source_env) else {
+        return Err(failed(text::unsupported_harness(name)));
+    };
     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
-    harnesses.insert(
-        HARNESS.to_owned(),
-        Box::new(PiHarness::from_config(start.config, &request.source_env)),
-    );
+    harnesses.insert(name.to_owned(), adapter);
     let started_ms = time::now_ms();
     let mut gathered = Vec::new();
     let outcome = run_task(
@@ -202,7 +216,7 @@ pub(crate) fn exit_continued(
 /// Builds the runner settings from the config, with no retries and no delays.
 fn runner_settings(config: &Config) -> RunnerSettings {
     let role = RoleSettings {
-        harness: HARNESS.to_owned(),
+        harness: config.executor.harness.as_str().to_owned(),
         model: config.executor.model.clone(),
         timeout: Some(config.timeouts.task_timeout),
     };
@@ -221,7 +235,7 @@ fn runner_settings(config: &Config) -> RunnerSettings {
 /// Builds the `started` event the executor start writes for `attempt`.
 fn started_data(config: &Config, attempt: u64) -> StartedData {
     StartedData {
-        harness: Some(HARNESS.to_owned()),
+        harness: Some(config.executor.harness.as_str().to_owned()),
         model: config.executor.model.clone(),
         osq_version: Some(env!("CARGO_PKG_VERSION").to_owned()),
         attempt: Some(attempt),

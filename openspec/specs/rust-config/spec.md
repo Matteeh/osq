@@ -638,7 +638,7 @@ in its three size tables, is `UnknownKey`.
 ### Requirement: Harness settings
 `agy`, `opencode`, `codex` and `claude` SHALL be tables read into
 `Config.agy`, `Config.opencode`, `Config.codex` and `Config.claude`, with
-the keys `doctor` reads, as TypeScript's config reads them. The model of
+the keys Rust osq reads, as TypeScript's config reads them. The model of
 every harness stays in `executor.model`, so none of these tables holds a
 `model` key. Each struct derives `Debug`, `Clone`, `Default`, `PartialEq`
 and `Eq`, and an absent table gives its `Default`:
@@ -646,14 +646,15 @@ and `Eq`, and an absent table gives its `Default`:
 | Table | Struct | Keys, in reading order | Fields and defaults |
 |---|---|---|---|
 | `agy` | `AgyConfig` | `dangerouslySkipPermissions` | `dangerously_skip_permissions: bool`, `false` |
-| `opencode` | `OpencodeConfig` | `bin`, `agent` | `bin: Option<String>`, `None`; `agent: String`, `osq-coder` |
+| `opencode` | `OpencodeConfig` | `bin`, `agent`, `variant` | `bin: Option<String>`, `None`; `agent: String`, `osq-coder`; `variant: Option<String>`, `None` |
 | `codex` | `CodexConfig` | `bin` | `bin: Option<String>`, `None` |
 | `claude` | `ClaudeConfig` | `bin`, `sandbox` | `bin: Option<String>`, `None`; `sandbox: bool`, `false` |
 
 Strings follow the shared string rule and booleans the shared boolean
 rule, each named by its dotted key such as `opencode.agent`. `osq-coder`,
 TypeScript's default opencode agent, is a named constant in the config
-crate. The four structs are exported from the crate root.
+crate. `variant` is the model variant opencode runs, such as `high`. The
+four structs are exported from the crate root.
 
 #### Scenario: Harness settings read
 - **WHEN** `parse_config` reads each row's text
@@ -664,12 +665,15 @@ crate. The four structs are exported from the crate root.
 | empty | `agy`, `opencode`, `codex` and `claude` equal their `Default`, whose `opencode.agent` is `osq-coder` |
 | `[agy]\ndangerouslySkipPermissions = true` | `agy.dangerously_skip_permissions` is `true` |
 | `[opencode]\nbin = " /opt/opencode "\nagent = "mine"` | `opencode` holds `bin` `/opt/opencode` and `agent` `mine` |
-| `[opencode]\nbin = "oc"` | `opencode` holds `bin` `oc` and `agent` `osq-coder` |
+| `[opencode]\nbin = "oc"` | `opencode` holds `bin` `oc`, `agent` `osq-coder` and no `variant` |
+| `[opencode]\nvariant = " high "` | `opencode` holds `variant` `high`, `agent` `osq-coder` and no `bin` |
 | `[codex]\nbin = "/opt/codex"` | `codex.bin` is `/opt/codex` |
 | `[claude]\nbin = "/opt/claude"\nsandbox = true` | `claude` holds `bin` `/opt/claude` and `sandbox` `true` |
 | `[agy]\ndangerouslySkipPermissions = "yes"` | `WrongType` with key `agy.dangerouslySkipPermissions` and expected `a boolean` |
 | `[agy]\nmodel = "m"` | `UnknownKey` with key `agy.model` |
 | `[opencode]\nagent = " "` | `InvalidValue` with key `opencode.agent` and reason `must be a non-empty string` |
+| `[opencode]\nvariant = ""` | `InvalidValue` with key `opencode.variant` and reason `must be a non-empty string` |
+| `[opencode]\nmodel = "m"` | `UnknownKey` with key `opencode.model` |
 | `[opencode]\nbin = 1` | `WrongType` with key `opencode.bin` and expected `a string` |
 | `[codex]\neffort = "high"` | `UnknownKey` with key `codex.effort` |
 | `[claude]\nbin = ""` | `InvalidValue` with key `claude.bin` and reason `must be a non-empty string` |
@@ -842,7 +846,8 @@ and no other key:
 | each key of `timeouts` | the same key under `[timeouts]` |
 | `vcs.enabled`, `vcs.author`, `vcs.prepare`, `vcs.afterLand` | the same keys under `[vcs]` |
 | `pi.provider`, `pi.model`, `pi.thinking` | the same keys under `[pi]` |
-| `opencode.bin`, `opencode.agent` | the same keys under `[opencode]` |
+| `opencode.bin`, `opencode.agent`, `opencode.variant` | the same keys under `[opencode]` |
+| `opencode.model` | `model` under `[executor]`, right after `harness`, only while `harness` is `opencode` |
 | `traceability.capabilities`, `traceability.mode`, `traceability.focusedTests` | the same keys under `[traceability]` |
 | `traceability.mutation.command`, `traceability.mutation.budgetSeconds` | the same keys under `[traceability.mutation]` |
 | each entry of `bannedWords` | one `[[bannedWords]]` table with `word` and `paths` |
@@ -857,8 +862,7 @@ Each setting of `osq.config.ts` that rust-config cannot read SHALL be one
 `## - <setting>` line at the end of the file, under a note that says so:
 the `OSQ_HARNESS` environment variable that overrides `harness`,
 `gates.baselineVerify`,
-`capabilities.requireGroups`, `opencode.model`, `opencode.variant`,
-`notices.rulePaths`, `queue.maxPlanningSessions` and
+`capabilities.requireGroups`, `notices.rulePaths`, `queue.maxPlanningSessions` and
 `queue.maxPlanningCost`.
 
 `tests/osq-own-toml.test.ts` SHALL keep the two files equal until the
@@ -884,6 +888,9 @@ listed. The value of a listed setting is not compared.
 | `timeouts.gitSeconds` is 20 | the text differs from `osq.toml`, and holds the line `gitSeconds = 20` |
 | `bannedWords` gains `{ word: 'x', paths: ['a'] }` | the text differs from `osq.toml` |
 | `gates.formatCommand` is `x {files}` | the text differs from `osq.toml`, and holds the line `typescript = "x {files}"` |
+| `opencode.model` is `a/b` | the text differs from `osq.toml`, and holds the line `model = "a/b"` |
+| `opencode.variant` is `low` | the text differs from `osq.toml`, and holds the line `variant = "low"` |
+| `harness` is `pi` and `opencode.model` is `a/b` | the text differs from `osq.toml`, and does not hold `a/b` |
 | `queue.maxPlanningCost` is 30 | the text equals `osq.toml` |
 | `limits` is `{ maxScopeFiles: 9 }` | building throws an error whose message holds `limits.maxScopeFiles` |
 | `vcs.defaultBranch` is `trunk` | building throws an error whose message holds `vcs.defaultBranch` |

@@ -50,7 +50,8 @@ harness = "pi"
 ## [opencode] names the opencode program and agent.
 # [opencode]
 # agent = "osq-coder"
-## opencode.bin is unset by default.
+## opencode.bin and opencode.variant are unset by default. variant picks the
+## model's variant, such as high.
 
 ## [codex] names the codex program. codex.bin is unset by default.
 

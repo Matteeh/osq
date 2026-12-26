@@ -73,6 +73,11 @@ as rust-loop "Lock reaping" and "Stray groups" say.
 Only the Rust plan feature writes `plan_ran`, and only the Rust lint
 feature writes `plan_linted`, each to the change folder's `change.jsonl`, as
 rust-plan "Plan run worker" and rust-lint "Plan run lint reaction" say.
+Only TypeScript's watcher writes `trial_conflict`, to `change.jsonl`, when a
+trial merge before a task spawns conflicts, as watcher-and-harness "Trial
+merge before a task spawns" says. Rust osq reads it, so a change folder that
+TypeScript wrote stays readable. Its `side` is the default branch or the other
+change's folder, and its `kind` is `default-branch` or `change`.
 
 | Type | Required data fields | Optional data fields |
 |---|---|---|
@@ -119,6 +124,7 @@ rust-plan "Plan run worker" and rust-lint "Plan run lint reaction" say.
 | `stray_stopped` | `task`, `pid`, `pgid` | |
 | `plan_ran` | `outcome`, `harness`, `model` (or null), `duration`, `exitCode` (or null), `changed` | `output` |
 | `plan_linted` | `outcome`, `errors` | |
+| `trial_conflict` | `side`, `kind`, `paths` | |
 
 Each field below SHALL hold its enum, not a string. The enum's variants are
 exactly the values in the table of "Reason and outcome values", the codes
@@ -263,6 +269,17 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `plan_linted` | `{"outcome":"ready","errors":[]}` | `Event::PlanLinted` with `outcome` `PlanLintOutcome::Ready` and no errors, kind `EventKind::PlanLinted` |
 | `plan_linted` | `{"outcome":"ready"}` | `EventError` |
 | `plan_linted` | `{"outcome":"ready","errors":[],"extra":1}` | `EventError` |
+
+#### Scenario: Trial conflict event lines
+- **WHEN** each line below is parsed, with the timestamp `2026-12-23T14:22:53.753Z`
+- **THEN** it gives the row's result, and a line that parses writes back as a JSON value equal to the line and its kind is named `trial_conflict`:
+
+| Data of a `trial_conflict` line | Result |
+|---|---|
+| `{"side":"main","kind":"default-branch","paths":["crates/a.rs"]}` | `TrialConflict` with side `main`, kind `default-branch` and that one path |
+| `{"side":"012-other","kind":"change","paths":[]}` | `TrialConflict` with side `012-other`, kind `change` and no paths |
+| `{"side":"main","kind":"change"}` | refused as invalid data of `trial_conflict` |
+| `{"side":"main","kind":"change","paths":[],"extra":1}` | refused as invalid data of `trial_conflict` |
 
 ### Requirement: Event lines round-trip
 `parse_event_line` SHALL read one JSON line with exactly the keys `type`,

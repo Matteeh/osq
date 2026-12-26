@@ -182,7 +182,7 @@ Before it writes anything, `run` SHALL load `osq.toml`, then find the first
 active change matching the id as rust-approve "Approve lookup" does, and
 refuse with `FeatureError::failed("run", ..)` and the text "Run refusal
 texts" gives: a config error, no matching change, no `tasks/<task>.md`, an
-executor harness other than `pi`, and a root outside git. For a change in
+executor harness other than `pi` and `opencode`, and a root outside git. For a change in
 an osq worktree it then runs "Commit catch-up" and "Worktree checks".
 It then refuses, with the texts "Run refusal texts" gives, a task holding
 `.run/done/<task>`, `.run/dead/<task>.md` or `.run/regressed/<task>.md`,
@@ -202,7 +202,7 @@ rust-core `parse_change_id` refuses the id, the `ChangeIdError`'s display.
 | `osq.toml` holds `[vcs]` with `enabled = "yes"` | `vcs.enabled must be a boolean` |
 | arguments `9`, `1` | `no change matches "9"; give the change's number, such as 7 or 007, or its full folder name` |
 | arguments `1`, `7` | `Task 7 not found in 001-a` |
-| `osq.toml` names the executor harness `claude` | `Rust run supports only the pi harness, not claude` |
+| `osq.toml` names the executor harness `claude` | `Rust run supports only the pi and opencode harnesses, not claude` |
 | `.git` removed | `Rust run needs a git repository at <root>` |
 | `.run/done/1` exists | `Task 1 of 001-a is done; nothing to run` |
 | `.run/dead/1.md` exists | `Task 1 of 001-a is dead; nothing to run` |
@@ -276,10 +276,10 @@ they are (ADR 025).
 - **THEN** the last line of `.run/events/1.jsonl` parses with core's `parse_event_line` as a `dead` event for task `1` with the row's reason
 
 ### Requirement: Executor start
-`run` SHALL start pi once through the runners kernel's `run_task` with
-`PiHarness::from_config`, the executor role, no start retries, the task
-timeout, the process environment and `executor_prompt` for the attempt
-"Run attempts" gives. It appends `started` with that attempt, each harness
+`run` SHALL start the executor's harness once through the runners kernel's
+`run_task` with the harness "Executor harness" picks, the executor role, no
+start retries, the task timeout, the process environment and
+`executor_prompt` for the attempt "Run attempts" gives. It appends `started` with that attempt, each harness
 event, then `exited`. A failed start or a nonzero exit kills it as
 `crashed`, a timeout as `timeout`, unless the result file was written
 during the start. A usage limit pauses it as "Run usage pause" says.
@@ -1247,3 +1247,21 @@ as the other run requirements say.
 #### Scenario: Dead patch that no longer fits
 - **WHEN** a test runs the first row of "Retry from the dead patch", except that before the second run it commits `src/a.txt` holding `z\n` on the worktree's branch
 - **THEN** `src/a.txt` holds `z\n` when pi starts, the prompt is `executor_prompt`'s, and the task is done
+
+### Requirement: Executor harness
+`run` SHALL start the harness `executor.harness` names: rust-harnesses
+`PiHarness::from_config` for `pi` and `OpencodeHarness::from_config` for
+`opencode`. The runner settings and the `started` event SHALL hold that
+harness's name and `executor.model`; the model holds no variant, so records
+of one model stay comparable. Every requirement of this capability that
+names pi as the running executor SHALL hold for opencode the same way.
+
+#### Scenario: Run on opencode
+- **WHEN** `run` runs with the arguments `1`, `1` on a copy of the run fixture made as "Run outcomes" says, whose `osq.toml` instead names the executor harness `opencode` with the model `a/b`, `opencode.variant` `high` and the crate's fake opencode as `opencode.bin`, and whose `fake-opencode-mode` file holds the row's mode; for a `run` call the fake writes its arguments one per line to `<root>.args` beside the project and prints `{"type":"step_finish","sessionID":"s1","part":{"cost":0.5,"tokens":{"input":10,"output":2,"reasoning":0,"cache":{"read":0,"write":0}}}}`, then in `done` writes `src/a.txt` and the result file, in `crash` prints `{"type":"error","sessionID":"s1","error":{"type":"unknown","message":"Agent not found: \"osq-coder\""}}` and exits 1, and in `quota` prints `{"type":"error","sessionID":"s1","error":{"type":"provider.quota","message":"Monthly quota exceeded"}}` and exits 1; for a `session` call it prints `{"info":{"cost":0.75,"tokens":{"input":15,"output":3,"reasoning":0,"cache":{"read":0,"write":0}}}}`
+- **THEN** the run ends as the row says; `<root>.args` holds `--model` followed by `a/b#high`; the `started` event has the harness `opencode` and the model `a/b`; and the task's stream holds two `tokens` events, with prompt tokens 10 and 5 and costs 0.5 and 0.25:
+
+| Mode | Result |
+|---|---|
+| `done` | `Task 1 of 001-a done\n`, and `.run/done/1` exists |
+| `crash` | `run failed: task 1 of 001-a died: crashed`, and `.run/dead/1.md` names the reason `crashed` |
+| `quota` | `run failed: task 1 of 001-a paused on a usage limit`, `.run/paused.md` ends with `Monthly quota exceeded\n`, and neither `.run/dead/1.md` nor `.run/done/1` exists |

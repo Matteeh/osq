@@ -31,7 +31,8 @@ pub use payload::{
     MutationRanData, Nullable, PausedData, PlanLintedData, PlanRanData, RecertificationData,
     RegressedData, RejectedData, ResultWrittenData, RetryData, ScopeViolationData, StartedData,
     StrayStoppedData, StuckData, SyncStoppedData, SyncedData, TextData, TokensData, ToolData,
-    UsageLimitData, ValidatorRanData, VcsViolationData, VerificationRecordedData, VerifyRanData,
+    TrialConflictData, UsageLimitData, ValidatorRanData, VcsViolationData,
+    VerificationRecordedData, VerifyRanData,
 };
 pub use reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -127,6 +128,8 @@ pub enum Event {
     PlanRan(PlanRanData),
     /// A `plan_linted` event.
     PlanLinted(PlanLintedData),
+    /// A `trial_conflict` event.
+    TrialConflict(TrialConflictData),
 }
 
 impl Event {
@@ -179,6 +182,7 @@ impl Event {
             Self::StrayStopped(_) => EventKind::StrayStopped,
             Self::PlanRan(_) => EventKind::PlanRan,
             Self::PlanLinted(_) => EventKind::PlanLinted,
+            Self::TrialConflict(_) => EventKind::TrialConflict,
         }
     }
 
@@ -233,6 +237,7 @@ impl Event {
             Self::StrayStopped(data) => payload_value(data),
             Self::PlanRan(data) => payload_value(data),
             Self::PlanLinted(data) => payload_value(data),
+            Self::TrialConflict(data) => payload_value(data),
         }
     }
 }
@@ -381,6 +386,7 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
         "stray_stopped" => Event::StrayStopped(parse_data(kind, data)?),
         "plan_ran" => Event::PlanRan(parse_data(kind, data)?),
         "plan_linted" => Event::PlanLinted(parse_data(kind, data)?),
+        "trial_conflict" => Event::TrialConflict(parse_data(kind, data)?),
         other => {
             return Err(EventError::UnknownType {
                 kind: other.to_owned(),

@@ -37,6 +37,7 @@ fn harness_settings_read() {
         OpencodeConfig {
             bin: Some("/opt/opencode".to_owned()),
             agent: "mine".to_owned(),
+            variant: None,
         }
     );
 
@@ -49,6 +50,18 @@ fn harness_settings_read() {
         }
     );
     assert_eq!(opencode.opencode.agent, "osq-coder");
+    assert_eq!(opencode.opencode.variant, None);
+
+    let opencode = parse_config("[opencode]\nvariant = \" high \"").expect("the key is valid");
+    assert_eq!(
+        opencode.opencode,
+        OpencodeConfig {
+            variant: Some("high".to_owned()),
+            ..OpencodeConfig::default()
+        }
+    );
+    assert_eq!(opencode.opencode.agent, "osq-coder");
+    assert_eq!(opencode.opencode.bin, None);
 
     let codex = parse_config("[codex]\nbin = \"/opt/codex\"").expect("the key is valid");
     assert_eq!(
@@ -93,6 +106,19 @@ fn harness_settings_errors() {
             ConfigError::InvalidValue {
                 key: "opencode.agent".to_owned(),
                 reason: "must be a non-empty string".to_owned(),
+            },
+        ),
+        (
+            "[opencode]\nvariant = \"\"",
+            ConfigError::InvalidValue {
+                key: "opencode.variant".to_owned(),
+                reason: "must be a non-empty string".to_owned(),
+            },
+        ),
+        (
+            "[opencode]\nmodel = \"m\"",
+            ConfigError::UnknownKey {
+                key: "opencode.model".to_owned(),
             },
         ),
         (

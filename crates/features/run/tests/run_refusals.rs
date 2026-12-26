@@ -96,7 +96,7 @@ fn run_refusal_texts() {
             "claude executor",
             ["1", "1"],
             claude,
-            "Rust run supports only the pi harness, not claude",
+            "Rust run supports only the pi and opencode harnesses, not claude",
         ),
         (
             "outside git",

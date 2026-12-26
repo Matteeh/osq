@@ -22,8 +22,6 @@ const NOTE = [
   '## - harness: the OSQ_HARNESS environment variable that overrides it',
   '## - gates.baselineVerify',
   '## - capabilities.requireGroups',
-  '## - opencode.model',
-  '## - opencode.variant',
   '## - notices.rulePaths',
   '## - queue.maxPlanningSessions',
   '## - queue.maxPlanningCost',
@@ -33,7 +31,7 @@ const TABLE_KEYS = {
   validator: ['harness', 'model'],
   vcs: ['enabled', 'author', 'prepare', 'afterLand'],
   pi: ['provider', 'model', 'thinking'],
-  opencode: ['bin', 'agent'],
+  opencode: ['bin', 'agent', 'variant'],
   traceability: ['capabilities', 'mode', 'focusedTests'],
   mutation: ['command', 'budgetSeconds'],
 } as const;
@@ -58,6 +56,8 @@ const GIVEN = new Set([
   'pi.thinking',
   'opencode.bin',
   'opencode.agent',
+  'opencode.model',
+  'opencode.variant',
   'traceability.capabilities',
   'traceability.mode',
   'traceability.focusedTests',
@@ -69,8 +69,6 @@ const GIVEN = new Set([
 const LISTED = new Set([
   'gates.baselineVerify',
   'capabilities.requireGroups',
-  'opencode.model',
-  'opencode.variant',
   'notices.rulePaths',
   'queue.maxPlanningSessions',
   'queue.maxPlanningCost',
@@ -147,7 +145,14 @@ function buildOsqToml(config: Block): string {
   walkSettings(config, '');
   const lines: string[] = [...HEADER, `maxConcurrency = ${tomlValue(config.maxConcurrency)}`, ''];
 
-  lines.push('[executor]', `harness = ${tomlValue(config.harness)}`, '');
+  lines.push('[executor]', `harness = ${tomlValue(config.harness)}`);
+  if (config.harness === 'opencode') {
+    const opencode = blockOf(config, 'opencode');
+    if (opencode !== undefined && opencode.model !== undefined) {
+      lines.push(`model = ${tomlValue(opencode.model)}`);
+    }
+  }
+  lines.push('');
 
   const validator = blockOf(config, 'validator');
   if (validator !== undefined) {
@@ -300,6 +305,31 @@ describe('rust-config: A changed setting is caught', () => {
     const text = buildOsqToml(config);
     assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
     assert.ok(text.includes('typescript = "x {files}"'));
+  });
+
+  it('opencode.model is a/b: the text differs and holds model = "a/b"', async () => {
+    const config = changedConfig();
+    (config.opencode as Block).model = 'a/b';
+    const text = buildOsqToml(config);
+    assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
+    assert.ok(text.includes('model = "a/b"'));
+  });
+
+  it('opencode.variant is low: the text differs and holds variant = "low"', async () => {
+    const config = changedConfig();
+    (config.opencode as Block).variant = 'low';
+    const text = buildOsqToml(config);
+    assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
+    assert.ok(text.includes('variant = "low"'));
+  });
+
+  it('harness is pi and opencode.model is a/b: the text differs and holds no a/b', async () => {
+    const config = changedConfig();
+    config.harness = 'pi';
+    (config.opencode as Block).model = 'a/b';
+    const text = buildOsqToml(config);
+    assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
+    assert.ok(!text.includes('a/b'));
   });
 
   it('queue.maxPlanningCost is 30: the text equals osq.toml', async () => {

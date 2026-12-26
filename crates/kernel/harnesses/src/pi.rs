@@ -85,6 +85,21 @@ pub fn pi_args(settings: &PiSettings, prompt: &str) -> Vec<String> {
     args::build(settings, prompt)
 }
 
+/// Whether an error message names an account limit.
+pub(crate) fn is_usage_limit(error: &str) -> bool {
+    limit::is_usage_limit(error)
+}
+
+/// Strips the project root from a tool summary.
+pub(crate) fn relativize_summary(summary: &str, project_root: &str) -> String {
+    summary::relativize(summary, project_root)
+}
+
+/// Returns the project-relative form of a tool path.
+pub(crate) fn project_relative_path(target: &str, project_root: &str) -> String {
+    path::project_relative(target, project_root)
+}
+
 /// Turns one pi stdout line into the core events TypeScript writes for it.
 ///
 /// Implements: rust-harnesses/pi-stream-events

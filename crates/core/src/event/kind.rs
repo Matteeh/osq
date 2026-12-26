@@ -100,6 +100,8 @@ pub enum EventKind {
     PlanRan,
     /// A `plan_linted` event.
     PlanLinted,
+    /// A `trial_conflict` event.
+    TrialConflict,
 }
 
 impl EventKind {
@@ -152,6 +154,7 @@ impl EventKind {
             Self::StrayStopped => "stray_stopped",
             Self::PlanRan => "plan_ran",
             Self::PlanLinted => "plan_linted",
+            Self::TrialConflict => "trial_conflict",
         }
     }
 }

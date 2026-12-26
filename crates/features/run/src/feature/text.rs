@@ -9,11 +9,11 @@ pub(crate) fn missing_task(task: &str, folder: &str) -> String {
     format!("Task {task} not found in {folder}")
 }
 
-/// The refusal for an executor harness other than pi.
+/// The refusal for an executor harness other than pi and opencode.
 ///
 /// Implements: rust-run/run-refusals
 pub(crate) fn unsupported_harness(harness: &str) -> String {
-    format!("Rust run supports only the pi harness, not {harness}")
+    format!("Rust run supports only the pi and opencode harnesses, not {harness}")
 }
 
 /// The refusal for a root outside a git repository.

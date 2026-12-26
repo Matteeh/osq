@@ -14,10 +14,10 @@ use osq_kernel_runners::{Harness, HarnessExit, StartError, StartRequest};
 
 use super::preflight::{PiReady, resolve_pi_binary};
 use super::{PiSettings, PiStreamState, pi_args, pi_line_events};
+use crate::launch;
 use crate::process::{
-    FollowLimits, ProcessError, ProcessFiles, ProcessOutcome, ProcessRecord, ProcessSpec,
-    ProcessWatch, follow_process, process_record_alive, read_process_record, run_process_detached,
-    run_process_watched,
+    ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, process_record_alive,
+    read_process_record,
 };
 
 /// A counter that keeps each internal process record apart.
@@ -57,12 +57,6 @@ const MISSING_KEY_MARKER: &str = "No API key found";
 
 /// The provider named when the settings name none.
 const DEFAULT_PROVIDER: &str = "default";
-
-/// The error text used when a task run times out.
-const TIMEOUT_ERROR: &str = "Task execution timed out";
-
-/// The error text used when an adopted start names no files or record.
-const ADOPT_ERROR: &str = "cannot adopt without output files and a process record";
 
 /// The folder the kernel reads its process table from.
 const PROC_ROOT: &str = "/proc";
@@ -178,11 +172,6 @@ impl PiHarness {
         }
     }
 
-    /// Names the error a stalled start gives, with the stall in whole seconds.
-    fn stall_error(stall: Duration) -> String {
-        format!("stalled: no output for {} seconds", stall.as_secs())
-    }
-
     /// Builds the process request for one pi start.
     ///
     /// Implements: rust-harnesses/pi-harness
@@ -218,7 +207,7 @@ impl PiHarness {
             ));
         }
         if outcome.timed_out {
-            return Some(TIMEOUT_ERROR.to_owned());
+            return Some(launch::TIMEOUT_ERROR.to_owned());
         }
         if outcome.stderr.trim().is_empty() {
             None
@@ -231,34 +220,11 @@ impl PiHarness {
     fn run_pi(
         &self,
         request: &StartRequest,
+        spec: &ProcessSpec,
         record: &Path,
-        adopt: bool,
         on_line: &mut dyn FnMut(&str),
     ) -> Result<ProcessOutcome, ProcessError> {
-        let spec = self.process_spec(request);
-        let watch = ProcessWatch {
-            stall: request.stall,
-            record: Some(record.to_path_buf()),
-        };
-        if adopt {
-            let output = request
-                .output
-                .as_deref()
-                .expect("adopt was checked to name output files");
-            let files = ProcessFiles::at(output);
-            let limits = FollowLimits {
-                timeout: request.timeout,
-                stall: request.stall,
-                kill_grace: self.kill_grace,
-                poll: self.output_poll,
-            };
-            Ok(follow_process(&files, record, &limits, on_line))
-        } else if let Some(output) = &request.output {
-            let files = ProcessFiles::at(output);
-            run_process_detached(&spec, &files, &watch, self.output_poll, on_line)
-        } else {
-            run_process_watched(&spec, &watch, on_line)
-        }
+        launch::run_launch(spec, request, Some(record), self.output_poll, on_line)
     }
 }
 
@@ -287,12 +253,7 @@ impl Harness for PiHarness {
         request: &StartRequest,
         on_event: &mut dyn FnMut(Event),
     ) -> Result<HarnessExit, StartError> {
-        let adopt = request.adopt;
-        if adopt && (request.output.is_none() || request.record.is_none()) {
-            return Err(StartError {
-                message: ADOPT_ERROR.to_owned(),
-            });
-        }
+        launch::check_adoption(request)?;
         let mut state = PiStreamState::default();
         let project_root = request.cwd.to_string_lossy().into_owned();
         let record = request.record.clone().unwrap_or_else(internal_record);
@@ -306,12 +267,13 @@ impl Harness for PiHarness {
             }
             if state.settled()
                 && let Some(sender) = settle_sender.take()
-                && let Some(process) = settled_process(&record, adopt)
+                && let Some(process) = settled_process(&record, request.adopt)
             {
                 let _ = sender.send(process);
             }
         };
-        let outcome = self.run_pi(request, &record, adopt, &mut on_line);
+        let spec = self.process_spec(request);
+        let outcome = self.run_pi(request, &spec, &record, &mut on_line);
         drop(on_line);
         drop(settle_sender);
         let _ = settle_stop.join();
@@ -323,7 +285,7 @@ impl Harness for PiHarness {
                 let settled = state.settled();
                 let stalled = outcome.stalled;
                 let error = if stalled {
-                    Some(Self::stall_error(request.stall.unwrap_or_default()))
+                    Some(launch::stall_error(request.stall.unwrap_or_default()))
                 } else {
                     self.failure(&outcome, settled)
                 };

@@ -1,0 +1,32 @@
+{
+  "info": {
+    "id": "ses_d5ff54c3affepaTaHwA9dD2ftk",
+    "projectID": "global",
+    "model": {
+      "id": "deepseek-v4.1-flash",
+      "providerID": "opencode-go",
+      "variant": "high"
+    },
+    "cost": 0.001869568,
+    "tokens": {
+      "input": 10959,
+      "output": 226,
+      "reasoning": 5,
+      "cache": {
+        "read": 38656,
+        "write": 0
+      }
+    },
+    "outcome": "succeeded",
+    "time": {
+      "created": 1797981385918,
+      "updated": 1797981387099,
+      "idle": 1797981392308
+    },
+    "title": "Editing b.txt and listing files via shell command",
+    "location": {
+      "directory": "/work/project"
+    }
+  },
+  "messages": []
+}

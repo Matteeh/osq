@@ -2,11 +2,17 @@
 //!
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
+mod launch;
+mod opencode;
 mod pi;
 mod process;
 mod strays;
 mod verify;
 
+pub use opencode::{
+    OpencodeHarness, OpencodeSettings, OpencodeStreamState, opencode_args, opencode_line_events,
+    opencode_session_remainder, resolve_opencode_binary,
+};
 pub use pi::{
     PiHarness, PiPreflight, PiPreflightError, PiReady, PiSettings, PiStreamState,
     PiVersionAssessment, PiVersionRange, assess_pi_version, pi_args, pi_line_events, preflight_pi,
