@@ -69,3 +69,4 @@ The number comes from the file name (`007-ui-framework.md` is ADR 007). A markdo
 - [032. Rust loop runtime](032-rust-loop-runtime.md)
 - [033. Rust autopilot](033-rust-autopilot.md)
 - [034. Rust server](034-rust-server.md)
+- [035. osq's state in a database](035-rust-state-database.md)
