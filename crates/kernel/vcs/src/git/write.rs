@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::VcsError;
 
@@ -89,21 +90,27 @@ fn existing_paths<'a>(vcs: &GitVcs, paths: &[&'a str]) -> Vec<&'a str> {
         .collect()
 }
 
-/// The index file's bytes, or none when it is missing.
-fn keep_index(file: &Path) -> Option<Vec<u8>> {
-    fs::read(file).ok()
+/// The index file's bytes and modification time, or none when it is missing.
+fn keep_index(file: &Path) -> Option<(Vec<u8>, SystemTime)> {
+    let modified = fs::metadata(file).ok()?.modified().ok()?;
+    let bytes = fs::read(file).ok()?;
+    Some((bytes, modified))
 }
 
-/// Puts the index file back to `bytes`, or removes it when it held none.
-fn restore_index(file: &Path, bytes: Option<&[u8]>) {
-    match bytes {
-        Some(bytes) => {
-            let _ = fs::write(file, bytes);
-        }
-        None => {
-            let _ = fs::remove_file(file);
-        }
+/// Puts the index file back to its kept bytes and time, or removes it when it
+/// held none.
+fn restore_index(file: &Path, kept: Option<&(Vec<u8>, SystemTime)>) {
+    let Some((bytes, modified)) = kept else {
+        let _ = fs::remove_file(file);
+        return;
+    };
+    if fs::write(file, bytes).is_err() {
+        return;
     }
+    let Ok(handle) = fs::OpenOptions::new().write(true).open(file) else {
+        return;
+    };
+    let _ = handle.set_modified(*modified);
 }
 
 /// The arguments that commit `paths` only, or the index when there are none.
@@ -148,7 +155,7 @@ pub(super) fn commit(
         let index = index_path(vcs)?;
         let kept = keep_index(&index);
         if let Err(error) = stage_and_commit(vcs, paths, message, author) {
-            restore_index(&index, kept.as_deref());
+            restore_index(&index, kept.as_ref());
             return Err(error);
         }
     }

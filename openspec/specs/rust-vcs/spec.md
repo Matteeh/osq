@@ -381,7 +381,7 @@ of TypeScript's `GitVcs`, through "Git command", with the words of
 - `commit(paths, message, author)` gives `String`, the new commit. When
   `paths` is not empty it first reads the index's path with `rev-parse
   --git-path index`, resolved against the root, and keeps a copy of that
-  file's bytes, none when it is missing; then runs `add -- <paths>` for
+  file's bytes and its modification time, none when it is missing; then runs `add -- <paths>` for
   the paths whose `symlink_metadata` under the root succeeds, when there
   are any, so a path git knows only from HEAD or the index, such as a
   staged rename's source or a deleted file, is left to `--only`. It then
@@ -390,8 +390,11 @@ of TypeScript's `GitVcs`, through "Git command", with the words of
   input, never as an argument, so it commits only those paths and leaves
   anything else staged as it was, or with no paths commits the index as it
   stands. When the `add` or the `commit` fails, it writes the kept bytes
-  back to the index's path, or removes that file when there were none,
-  before it fails, so the index is as it was before `commit` ran. The
+  back to the index's path and then sets the file's modification time to
+  the kept one, or removes that file when there were none, before it
+  fails, so the index is as it was before `commit` ran. The time matters
+  because git reads a file's content only when the index is not newer than
+  the time it recorded for that file, so a newer index can hide an edit. The
   answer is the trimmed output of `rev-parse --verify HEAD`.
   `VcsError::Failed` when any command fails.
 - `commit_tree(source, parent, message, author, extra_parents)` gives
@@ -465,6 +468,10 @@ names after it, in order, and "the author `Osq Bot`" is `Osq Bot <bot@example.co
 #### Scenario: Refused commit restores the index
 - **WHEN** `commit(&["a.txt", "c.txt"], "keep\n", "Osq Bot <bot@example.com>")` runs on a repository made with `git init -b main`, holding a commit `base` with `a.txt` (`one\n`) and `b.txt` (`b\n`), after `two\n` appended to `a.txt` unstaged, `b2\n` written to `b.txt` and staged, an untracked `c.txt` (`c\n`) written and a `pre-commit` hook `#!/bin/sh\nexit 1\n` installed with mode 755
 - **THEN** it is refused, `HEAD` names `base`, the index file's bytes are the bytes it held before the call, and `status()` gives (` M`, `a.txt`, `None`), (`M `, `b.txt`, `None`), (`??`, `c.txt`, `None`)
+
+#### Scenario: Refused commit keeps the index's time
+- **WHEN** `commit(&["a.txt"], "keep\n", "Osq Bot <bot@example.com>")` runs on a repository made with `git init -b main`, holding a commit `base` with `a.txt` (`one\n`), after `core.trustctime` was set to `false` in its own config, the modification time of `a.txt` was set to 1700000000.25 seconds after the epoch and `a.txt` was added again, the index file's modification time was set to that same time, `a.txt` was overwritten with `two\n` and given that same time again, and a `pre-commit` hook `#!/bin/sh\nexit 1\n` was installed with mode 755
+- **THEN** it is refused, `status()` gives (` M`, `a.txt`, `None`), and the index file's modification time is 1700000000.25 seconds after the epoch
 
 ### Requirement: Merge writes
 The `Vcs` trait SHALL also hold the merges below, and `GitVcs` SHALL
