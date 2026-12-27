@@ -40,6 +40,9 @@ pub(crate) fn render(item: &Item) -> String {
             )
         }
         Kind::QueueItem(facts) => format!("{head} — {} — {}", facts.approval.words(), item.command),
+        Kind::WaitingCircle(facts) => {
+            format!("{head} — {} — {}", facts.detail, item.command)
+        }
         Kind::StrayProcesses { count } => stray(*count),
     }
 }

@@ -2,7 +2,7 @@
 
 use super::Json;
 use crate::groups::{landed, running};
-use crate::needs::{AutopilotFacts, Item, Kind, TaskRef, ValidatorFacts};
+use crate::needs::{AutopilotFacts, CircleFacts, Item, Kind, TaskRef, ValidatorFacts};
 
 /// The whole inbox as `JSON.stringify(inbox, null, 2)` writes it.
 ///
@@ -88,6 +88,9 @@ fn needs_item(item: &Item) -> Json {
                     ("approval", Json::String(facts.approval.name().to_owned())),
                 ]),
             ));
+        }
+        Kind::WaitingCircle(facts) => {
+            members.push(("waitingCircle", waiting_circle(facts)));
         }
         _ => {}
     }
@@ -178,6 +181,19 @@ fn validator_failing(facts: &ValidatorFacts) -> Json {
         ("outcome", Json::String(facts.outcome.clone())),
         ("runs", Json::Number(facts.runs.to_string())),
         ("error", Json::String(facts.error.clone())),
+    ])
+}
+
+/// A waiting-circle item's facts object.
+fn waiting_circle(facts: &CircleFacts) -> Json {
+    let changes = facts
+        .changes
+        .iter()
+        .map(|change| Json::String(change.clone()))
+        .collect();
+    Json::Object(vec![
+        ("changes", Json::Array(changes)),
+        ("detail", Json::String(facts.detail.clone())),
     ])
 }
 

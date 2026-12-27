@@ -9,7 +9,7 @@ mod steering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{LandMode, TaskStatus};
+use osq_core::{LandMode, StackCircle, TaskStatus};
 use osq_kernel_specs::{
     LandField, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
 };
@@ -228,6 +228,7 @@ pub(crate) fn read(
         change_regressed: change_regressed.as_ref(),
         unmet: &unmet,
         steering,
+        circle: facts.circle(&found.folder),
         archived_unlanded,
     });
     Ok(Change {
@@ -599,6 +600,8 @@ struct NextInput<'a> {
     unmet: &'a [String],
     /// The active steering trigger marker, when there is one.
     steering: Option<Steering>,
+    /// The circle the change's stacked approvals wait in, when there is one.
+    circle: Option<&'a StackCircle>,
     /// Whether the change is archived but its default branch lacks it.
     archived_unlanded: bool,
 }
@@ -641,6 +644,11 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
     }
     if matches!(state, SpecStatus::Dead | SpecStatus::Regressed) {
         return Some(NextStep::dead_retry(input.id, None));
+    }
+    if let Some(circle) = input.circle
+        && !input.tasks.iter().any(|task| task.running)
+    {
+        return Some(NextStep::circle(circle));
     }
     if state == SpecStatus::Blocked {
         return Some(NextStep::blocked(input.unmet));

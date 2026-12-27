@@ -635,7 +635,8 @@ With git on, as "Worktree approval" says, once the refusals "Approval
 refusals with git on" names have passed and "Rejected branch claim" has
 renamed any rejected branch, `approve` SHALL work out what the change waits
 for as TypeScript's `awaitedForApproval` in `src/core/spec/stack-overlap.ts`
-does. When that is not empty, it SHALL record a stacked approval as
+does, except that no overlap makes it wait for a change that already waits
+for it. When that is not empty, it SHALL record a stacked approval as
 TypeScript's `recordStackedApproval` in `src/core/spec/stack-dependencies.ts`
 does, in place of the branch and worktree "Worktree approval" makes.
 
@@ -680,6 +681,15 @@ The reads:
 - The closure of a folder `<f>` is every folder reached by following
   awaited entries from `<f>`'s path, then from each folder reached, leaving
   out `<f>`. A folder with no path adds nothing.
+- A folder already waits for the change when an awaited entry names the
+  change's folder, counting the entries at its own path and at the path of
+  every folder in its closure. An entry that names the change's folder counts
+  here whatever that folder reads, since a change being approved reads
+  unapproved.
+- Every overlap entry whose folder already waits for the change is dropped
+  first: from the overlaps, and from the overlap lines the checkout's
+  `.run/stacked-on` kept from an earlier approval. A dropped folder is no
+  endpoint. A declared entry is never dropped.
 - What the change waits for is the awaited entries of the checkout's change
   folder. After them come each of the overlaps that no earlier entry names
   and that no closure of another endpoint holds, where the endpoints are the
@@ -746,6 +756,19 @@ each followed by a newline. As in "Worktree approval", it writes no
 #### Scenario: Stacked folder replaced
 - **WHEN** `approve` runs with the query `1` and then `3` on a repository built as the row `overlap-003.txt` of "Stacked approvals equal TypeScript's" builds it, which also holds the file `<root>/worktrees/repo/.stacked/003-alpha-thrice/note.txt`, written before the first run
 - **THEN** the second run gives an `Output`, and the folder `<root>/worktrees/repo/.stacked/003-alpha-thrice` holds no `note.txt`
+
+#### Scenario: Changes that already wait for the approved one
+- **WHEN** `approve` runs with the query `1` on a repository built as "What a stacked approval waits for" builds it, after the row's setup, where "stacked `<f>`" is a sealed folder `<root>/worktrees/repo/.stacked/<f>/openspec/changes/<f>`, a copy of `002-gamma` for that name and of `001-alpha-twice` for any other, with the `depends_on` and `.run/stacked-on` the row gives
+- **THEN** it gives the row's result, as "What a stacked approval waits for" checks it:
+
+| Setup | Result |
+|---|---|
+| stacked `003-alpha-thrice` whose lines are `001-alpha-twice x overlap alpha` | not stacked |
+| stacked `002-gamma` with `depends_on: ["001"]`; stacked `003-alpha-thrice` with `depends_on: ["002"]` | not stacked |
+| the setup of the row above; `001-alpha-twice/.run/stacked-on` in the checkout holds `003-alpha-thrice sha256:old overlap alpha` | not stacked |
+| stacked `003-alpha-thrice`; stacked `004-alpha-four` whose lines are `003-alpha-thrice sealed overlap alpha`, then `001-alpha-twice x overlap alpha` | `003-alpha-thrice sealed overlap alpha` |
+| stacked `003-alpha-thrice` with `depends_on: ["001"]`; `001-alpha-twice`'s proposal says `depends_on: ["003"]` | `003-alpha-thrice sealed` |
+| the checkout's `002-gamma` has `depends_on: ["001"]` and no `.run/approved`; stacked `003-alpha-thrice` with `depends_on: ["002"]` | `003-alpha-thrice sealed overlap alpha` |
 
 ### Requirement: Default-branch approval
 `approve` SHALL approve a change in an osq worktree that has a
@@ -927,7 +950,10 @@ With git on, the stacked folders `reject` passes to rust-storage
 none when `HOME` is unset or the stacked root cannot be read. When the
 change sits in a stacked tree, `reject` SHALL refuse it as "Reject
 refusals" and "Reject eligibility" say, except that the rejected
-destination SHALL not be checked. It SHALL then withdraw it as TypeScript's
+destination SHALL not be checked, and that an approved change in a circle
+counts as failed: one that rust-storage `read_stack_circles` of the stacked
+folders names in a circle's `folders`. That is the only way out of a circle, so
+it departs from TypeScript, which refuses it as healthy. It SHALL then withdraw it as TypeScript's
 `rejectSpec` and `restoreStackedDraft` do: remove the root's
 `openspec/changes/<folder>` when it exists, copy the stacked change folder
 there, remove every entry of the copy's `.run/` except `manifest.json` and
@@ -946,6 +972,14 @@ and `  Restored draft: openspec/changes/<folder>`.
 | halted | `002`, `bad plan` | `.run/regressed/change.md` with `reason: verify_red` | `halted-002.txt` |
 | healthy | `002`, `bad plan` | no failure marker | `healthy-002.txt` |
 | running | `002`, `bad plan` | `.run/regressed/change.md` and `.run/running/1.pid` | `running-002.txt` |
+
+#### Scenario: Way out of a circle
+- **WHEN** a test builds the repository of "Stacked rejections equal TypeScript", with `001-orders` approved in its worktree and `002-totals` stacked, adds the stacked approval `004-more` as a copy of `002-totals`' stacked copy whose `.run/stacked-on` holds `002-totals x`, writes `004-more y overlap alpha` as `002-totals`' `.run/stacked-on`, and runs in turn `reject` with `004`, `--reason` and `waits in a circle`, `approve` with `2` and `--cut`, and `approve` with `4`
+- **THEN** the rejection prints the lines "Stacked rejection" names, `<stacked_root>/004-more` is gone and `openspec/changes/004-more` is back in the checkout; the cut prints a text that starts `stacked 002-totals on main: `; and the last run stacks `004-more` again, while `002-totals`' worktree holds an empty `.run/stacked-on`
+
+#### Scenario: Healthy approvals outside a circle are still refused
+- **WHEN** a test builds the same repository and circle, adds the stacked approval `005-late` as a copy of `002-totals`' stacked copy whose `.run/stacked-on` holds `002-totals x`, and runs `reject` with `005`, `--reason` and `why`, then with `004`, `--reason` and `why` while `004-more`'s stacked copy holds `.run/running/1.pid`
+- **THEN** the first fails with `Change 005-late is approved and healthy; only a failed change may be rejected.` and the second with `Change 004-more has a running task; rejection is refused.`, and both stacked copies stay
 
 ### Requirement: Live planner refusal
 After "Approve lookup" finds the change and before it reads anything else
@@ -982,7 +1016,7 @@ at the root with the config's `timeouts`:
 3. It reads the decision with rust-vcs `read_stack_cut` for the stacked copy, and a git error fails with its display.
 4. `Wait` gives the text `<folder> waits for its dependencies` and a newline, and changes nothing.
 5. `Halt` writes the halt below with the decision's reason and detail.
-6. `Cut` cuts at the decision's base: it creates `osq/<folder>` at the base unless a branch of that name exists; adds a worktree at the path "Worktree approval" gives `<folder>` unless an entry of rust-vcs `worktree_list` has that branch, creating its parent folders and recording `worktree-add` as "Worktree approval" does; runs `vcs.prepare` there, when set, as "Worktree approval" step 2 does; and, unless the branch holds `openspec/changes/<folder>/.run/approved`, replaces the worktree's `openspec/changes/<folder>/` with a copy of the stacked copy, writes its `.run/base` with the worktree's HEAD commit and a newline, and commits that folder with the subject `osq: <id> approved` and the author `vcs.author`. Last, it removes `<stacked_root>/<folder>/`. Its text is `stacked <folder> on <base>: worktree <path>` and a newline.
+6. `Cut` cuts at the decision's base: it creates `osq/<folder>` at the base unless a branch of that name exists; adds a worktree at the path "Worktree approval" gives `<folder>` unless an entry of rust-vcs `worktree_list` has that branch, creating its parent folders and recording `worktree-add` as "Worktree approval" does; runs `vcs.prepare` there, when set, as "Worktree approval" step 2 does; and, unless the branch holds `openspec/changes/<folder>/.run/approved`, replaces the worktree's `openspec/changes/<folder>/` with a copy of the stacked copy, drops from the `.run/stacked-on` there every overlap line, as rust-core "Stack cut rule" parses one, whose folder rust-vcs `read_dependency_state` gives `Unapproved`, keeping every other byte and leaving the file unwritten when it drops none, writes its `.run/base` with the worktree's HEAD commit and a newline, and commits that folder with the subject `osq: <id> approved` and the author `vcs.author`. Last, it removes `<stacked_root>/<folder>/`. Its text is `stacked <folder> on <base>: worktree <path>` and a newline.
 7. A step of the cut that fails, a missing `vcs.author` included as `vcs.author is required when vcs.enabled is true`, writes the halt below with `stack_cut_failed` and the error's message or display, and keeps the branch, the worktree and the stacked approval, so the next cut reuses the branch and worktree that exist.
 
 A halt SHALL write the stacked copy's `.run/regressed/change.md` as
@@ -1014,6 +1048,16 @@ fail with `spec <id> halted (<reason>)`.
 #### Scenario: Cut with git off
 - **WHEN** a test runs `approve` with `2` and `--cut` on a copy of the approve fixture that is no git repository
 - **THEN** it fails with `stacked approvals need vcs.enabled`
+
+#### Scenario: Cut leaves out dropped overlaps
+- **WHEN** a test builds the repository of "Cut onto an archived dependency", appends the row's text to `002-b`'s stacked `.run/stacked-on`, whose own text is `<first>`, with no change `003-c` anywhere, and runs `approve` with `2` and `--cut`
+- **THEN** `osq/002-b`'s approved commit holds `openspec/changes/002-b/.run/stacked-on` with the row's text, and the worktree has no uncommitted change:
+
+| Appended, with `\n` for a newline | Committed text |
+|---|---|
+| `\njunk\n003-c x overlap alpha\n001-a y overlap gamma` | `<first>\njunk\n001-a y overlap gamma` |
+| `\n003-c x overlap alpha` | `<first>\n` |
+| `\n001-a y overlap gamma` | `<first>\n001-a y overlap gamma` |
 
 ### Requirement: Autopilot approval
 `ApproveFeature`'s `reacts_to` SHALL give `EventKind::PlanLinted`, and its

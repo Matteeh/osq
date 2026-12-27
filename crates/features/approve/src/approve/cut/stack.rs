@@ -1,11 +1,13 @@
 //! Cutting a stacked approval into its branch and worktree.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use osq_core::{DependencyState, parse_stacked_on};
 use osq_kernel_config::Config;
 use osq_kernel_storage::write_durable;
-use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
+use osq_kernel_vcs::{GitVcs, Vcs, read_dependency_state, stacked_root};
 
 use crate::approve::worktree;
 
@@ -48,7 +50,7 @@ pub(super) fn cut(
         .path_exists(&branch, &format!("openspec/changes/{folder}/.run/approved"))
         .map_err(|error| error.to_string())?
     {
-        write_copy(&folder, copy, &worktree, config)?;
+        write_copy(&folder, copy, &worktree, config, checkout, repo, home)?;
     }
     worktree::copy::remove(&stacked_root(&config.vcs, repo, home).join(&folder))
         .map_err(|error| error.to_string())?;
@@ -106,14 +108,72 @@ fn add_worktree(
     Ok(())
 }
 
-/// Replaces the worktree's change folder with `copy`, writes `.run/base` and
-/// commits it.
-fn write_copy(folder: &str, copy: &Path, worktree: &Path, config: &Config) -> Result<(), String> {
+/// Replaces the worktree's change folder with `copy`, drops unapproved overlap
+/// lines, writes `.run/base` and commits it.
+fn write_copy(
+    folder: &str,
+    copy: &Path,
+    worktree: &Path,
+    config: &Config,
+    checkout: &GitVcs,
+    repo: &Path,
+    home: &Path,
+) -> Result<(), String> {
     let target = worktree.join("openspec").join("changes").join(folder);
     worktree::copy::replace(copy, &target).map_err(|error| error.to_string())?;
+    drop_unapproved_overlaps(&target, config, checkout, repo, home)?;
     write_base(&target, worktree, config)?;
     worktree::commit_change(worktree, folder, config, &config.timeouts)
         .map_err(|error| error.to_string())
+}
+
+/// Drops every overlap line of `target`'s `.run/stacked-on` whose folder reads
+/// unapproved, keeping every other byte and writing nothing when none is
+/// dropped.
+///
+/// Implements: rust-approve/stacked-cut
+fn drop_unapproved_overlaps(
+    target: &Path,
+    config: &Config,
+    checkout: &GitVcs,
+    repo: &Path,
+    home: &Path,
+) -> Result<(), String> {
+    let path = target.join(".run/stacked-on");
+    let Ok(text) = fs::read_to_string(&path) else {
+        return Ok(());
+    };
+    let mut kept = String::with_capacity(text.len());
+    let mut dropped = false;
+    let mut states: BTreeMap<String, DependencyState> = BTreeMap::new();
+    for segment in text.split_inclusive('\n') {
+        let overlap = parse_stacked_on(segment)
+            .into_iter()
+            .next()
+            .filter(|line| line.overlap.is_some());
+        let drop = if let Some(line) = overlap {
+            let state = if let Some(state) = states.get(&line.folder) {
+                state.clone()
+            } else {
+                let state = read_dependency_state(checkout, &config.vcs, repo, home, &line.folder)
+                    .map_err(|error| error.to_string())?;
+                states.insert(line.folder.clone(), state.clone());
+                state
+            };
+            state == DependencyState::Unapproved
+        } else {
+            false
+        };
+        if drop {
+            dropped = true;
+        } else {
+            kept.push_str(segment);
+        }
+    }
+    if dropped {
+        write_durable(&path, kept.as_bytes()).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 /// Writes the worktree's HEAD commit and a newline to `target`'s `.run/base`.

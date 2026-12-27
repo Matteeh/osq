@@ -51,6 +51,7 @@
 //! Implements: rust-storage/capability-sidecars
 //! Implements: rust-storage/recorded-osq-pids
 //! Implements: rust-storage/plan-run-record
+//! Implements: rust-storage/stack-circles
 
 mod autopilot;
 mod change_files;
@@ -74,6 +75,7 @@ mod retry;
 mod seal;
 mod sections;
 mod snapshot;
+mod stack_circles;
 mod task_history;
 mod text;
 mod trees;
@@ -117,6 +119,7 @@ pub use snapshot::{
     ManifestNotices, Notice, PlanRecord, RunningLock, TableEvent, TaskFile, TaskMarkers,
     TaskOutcomeFacts, read_archive, read_change, read_history,
 };
+pub use stack_circles::read_stack_circles;
 pub use task_history::{
     DependencyPair, PreSpawnHistory, RetryGroup, ScopeHistory, ScopeResolver, StartCount,
     TaskHistory, TaskSize, read_dependencies_added, read_task_history, read_task_sizes,

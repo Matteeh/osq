@@ -10,6 +10,8 @@ mod changes;
 mod select;
 #[path = "stack/text.rs"]
 mod text;
+#[path = "stack/waits.rs"]
+mod waits;
 
 pub(crate) use approve::approve;
 pub(crate) use select::awaited;

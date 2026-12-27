@@ -2,6 +2,8 @@
 
 use std::fmt::Write as _;
 
+use osq_core::StackCircle;
+
 /// One state, its optional detail and its optional command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NextStep {
@@ -50,6 +52,11 @@ impl NextStep {
     pub(crate) fn dead_retry(id: &str, task: Option<&str>) -> Self {
         let target = task.unwrap_or("change");
         Self::new("dead", None, Some(format!("osq retry {id} {target}")))
+    }
+
+    /// The next step of an approved change whose stacked approvals wait in a circle.
+    pub(crate) fn circle(circle: &StackCircle) -> Self {
+        Self::new("blocked", Some(circle.detail()), Some(circle.command()))
     }
 
     /// The next step of a change waiting for an unmet dependency.

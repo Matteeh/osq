@@ -16,7 +16,7 @@ use osq_core::FeatureError;
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::{
     ChangeEntry, ChangeTree, Location, TreeCandidate, change_trees, find_change, list_changes,
-    list_tree_changes,
+    list_tree_changes, read_stack_circles,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root};
 
@@ -33,6 +33,8 @@ struct Found {
     worktree: bool,
     /// Whether the change sits in a stacked approval.
     stacked: bool,
+    /// The folders directly under the stacked approvals root.
+    stacked_folders: Vec<PathBuf>,
 }
 
 /// The project root's trees and the stacked folders they were built from.
@@ -75,8 +77,9 @@ pub(crate) fn run_reject(root: &Path, arguments: &[String]) -> Result<String, Fe
         refuse_destination(&found.tree_root, &destination, &entry.folder)?;
     }
     let markers = markers::read(&entry.path);
+    let in_circle = found.stacked && folder_in_circle(&entry.folder, &found.stacked_folders);
     refuse_running(&entry.folder, &markers)?;
-    refuse_healthy(&entry.folder, &markers)?;
+    refuse_healthy(&entry.folder, &markers, in_circle)?;
     if found.stacked {
         stacked::withdraw(root, &found.tree_root, &entry.folder)?;
         return Ok(text::stacked_rejected(
@@ -132,6 +135,7 @@ fn locate(
         tree_root: root.to_path_buf(),
         worktree: false,
         stacked: false,
+        stacked_folders: Vec::new(),
     })
 }
 
@@ -149,11 +153,13 @@ fn locate_trees(root: &Path, config: &Config, query: &str) -> Result<Found, Feat
         .find(|tree| entry.path.starts_with(&tree.root))
         .ok_or_else(|| failed(format!("no tree holds {}", entry.folder)))?;
     let stacked = trees.stacked.iter().any(|path| path == &tree.root);
+    let worktree = !stacked && tree.folder.is_some();
     Ok(Found {
-        worktree: !stacked && tree.folder.is_some(),
+        worktree,
         stacked,
         tree_root: tree.root.clone(),
         entry: entry.clone(),
+        stacked_folders: trees.stacked,
     })
 }
 
@@ -206,15 +212,29 @@ fn refuse_running(folder: &str, markers: &markers::Markers) -> Result<(), Featur
     }
 }
 
-/// Refuses an approved change that has not failed.
+/// Refuses an approved change that has not failed and is not in a circle.
 ///
 /// Implements: rust-approve/reject-refusals
-fn refuse_healthy(folder: &str, markers: &markers::Markers) -> Result<(), FeatureError> {
-    if eligibility::approved(markers) && !eligibility::failed(markers) {
+/// Implements: rust-approve/stacked-rejection
+fn refuse_healthy(
+    folder: &str,
+    markers: &markers::Markers,
+    in_circle: bool,
+) -> Result<(), FeatureError> {
+    if eligibility::approved(markers) && !eligibility::failed(markers) && !in_circle {
         Err(failed(text::healthy(folder)))
     } else {
         Ok(())
     }
+}
+
+/// Whether `folder` is one of the folders of a circle among `stacked`.
+///
+/// Implements: rust-approve/stacked-rejection
+fn folder_in_circle(folder: &str, stacked: &[PathBuf]) -> bool {
+    read_stack_circles(stacked)
+        .iter()
+        .any(|circle| circle.folders.iter().any(|name| name == folder))
 }
 
 /// Creates `openspec/changes/rejected/` and renames the change folder into it.

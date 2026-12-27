@@ -449,7 +449,7 @@ The Needs you group SHALL list, as TypeScript's `readInbox` does, the
 items of "Needs-you items", then those of "Archived items", then the item
 of "After-land failed item", then that of "Validator failing item", then
 that of "Autopilot stopped item", then those of "Queue approval items",
-sorted stably by id.
+then those of "Circle items", sorted stably by id.
 
 #### Scenario: Items of one change in TypeScript's order
 - **WHEN** `InboxFeature::new()` runs `inbox` on a scratch project with no `osq.toml` holding the unapproved active change `049-draft`, titled `Draft`, and the archived change `050-all`, titled `All`, whose change stream's one event is `validator_ran` at `2026-10-22T09:00:00.000Z` with the outcome `failed` and the output `boom`, with `{"change":"050-all","command":"pnpm build","exitCode":1,"failedAt":"2026-10-22T10:00:00.000Z"}` as its `after-land.json` under the real home's `watch_state_dir` of that project, removed when the test ends, and an `openspec/.run/autopilot-stop.md` with `reason: land_stopped`, `item: all-item`, `change: "050"`, `command: osq land 050`, `at: 2026-10-22T10:00:00.000Z` and an empty body
@@ -497,8 +497,8 @@ With `--json`, the inbox SHALL print TypeScript's
 each an array in the text's order, with two-space indentation and strings
 escaped as `JSON.stringify` escapes them.
 
-- A needs-you item is `kind`, `change` (`id`, `title`), `task` (`null`, or `number` and `title`), `command`, then each of these that the item has: `beforeApproval` (`true`, for an approval item with steps first), `stuck` (`fingerprint`, the dead marker's `fingerprint`, for a task that died stuck), `steering` (`trigger`, `reason`), `blocked` (`need`), `validatorFailing` (`outcome`, `runs`, `error`), `autopilotStopped` (`reason`, `item`, `change`, `detail`, the last two `null` when absent), `queueItem` (`slug`, and `approval`, `unapproved` or `changed`) and `autopilotPlanner` (`outcome`, for a planning item "Autopilot planner items" gives).
-- A `kind` is `planning`, `approval`, `task-dead`, `task-regressed`, `change-regressed`, `change-archived`, `after-land-failed`, `validator-failing`, `autopilot-stopped` or `queue-item`; an archived change that needs steering is a `change-regressed` item.
+- A needs-you item is `kind`, `change` (`id`, `title`), `task` (`null`, or `number` and `title`), `command`, then each of these that the item has: `beforeApproval` (`true`, for an approval item with steps first), `stuck` (`fingerprint`, the dead marker's `fingerprint`, for a task that died stuck), `steering` (`trigger`, `reason`), `blocked` (`need`), `validatorFailing` (`outcome`, `runs`, `error`), `autopilotStopped` (`reason`, `item`, `change`, `detail`, the last two `null` when absent), `queueItem` (`slug`, and `approval`, `unapproved` or `changed`) `autopilotPlanner` (`outcome`, for a planning item "Autopilot planner items" gives) and `waitingCircle` (`changes`, the circle's folders, and `detail`, for the item "Circle items" gives, which TypeScript does not have).
+- A `kind` is `planning`, `approval`, `task-dead`, `task-regressed`, `change-regressed`, `change-archived`, `after-land-failed`, `validator-failing`, `autopilot-stopped`, `queue-item` or `waiting-circle`; an archived change that needs steering is a `change-regressed` item.
 - A blocked need in JSON is the stated text as read, its whitespace kept; only the text line collapses it.
 - A running item is `change`, `task`, `pid`, `startedAt` (the lock's time written as `toISOString()` writes it), `elapsedSeconds` and `command`; a paused item is `change`, `task`, `pausedUntil` (the pause's `until` as written) and `command`.
 - A landed item is `change`, `archivedAt`, `command`, then `disclosures` (`deviated`, `missingContext`, `outsideScope`, each a count) when one of the counts is above 0.
@@ -624,3 +624,26 @@ or whose record is `running` or `ready` or reads as none, keeps the item
 #### Scenario: Autopilot planner item in JSON
 - **WHEN** `InboxFeature::new()` runs `inbox` with `--json` on the project of the first row of "Autopilot planner outcomes"
 - **THEN** its `needsYou` array holds one object, `{"kind": "planning", "change": {"id": "001", "title": "A"}, "task": null, "command": "osq plan 001", "autopilotPlanner": {"outcome": "failed"}}`, written with two-space indentation as "Inbox JSON" says
+
+### Requirement: Circle items
+With git on, the Needs you group SHALL hold one item for each circle
+rust-storage `read_stack_circles` finds among the stacked folders "Inbox trees"
+reads. Its change is the circle's `reject` folder, with its id as "Needs-you
+items" says and the title of the first listed change with that folder name, or
+empty text. Its command is the circle's `command()`, and its line is
+`  <id>: <title> — <detail> — <command>` with the circle's `detail()`. The
+items the changes in the circle have for other reasons stay as they are. With
+git off there is none.
+
+#### Scenario: Inbox names a circle
+- **WHEN** the inbox runs as text and with `--json` on a scratch git repository on `main` whose `osq.toml` turns git on with an `author` and a scratch `worktreeRoot`, and whose only changes are the approved stacked approvals `001-a`, titled `First`, with the lines `002-b x overlap c`, and `002-b`, titled `Second`, with `001-a x`, each with one task
+- **THEN** the Needs you group is the one line `  002: Second — 001, 002 wait for each other; after this command, wait for 001 to start, then approve 002 again — osq reject 002 --reason "waits in a circle"`, and the `needsYou` array holds the one object `{"kind":"waiting-circle","change":{"id":"002","title":"Second"},"task":null,"command":"osq reject 002 --reason \"waits in a circle\"","waitingCircle":{"changes":["001-a","002-b"],"detail":"001, 002 wait for each other; after this command, wait for 001 to start, then approve 002 again"}}`
+
+#### Scenario: No circle item
+- **WHEN** the inbox runs on the repository of "Inbox names a circle" after the row's change
+- **THEN** its text is `Inbox empty.` and a newline:
+
+| Change |
+|---|
+| `002-b`'s `.run/stacked-on` holds nothing |
+| `osq.toml` sets `enabled = false` |

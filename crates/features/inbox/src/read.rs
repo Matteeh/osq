@@ -3,12 +3,12 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use osq_core::FeatureError;
+use osq_core::{FeatureError, StackCircle};
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, TreeCandidate, change_trees,
     list_changes, list_tree_changes, read_autopilot_marker, read_change, read_plan_run,
-    read_usage_pause,
+    read_stack_circles, read_usage_pause,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root, stacked_root};
 
@@ -26,6 +26,8 @@ pub(crate) struct Changes {
     pub(crate) archived: Vec<ArchivedChange>,
     /// Every listed change folder's path, for the recorded pids.
     pub(crate) paths: Vec<PathBuf>,
+    /// The circles the stacked approvals wait in, or none with git off.
+    pub(crate) circles: Vec<StackCircle>,
     /// The loaded config, for the stray rules.
     pub(crate) config: Config,
 }
@@ -59,6 +61,7 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
         .map_err(|error| failed(error.to_string()))?;
     let candidates: Vec<TreeCandidate> = worktrees.iter().map(candidate).collect();
     let stacked = stacked_folders(&repo_root, &config.vcs);
+    let circles = read_stack_circles(&stacked);
     let trees = change_trees(root, &candidates, &stacked);
     let entries = list_tree_changes(&trees);
     let paths = entries.iter().map(|entry| entry.path.clone()).collect();
@@ -71,6 +74,7 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
         root: read_root(root)?.snapshots,
         archived,
         paths,
+        circles,
         config,
     })
 }
@@ -87,6 +91,7 @@ fn root_only(root: &Path, config: Config) -> Result<Changes, FeatureError> {
         root: read.snapshots,
         archived: Vec::new(),
         paths,
+        circles: Vec::new(),
         config,
     })
 }

@@ -123,6 +123,7 @@ impl Feature for InboxFeature {
     /// Implements: rust-inbox/autopilot-stopped-item
     /// Implements: rust-inbox/queue-approval-items
     /// Implements: rust-inbox/needs-you-order
+    /// Implements: rust-inbox/circle-items
     /// Implements: rust-inbox/typescript-inbox-parity
     /// Implements: rust-inbox/stray-processes-item
     /// Implements: rust-inbox/autopilot-planner-items
@@ -160,6 +161,7 @@ impl Feature for InboxFeature {
             let entries = read_queue_entries(&invocation.root);
             items.extend(needs::queue_items(&entries, Some(approval)));
         }
+        items.extend(needs::circles(&changes.all, &changes.circles));
         let mut needs_you = needs::sort(items);
         if let Some(item) = strays::item(
             &invocation.root,

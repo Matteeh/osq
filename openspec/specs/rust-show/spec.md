@@ -171,8 +171,13 @@ the default branch does not hold, as "Show land lines" decides landed, is
 `archived (not landed) — osq land <id>`. A rejected change prints no
 `Next:` line. An active change follows `readActiveNextStep` without the
 planner, auto-steer and pause records: `unplanned`, `ready for approval`,
-`dead (needs steering)`, `dead` with a retry command, `blocked`, then
-`running`. For an active or archived change whose first steering trigger
+`dead (needs steering)`, `dead` with a retry command, a circle, `blocked`,
+then `running`. An approved active change with no running task is in a circle
+when git is on and rust-storage `read_stack_circles`, given the folders
+directly under rust-vcs `stacked_root`, names its folder in a circle's
+`folders`; its state is `blocked`, with the circle's `detail()` as the detail
+and its `command()` as the command, in the text, in `status` and in `--json`.
+TypeScript has no such step. For an active or archived change whose first steering trigger
 is its change-level regression marker with reason `sync_verify_red`, the
 detail `needs steering` SHALL read `needs steering, or osq retry <id>
 change if the red verify came from outside the change`, as TypeScript's
@@ -208,6 +213,19 @@ change if the red verify came from outside the change`, as TypeScript's
 #### Scenario: Archived change stopped by a red verify after sync
 - **WHEN** a test runs `show` with the arguments `1` and `openspec/changes/archive/001-a` on a scratch root whose only change is the archived folder `openspec/changes/archive/001-a`, an approved one-task change titled `A works` whose task is done and whose `.run/regressed/change.md` holds `reason: sync_verify_red`
 - **THEN** the output's `Next:` line, trimmed, is `Next: dead (needs steering, or osq retry 001 change if the red verify came from outside the change) — osq plan 001`
+
+#### Scenario: Next step in a circle
+- **WHEN** a test runs `show 001`, `show 001 --json`, `show 003` and `status` on a scratch git repository on `main` whose `osq.toml` turns git on with an `author` and a scratch `worktreeRoot`, and whose only changes are the approved stacked approvals, each with one task: `001-a` with the lines `002-b x overlap c`, `002-b` with `001-a x`, and `003-c` with `001-a x`
+- **THEN** `show 001` holds the line `Next: blocked (001, 002 wait for each other; after this command, wait for 001 to start, then approve 002 again) — osq reject 002 --reason "waits in a circle"`; its `--json` has the `next` object with that state, command and detail; `show 003` holds `Next: running — osq show 003`; and `status` holds the first line's text after `  next: ` for `001-a` and `002-b` alike
+
+#### Scenario: Steering and running come before a circle
+- **WHEN** a test runs `show 001` on the repository of "Next step in a circle" after `001-a`'s stacked copy gains the row's file
+- **THEN** its `Next:` line, trimmed, is the row's:
+
+| File | Next |
+|---|---|
+| `.run/regressed/change.md` with `reason: sync_conflict` | `Next: dead (needs steering) — osq plan 001` |
+| `.run/running/1.pid` | `Next: running — osq show 001` |
 
 ### Requirement: Show dependency readiness
 A dependency of an approved active change SHALL count as met, as

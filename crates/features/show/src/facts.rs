@@ -2,10 +2,11 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{FeatureError, LandMode};
+use osq_core::{FeatureError, LandMode, StackCircle};
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+    read_stack_circles,
 };
 use osq_kernel_vcs::{DiffStat, GitVcs, Vcs, Worktree, project_git_root, stacked_root};
 
@@ -24,6 +25,8 @@ pub(crate) struct Facts {
     entries: Vec<ChangeEntry>,
     /// The roots of the repo's osq worktrees, without the checkout itself.
     worktrees: Vec<PathBuf>,
+    /// The circles the stacked approvals wait in, when git is on.
+    circles: Vec<StackCircle>,
 }
 
 /// The git reader every earlier land read shares.
@@ -34,6 +37,16 @@ struct Git {
     repo_root: PathBuf,
     /// The branch the default branch resolves to.
     default_branch: String,
+}
+
+/// The change listing, worktree roots and stacked circles one run reads.
+struct Trees {
+    /// Every change folder the lookup searches, in TypeScript's order.
+    entries: Vec<ChangeEntry>,
+    /// The roots of the repo's osq worktrees, without the checkout itself.
+    worktrees: Vec<PathBuf>,
+    /// The circles the stacked approvals wait in.
+    circles: Vec<StackCircle>,
 }
 
 /// The git facts one archived change's land view prints.
@@ -67,15 +80,20 @@ pub(crate) fn read(root: &Path) -> Result<Facts, FeatureError> {
         Some(repo_root) => Some(open_git(vcs, repo_root, &config)?),
         None => None,
     };
-    let (entries, worktrees) = match &git {
+    let trees = match &git {
         Some(git) => across_trees(root, &config, git)?,
-        None => (list_changes(root), Vec::new()),
+        None => Trees {
+            entries: list_changes(root),
+            worktrees: Vec::new(),
+            circles: Vec::new(),
+        },
     };
     Ok(Facts {
         config,
         git,
-        entries,
-        worktrees,
+        entries: trees.entries,
+        worktrees: trees.worktrees,
+        circles: trees.circles,
     })
 }
 
@@ -115,12 +133,9 @@ fn open_git(vcs: GitVcs, repo_root: PathBuf, config: &Config) -> Result<Git, Fea
     })
 }
 
-/// The changes across the root, its worktrees and its stacked folders.
-fn across_trees(
-    root: &Path,
-    config: &Config,
-    git: &Git,
-) -> Result<(Vec<ChangeEntry>, Vec<PathBuf>), FeatureError> {
+/// The changes across the root, its worktrees and its stacked folders, and the
+/// circles those stacked folders form.
+fn across_trees(root: &Path, config: &Config, git: &Git) -> Result<Trees, FeatureError> {
     let worktrees = git
         .vcs
         .worktree_list()
@@ -128,10 +143,12 @@ fn across_trees(
     let candidates: Vec<TreeCandidate> = worktrees.iter().map(candidate).collect();
     let roots = osq_worktree_roots(root, &worktrees);
     let stacked = stacked_folders(&git.repo_root, &config.vcs);
-    Ok((
-        list_tree_changes(&change_trees(root, &candidates, &stacked)),
-        roots,
-    ))
+    let circles = read_stack_circles(&stacked);
+    Ok(Trees {
+        entries: list_tree_changes(&change_trees(root, &candidates, &stacked)),
+        worktrees: roots,
+        circles,
+    })
 }
 
 /// The roots of the worktrees whose branch names a change, without the checkout.
@@ -164,6 +181,13 @@ impl Facts {
     /// The land mode a change takes when its proposal names none.
     pub(crate) fn land_default(&self) -> LandMode {
         self.config.land.default
+    }
+
+    /// The circle a folder waits in, when git is on and it is in one.
+    pub(crate) fn circle(&self, folder: &str) -> Option<&StackCircle> {
+        self.circles
+            .iter()
+            .find(|circle| circle.folders.iter().any(|name| name == folder))
     }
 
     /// The worktree root an active change lives in, or none in the checkout.

@@ -28,10 +28,10 @@ pub use read::{
     read_dependencies_added, read_history, read_land_facts, read_latest_validation,
     read_manual_edits, read_now_facts, read_plan_run, read_plan_run_record, read_queue_approval,
     read_queue_entries, read_queue_titles, read_recorded_pids, read_rejection_planner,
-    read_result_disclosures, read_retry_context, read_task_event_files, read_task_history,
-    read_task_sizes, read_usage_pause, read_watch_state, timestamp_ms, validator_failing,
-    watch_state_dir, write_autopilot_marker, write_autopilot_stop, write_plan_run,
-    write_queue_approval,
+    read_result_disclosures, read_retry_context, read_stack_circles, read_task_event_files,
+    read_task_history, read_task_sizes, read_usage_pause, read_watch_state, timestamp_ms,
+    validator_failing, watch_state_dir, write_autopilot_marker, write_autopilot_stop,
+    write_plan_run, write_queue_approval,
 };
 pub use scope::{
     DoneMarkerError, DoneScope, RefreshDoneMarkerError, ScopeFile, ScopeHash,

@@ -11,21 +11,21 @@ use osq_kernel_storage::{ChangeEntry, Location, changes_named};
 use osq_kernel_vcs::{GitVcs, read_dependency_state};
 
 use super::super::failed;
-use super::{Awaited, capabilities, changes};
+use super::{Awaited, capabilities, changes, waits};
 
 /// The reads shared by one selection: the repository, its changes and their
 /// first paths.
-struct Context<'a> {
+pub(super) struct Context<'a> {
     /// The repository root git names.
-    repo: &'a Path,
+    pub(super) repo: &'a Path,
     /// The settings.
-    config: &'a Config,
+    pub(super) config: &'a Config,
     /// The repository's git reads.
-    vcs: &'a GitVcs,
+    pub(super) vcs: &'a GitVcs,
     /// Every change folder the root, its worktrees and stacked approvals hold.
-    entries: &'a [ChangeEntry],
+    pub(super) entries: &'a [ChangeEntry],
     /// Each folder's first path in `entries`.
-    paths: BTreeMap<String, PathBuf>,
+    pub(super) paths: BTreeMap<String, PathBuf>,
 }
 
 /// The entries `folder` at `path` waits for: declared dependencies, then its
@@ -54,8 +54,20 @@ pub(crate) fn awaited(
         entries: &entries,
         paths,
     };
-    let declared = read_entries(&context, path)?;
-    let overlaps = overlaps(&context, path, folder)?;
+    let mut declared = Vec::new();
+    for entry in read_entries(&context, path)? {
+        if entry.overlap.is_some() && waits::waits_for(&context, &entry.folder, folder)? {
+            continue;
+        }
+        declared.push(entry);
+    }
+    let candidates = overlaps(&context, path, folder)?;
+    let mut overlaps = Vec::with_capacity(candidates.len());
+    for overlap in candidates {
+        if !waits::waits_for(&context, &overlap.folder, folder)? {
+            overlaps.push(overlap);
+        }
+    }
     if overlaps.is_empty() {
         return Ok(declared);
     }
@@ -259,7 +271,10 @@ fn closures(
 /// `start` itself.
 ///
 /// Implements: rust-approve/stacked-approval
-fn closure(context: &Context<'_>, start: &str) -> Result<BTreeSet<String>, FeatureError> {
+pub(super) fn closure(
+    context: &Context<'_>,
+    start: &str,
+) -> Result<BTreeSet<String>, FeatureError> {
     let mut reached = BTreeSet::new();
     let mut seen: BTreeSet<String> = BTreeSet::from([start.to_owned()]);
     let mut stack = vec![start.to_owned()];

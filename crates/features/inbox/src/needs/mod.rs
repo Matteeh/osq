@@ -4,12 +4,14 @@
 //! and their JSON objects are rendered from the same facts, as TypeScript's
 //! `projectNeedsYou`, `applySteeringItems` and `needsYouLine` do.
 
+mod circle;
 mod entry;
 mod line;
 mod pending;
 mod placeholder;
 pub(crate) mod steering;
 
+pub(crate) use circle::circles;
 pub(crate) use pending::{after_land, autopilot_stopped, queue_items};
 
 use std::cmp::Ordering;
@@ -74,6 +76,15 @@ pub(crate) struct QueueFacts {
     pub(crate) slug: String,
     /// How the item stands against the approval.
     pub(crate) approval: QueueApprovalState,
+}
+
+/// The circle facts a waiting-circle item carries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct CircleFacts {
+    /// The circle's folders.
+    pub(crate) changes: Vec<String>,
+    /// The explanation and breaking command path.
+    pub(crate) detail: String,
 }
 
 /// One needs-you item: the facts both its line and its JSON object print.
@@ -162,6 +173,8 @@ pub(crate) enum Kind {
     AutopilotStopped(AutopilotFacts),
     /// A queue item the approval does not cover.
     QueueItem(QueueFacts),
+    /// The stacked approvals waiting for each other in a circle.
+    WaitingCircle(CircleFacts),
     /// Processes osq started that outlived their run.
     StrayProcesses {
         /// How many strays the check found.
@@ -183,6 +196,7 @@ impl Kind {
             Self::ValidatorFailing(_) => "validator-failing",
             Self::AutopilotStopped(_) => "autopilot-stopped",
             Self::QueueItem(_) => "queue-item",
+            Self::WaitingCircle(_) => "waiting-circle",
             Self::StrayProcesses { .. } => "stray-processes",
         }
     }
