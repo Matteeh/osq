@@ -197,25 +197,37 @@ fn older_conflicted_paths(output: &str) -> Vec<String> {
     unique_sorted(paths)
 }
 
-/// Runs the older `merge-tree <base> <ours> <theirs>` form and gives its
-/// conflicted paths.
+/// Runs the older `merge-tree <base> <ours> <theirs>` form for every base and
+/// gives the paths that conflict for all of them.
 fn older(vcs: &GitVcs, ours: &str, theirs: &str) -> Result<Vec<String>, VcsError> {
-    let Some(base) = vcs.read(&["merge-base", ours, theirs])? else {
+    let Some(output) = vcs.read(&["merge-base", "--all", ours, theirs])? else {
         return Ok(Vec::new());
     };
-    let base = base.trim();
-    if base.is_empty() {
-        return Ok(Vec::new());
-    }
-    let args = ["merge-tree", base, ours, theirs];
-    let output = vcs.run(&args, &[], None)?;
-    if !output.success {
-        return Err(VcsError::Failed {
-            command: vcs.command_line(&args),
-            output: format!("{}{}", output.stdout, output.stderr),
+    let bases: Vec<&str> = output
+        .lines()
+        .map(str::trim)
+        .filter(|base| !base.is_empty())
+        .collect();
+    let mut common: Option<Vec<String>> = None;
+    for base in bases {
+        let args = ["merge-tree", base, ours, theirs];
+        let output = vcs.run(&args, &[], None)?;
+        if !output.success {
+            return Err(VcsError::Failed {
+                command: vcs.command_line(&args),
+                output: format!("{}{}", output.stdout, output.stderr),
+            });
+        }
+        let paths = older_conflicted_paths(&output.stdout);
+        common = Some(match common {
+            Some(previous) => previous
+                .into_iter()
+                .filter(|path| paths.contains(path))
+                .collect(),
+            None => paths,
         });
     }
-    Ok(older_conflicted_paths(&output.stdout))
+    Ok(common.unwrap_or_default())
 }
 
 /// The paths, sorted and each once, that merging `theirs` into `ours` would

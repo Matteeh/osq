@@ -18,6 +18,7 @@ use osq_kernel_storage::{
     AutopilotStop, ChangeEntry, ChangeSnapshot, Location, TreeCandidate, change_trees,
     list_changes, list_tree_changes, read_autopilot_stop, read_usage_pause, timestamp_ms,
 };
+use osq_kernel_sync::TrialMerge;
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError, Worktree, project_git_root};
 
 use crate::active::{ActiveState, LoopError, schedule_entries};
@@ -277,6 +278,7 @@ pub fn find_conflicts(
         return Ok(Vec::new());
     }
     let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
+    let merge = TrialMerge::new(root, &config.timeouts);
     let default_branch = default_branch(&vcs, config)?;
     let running = running_branches(&vcs, changes)?;
     let mut conflicts = Vec::new();
@@ -291,7 +293,9 @@ pub fn find_conflicts(
             }
         }
         for against in theirs {
-            let paths = vcs.trial_merge(branch, &against).map_err(PassError::Vcs)?;
+            let paths = merge
+                .conflicts(branch, &against, &change.folder)
+                .map_err(PassError::Vcs)?;
             if !paths.is_empty() {
                 conflicts.push(Conflict {
                     folder: change.folder.clone(),

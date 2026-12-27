@@ -620,9 +620,10 @@ rust-run "Run sync" names it, and every git step through a `GitVcs` at
    `vcs.enabled` is off or rust-vcs `project_git_root` gives no root; when
    `<tree>` is the reaction's root, so the change is not in an osq
    worktree; when the event's `against` is not `<default>`; when the
-   folder's `.run/regressed/change.md` exists; or when rust-vcs
-   `trial_merge` with `osq/<folder>` as `ours` and `<default>` as `theirs`
-   gives no path;
+   folder's `.run/regressed/change.md` exists; or when rust-sync
+   `TrialMerge::conflicts`, for `<tree>` and the config's `timeouts`, with
+   `osq/<folder>` as `ours`, `<default>` as `theirs` and the folder gives no
+   path;
 2. take `<paths>` from that trial merge, not from the event, since the
    default branch may have moved, and split them as rust-approve "Conflict
    reopen" does: a task owns a path when rust-core `scope_covers_path`
@@ -701,3 +702,7 @@ A `VcsError` or a write error SHALL fail the reaction with its display.
 #### Scenario: Checkout changes are passed over
 - **WHEN** a test runs `react` with a `conflict_found` event whose `against` is `main`, for the change folder `openspec/changes/001-a` of a scratch project that is no git repository
 - **THEN** it gives an `Output` with empty text and writes nothing
+
+#### Scenario: Landed base reopens nothing
+- **WHEN** a test builds the repository of "Owned conflicts reopen the owning tasks" with the done tasks 1, 2 and 3 and no file changed on either side, commits `src/beta.txt` with `landed\n` on a branch `osq/000-z` cut from `main`, merges `osq/000-z` into `osq/001-a` with a merge commit, commits `src/beta.txt` with `branch\n` on `osq/001-a`, commits `src/beta.txt` with `landed\n` on `main` under a message ending `Osq-Head: <osq/000-z's tip>`, and runs `react` with a `conflict_found` event whose `against` is `main` and whose `paths` hold `src/beta.txt`
+- **THEN** it gives an `Output` with empty text, the tip of `osq/001-a` is the commit it was, and every file under the change folder's `.run/` keeps its bytes

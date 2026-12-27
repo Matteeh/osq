@@ -16,6 +16,7 @@ mod stop;
 mod sync;
 mod text;
 mod time;
+mod trial;
 mod verify;
 
 use std::fs;
@@ -26,6 +27,7 @@ use osq_kernel_config::{Limits, Timeouts, VcsConfig};
 use osq_kernel_storage::append_line;
 
 pub use bridge::sync_bridge;
+pub use trial::TrialMerge;
 
 /// The kind of change a sync takes the default branch into.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

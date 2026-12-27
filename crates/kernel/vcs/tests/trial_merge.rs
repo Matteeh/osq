@@ -264,10 +264,95 @@ fn older_form_through_a_fake_git() {
         calls,
         vec![
             "--version".to_owned(),
-            "merge-base osq/001-a main".to_owned(),
+            "merge-base --all osq/001-a main".to_owned(),
             "merge-tree base osq/001-a main".to_owned(),
-            "merge-base osq/001-a main".to_owned(),
+            "merge-base --all osq/001-a main".to_owned(),
             "merge-tree base osq/001-a main".to_owned(),
+        ]
+    );
+}
+
+/// The two-base repository of "Trial merge with two bases": `main` and `side`
+/// each merge `one` and `two`, then commit the row's changes.
+fn two_bases_repository(
+    scratch: &Scratch,
+    main_change: Option<(&str, &str)>,
+    side_changes: &[(&str, &str)],
+) -> PathBuf {
+    let root = repository(scratch, &[("a.txt", "base\n"), ("b.txt", "base\n")]);
+    let _ = scratch.git(&root, &["branch", "one"]);
+    let _ = scratch.git(&root, &["branch", "two"]);
+    let _ = scratch.git(&root, &["branch", "side"]);
+    let _ = scratch.git(&root, &["checkout", "one"]);
+    scratch.write("repo/a.txt", "one\n");
+    commit(scratch, &root, "one");
+    let _ = scratch.git(&root, &["checkout", "two"]);
+    scratch.write("repo/b.txt", "two\n");
+    commit(scratch, &root, "two");
+    let _ = scratch.git(&root, &["checkout", "main"]);
+    let _ = scratch.git(&root, &["merge", "--no-ff", "-m", "main merge one", "one"]);
+    let _ = scratch.git(&root, &["merge", "--no-ff", "-m", "main merge two", "two"]);
+    let _ = scratch.git(&root, &["checkout", "side"]);
+    let _ = scratch.git(&root, &["merge", "--no-ff", "-m", "side merge one", "one"]);
+    let _ = scratch.git(&root, &["merge", "--no-ff", "-m", "side merge two", "two"]);
+    if let Some((name, text)) = main_change {
+        let _ = scratch.git(&root, &["checkout", "main"]);
+        scratch.write(&format!("repo/{name}"), text);
+        commit(scratch, &root, "main change");
+    }
+    let _ = scratch.git(&root, &["checkout", "side"]);
+    for (name, text) in side_changes {
+        scratch.write(&format!("repo/{name}"), text);
+    }
+    commit(scratch, &root, "side change");
+    let _ = scratch.git(&root, &["checkout", "main"]);
+    root
+}
+
+/// Proves every row of "Trial merge with two bases".
+///
+/// Covers: rust-vcs/trial-merge-with-two-bases
+#[test]
+fn trial_merge_with_two_bases() {
+    leaves_repository_alone("trial_merge_two_bases_compatible", &[], |scratch| {
+        two_bases_repository(scratch, None, &[("a.txt", "side\n"), ("b.txt", "side\n")])
+    });
+    leaves_repository_alone("trial_merge_two_bases_conflict", &["a.txt"], |scratch| {
+        two_bases_repository(
+            scratch,
+            Some(("a.txt", "main\n")),
+            &[("a.txt", "side\n"), ("b.txt", "side\n")],
+        )
+    });
+}
+
+/// Proves the older form runs `merge-tree` once for every base, in order.
+///
+/// Covers: rust-vcs/trial-merge-with-two-bases
+#[test]
+fn older_form_runs_every_base_through_a_fake_git() {
+    let scratch = Scratch::new("trial_merge_fake_two_bases");
+    let (vcs, record, dir) = fake_git(&scratch, "two-bases");
+    fs::write(dir.join("version"), "git version 2.34.1\n").unwrap();
+    fs::write(dir.join("base"), "first\nsecond\n").unwrap();
+    fs::write(
+        dir.join("older-output"),
+        "changed in both\n  base 100644 1111 src/a.txt\n  our 100644 1111 src/a.txt\n\
+         +<<<<<<< .our\nmerged\n  result 100644 1111 src/b.txt\n",
+    )
+    .unwrap();
+
+    assert_eq!(
+        vcs.trial_merge("osq/001-a", "main").unwrap(),
+        vec!["src/a.txt".to_owned()]
+    );
+    assert_eq!(
+        recorded(&record),
+        vec![
+            "--version".to_owned(),
+            "merge-base --all osq/001-a main".to_owned(),
+            "merge-tree first osq/001-a main".to_owned(),
+            "merge-tree second osq/001-a main".to_owned(),
         ]
     );
 }

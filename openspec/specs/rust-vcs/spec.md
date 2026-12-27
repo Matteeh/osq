@@ -821,10 +821,13 @@ for every later call:
 - `WriteTree`: `git merge-tree --write-tree --name-only --no-messages -z
   <ours> <theirs>`. Exit 0 means no conflict; exit 1 means the conflicted
   paths, the NUL-separated entries after the first, the tree id.
-- `Older`: the base from `git merge-base <ours> <theirs>`, or an empty list
-  when there is none, then `git merge-tree <base> <ours> <theirs>`. A path
-  counts as conflicted when its section holds a line starting
-  `+<<<<<<< .our`, or when the section's header starts `removed in`.
+- `Older`: every base `git merge-base --all <ours> <theirs>` prints, one a
+  line, or an empty list when there is none, then `git merge-tree <base>
+  <ours> <theirs>` for each base in that order. A path counts as conflicted
+  for a base when its section holds a line starting `+<<<<<<< .our`, or when
+  the section's header starts `removed in`. The answer is the paths that
+  count for every base, because two sides that share more than one base, such
+  as two landed changes, conflict for one base on lines another base explains.
 
 Any other exit code SHALL give an error holding git's output, as the other
 reads do.
@@ -855,11 +858,20 @@ reads do.
 
 #### Scenario: Both forms through a fake git
 - **WHEN** a `GitVcs` whose program is the committed fake `tests/fixtures/trial-git.sh` runs `trial_merge("osq/001-a", "main")` twice, the fake recording each argument list to a file, printing the version from a file for `--version`, answering `merge-tree --write-tree` with exit 1 and `<tree>\0src/a.txt\0src/b.txt\0`, `merge-base` with `base`, and the older `merge-tree` with a section `changed in both` whose lines hold `  our 100644 1111 src/a.txt` and `+<<<<<<< .our`
-- **THEN** with the version `git version 2.40.0` both calls give `src/a.txt` and `src/b.txt`, the recorded `merge-tree` arguments are `--write-tree --name-only --no-messages -z osq/001-a main`, and `--version` was recorded once; with `git version 2.34.1` both calls give `src/a.txt`, after `merge-base osq/001-a main` and `merge-tree base osq/001-a main`
+- **THEN** with the version `git version 2.40.0` both calls give `src/a.txt` and `src/b.txt`, the recorded `merge-tree` arguments are `--write-tree --name-only --no-messages -z osq/001-a main`, and `--version` was recorded once; with `git version 2.34.1` both calls give `src/a.txt`, after `merge-base --all osq/001-a main` and `merge-tree base osq/001-a main`
 
 #### Scenario: Commit of a rev
 - **WHEN** a scratch repository has the branch `side`
 - **THEN** `commit_of("side")` gives `side`'s tip and `commit_of("missing")` gives `None`
+
+#### Scenario: Trial merge with two bases
+- **WHEN** a test runs `trial_merge("main", "side")` with the system git on a scratch repository whose first commit holds `a.txt` and `b.txt`, each `base\n`, whose branch `one` adds a commit writing `one\n` to `a.txt` and whose branch `two` adds a commit writing `two\n` to `b.txt`, both cut from the first commit, whose `main` and `side` each merge `one` and `two` with a merge commit of their own, and where each then commits the row's files
+- **THEN** it gives the row's paths:
+
+| `main` commits | `side` commits | Paths |
+|---|---|---|
+| nothing | `a.txt` holding `side\n`, `b.txt` holding `side\n` | none |
+| `a.txt` holding `main\n` | `a.txt` holding `side\n`, `b.txt` holding `side\n` | `a.txt` |
 
 ### Requirement: Dependency state
 `read_dependency_state(vcs: &GitVcs, config: &VcsConfig, repo: &Path, home: &Path, folder: &str) -> Result<DependencyState, VcsError>`

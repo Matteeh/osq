@@ -10,6 +10,7 @@ use std::path::Path;
 use osq_core::event::Event;
 use osq_core::{Envelope, FeatureError};
 use osq_kernel_config::load_config;
+use osq_kernel_sync::TrialMerge;
 use osq_kernel_vcs::{GitVcs, Vcs, project_git_root};
 
 use super::text;
@@ -66,8 +67,8 @@ pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(),
     }
     let folder = change.file_name().unwrap_or_default().to_string_lossy();
     let branch = format!("osq/{folder}");
-    let paths = vcs
-        .trial_merge(&branch, &default)
+    let paths = TrialMerge::new(tree, &config.timeouts)
+        .conflicts(&branch, &default, folder.as_ref())
         .map_err(|error| text::failed(error.to_string()))?;
     if paths.is_empty() {
         return Ok(());

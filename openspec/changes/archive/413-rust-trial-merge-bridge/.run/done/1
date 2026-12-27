@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:528574eeecbea5e046dcdfdc01b8cf6f3db002802ad735a85063dea2e1cd55d8"
+build_stamp: "900ea9d0"
+project_commit: "56911350"
+exit_code: 0
+scope_files: {"crates/kernel/vcs/src/git/trial.rs":"sha256:e78090139af1b18673b6c696fe2f1f68a080939f297eee7982a3b6c6287b0301","crates/kernel/vcs/tests/trial_merge.rs":"sha256:890d201c7f996df627ad6dd53188f8a45a3e4a21a2ca86228506ee726f1ce588"}
+---
+2026-12-27T12:45:56.378Z

@@ -441,10 +441,14 @@ as ADR 033 decision 9 says, so it never holds a task, land or cut start.
 `find_conflicts(root: &Path, config: &Config, changes: &[PassChange], now_ms:
 i64) -> Result<Vec<Conflict>, PassError>` in `osq-kernel-loop` SHALL trial-merge
 each running change, as ADR 031 section 4 says, writing no branch, index or
-worktree. With git off it SHALL give none. With git on, for each running
+worktree; the one object it can write is the unreferenced bridge commit
+rust-sync "Trial merge with landed bases" describes. With git off it
+SHALL give none. With git on, for each running
 change in listing order, which is land order, whose branch `osq/<folder>`
-names a commit by rust-vcs `commit_of`, it SHALL call rust-vcs
-`trial_merge` with that branch as `ours` and, as `theirs`, first the
+names a commit by rust-vcs `commit_of`, it SHALL call rust-sync
+`TrialMerge::conflicts`, on one `TrialMerge` for the root with the config's
+`timeouts`, with the change's folder, that branch as `ours` and, as
+`theirs`, first the
 default branch, as rust-run "Run sync" names it, then the branch of each
 running change before it in listing order that names a commit. Each
 non-empty result SHALL be a `Conflict` holding the later change's
@@ -472,6 +476,16 @@ append `PassError::Io` with the file and the error's text.
 #### Scenario: Conflicts with git off
 - **WHEN** a test runs `find_conflicts` on a root that is no git repository, with one running change
 - **THEN** it gives no conflict and writes nothing
+
+#### Scenario: Landed base is no conflict
+- **WHEN** a test builds a git repository whose `main` holds `src/a.txt` with `base\n`, with the branch `osq/001-a` committing `src/a.txt` with `one\n`, and an osq worktree for running `002-b` cut from `osq/001-a`'s tip that commits `src/a.txt` with `two\n`, then commits on `main` `src/a.txt` with `one\n` under a message ending `Osq-Head: <osq/001-a's tip>`, then makes the row's addition, and runs `find_conflicts`
+- **THEN** the conflicts are the row's, the changes with no conflict have no `change.jsonl`, and HEAD, the index, `git status` and every branch tip are as before:
+
+| Addition | Conflicts |
+|---|---|
+| nothing | none |
+| `main` commits `src/a.txt` with `main\n` | `002-b` against `main`: `src/a.txt` |
+| an osq worktree for running `003-c`, cut from `main`, that commits `src/c.txt` | none |
 
 ### Requirement: Lanes
 A lane SHALL be one OS thread per running change, named
