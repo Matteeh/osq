@@ -17,6 +17,11 @@
 # CI and osq change verifies run this one script so they cannot drift apart.
 # It first refuses a cargo on PATH that is not the version rust-toolchain.toml pins,
 # then checks that cargo-nextest, the runner for the workspace tests, is new enough.
+# After those checks and before any cargo command, it takes the machine's own git
+# settings away: it unsets the identity environment variables, points the global
+# config at /dev/null, ignores the system config and makes git require an explicit
+# identity instead of inventing one. A test that needs a git identity it does not
+# set then fails on a developer's machine as it does in Rust CI.
 set -eu
 cd "$(dirname "$0")/.."
 pinned=$(sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*$/\1/p' rust-toolchain.toml)
@@ -43,6 +48,13 @@ if awk -v found="$nextest_found" -v pinned="$nextest_pinned" 'BEGIN {
     echo "cargo-nextest $nextest_found is older than $nextest_pinned; run cargo install cargo-nextest --version $nextest_pinned --locked" >&2
     exit 1
 fi
+unset EMAIL GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL
+GIT_CONFIG_GLOBAL=/dev/null
+GIT_CONFIG_NOSYSTEM=1
+GIT_CONFIG_COUNT=1
+GIT_CONFIG_KEY_0=user.useConfigOnly
+GIT_CONFIG_VALUE_0=true
+export GIT_CONFIG_GLOBAL GIT_CONFIG_NOSYSTEM GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked

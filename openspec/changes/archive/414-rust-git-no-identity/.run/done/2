@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:6c394e9413518b15b72e512a77bd1571cc3733dc77ef212adab7c1838970b8a7"
+build_stamp: "900ea9d0"
+project_commit: "3575d8dc"
+exit_code: 0
+scope_files: {"crates/core/tests/fixtures/git-identity/cargo":"sha256:20eb754ce47e0af1db91311aa31ad02131823d940ce606c68abbba3398cadaa4","crates/core/tests/verify_git_identity_corpus.rs":"sha256:7a3c649a4f1c6158bc98368f0bda54e424f9dd74f591c60840ecbe2506b9c595","scripts/verify-rust.sh":"sha256:1c5981927fea98d20c98c9f3b6daf293e688dec43622deac8ebc972efcb585b7"}
+---
+2026-12-27T21:55:47.317Z

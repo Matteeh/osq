@@ -25,6 +25,34 @@ fn sign_commits(vcs: &GitVcs) -> Result<bool, VcsError> {
     Ok(value.is_some_and(|output| output.trim() == "true"))
 }
 
+/// The author's name and email as committer, when git cannot name a committer
+/// of its own.
+fn committer<'a>(vcs: &GitVcs, author: &'a str) -> Option<(&'a str, &'a str)> {
+    if matches!(vcs.read(&["var", "GIT_COMMITTER_IDENT"]), Ok(None)) {
+        Some(parse_author(author))
+    } else {
+        None
+    }
+}
+
+/// Runs one commit command, giving it the author as committer when git has no
+/// identity of its own.
+fn commit_write(
+    vcs: &GitVcs,
+    args: &[&str],
+    author: &str,
+    extra_env: &[(&str, &str)],
+    message: &str,
+) -> Result<String, VcsError> {
+    let mut env = extra_env.to_vec();
+    if let Some((name, email)) = committer(vcs, author) {
+        env.push(("GIT_COMMITTER_NAME", name));
+        env.push(("GIT_COMMITTER_EMAIL", email));
+    }
+    let output = vcs.write(args, &env, Some(message))?;
+    Ok(output.stdout)
+}
+
 /// Creates `name` at `base`.
 pub(super) fn create_branch(vcs: &GitVcs, name: &str, base: &str) -> Result<(), VcsError> {
     vcs.write(&["branch", name, base], &[], None).map(|_| ())
@@ -137,7 +165,7 @@ fn stage_and_commit(
     }
     let author_arg = format!("--author={author}");
     let args = commit_args(&author_arg, paths);
-    vcs.write(&args, &[], Some(message)).map(|_| ())
+    commit_write(vcs, &args, author, &[], message).map(|_| ())
 }
 
 /// Stages and commits only `paths`, and gives the new commit.
@@ -150,7 +178,7 @@ pub(super) fn commit(
     if paths.is_empty() {
         let author_arg = format!("--author={author}");
         let args = commit_args(&author_arg, paths);
-        vcs.write(&args, &[], Some(message))?;
+        commit_write(vcs, &args, author, &[], message)?;
     } else {
         let index = index_path(vcs)?;
         let kept = keep_index(&index);
@@ -197,6 +225,6 @@ pub(super) fn commit_tree(
     let args = tree_args(&tree, parent, extra_parents, sign);
     let (name, email) = parse_author(author);
     let env = [("GIT_AUTHOR_NAME", name), ("GIT_AUTHOR_EMAIL", email)];
-    let output = vcs.write(&args, &env, Some(message))?;
-    Ok(output.stdout.trim().to_owned())
+    let output = commit_write(vcs, &args, author, &env, message)?;
+    Ok(output.trim().to_owned())
 }

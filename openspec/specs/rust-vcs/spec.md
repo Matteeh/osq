@@ -412,8 +412,24 @@ of TypeScript's `GitVcs`, through "Git command", with the words of
   trailing whitespace and the email is what lies between that `<` and the
   final `>`; otherwise the name is the whole of `author` and the email is
   empty.
+- The committer of a commit from `commit` or `commit_tree` is git's own
+  identity when git has one, so history keeps showing who ran osq and git
+  still finds that person's signing key. Otherwise it is `author`, split the
+  same way, so osq commits on a machine where git has no identity. Right
+  before the `commit` or `commit-tree`, osq reads `var GIT_COMMITTER_IDENT`,
+  which fails when git would refuse to name a committer. Only when git ran and
+  failed does the write set `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`,
+  always both, so half an identity is never mixed with osq's. When that read
+  cannot start or runs out of time, the write runs unchanged and gives its own
+  error.
 
-The tests' `GitVcs` also gets `GIT_AUTHOR_DATE`, `GIT_COMMITTER_NAME`,
+"A git with no identity" is a repository whose own config sets
+`user.useConfigOnly` to `true`, so git does not make an identity up from the
+machine's name, run with the isolated settings and without
+`GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL`. "The committer" of a commit is
+the name and email `git log -1 --format=%cn%n%ce` prints for it.
+
+Except in "Committer of a commit", the tests' `GitVcs` also gets `GIT_AUTHOR_DATE`, `GIT_COMMITTER_NAME`,
 `GIT_COMMITTER_EMAIL` and `GIT_COMMITTER_DATE` through `with_env`. "The
 author" of a commit is the name and email `git log -1 --format=%an%n%ae`
 prints for it, "its parents" are the commits `git rev-list --parents -n 1`
@@ -473,6 +489,19 @@ names after it, in order, and "the author `Osq Bot`" is `Osq Bot <bot@example.co
 - **WHEN** `commit(&["a.txt"], "keep\n", "Osq Bot <bot@example.com>")` runs on a repository made with `git init -b main`, holding a commit `base` with `a.txt` (`one\n`), after `core.trustctime` was set to `false` in its own config, the modification time of `a.txt` was set to 1700000000.25 seconds after the epoch and `a.txt` was added again, the index file's modification time was set to that same time, `a.txt` was overwritten with `two\n` and given that same time again, and a `pre-commit` hook `#!/bin/sh\nexit 1\n` was installed with mode 755
 - **THEN** it is refused, `status()` gives (` M`, `a.txt`, `None`), and the index file's modification time is 1700000000.25 seconds after the epoch
 
+#### Scenario: Committer of a commit
+- **WHEN** each write below runs with the author `Osq Bot <bot@example.com>` on a git with no identity, holding a commit `base` with `a.txt` (`one\n`) on `main` and a branch `feature` from `base` with a commit adding `f.txt` (`f\n`), after `two\n` was appended to `a.txt` and the row's config was set in the repository
+- **THEN** it returns a commit whose author is `Osq Bot`, `bot@example.com` and whose committer is the row's:
+
+| Repository config | Write | Committer |
+|---|---|---|
+| none | `commit(&["a.txt"], "m\n", ..)` | `Osq Bot`, `bot@example.com` |
+| none | `commit(&[], "m\n", ..)` after `stage(&["a.txt"])` | `Osq Bot`, `bot@example.com` |
+| none | `commit_tree("feature", "main", "m\n", .., &[])` | `Osq Bot`, `bot@example.com` |
+| `user.name` `Ada` only | `commit(&["a.txt"], "m\n", ..)` | `Osq Bot`, `bot@example.com` |
+| `user.name` `Ada` and `user.email` `ada@example.com` | `commit(&["a.txt"], "m\n", ..)` | `Ada`, `ada@example.com` |
+| `user.name` `Ada` and `user.email` `ada@example.com` | `commit_tree("feature", "main", "m\n", .., &[])` | `Ada`, `ada@example.com` |
+
 ### Requirement: Merge writes
 The `Vcs` trait SHALL also hold the merges below, and `GitVcs` SHALL
 implement them with the git arguments and results of TypeScript's
@@ -491,6 +520,11 @@ repository, sorted, and each deriving `Debug`, `Clone`, `PartialEq` and
   answer is `Conflict` with them, and otherwise, or when that read fails,
   `VcsError::Failed` with the merge's command and output, because git
   refused to start the merge and changed nothing.
+  Git refuses to start a merge that makes a merge commit while it has no
+  committer, although `merge` never commits, so `merge` always sets
+  `GIT_COMMITTER_NAME` to `osq` and `GIT_COMMITTER_EMAIL` to
+  `osq@noreply.invalid`. Nothing records them: the commit that ends the merge
+  names its own committer, as "Commit writes" says.
 - `merge_abort()` gives `()`: `merge --abort`; `VcsError::Failed` when it
   fails, such as when no merge is in progress.
 - `fast_forward(commit)` gives `FastForward`. It reads `status()`, then
@@ -538,6 +572,18 @@ repository, sorted, and each deriving `Debug`, `Clone`, `PartialEq` and
 | `merge("feature", true)` | `/nonexistent/osq-missing-git -c core.quotepath=false merge --squash feature` |
 | `merge_abort()` | `/nonexistent/osq-missing-git -c core.quotepath=false merge --abort` |
 | `fast_forward("feature")` | `/nonexistent/osq-missing-git -c core.quotepath=false status --porcelain=v1 -z --untracked-files=all` |
+
+#### Scenario: Merges without a git identity
+- **WHEN** the steps below run in order on a git with no identity, as "Commit writes" defines it, holding the commits and branches of "Merges on a repository"
+- **THEN** each step returns the row's answer, and the repository is then as the row says:
+
+| Step | Answer | Then |
+|---|---|---|
+| `merge("clash", false)` | `Conflict` with `a.txt`, `b.txt` | a merge is in progress |
+| `merge_abort()` | `Ok(())` | `status()` gives none |
+| `merge("clean", true)` | `Clean` | `HEAD` names `mainside` |
+| `merge("clean", false)` after `git reset --hard` | `Clean` | a merge is in progress |
+| `commit(&[], "merged\n", "Osq Bot <bot@example.com>")` | the commit `HEAD` names | its parents are `mainside` and `clean`'s commit, and its committer is `Osq Bot`, `bot@example.com` |
 
 ### Requirement: Stacked approvals folder
 `stacked_root(vcs: &VcsConfig, repo_root: &Path, home: &Path) -> PathBuf` in

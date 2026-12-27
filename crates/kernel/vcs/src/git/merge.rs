@@ -43,10 +43,16 @@ fn blocked_paths(status: &[StatusEntry], changed: &[String]) -> Vec<String> {
     sorted(paths)
 }
 
+/// The committer `merge` gives, since git asks for one even without committing.
+const MERGE_COMMITTER: [(&str, &str); 2] = [
+    ("GIT_COMMITTER_NAME", "osq"),
+    ("GIT_COMMITTER_EMAIL", "osq@noreply.invalid"),
+];
+
 /// Merges `rev`, squashed or not.
 pub(super) fn merge(vcs: &GitVcs, rev: &str, squash: bool) -> Result<MergeOutcome, VcsError> {
     let args = merge_args(rev, squash);
-    match vcs.write(&args, &[], None) {
+    match vcs.write(&args, &MERGE_COMMITTER, None) {
         Ok(_) => Ok(MergeOutcome::Clean),
         Err(refusal @ VcsError::Failed { .. }) => {
             let unmerged = vcs.read(&["diff", "--name-only", "--diff-filter=U", "-z"])?;

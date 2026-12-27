@@ -1,0 +1,24 @@
+#!/bin/sh
+# A cargo stub for verify_git_identity_corpus: answers the version queries the
+# verify script makes, and records every other call's first argument together
+# with whether git finds an author and a committer in /.
+if [ "${1:-}" = "--version" ]; then
+    printf '%s\n' "$OSQ_GIT_IDENTITY_CARGO_VERSION"
+    exit 0
+fi
+if [ "${1:-}" = "nextest" ] && [ "${2:-}" = "--version" ]; then
+    printf 'cargo-nextest 0.9.152 (stub)\n'
+    exit 0
+fi
+if (cd / && git var GIT_AUTHOR_IDENT >/dev/null 2>&1); then
+    author=true
+else
+    author=false
+fi
+if (cd / && git var GIT_COMMITTER_IDENT >/dev/null 2>&1); then
+    committer=true
+else
+    committer=false
+fi
+printf '%s %s %s\n' "${1:-}" "$author" "$committer" >> "$OSQ_GIT_IDENTITY_CARGO_LOG"
+exit 0
