@@ -41,6 +41,7 @@ export function Pieces() {
             action={{ label: 'Land it', primary: true, run: no }}
           />
           <ChangeRow change={c.check} onOpen={no} />
+          <ChangeRow change={c.wait} href="#wait" />
           <Item
             title="026 OpenSpec in Rust"
             note="Specs are read and checked in Rust."

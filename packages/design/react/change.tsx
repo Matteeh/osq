@@ -67,19 +67,27 @@ function ChangeText({ change }: { change: ChangeSummary }) {
   );
 }
 
-interface ChangeRowProps {
+/** A place with its own address opens with a link, anything else with a button. */
+type Open = { href: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
+
+type ChangeRowProps = Open & {
   change: ChangeSummary;
-  onOpen: (id: string) => void;
   /** The one thing to do about it, when it waits for a person. */
   action?: { label: string; primary?: boolean; run: (id: string) => void };
-}
+};
 
-export function ChangeRow({ change, onOpen, action }: ChangeRowProps) {
+export function ChangeRow({ change, href, onOpen, action }: ChangeRowProps) {
   return (
     <div className="osq-item">
-      <button type="button" onClick={() => onOpen(change.id)}>
-        <ChangeText change={change} />
-      </button>
+      {href === undefined ? (
+        <button type="button" onClick={() => onOpen(change.id)}>
+          <ChangeText change={change} />
+        </button>
+      ) : (
+        <a href={href}>
+          <ChangeText change={change} />
+        </a>
+      )}
       {action && (
         <button
           type="button"
@@ -98,7 +106,7 @@ export function ChangeCard({
   change,
   onOpen,
   waitsForYou,
-}: ChangeRowProps & { waitsForYou?: boolean }) {
+}: { change: ChangeSummary; onOpen: (id: string) => void; waitsForYou?: boolean }) {
   return (
     <button
       type="button"

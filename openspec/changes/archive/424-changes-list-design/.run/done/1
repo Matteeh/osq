@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:82b3753b07683c7bae83dc5af8bc442cda7a2bdbec40e19b3b0ee44be035d812"
+build_stamp: "9ee3c1ea"
+project_commit: "137645f7"
+exit_code: 0
+scope_files: {"src/core/web/web-data-folders.ts":"sha256:69a195966e09c53c1eb90bb31fd825454044330edf54753899cb2b38c6e6dbd0","src/core/web/web-data-graph.ts":"sha256:7ad846a79cf71b7dac016b593c7e7d9062e9e7501b0acf5ffb80169d09b58fc4","src/core/web/web-data-types.ts":"sha256:d1ca89e7984285969ba1b9be27f40bc306f84d7c88e9fe153036062c76c295f1","tests/web-graph-open.test.ts":"sha256:b34dfaecfd09cda37a60ca7686b23b4e2406e9d71be18c36551276a15b0eb3a5"}
+---
+2026-12-28T22:18:15.101Z

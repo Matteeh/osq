@@ -1,4 +1,7 @@
 import type { LandView, WebChange } from '../contracts.js';
+import { type ChangePageState, STATE_LABEL, changeState } from './state-model.js';
+
+export type { ChangePageState } from './state-model.js';
 
 /**
  * The change page model: pure functions that turn a `WebChange` into what the
@@ -7,10 +10,6 @@ import type { LandView, WebChange } from '../contracts.js';
  */
 
 type WebTask = WebChange['tasks'][number];
-type NextStepState = NonNullable<WebChange['nextStep']>['state'];
-
-/** The state the change page renders. */
-export type ChangePageState = NextStepState | 'revised' | 'rejected' | 'unknown';
 
 /** The page's main button, or null when the page shows none. */
 export type ChangePageMain = 'copy' | 'approve' | 'plan-it' | 'land' | null;
@@ -43,14 +42,6 @@ function doneCount(change: WebChange): number {
   return change.tasks.filter((task) => task.state === 'done').length;
 }
 
-function pageState(change: WebChange): ChangePageState {
-  if (change.location === 'rejected') return 'rejected';
-  const next = change.nextStep;
-  if (!next) return 'unknown';
-  if (next.state === 'dead' && change.autoSteer?.outcome === 'ready') return 'revised';
-  return next.state;
-}
-
 /**
  * The head and buttons for a change document's state.
  *
@@ -59,14 +50,15 @@ function pageState(change: WebChange): ChangePageState {
  * @adr 013
  */
 export function changePage(change: WebChange): ChangePage {
-  const state = pageState(change);
+  const state = changeState(change);
+  const label = STATE_LABEL[state];
   const n = change.tasks.length;
   const done = `${doneCount(change)} of ${n} ${noun(n)} done`;
   switch (state) {
     case 'unplanned':
       return {
         state,
-        label: 'Needs a plan',
+        label,
         summary: 'Not planned yet',
         main: 'copy',
         second: null,
@@ -74,7 +66,7 @@ export function changePage(change: WebChange): ChangePage {
     case 'ready-for-approval':
       return {
         state,
-        label: 'Waiting for you',
+        label,
         summary: change.planner
           ? `${n} ${noun(n)} · planned by ${change.planner}`
           : `${n} ${noun(n)}`,
@@ -82,17 +74,17 @@ export function changePage(change: WebChange): ChangePage {
         second: 'plan-again',
       };
     case 'running':
-      return { state, label: 'Running', summary: done, main: null, second: null };
+      return { state, label, summary: done, main: null, second: null };
     case 'planning':
-      return { state, label: 'Planning', summary: 'Planner running', main: null, second: null };
+      return { state, label, summary: 'Planner running', main: null, second: null };
     case 'blocked':
-      return { state, label: 'Blocked', summary: done, main: null, second: null };
+      return { state, label, summary: done, main: null, second: null };
     case 'dead':
-      return { state, label: 'Halted', summary: done, main: 'plan-it', second: null };
+      return { state, label, summary: done, main: 'plan-it', second: null };
     case 'revised':
       return {
         state,
-        label: 'Waiting for you',
+        label,
         summary: 'Halted · revised by the automatic planner',
         main: 'approve',
         second: 'plan-it-myself',
@@ -100,7 +92,7 @@ export function changePage(change: WebChange): ChangePage {
     case 'archived':
       return {
         state,
-        label: 'Ready to land',
+        label,
         summary: `${n} ${noun(n)} done · archived`,
         main: 'land',
         second: 'plan-again',
@@ -108,15 +100,15 @@ export function changePage(change: WebChange): ChangePage {
     case 'landed':
       return {
         state,
-        label: 'Landed',
+        label,
         summary: `${n} ${noun(n)} done · landed`,
         main: null,
         second: null,
       };
     case 'rejected':
-      return { state, label: 'Rejected', summary: `${n} ${noun(n)}`, main: null, second: null };
+      return { state, label, summary: `${n} ${noun(n)}`, main: null, second: null };
     case 'unknown':
-      return { state, label: 'Change', summary: done, main: null, second: null };
+      return { state, label, summary: done, main: null, second: null };
   }
 }
 

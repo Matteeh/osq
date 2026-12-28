@@ -1,0 +1,155 @@
+diff --git a/src/core/web/web-data-folders.ts b/src/core/web/web-data-folders.ts
+index 0891aaef..e134e5ef 100644
+--- a/src/core/web/web-data-folders.ts
++++ b/src/core/web/web-data-folders.ts
+@@ -14,6 +14,8 @@ export interface DiscoveredChangeFolder {
+   readonly location: WebLocation;
+   readonly numericId: number | null;
+   readonly slug: string;
++  /** Whether it lives in an osq worktree or a stacked copy, so it has not landed. */
++  readonly inWorktree: boolean;
+ }
+ 
+ /** One discovered living capability folder. */
+@@ -70,6 +72,8 @@ export async function listChangeFolders(
+       location: change.location,
+       numericId: numericIdOf(change.folderName),
+       slug: slugOf(change.folderName),
++      inWorktree:
++        change.tree.worktreeFolder !== undefined || change.tree.stackedFolder !== undefined,
+     });
+   }
+   return folders.sort(compareFolders);
+diff --git a/src/core/web/web-data-graph.ts b/src/core/web/web-data-graph.ts
+index 33de4318..2ce87463 100644
+--- a/src/core/web/web-data-graph.ts
++++ b/src/core/web/web-data-graph.ts
+@@ -1,8 +1,9 @@
+ import { DEFAULT_CONFIG, type OsqConfig } from '../foundation/config.js';
+ import { readLivingSidecar } from '../spec/capability-sidecar.js';
+ import { parseSpecMdFromFolder } from '../spec/parser.js';
+-import { deriveSpecState } from '../status/state.js';
++import { type SpecState, deriveSpecState } from '../status/state.js';
+ import {
++  type DiscoveredChangeFolder,
+   listCapabilityFolders,
+   listChangeFolders,
+   readCapabilitySpec,
+@@ -19,6 +20,7 @@ import {
+   readPlannerAttribution,
+   readRejection,
+ } from './web-data-lifecycle.js';
++import { type WebChangeNext, readWebChangeNext } from './web-data-next.js';
+ import { observeExecution, observePlanning } from './web-data-observations.js';
+ import type { WebCapabilityNode, WebChangeNode, WebGraph, WebGraphEdge } from './web-data-types.js';
+ 
+@@ -39,13 +41,22 @@ function edgeKey(kind: WebGraphEdge['kind'], from: string, to: string): string {
+ }
+ 
+ /**
+- * Done tasks for one change folder, using the same marker derivation as
+- * `osq status`. A folder whose state cannot be derived counts zero.
++ * What one change needs next. Reading it costs a git call or more, so an
++ * archived change is asked only when it can still need something: it waits in
++ * a worktree to land, or its markers ask for steering.
+  */
+-async function countDoneTasks(projectRoot: string, folderPath: string): Promise<number> {
+-  const derived = await deriveSpecState(projectRoot, folderPath).catch(() => null);
+-  if (!derived) return 0;
+-  return derived.tasks.filter((task) => task.status === 'done').length;
++async function openNext(
++  projectRoot: string,
++  config: OsqConfig,
++  folder: DiscoveredChangeFolder,
++  state: SpecState | null,
++): Promise<Pick<WebChangeNext, 'nextStep' | 'autoSteer'>> {
++  const steering = (state?.steering?.length ?? 0) > 0;
++  if (folder.location === 'archived' && !folder.inWorktree && !steering) {
++    return { nextStep: null, autoSteer: null };
++  }
++  const next = await readWebChangeNext(projectRoot, folder.folderPath, folder.location, config);
++  return { nextStep: next.nextStep, autoSteer: next.autoSteer };
+ }
+ 
+ /** One present change for a numeric or key dependency declaration, if unique. */
+@@ -92,6 +103,8 @@ async function changeNodes(projectRoot: string, config: OsqConfig): Promise<WebC
+     const execution = await observeExecution(folder.folderPath);
+     const planning = await observePlanning(folder.folderPath);
+     const landed = folder.location === 'archived' ? await readLandedAt(folder.folderPath) : null;
++    const state = await deriveSpecState(projectRoot, folder.folderPath).catch(() => null);
++    const taskStates = (state?.tasks ?? []).map((task) => task.status);
+     const rejection =
+       folder.location === 'rejected' ? await readRejection(folder.folderPath) : null;
+ 
+@@ -108,7 +121,9 @@ async function changeNodes(projectRoot: string, config: OsqConfig): Promise<WebC
+       rejection,
+       planner: await readPlannerAttribution(brief, manifest),
+       taskCount: await countTasks(folder.folderPath),
+-      doneCount: await countDoneTasks(projectRoot, folder.folderPath),
++      doneCount: taskStates.filter((status) => status === 'done').length,
++      taskStates,
++      ...(await openNext(projectRoot, config, folder, state)),
+       attempts: execution.attempts,
+       execution: execution.observation,
+       planning,
+@@ -148,6 +163,11 @@ async function graphEdges(
+ /**
+  * Derives the deterministic capability/change graph from the current project
+  * tree on every call. No index is stored and no missing evidence is estimated.
++ *
++ * @scenario web-inspection: Partly done change
++ * @scenario web-inspection: Task states in the graph
++ * @scenario web-inspection: Next step in the graph
++ * @adr 020
+  */
+ export async function getWebGraph(
+   projectRoot: string,
+diff --git a/src/core/web/web-data-types.ts b/src/core/web/web-data-types.ts
+index e67f7131..2e4ca27e 100644
+--- a/src/core/web/web-data-types.ts
++++ b/src/core/web/web-data-types.ts
+@@ -3,6 +3,7 @@ import type { ApprovalNotices } from '../spec/notices.js';
+ import type { NextStep } from '../status/next-step.js';
+ import type { LandView } from '../status/show-land-types.js';
+ import type { SpecDetails } from '../status/show-types.js';
++import type { TaskStatus } from '../status/state.js';
+ import type { WebAutoSteer, WebPlanHandoff, WebPlanRun } from './web-data-next.js';
+ 
+ /**
+@@ -72,7 +73,8 @@ export interface WebMetricObservation {
+   readonly firstAttemptPass: WebCoverage;
+ }
+ 
+-interface WebChangeNodeBase {
++/** One change folder projected for the archive graph and the changes list. */
++export interface WebChangeNode {
+   readonly kind: 'change';
+   /** Preserved directory basename; stable identity within its location. */
+   readonly folderKey: string;
+@@ -86,19 +88,19 @@ interface WebChangeNodeBase {
+   readonly rejection: { readonly reason: string; readonly timestamp: string } | null;
+   readonly planner: string | null;
+   readonly taskCount: number;
+-  /**
+-   * Tasks with a done marker, manual done included; same derivation as
+-   * `osq status`. Derived graph documents always set it.
+-   */
++  /** Tasks with a done marker, manual done included, as `osq status` counts them. */
+   readonly doneCount?: number;
++  /** Each task's state, in task order. Derived graph documents always set it. */
++  readonly taskStates?: readonly TaskStatus[];
++  /** What an open change needs next, as on `WebChange`; null once landed or rejected. */
++  readonly nextStep?: NextStep | null;
++  /** The automatic planner's record for an active change, as on `WebChange`. */
++  readonly autoSteer?: WebAutoSteer | null;
+   readonly attempts: number;
+   readonly execution: WebMetricObservation;
+   readonly planning: WebMetricObservation;
+ }
+ 
+-/** One change folder projected for the archive graph. */
+-export type WebChangeNode = WebChangeNodeBase;
+-
+ export type WebEdgeKind = 'depends_on' | 'reads' | 'writes';
+ 
+ /** One typed relationship between a change and a change or capability. */

@@ -1,8 +1,9 @@
 import { DEFAULT_CONFIG, type OsqConfig } from '../foundation/config.js';
 import { readLivingSidecar } from '../spec/capability-sidecar.js';
 import { parseSpecMdFromFolder } from '../spec/parser.js';
-import { deriveSpecState } from '../status/state.js';
+import { type SpecState, deriveSpecState } from '../status/state.js';
 import {
+  type DiscoveredChangeFolder,
   listCapabilityFolders,
   listChangeFolders,
   readCapabilitySpec,
@@ -19,6 +20,7 @@ import {
   readPlannerAttribution,
   readRejection,
 } from './web-data-lifecycle.js';
+import { type WebChangeNext, readWebChangeNext } from './web-data-next.js';
 import { observeExecution, observePlanning } from './web-data-observations.js';
 import type { WebCapabilityNode, WebChangeNode, WebGraph, WebGraphEdge } from './web-data-types.js';
 
@@ -39,13 +41,22 @@ function edgeKey(kind: WebGraphEdge['kind'], from: string, to: string): string {
 }
 
 /**
- * Done tasks for one change folder, using the same marker derivation as
- * `osq status`. A folder whose state cannot be derived counts zero.
+ * What one change needs next. Reading it costs a git call or more, so an
+ * archived change is asked only when it can still need something: it waits in
+ * a worktree to land, or its markers ask for steering.
  */
-async function countDoneTasks(projectRoot: string, folderPath: string): Promise<number> {
-  const derived = await deriveSpecState(projectRoot, folderPath).catch(() => null);
-  if (!derived) return 0;
-  return derived.tasks.filter((task) => task.status === 'done').length;
+async function openNext(
+  projectRoot: string,
+  config: OsqConfig,
+  folder: DiscoveredChangeFolder,
+  state: SpecState | null,
+): Promise<Pick<WebChangeNext, 'nextStep' | 'autoSteer'>> {
+  const steering = (state?.steering?.length ?? 0) > 0;
+  if (folder.location === 'archived' && !folder.inWorktree && !steering) {
+    return { nextStep: null, autoSteer: null };
+  }
+  const next = await readWebChangeNext(projectRoot, folder.folderPath, folder.location, config);
+  return { nextStep: next.nextStep, autoSteer: next.autoSteer };
 }
 
 /** One present change for a numeric or key dependency declaration, if unique. */
@@ -92,6 +103,8 @@ async function changeNodes(projectRoot: string, config: OsqConfig): Promise<WebC
     const execution = await observeExecution(folder.folderPath);
     const planning = await observePlanning(folder.folderPath);
     const landed = folder.location === 'archived' ? await readLandedAt(folder.folderPath) : null;
+    const state = await deriveSpecState(projectRoot, folder.folderPath).catch(() => null);
+    const taskStates = (state?.tasks ?? []).map((task) => task.status);
     const rejection =
       folder.location === 'rejected' ? await readRejection(folder.folderPath) : null;
 
@@ -108,7 +121,9 @@ async function changeNodes(projectRoot: string, config: OsqConfig): Promise<WebC
       rejection,
       planner: await readPlannerAttribution(brief, manifest),
       taskCount: await countTasks(folder.folderPath),
-      doneCount: await countDoneTasks(projectRoot, folder.folderPath),
+      doneCount: taskStates.filter((status) => status === 'done').length,
+      taskStates,
+      ...(await openNext(projectRoot, config, folder, state)),
       attempts: execution.attempts,
       execution: execution.observation,
       planning,
@@ -148,6 +163,11 @@ async function graphEdges(
 /**
  * Derives the deterministic capability/change graph from the current project
  * tree on every call. No index is stored and no missing evidence is estimated.
+ *
+ * @scenario web-inspection: Partly done change
+ * @scenario web-inspection: Task states in the graph
+ * @scenario web-inspection: Next step in the graph
+ * @adr 020
  */
 export async function getWebGraph(
   projectRoot: string,

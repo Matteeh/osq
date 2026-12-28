@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from 'react';
+import { useState } from 'react';
 import type { ActionClient } from './change/actions-client.js';
 import { ChangeView } from './change/index.js';
-import { ChangesView } from './changes/index.js';
+import { type ChangeFilter, ChangesView } from './changes/index.js';
 import type { WebServerStatus } from './contracts.js';
 import type { DashboardSnapshot } from './data.js';
 import { DocsView } from './docs/index.js';
@@ -76,15 +77,17 @@ function HomeRoute({
 
 function ChangesRoute({
   documents,
-  onNavigate,
+  filter,
+  onFilter,
 }: {
   readonly documents: DashboardSnapshot;
-  readonly onNavigate: (route: Route) => void;
+  readonly filter: ChangeFilter;
+  readonly onFilter: (filter: ChangeFilter) => void;
 }): ReactElement {
   if (documents.graph === null) {
     return <EmptyState>No changes are available yet.</EmptyState>;
   }
-  return <ChangesView graph={documents.graph} onNavigate={onNavigate} />;
+  return <ChangesView graph={documents.graph} filter={filter} onFilter={onFilter} />;
 }
 
 function ReportRoute({
@@ -163,6 +166,7 @@ export function App({
   actionClient,
   server,
 }: AppProps): ReactElement {
+  const [filter, setFilter] = useState<ChangeFilter>('open');
   const docsOpen =
     route.name === 'docs' || route.name === 'docs-capability' || route.name === 'docs-adr';
   return (
@@ -205,7 +209,7 @@ export function App({
           </>
         ) : null}
         {route.name === 'changes' ? (
-          <ChangesRoute documents={documents} onNavigate={onNavigate} />
+          <ChangesRoute documents={documents} filter={filter} onFilter={setFilter} />
         ) : null}
         {route.name === 'report' ? <ReportRoute documents={documents} /> : null}
         {route.name === 'graph' ? (

@@ -14,6 +14,8 @@ export interface DiscoveredChangeFolder {
   readonly location: WebLocation;
   readonly numericId: number | null;
   readonly slug: string;
+  /** Whether it lives in an osq worktree or a stacked copy, so it has not landed. */
+  readonly inWorktree: boolean;
 }
 
 /** One discovered living capability folder. */
@@ -70,6 +72,8 @@ export async function listChangeFolders(
       location: change.location,
       numericId: numericIdOf(change.folderName),
       slug: slugOf(change.folderName),
+      inWorktree:
+        change.tree.worktreeFolder !== undefined || change.tree.stackedFolder !== undefined,
     });
   }
   return folders.sort(compareFolders);

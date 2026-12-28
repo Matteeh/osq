@@ -1,6 +1,10 @@
 @import "../../design/theme/fonts.css";
 @import "../../design/theme/tokens.css";
 @import "./look.css";
+@import "../../design/css/scale.css";
+@import "../../design/css/base.css";
+@import "../../design/css/controls.css";
+@import "../../design/css/show.css";
 
 :root {
   color-scheme: light dark;
@@ -125,6 +129,10 @@ a:hover {
   min-width: 0;
 }
 
+.view.osq {
+  padding-top: var(--s5);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -153,10 +161,7 @@ thead th {
 .num,
 .task-table td:nth-child(3),
 .task-table td:nth-child(5),
-.task-table td:nth-child(6),
-.changes-table td:nth-child(3),
-.changes-table td:nth-child(4),
-.changes-table td:nth-child(5) {
+.task-table td:nth-child(6) {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

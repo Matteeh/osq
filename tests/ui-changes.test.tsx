@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
-import { createElement } from 'react';
+import { scenario } from '@matteeh/osq/testing';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ChangesView, orderChangeNodes } from '../packages/ui/src/changes/index.js';
-import type {
-  WebChangeNode,
-  WebGraph,
-  WebMetricObservation,
-} from '../src/core/web/web-data-types.js';
+import { App } from '../packages/ui/src/app.js';
+import {
+  type ChangeFilter,
+  changeSummary,
+  filterChanges,
+} from '../packages/ui/src/changes/index.js';
+import type { WebChangeNode, WebMetricObservation } from '../src/core/web/web-data-types.js';
 
 function observation(overrides: Partial<WebMetricObservation> = {}): WebMetricObservation {
   return {
@@ -41,108 +41,144 @@ function changeNode(
   };
 }
 
-function render(changes: readonly WebChangeNode[]): string {
-  const graph: WebGraph = { capabilities: [], changes, edges: [] };
-  return renderToStaticMarkup(createElement(ChangesView, { graph, onNavigate: () => {} }));
-}
+const step = (state: NonNullable<WebChangeNode['nextStep']>['state'], detail?: string) => ({
+  state,
+  command: null,
+  detail: detail ?? null,
+});
 
-function count(html: string, pattern: RegExp): number {
-  return (html.match(pattern) ?? []).length;
-}
+const active = (state: Parameters<typeof step>[0], detail?: string) =>
+  ({ state: 'active', taskCount: 4, doneCount: 2, nextStep: step(state, detail) }) as const;
 
-const MIXED: readonly WebChangeNode[] = [
-  changeNode({
-    folderKey: '005-late-active',
-    title: 'Late Active',
-    id: 5,
-    state: 'active',
-    approved: '2026-02-01T00:00:00.000Z',
-    taskCount: 4,
-    doneCount: 2,
-    landed: '2026-02-01T00:00:00.000Z',
-    execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 2 } }),
-  }),
-  changeNode({
-    folderKey: '007-unapproved',
-    title: 'Unapproved',
-    id: 7,
-    state: 'active',
-    approved: null,
-    taskCount: 2,
-    doneCount: 0,
-  }),
-  changeNode({
-    folderKey: '003-archived',
-    title: 'Archived',
-    id: 3,
+/** One node for each `change` cell of the "Rows in words" table. */
+const NODES: Readonly<Record<string, Partial<WebChangeNode>>> = {
+  'active, `unplanned`': active('unplanned'),
+  'active, `ready-for-approval`': active('ready-for-approval'),
+  'active, `planning`': active('planning'),
+  'active, `running`': active('running'),
+  'active, `blocked`, detail `waiting for 421`': active('blocked', 'waiting for 421'),
+  'active, `dead`': active('dead'),
+  'active, `dead`, `autoSteer` `ready`': {
+    ...active('dead', 'revised plan ready'),
+    autoSteer: { outcome: 'ready', changed: [] },
+  },
+  'archived, `archived`, detail `not landed`': {
+    ...active('archived', 'not landed'),
+    state: 'archived',
+    doneCount: 4,
+    landed: '2026-12-28T20:00:00.000Z',
+  },
+  'archived, null': {
     state: 'archived',
     taskCount: 1,
     doneCount: 1,
-    landed: '2026-01-10T00:00:00.000Z',
-  }),
-  changeNode({ folderKey: '002-rejected', title: 'Rejected', id: 2, state: 'rejected' }),
-];
+    nextStep: null,
+    landed: '2026-12-20T20:00:00.000Z',
+    planning: observation({ costCoverage: { reported: 0, total: 1 } }),
+    execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 2 } }),
+  },
+  'rejected, null, reason `Not needed`': {
+    state: 'rejected',
+    taskCount: 3,
+    nextStep: null,
+    rejection: { reason: 'Not needed', timestamp: '2026-12-01T00:00:00.000Z' },
+  },
+};
 
-describe('changes view', () => {
-  it('renders mixed changes once each with state, progress, costs, and landed date', () => {
-    const html = render(MIXED);
+const plain = (cell: string): string => cell.replaceAll('`', '');
 
-    for (const key of ['005-late-active', '007-unapproved', '003-archived', '002-rejected']) {
-      assert.equal(count(html, new RegExp(`href="#/changes/${key}"`, 'g')), 1, key);
-    }
-    assert.match(html, /5: Late Active/);
-    assert.match(html, /in progress/);
-    assert.match(html, /awaiting approval/);
-    assert.match(html, /archived/);
-    assert.match(html, /rejected/);
-    assert.match(html, /2 of 4/);
-    assert.match(html, /\$1\.25/);
-    assert.match(html, /2026-02-01T00:00:00\.000Z/);
-    assert.match(html, /—/);
-  });
-
-  it('puts active changes first, then the rest, each group by descending id', () => {
+scenario('web-inspection', 'Rows in words', { covers: changeSummary }, async ({ run, each }) => {
+  await each('it has the status, tone, live dot and note below:', (row) => {
+    const overrides = NODES[row.change];
+    assert.ok(overrides, row.change);
+    const summary = run(changeNode({ folderKey: '005-demo', title: 'Demo', id: 5, ...overrides }));
     assert.deepEqual(
-      orderChangeNodes(MIXED).map((node) => node.folderKey),
-      ['007-unapproved', '005-late-active', '003-archived', '002-rejected'],
+      [summary.status, summary.tone, summary.live ? 'yes' : 'no', summary.note],
+      [plain(row.status), plain(row.tone), row.live, plain(row.note)],
     );
-    const html = render(MIXED);
-    const order = ['007-unapproved', '005-late-active', '003-archived', '002-rejected'].map((key) =>
-      html.indexOf(`href="#/changes/${key}"`),
-    );
-    assert.deepEqual(
-      order,
-      [...order].sort((a, b) => a - b),
-    );
-  });
-
-  it('reads an approved active change as in progress with its done count', () => {
-    const html = render([
-      changeNode({
-        folderKey: '010-active',
-        title: 'Active',
-        id: 10,
-        state: 'active',
-        approved: '2026-02-01T00:00:00.000Z',
-        taskCount: 4,
-        doneCount: 2,
-      }),
-    ]);
-    assert.match(html, /in progress/);
-    assert.match(html, /2 of 4/);
-  });
-
-  it('formats both cost columns through the shared formatter without a zero dollar value', () => {
-    const html = render([
-      changeNode({
-        folderKey: '004-zero',
-        title: 'Zero',
-        id: 4,
-        execution: observation({ cost: 0, costCoverage: { reported: 0, total: 3 } }),
-        planning: observation({ cost: null, costCoverage: { reported: 0, total: 2 } }),
-      }),
-    ]);
-    assert.equal(count(html, /not reported/g), 2);
-    assert.doesNotMatch(html, /\$0\.0000/);
   });
 });
+
+scenario(
+  'web-inspection',
+  'Task steps in a row',
+  { covers: changeSummary },
+  async ({ run, then }) => {
+    const taskStates = ['done', 'running', 'dead', 'regressed', 'pending'] as const;
+    const base = { folderKey: '005-demo', title: 'Demo', id: 5, taskStates };
+    const open = run(changeNode({ ...base, state: 'active', nextStep: step('running') }));
+    const landed = run(changeNode({ ...base, nextStep: null }));
+    await then('its steps are done, running, failed, failed and waiting', () =>
+      assert.deepEqual(open.steps, ['done', 'running', 'failed', 'failed', 'waiting']),
+    );
+    await then('the same change has no steps once it has landed', () =>
+      assert.deepEqual(landed.steps, []),
+    );
+  },
+);
+
+const LIST: readonly WebChangeNode[] = [
+  changeNode({ folderKey: '002-rejected', title: 'Two', id: 2, state: 'rejected' }),
+  changeNode({ folderKey: '003-landed', title: 'Three', id: 3 }),
+  changeNode({ folderKey: '005-running', title: 'Five', id: 5, ...active('running') }),
+  changeNode({
+    folderKey: '006-to-land',
+    title: 'Six',
+    id: 6,
+    nextStep: step('archived', 'not landed'),
+  }),
+  changeNode({ folderKey: '008-landed', title: 'Eight', id: 8 }),
+];
+
+scenario(
+  'web-inspection',
+  'Filtering the list',
+  { covers: filterChanges },
+  async ({ run, each }) => {
+    await each('it shows these, in this order:', (row) =>
+      assert.equal(
+        run(LIST, plain(row.filter) as ChangeFilter)
+          .map((node) => node.id)
+          .join(', '),
+        row.changes,
+      ),
+    );
+  },
+);
+
+/** The changes route as the app draws it when it opens. */
+const openApp = (): string =>
+  renderToStaticMarkup(
+    <App
+      route={{ name: 'changes' }}
+      documents={{
+        report: null,
+        graph: { capabilities: [], changes: LIST, edges: [] },
+        inbox: null,
+        change: null,
+      }}
+      loading={false}
+      error={null}
+      onNavigate={() => {}}
+      onRefresh={() => {}}
+    />,
+  );
+
+scenario(
+  'web-inspection',
+  'Opening the changes list',
+  { covers: openApp },
+  async ({ run, then }) => {
+    const html = run();
+    await then('`Open` is picked, and the list says `2 changes`', () => {
+      assert.match(html, /checked=""[^>]*\/>Open</);
+      assert.match(html, />2 changes</);
+    });
+    await then('it draws one link for 6 and one for 5, and nothing else', () =>
+      assert.deepEqual(
+        [...html.matchAll(/<a href="(#\/changes\/[^"]+)"/g)].map((match) => match[1]),
+        ['#/changes/006-to-land', '#/changes/005-running'],
+      ),
+    );
+  },
+);

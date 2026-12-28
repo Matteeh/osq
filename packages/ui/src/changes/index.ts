@@ -1,4 +1,2 @@
 export { ChangesView, type ChangesViewProps } from './ChangesView.js';
-export { ChangesTable, type ChangesTableProps } from './ChangesTable.js';
-export { orderChangeNodes } from './order.js';
-export { changeStateLabel } from './labels.js';
+export { type ChangeFilter, changeSummary, filterChanges } from './list-model.js';

@@ -117,7 +117,8 @@ button.osq-item {
   cursor: pointer;
 }
 button.osq-item:hover b,
-.osq-item > button:hover b {
+.osq-item > button:hover b,
+.osq-item > a:hover b {
   color: var(--accent);
 }
 .osq-item b,
@@ -137,7 +138,8 @@ button.osq-item:hover b,
   color: var(--muted);
   font-size: var(--t1);
 }
-.osq-item > button:first-child {
+.osq-item > button:first-child,
+.osq-item > a {
   display: block;
   width: 100%;
   padding: 0;
@@ -146,6 +148,7 @@ button.osq-item:hover b,
   color: inherit;
   font: inherit;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
 }
 .osq-heading + .osq-item,

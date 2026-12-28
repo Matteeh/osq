@@ -3,6 +3,7 @@ import type { ApprovalNotices } from '../spec/notices.js';
 import type { NextStep } from '../status/next-step.js';
 import type { LandView } from '../status/show-land-types.js';
 import type { SpecDetails } from '../status/show-types.js';
+import type { TaskStatus } from '../status/state.js';
 import type { WebAutoSteer, WebPlanHandoff, WebPlanRun } from './web-data-next.js';
 
 /**
@@ -72,7 +73,8 @@ export interface WebMetricObservation {
   readonly firstAttemptPass: WebCoverage;
 }
 
-interface WebChangeNodeBase {
+/** One change folder projected for the archive graph and the changes list. */
+export interface WebChangeNode {
   readonly kind: 'change';
   /** Preserved directory basename; stable identity within its location. */
   readonly folderKey: string;
@@ -86,18 +88,18 @@ interface WebChangeNodeBase {
   readonly rejection: { readonly reason: string; readonly timestamp: string } | null;
   readonly planner: string | null;
   readonly taskCount: number;
-  /**
-   * Tasks with a done marker, manual done included; same derivation as
-   * `osq status`. Derived graph documents always set it.
-   */
+  /** Tasks with a done marker, manual done included, as `osq status` counts them. */
   readonly doneCount?: number;
+  /** Each task's state, in task order. Derived graph documents always set it. */
+  readonly taskStates?: readonly TaskStatus[];
+  /** What an open change needs next, as on `WebChange`; null once landed or rejected. */
+  readonly nextStep?: NextStep | null;
+  /** The automatic planner's record for an active change, as on `WebChange`. */
+  readonly autoSteer?: WebAutoSteer | null;
   readonly attempts: number;
   readonly execution: WebMetricObservation;
   readonly planning: WebMetricObservation;
 }
-
-/** One change folder projected for the archive graph. */
-export type WebChangeNode = WebChangeNodeBase;
 
 export type WebEdgeKind = 'depends_on' | 'reads' | 'writes';
 

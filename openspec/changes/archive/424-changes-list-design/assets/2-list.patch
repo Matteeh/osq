@@ -1,0 +1,298 @@
+diff --git a/packages/design/css/show.css b/packages/design/css/show.css
+index 031d20e5..5e68f697 100644
+--- a/packages/design/css/show.css
++++ b/packages/design/css/show.css
+@@ -117,7 +117,8 @@ button.osq-item {
+   cursor: pointer;
+ }
+ button.osq-item:hover b,
+-.osq-item > button:hover b {
++.osq-item > button:hover b,
++.osq-item > a:hover b {
+   color: var(--accent);
+ }
+ .osq-item b,
+@@ -137,7 +138,8 @@ button.osq-item:hover b,
+   color: var(--muted);
+   font-size: var(--t1);
+ }
+-.osq-item > button:first-child {
++.osq-item > button:first-child,
++.osq-item > a {
+   display: block;
+   width: 100%;
+   padding: 0;
+@@ -146,6 +148,7 @@ button.osq-item:hover b,
+   color: inherit;
+   font: inherit;
+   text-align: left;
++  text-decoration: none;
+   cursor: pointer;
+ }
+ .osq-heading + .osq-item,
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index a03a1434..2a87e527 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -41,6 +41,7 @@ export function Pieces() {
+             action={{ label: 'Land it', primary: true, run: no }}
+           />
+           <ChangeRow change={c.check} onOpen={no} />
++          <ChangeRow change={c.wait} href="#wait" />
+           <Item
+             title="026 OpenSpec in Rust"
+             note="Specs are read and checked in Rust."
+diff --git a/packages/design/react/change.tsx b/packages/design/react/change.tsx
+index 5cb4d46f..7445aaf5 100644
+--- a/packages/design/react/change.tsx
++++ b/packages/design/react/change.tsx
+@@ -67,19 +67,27 @@ function ChangeText({ change }: { change: ChangeSummary }) {
+   );
+ }
+ 
+-interface ChangeRowProps {
++/** A place with its own address opens with a link, anything else with a button. */
++type Open = { href: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
++
++type ChangeRowProps = Open & {
+   change: ChangeSummary;
+-  onOpen: (id: string) => void;
+   /** The one thing to do about it, when it waits for a person. */
+   action?: { label: string; primary?: boolean; run: (id: string) => void };
+-}
++};
+ 
+-export function ChangeRow({ change, onOpen, action }: ChangeRowProps) {
++export function ChangeRow({ change, href, onOpen, action }: ChangeRowProps) {
+   return (
+     <div className="osq-item">
+-      <button type="button" onClick={() => onOpen(change.id)}>
+-        <ChangeText change={change} />
+-      </button>
++      {href === undefined ? (
++        <button type="button" onClick={() => onOpen(change.id)}>
++          <ChangeText change={change} />
++        </button>
++      ) : (
++        <a href={href}>
++          <ChangeText change={change} />
++        </a>
++      )}
+       {action && (
+         <button
+           type="button"
+@@ -98,7 +106,7 @@ export function ChangeCard({
+   change,
+   onOpen,
+   waitsForYou,
+-}: ChangeRowProps & { waitsForYou?: boolean }) {
++}: { change: ChangeSummary; onOpen: (id: string) => void; waitsForYou?: boolean }) {
+   return (
+     <button
+       type="button"
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 6f062ea3..27488e55 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -1,7 +1,8 @@
+ import type { ReactElement, ReactNode } from 'react';
++import { useState } from 'react';
+ import type { ActionClient } from './change/actions-client.js';
+ import { ChangeView } from './change/index.js';
+-import { ChangesView } from './changes/index.js';
++import { type ChangeFilter, ChangesView } from './changes/index.js';
+ import type { WebServerStatus } from './contracts.js';
+ import type { DashboardSnapshot } from './data.js';
+ import { DocsView } from './docs/index.js';
+@@ -76,15 +77,17 @@ function HomeRoute({
+ 
+ function ChangesRoute({
+   documents,
+-  onNavigate,
++  filter,
++  onFilter,
+ }: {
+   readonly documents: DashboardSnapshot;
+-  readonly onNavigate: (route: Route) => void;
++  readonly filter: ChangeFilter;
++  readonly onFilter: (filter: ChangeFilter) => void;
+ }): ReactElement {
+   if (documents.graph === null) {
+     return <EmptyState>No changes are available yet.</EmptyState>;
+   }
+-  return <ChangesView graph={documents.graph} onNavigate={onNavigate} />;
++  return <ChangesView graph={documents.graph} filter={filter} onFilter={onFilter} />;
+ }
+ 
+ function ReportRoute({
+@@ -163,6 +166,7 @@ export function App({
+   actionClient,
+   server,
+ }: AppProps): ReactElement {
++  const [filter, setFilter] = useState<ChangeFilter>('open');
+   const docsOpen =
+     route.name === 'docs' || route.name === 'docs-capability' || route.name === 'docs-adr';
+   return (
+@@ -205,7 +209,7 @@ export function App({
+           </>
+         ) : null}
+         {route.name === 'changes' ? (
+-          <ChangesRoute documents={documents} onNavigate={onNavigate} />
++          <ChangesRoute documents={documents} filter={filter} onFilter={setFilter} />
+         ) : null}
+         {route.name === 'report' ? <ReportRoute documents={documents} /> : null}
+         {route.name === 'graph' ? (
+diff --git a/packages/ui/src/change/page-model.ts b/packages/ui/src/change/page-model.ts
+index 128b95ec..67bc4345 100644
+--- a/packages/ui/src/change/page-model.ts
++++ b/packages/ui/src/change/page-model.ts
+@@ -1,4 +1,7 @@
+ import type { LandView, WebChange } from '../contracts.js';
++import { type ChangePageState, STATE_LABEL, changeState } from './state-model.js';
++
++export type { ChangePageState } from './state-model.js';
+ 
+ /**
+  * The change page model: pure functions that turn a `WebChange` into what the
+@@ -7,10 +10,6 @@ import type { LandView, WebChange } from '../contracts.js';
+  */
+ 
+ type WebTask = WebChange['tasks'][number];
+-type NextStepState = NonNullable<WebChange['nextStep']>['state'];
+-
+-/** The state the change page renders. */
+-export type ChangePageState = NextStepState | 'revised' | 'rejected' | 'unknown';
+ 
+ /** The page's main button, or null when the page shows none. */
+ export type ChangePageMain = 'copy' | 'approve' | 'plan-it' | 'land' | null;
+@@ -43,14 +42,6 @@ function doneCount(change: WebChange): number {
+   return change.tasks.filter((task) => task.state === 'done').length;
+ }
+ 
+-function pageState(change: WebChange): ChangePageState {
+-  if (change.location === 'rejected') return 'rejected';
+-  const next = change.nextStep;
+-  if (!next) return 'unknown';
+-  if (next.state === 'dead' && change.autoSteer?.outcome === 'ready') return 'revised';
+-  return next.state;
+-}
+-
+ /**
+  * The head and buttons for a change document's state.
+  *
+@@ -59,14 +50,15 @@ function pageState(change: WebChange): ChangePageState {
+  * @adr 013
+  */
+ export function changePage(change: WebChange): ChangePage {
+-  const state = pageState(change);
++  const state = changeState(change);
++  const label = STATE_LABEL[state];
+   const n = change.tasks.length;
+   const done = `${doneCount(change)} of ${n} ${noun(n)} done`;
+   switch (state) {
+     case 'unplanned':
+       return {
+         state,
+-        label: 'Needs a plan',
++        label,
+         summary: 'Not planned yet',
+         main: 'copy',
+         second: null,
+@@ -74,7 +66,7 @@ export function changePage(change: WebChange): ChangePage {
+     case 'ready-for-approval':
+       return {
+         state,
+-        label: 'Waiting for you',
++        label,
+         summary: change.planner
+           ? `${n} ${noun(n)} · planned by ${change.planner}`
+           : `${n} ${noun(n)}`,
+@@ -82,17 +74,17 @@ export function changePage(change: WebChange): ChangePage {
+         second: 'plan-again',
+       };
+     case 'running':
+-      return { state, label: 'Running', summary: done, main: null, second: null };
++      return { state, label, summary: done, main: null, second: null };
+     case 'planning':
+-      return { state, label: 'Planning', summary: 'Planner running', main: null, second: null };
++      return { state, label, summary: 'Planner running', main: null, second: null };
+     case 'blocked':
+-      return { state, label: 'Blocked', summary: done, main: null, second: null };
++      return { state, label, summary: done, main: null, second: null };
+     case 'dead':
+-      return { state, label: 'Halted', summary: done, main: 'plan-it', second: null };
++      return { state, label, summary: done, main: 'plan-it', second: null };
+     case 'revised':
+       return {
+         state,
+-        label: 'Waiting for you',
++        label,
+         summary: 'Halted · revised by the automatic planner',
+         main: 'approve',
+         second: 'plan-it-myself',
+@@ -100,7 +92,7 @@ export function changePage(change: WebChange): ChangePage {
+     case 'archived':
+       return {
+         state,
+-        label: 'Ready to land',
++        label,
+         summary: `${n} ${noun(n)} done · archived`,
+         main: 'land',
+         second: 'plan-again',
+@@ -108,15 +100,15 @@ export function changePage(change: WebChange): ChangePage {
+     case 'landed':
+       return {
+         state,
+-        label: 'Landed',
++        label,
+         summary: `${n} ${noun(n)} done · landed`,
+         main: null,
+         second: null,
+       };
+     case 'rejected':
+-      return { state, label: 'Rejected', summary: `${n} ${noun(n)}`, main: null, second: null };
++      return { state, label, summary: `${n} ${noun(n)}`, main: null, second: null };
+     case 'unknown':
+-      return { state, label: 'Change', summary: done, main: null, second: null };
++      return { state, label, summary: done, main: null, second: null };
+   }
+ }
+ 
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index 9d03a117..2e970030 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -1,6 +1,10 @@
+ @import "../../design/theme/fonts.css";
+ @import "../../design/theme/tokens.css";
+ @import "./look.css";
++@import "../../design/css/scale.css";
++@import "../../design/css/base.css";
++@import "../../design/css/controls.css";
++@import "../../design/css/show.css";
+ 
+ :root {
+   color-scheme: light dark;
+@@ -125,6 +129,10 @@ a:hover {
+   min-width: 0;
+ }
+ 
++.view.osq {
++  padding-top: var(--s5);
++}
++
+ table {
+   width: 100%;
+   border-collapse: collapse;
+@@ -153,10 +161,7 @@ thead th {
+ .num,
+ .task-table td:nth-child(3),
+ .task-table td:nth-child(5),
+-.task-table td:nth-child(6),
+-.changes-table td:nth-child(3),
+-.changes-table td:nth-child(4),
+-.changes-table td:nth-child(5) {
++.task-table td:nth-child(6) {
+   text-align: right;
+   font-variant-numeric: tabular-nums;
+ }
