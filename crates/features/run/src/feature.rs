@@ -7,6 +7,7 @@ mod checks;
 mod commit;
 mod dead;
 mod done;
+mod ended;
 mod events;
 mod format;
 mod halt;

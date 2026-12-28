@@ -32,7 +32,14 @@ pub(crate) fn record(
 }
 
 /// Ticks the task's checkbox in the change folder's `tasks.md`.
-fn tick(entry: &Path, task: &str) -> Result<(), FeatureError> {
+///
+/// # Errors
+///
+/// Returns a `Failed` error when `tasks.md` cannot be written.
+///
+/// Implements: rust-run/done-record
+/// Implements: rust-run/ended-task-recovery
+pub(crate) fn tick(entry: &Path, task: &str) -> Result<(), FeatureError> {
     let path = entry.join("tasks.md");
     let Ok(content) = fs::read_to_string(&path) else {
         return Ok(());

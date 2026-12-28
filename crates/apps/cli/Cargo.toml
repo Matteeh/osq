@@ -31,6 +31,9 @@ osq-feature-capability.workspace = true
 osq-feature-metaloop.workspace = true
 serde_json.workspace = true
 
+[dev-dependencies]
+osq-kernel-storage.workspace = true
+
 [[bin]]
 name = "osq-rs"
 path = "src/main.rs"

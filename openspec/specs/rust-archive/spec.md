@@ -536,12 +536,17 @@ followed by `\n`, `react` SHALL, in order:
 1. give an `Output` with empty text and write nothing when the folder is
    not a directory, when it holds a `tasks/<n>.md` with no `.run/done/<n>`
    marker, or when its `.run/archive-tried` holds exactly `<line>`;
-2. remove `.run/archive-tried` when it exists, so an archived folder never
+2. fail as `<folder> waits for the run of task <n> to end` and write nothing
+   when `.run/running/` holds a `<n>.pid`, `<n>` being the first by name: the
+   run that wrote the event still commits its task, or a crash left it to be
+   finished (rust-run "Ended task recovery"). Delivery keeps its cursor before
+   the event, so the archive is tried again once the lock is gone;
+3. remove `.run/archive-tried` when it exists, so an archived folder never
    holds it;
-3. archive the change as `archive` with the folder's name as its one
+4. archive the change as `archive` with the folder's name as its one
    argument does at the reaction's root, as every other archive requirement
    says, gates, sync and verifies included;
-4. give an `Output` with empty text when the archive succeeds. When it
+5. give an `Output` with empty text when the archive succeeds. When it
    fails, write `<line>` to `.run/archive-tried` through rust-storage
    `write_durable` when the change folder is still a directory, and fail
    with the archive's `FeatureError`, whether or not that write succeeded.
@@ -604,3 +609,7 @@ run SHALL not change.
 #### Scenario: Pass archives a finished change
 - **WHEN** a test runs `Loop::pass` twice, with a registry giving `ArchiveFeature` and `LaneMode::OneTask`, at a fresh scratch copy of `tests/fixtures/project`
 - **THEN** the first pass's `started`, `failures` and `warnings` are empty, `openspec/changes/archive/007-sample` exists and `openspec/changes/007-sample` does not; the second pass's `failures` and `warnings` are empty and it changes no file under `openspec/`
+
+#### Scenario: Running lock holds the archive
+- **WHEN** a test writes `.run/running/2.pid` and `.run/running/1.process.json` in `007-sample` of a fresh scratch copy of `tests/fixtures/project`, runs `react` for a `done` event whose `task` is `2` twice, removes `2.pid`, and runs `react` for the same event again
+- **THEN** the first two runs fail with the `Failed` error displayed as `archive failed: 007-sample waits for the run of task 2 to end` and change no file, and the third gives an `Output` with empty text and archives the change

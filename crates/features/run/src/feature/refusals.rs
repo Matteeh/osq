@@ -40,7 +40,10 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
     if !has_repository(&tree_root, &config) {
         return Err(failed(text::no_git(&tree_root)));
     }
-    if !lock::adoptable(&entry.path, task) && worktree::is_worktree(root, &tree_root) {
+    if lock::adoptable(&entry.path, task) {
+        return Ok((entry, config, tree_root));
+    }
+    if worktree::is_worktree(root, &tree_root) {
         catch_up::run(&tree_root, &entry, &config)?;
         checks::run(&tree_root, &entry, &config)?;
     }

@@ -10,7 +10,7 @@ use osq_kernel_harnesses::ProcessFiles;
 use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::ChangeEntry;
 
-use super::{dead, run as run_parts, scope, start};
+use super::{dead, ended, run as run_parts, scope, start, text};
 
 /// Everything an adopting run needs while its task's lock is held.
 pub(crate) struct Adopt<'a> {
@@ -46,6 +46,15 @@ pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, FeatureError> {
         commits,
         started_at,
     } = *adopt;
+    if let Some(ending) = ended::ending(&entry.path, task) {
+        ended::finish(root, entry, task, config, commits, ending)?;
+        return match ending {
+            ended::Ending::Done => Ok(text::done(task, &entry.folder)),
+            ended::Ending::Dead(reason) => {
+                Err(failed(text::died(task, &entry.folder, reason.as_str())))
+            }
+        };
+    }
     let death = dead::Death {
         root,
         config,

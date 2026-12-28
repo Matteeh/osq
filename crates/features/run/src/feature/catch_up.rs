@@ -123,7 +123,8 @@ fn marker_reason(content: &str) -> String {
 /// A dead marker's reason, or `no_result` without one.
 ///
 /// Implements: rust-run/commit-catch-up
-fn dead_reason(folder: &Path, task: &str) -> String {
+/// Implements: rust-run/ended-task-recovery
+pub(crate) fn dead_reason(folder: &Path, task: &str) -> String {
     let path = folder.join(".run").join("dead").join(format!("{task}.md"));
     let content = fs::read_to_string(path).unwrap_or_default();
     frontmatter_text(&content, "reason")

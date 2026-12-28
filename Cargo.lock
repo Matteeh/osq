@@ -418,6 +418,7 @@ dependencies = [
  "osq-feature-show",
  "osq-feature-watch",
  "osq-kernel-loop",
+ "osq-kernel-storage",
  "serde_json",
 ]
 

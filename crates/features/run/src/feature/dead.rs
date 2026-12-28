@@ -59,9 +59,39 @@ pub(crate) fn kill<T>(
     death: &Death<'_>,
 ) -> Result<T, FeatureError> {
     record(folder, task, reason, marker)?;
-    if death.commits
-        && let Err(error) = commit::dead(death.root, folder, task, reason.as_str(), death.config)
-    {
+    commit_records(death, folder, name, task, reason, false)?;
+    Err(failed_text(text::died(task, name, reason.as_str())))
+}
+
+/// Commits a dead task's records in its worktree and records the halt when git
+/// refuses the commit.
+///
+/// # Errors
+///
+/// Returns a `Failed` error when the commit fails, after recording the halt,
+/// and when the halt itself cannot be recorded.
+///
+/// Implements: rust-run/dead-task-commit
+/// Implements: rust-run/ended-task-recovery
+pub(crate) fn commit_records(
+    death: &Death<'_>,
+    folder: &Path,
+    name: &str,
+    task: &str,
+    reason: DeadReason,
+    keep_patch: bool,
+) -> Result<(), FeatureError> {
+    if !death.commits {
+        return Ok(());
+    }
+    if let Err(error) = commit::dead_with(
+        death.root,
+        folder,
+        task,
+        reason.as_str(),
+        death.config,
+        keep_patch,
+    ) {
         halt::record(folder, RegressionReason::CommitFailed, &error, death.config)?;
         return Err(failed_text(text::commit_failed_dead(
             task,
@@ -70,7 +100,7 @@ pub(crate) fn kill<T>(
             error,
         )));
     }
-    Err(failed_text(text::died(task, name, reason.as_str())))
+    Ok(())
 }
 
 /// Writes `.run/dead/<task>.md` with `marker`.
@@ -84,7 +114,19 @@ fn write_marker(folder: &Path, task: &str, marker: &str) -> Result<(), FeatureEr
 }
 
 /// Appends one `dead` event to `.run/events/<task>.jsonl`.
-fn append_event(folder: &Path, task: &str, reason: DeadReason) -> Result<(), FeatureError> {
+///
+/// # Errors
+///
+/// Returns a `Failed` error when the event folder or file cannot be created or
+/// written.
+///
+/// Implements: rust-run/dead-record
+/// Implements: rust-run/ended-task-recovery
+pub(crate) fn append_event(
+    folder: &Path,
+    task: &str,
+    reason: DeadReason,
+) -> Result<(), FeatureError> {
     let dir = folder.join(".run").join("events");
     fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
     let path = dir.join(format!("{task}.jsonl"));

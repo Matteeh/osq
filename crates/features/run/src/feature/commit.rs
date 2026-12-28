@@ -52,26 +52,8 @@ pub(crate) fn verified(
     }
 }
 
-/// Records a dead task in its change's worktree: saves its patch, discards the
-/// agent's files outside the change folder and commits the dead records.
-///
-/// # Errors
-///
-/// Returns the display of the patch, discard or commit failure, leaving the
-/// files as that step left them.
-///
-/// Implements: rust-run/dead-task-commit
-pub(crate) fn dead(
-    root: &Path,
-    folder: &Path,
-    task: &str,
-    reason: &str,
-    config: &Config,
-) -> Result<(), String> {
-    dead_with(root, folder, task, reason, config, false)
-}
-
-/// Records a dead task, keeping its existing patch when `keep_patch` is set.
+/// Records a dead task in its change's worktree, keeping its existing patch
+/// when `keep_patch` is set.
 ///
 /// # Errors
 ///

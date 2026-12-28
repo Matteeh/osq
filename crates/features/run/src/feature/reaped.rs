@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use osq_core::event::{DeadReason, Event, LockReapedData};
 use osq_core::{FeatureError, Reaction};
 use osq_kernel_config::load_config;
+use osq_kernel_storage::{ChangeEntry, Location};
 
-use super::{dead, lock, scope, text, time, worktree};
+use super::{dead, ended, lock, scope, text, time, worktree};
 
 /// One running lock as the reaction reads it.
 struct Locked {
@@ -39,15 +40,34 @@ pub(crate) fn react(reaction: &Reaction<'_>) -> Result<(), FeatureError> {
     if !lock_matches(&locked, reaped) {
         return Ok(());
     }
-    if ended(folder, &reaped.task) {
+    if let Some(ending) = ended::ending(folder, &reaped.task) {
+        let outcome = recover_ended(reaction, folder, &reaped.task, ending);
         scope::remove_output(folder, &reaped.task);
         lock::release(folder, &reaped.task);
-        return Ok(());
+        return outcome;
     }
     record(reaction, folder, reaped)?;
     scope::remove_output(folder, &reaped.task);
     lock::release(folder, &reaped.task);
     Ok(())
+}
+
+/// Finishes an ended task's record in the tree that holds its change.
+fn recover_ended(
+    reaction: &Reaction<'_>,
+    folder: &Path,
+    task: &str,
+    ending: ended::Ending,
+) -> Result<(), FeatureError> {
+    let config = load_config(reaction.root).map_err(|error| failed(error.to_string()))?;
+    let tree = tree_root(folder);
+    let commits = worktree::is_worktree(reaction.root, &tree);
+    let entry = ChangeEntry {
+        folder: folder_name(folder),
+        location: Location::Active,
+        path: folder.to_path_buf(),
+    };
+    ended::finish(&tree, &entry, task, &config, commits, ending)
 }
 
 /// Records the death and commits it in a worktree, keeping the lock on failure.
@@ -81,12 +101,6 @@ fn lock_matches(locked: &Locked, reaped: &LockReapedData) -> bool {
         return reaped.pid == 0;
     }
     locked.pid == reaped.pid && locked.started_at == reaped.started_at
-}
-
-/// Whether the task already has a done or dead marker.
-fn ended(folder: &Path, task: &str) -> bool {
-    let run = folder.join(".run");
-    run.join("done").join(task).exists() || run.join("dead").join(format!("{task}.md")).exists()
 }
 
 /// The `.run/running/<task>.pid` path of one task.

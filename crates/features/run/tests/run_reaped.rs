@@ -154,9 +154,41 @@ fn reaped_lock_reaction() {
     let before = files(&root);
     let output = react(&root, &change, &reaped(DeadReason::Crashed, 4243)).expect("no death");
     assert_eq!(output.text, "", "the output is empty");
+    check_done_row(&root, before);
+}
+
+/// Checks the finished done record of the reaped lock reaction.
+fn check_done_row(root: &Path, before: std::collections::BTreeMap<String, Vec<u8>>) {
+    let after = files(root);
+    let event_key = format!(".run/events/{TASK}.jsonl");
+    let events = after.get(&event_key).expect("the task event file exists");
+    let lines: Vec<&str> = std::str::from_utf8(events)
+        .expect("the event file is UTF-8")
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+        .collect();
+    assert_eq!(lines.len(), 1, "one event line");
+    match parse_event_line(lines[0]).expect("the line parses").event {
+        Event::Done(data) => assert_eq!(data.task, TASK, "the done event's task"),
+        other => panic!("expected a done event, got {other:?}"),
+    }
+    assert_eq!(
+        support::read_text(root, &format!("openspec/changes/{FOLDER}/tasks.md")),
+        "# Tasks\n\n## 1. A\n\n- [x] 1. When run, it works\n",
+        "the task's checkbox is ticked"
+    );
+    assert!(
+        !support::exists(
+            root,
+            &format!("openspec/changes/{FOLDER}/.run/dead/{TASK}.md")
+        ),
+        "no dead marker is written"
+    );
     let mut expected = before;
     expected.remove(&format!(".run/running/{TASK}.pid"));
-    assert_eq!(files(&root), expected, "only the lock is removed");
+    expected.insert(event_key.clone(), after[&event_key].clone());
+    expected.insert("tasks.md".to_owned(), after["tasks.md"].clone());
+    assert_eq!(after, expected, "the done record is finished");
 }
 
 /// Proves a rerun after a recorded death only removes the lock left behind.
@@ -175,9 +207,17 @@ fn reaped_lock_after_recorded_death() {
     let before = files(&root);
     let output = react(&root, &change, &reaped(DeadReason::Crashed, 4243)).expect("no new death");
     assert_eq!(output.text, "", "the output is empty");
+    assert_eq!(
+        dead_events(&root),
+        vec![(TASK.to_owned(), DeadReason::Crashed)],
+        "the missing dead line is added"
+    );
+    let after = files(&root);
+    let event_key = format!(".run/events/{TASK}.jsonl");
     let mut expected = before;
     expected.remove(&format!(".run/running/{TASK}.pid"));
-    assert_eq!(files(&root), expected, "only the lock is removed");
+    expected.insert(event_key.clone(), after[&event_key].clone());
+    assert_eq!(after, expected, "the dead record is finished");
 }
 
 /// Proves "Reaped lock in a worktree": the death is committed and the patch

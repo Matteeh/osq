@@ -186,7 +186,9 @@ executor harness other than `pi` and `opencode`, and a root outside git. For a c
 an osq worktree it then runs "Commit catch-up" and "Worktree checks".
 It then refuses, with the texts "Run refusal texts" gives, a task holding
 `.run/done/<task>`, `.run/dead/<task>.md` or `.run/regressed/<task>.md`,
-and a lock another run holds. `run` SHALL find the change with rust-storage
+and a lock another run holds. An adoptable task (rust-run "Run lock") SHALL
+skip the catch-up, the worktree checks and these marker refusals, as "Task
+adoption" says. `run` SHALL find the change with rust-storage
 `find_change` with `slug` false and the active location, as rust-storage
 "Change id lookup" says, in its worktree's listing or the root's, and the
 no-matching-change refusal SHALL have the `find_change` error's display as
@@ -838,8 +840,10 @@ of a task, in the change folder the reaction names, the reaction SHALL:
 1. do nothing when `.run/running/<task>.pid` is missing, or holds a `pid`
    or `startedAt` other than the event's; a lock whose text does not read
    as rust-loop "Lock reaping" reads it matches only an event with pid 0;
-2. only remove the lock when the task is done, `.run/done/<task>` exists,
-   or dead, `.run/dead/<task>.md` exists;
+2. finish the record as "Ended task recovery" says when the task is done,
+   `.run/done/<task>` exists, or dead, `.run/dead/<task>.md` exists; then
+   remove the lock, whether or not that failed, and fail with its error when
+   it did;
 3. otherwise record the task dead with the event's reason as "Dead record"
    writes it, with TypeScript's `formatReapedMarker` text as the marker:
    `---\nreason: <reason>\npid: <pid>\nstarted_at: <startedAt>\nreaped_at:
@@ -852,8 +856,8 @@ of a task, in the change folder the reaction names, the reaction SHALL:
 A recorded death gives empty output. A failed dead commit halts the change
 as "Dead task commit" says and the reaction fails with the error that
 requirement gives, leaving the lock. A rerun after a recorded death finds
-the task dead and only removes a lock left behind, so the reaction is safe
-to deliver again (ADR 030).
+the task dead, adds only what its record lacks and removes the lock, so the
+reaction is safe to deliver again (ADR 030).
 
 #### Scenario: Run reacts to reaped locks
 - **WHEN** a test reads `RunFeature`'s `reacts_to`
@@ -869,7 +873,7 @@ to deliver again (ADR 030).
 | `.run/running/1.pid` holding `not json` | `timeout`, 0 | `.run/dead/1.md` is the marker with `reason: timeout`, `pid: 0` and `(timeout).`, and the lock is gone |
 | no lock | `crashed`, 4243 | no file is written or removed |
 | `.run/running/1.pid` holding `{"pid":4243,"startedAt":1}` | `crashed`, 4243 | the lock is unchanged and no dead marker is written |
-| `.run/running/1.pid` holding `{"pid":4243,"startedAt":1793872800000}` and `.run/done/1` | `crashed`, 4243 | the lock is gone and no dead marker or `dead` line is written |
+| `.run/running/1.pid` holding `{"pid":4243,"startedAt":1793872800000}` and `.run/done/1` | `crashed`, 4243 | the lock is gone, `.run/events/1.jsonl` holds one line, a `done` line for task `1`, `tasks.md` reads `- [x] 1. When run, it works`, and no dead marker is written |
 
 #### Scenario: Reaped lock in a worktree
 - **WHEN** a test builds the repository "Worktree run finds its tree" builds, writes `.run/running/1.pid` holding `{"pid":4243,"startedAt":1793872800000}` and `src/a.txt` in its worktree, and calls `react` with the project root and the worktree's change folder for the "Reaped lock reaction" event with `crashed` and 4243
@@ -930,7 +934,9 @@ A `run` that took a lock over (rust-run "Run lock") SHALL finish the task
 the earlier run started instead of starting it again, as ADR 032 section 3
 decides. The refusals SHALL leave out the commit catch-up and the worktree
 checks for an adoptable task, since the executor's files are expected in
-its worktree. The adopting run:
+its worktree, and the done and dead marker refusals, since a task that
+ended before its run did is finished as "Ended task recovery" says. For
+every other task the adopting run:
 
 1. Checks the approval as "Run approval check" says, and reads the before
    snapshot from `.run/output/<task>.before.json`. A snapshot that does not
@@ -1265,3 +1271,55 @@ names pi as the running executor SHALL hold for opencode the same way.
 | `done` | `Task 1 of 001-a done\n`, and `.run/done/1` exists |
 | `crash` | `run failed: task 1 of 001-a died: crashed`, and `.run/dead/1.md` names the reason `crashed` |
 | `quota` | `run failed: task 1 of 001-a paused on a usage limit`, `.run/paused.md` ends with `Monthly quota exceeded\n`, and neither `.run/dead/1.md` nor `.run/done/1` exists |
+
+### Requirement: Ended task recovery
+A task has ended once `.run/done/<task>` or `.run/dead/<task>.md` exists, but
+its run writes more after that marker: the event, a done task's checkbox and,
+in an osq worktree, the commit. When osq stops in between, `run` with an
+adoptable lock (rust-run "Task adoption") and the reaped lock reaction
+(rust-run "Reaped lock") SHALL write what is missing and nothing else:
+
+1. The task's `done` event, or its `dead` event with the marker's frontmatter
+   `reason`, `no_result` when that names no dead reason, unless
+   `.run/events/<task>.jsonl` holds one after its last `started` line.
+2. For a done task, the checkbox in `tasks.md`, as "Done record" ticks it.
+3. In an osq worktree, when rust-vcs `status` lists the task's marker, so no
+   commit holds it, the commit "Verified task commit" or "Dead task commit"
+   makes, except that a `.run/dead/<task>.patch` that already exists is kept.
+   A commit git refuses halts the change and fails as that requirement says.
+
+It SHALL not check the approval, start a harness, audit the scope or run
+verify again, since the marker says all of that is over. A `run` then ends as
+the task did: with "Done record"'s output, or failing with "Dead record"'s
+text. It removes the output files and the lock as every run does, so the
+change goes on, and `osq retry` finds no lock of a dead task in its way.
+
+"A crash after `<step>`" is the repository "Worktree run finds its tree"
+builds, whose worktree holds `src/a.txt` with the text `a`, a
+`.run/events/1.jsonl` with one `started` and one `exited` line, an empty
+`.run/output/1.jsonl`, a `.run/output/.gitignore` with `*`, a
+`.run/running/1.pid` holding a pid that has exited, and what the run of task 1
+writes up to and including the step: `marker` is `.run/done/1`, or
+`.run/dead/1.md` with the reason `verify_red`; `event` adds the `done` or
+`dead` line; `commit` adds the ticked checkbox and commits everything.
+
+#### Scenario: Run finishes an ended task
+- **WHEN** a test makes a crash after the row's step and runs `run` with `1` and `1` from the checkout
+- **THEN** a done task gives `Task 1 of 001-a done\n` and a dead one fails as `run failed: task 1 of 001-a died: verify_red`; `.run/events/1.jsonl` holds one `started` line and one line of the ending's type; the branch `osq/001-a` gained the row's number of commits; the worktree's git status is empty; `.run/running/1.pid`, `.run/output/1.jsonl` and `.run/regressed/` do not exist; after a done task `src/a.txt` exists and `tasks.md` reads `- [x] 1. When run, it works`; and after a dead task whose step is not `commit`, `src/a.txt` is gone and `.run/dead/1.patch` holds `+a`:
+
+| Marker | Step | New commits |
+|---|---|---|
+| done | `marker` | 1 |
+| done | `event` | 1 |
+| done | `commit` | 0 |
+| dead | `marker` | 1 |
+| dead | `event` | 1 |
+| dead | `commit` | 0 |
+
+#### Scenario: Reaction finishes an ended task
+- **WHEN** a test makes each row of "Run finishes an ended task" and calls `RunFeature`'s `react` with the checkout's root and the worktree's change folder for a `lock_reaped` event with the reason `timeout` and the lock's pid and start time
+- **THEN** it gives empty output for every row, and everything the row expects of the files and the branch holds
+
+#### Scenario: Refused recovery commit lets go of the lock
+- **WHEN** a test makes a crash after `marker` of a done task with an executable `.git/hooks/pre-commit` in the repository that prints `refused by hook` and exits 1, and calls `react` as "Reaction finishes an ended task" does
+- **THEN** it fails with a message that starts with `task 1 of 001-a is done, but osq could not commit it: ` after `run failed: `, `.run/regressed/change.md` names `commit_failed`, and the lock is gone

@@ -17,6 +17,12 @@ const TASKS: &str = "tasks";
 /// The folder holding a change's done markers.
 const DONE: &str = ".run/done";
 
+/// The folder holding a change's running task locks.
+const RUNNING: &str = ".run/running";
+
+/// The suffix of a running task lock's name.
+const LOCK_SUFFIX: &str = ".pid";
+
 /// The task file suffix a done marker's name comes from.
 const TASK_SUFFIX: &str = ".md";
 
@@ -45,6 +51,18 @@ pub(crate) fn react(
     if !change.is_dir() || has_open_task(change) {
         return Ok(Output::text(""));
     }
+    let Some(folder) = change
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+    else {
+        return Ok(Output::text(""));
+    };
+    if let Some(task) = running_task(change) {
+        return Err(FeatureError::failed(
+            "archive",
+            format!("{folder} waits for the run of task {task} to end"),
+        ));
+    }
     let line = format!("{}\n", event_line(envelope));
     let tried = change.join(TRIED);
     if remembered(&tried, &line) {
@@ -53,10 +71,7 @@ pub(crate) fn react(
     if tried.exists() {
         let _ = fs::remove_file(&tried);
     }
-    let Some(folder) = change.file_name() else {
-        return Ok(Output::text(""));
-    };
-    match archive::run(root, &folder.to_string_lossy()) {
+    match archive::run(root, &folder) {
         Ok(_) => Ok(Output::text("")),
         Err(error) => {
             if change.is_dir() && !retried_not_done(envelope.event.kind(), &error) {
@@ -90,6 +105,19 @@ fn has_open_task(change: &Path) -> bool {
         };
         !change.join(DONE).join(task).exists()
     })
+}
+
+/// The first task by name whose running lock sits in the change's `.run/running/`.
+fn running_task(change: &Path) -> Option<String> {
+    let entries = fs::read_dir(change.join(RUNNING)).ok()?;
+    entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let name = name.to_str()?;
+            name.strip_suffix(LOCK_SUFFIX).map(str::to_owned)
+        })
+        .min()
 }
 
 /// Whether the record already holds exactly the event's line.
