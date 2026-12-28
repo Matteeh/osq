@@ -197,8 +197,8 @@ describe('dashboard look stylesheet', () => {
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
-    assert.equal(lines[0], '@import "../theme/fonts.css";');
-    assert.equal(lines[1], '@import "../theme/tokens.css";');
+    assert.equal(lines[0], '@import "../../design/theme/fonts.css";');
+    assert.equal(lines[1], '@import "../../design/theme/tokens.css";');
     assert.equal(lines[2], '@import "./look.css";');
   });
 

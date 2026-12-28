@@ -1,0 +1,201 @@
+/* Things you press or type in. Each is at least 44 px high on its own. */
+.osq-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+  color: var(--fg);
+  font: 400 var(--t2) / 1.3 var(--sans);
+  text-decoration: none;
+  cursor: pointer;
+}
+.osq-btn:hover {
+  border-color: var(--accent);
+}
+.osq-btn.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+.osq-btn.primary:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+.osq-btn.text {
+  padding-inline: var(--s1);
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+}
+.osq-btn.text:hover {
+  color: var(--accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.osq-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.osq-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.osq-link:hover {
+  color: var(--accent-hover);
+}
+
+.osq-chip {
+  min-height: var(--tap);
+  padding: var(--s1) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 15px / 1.3 var(--sans);
+  cursor: pointer;
+}
+.osq-chip:hover {
+  border-color: var(--accent);
+}
+.osq-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.osq-seg {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+}
+.osq-seg.fill {
+  display: flex;
+}
+.osq-seg.fill label {
+  flex: 1;
+}
+.osq-seg label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap);
+  padding: var(--s2) var(--s3);
+  color: var(--muted);
+  font: 400 15px / 1.3 var(--sans);
+  cursor: pointer;
+}
+.osq-seg label:hover {
+  color: var(--fg);
+}
+.osq-seg input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.osq-seg label:has(:checked) {
+  box-shadow: inset 0 -3px var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+}
+.osq-seg label:has(:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
+.osq-field {
+  display: block;
+  font-weight: 400;
+}
+.osq-field > input,
+.osq-field > textarea,
+.osq-field > select {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: var(--s1);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--edge);
+  border-radius: var(--r2);
+  background: var(--bg);
+  color: var(--fg);
+  font: 400 var(--t2) / 1.45 var(--sans);
+}
+.osq-field > ::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.osq-field > textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+.osq-field > [aria-invalid="true"] {
+  border-color: var(--red-fg);
+}
+.osq-field > .osq-note {
+  display: block;
+  margin-top: var(--s1);
+}
+
+.osq-menu {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.osq-menu-list {
+  width: 290px;
+  padding: var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+  box-shadow: var(--lift);
+}
+.osq-menu-list [role="menuitem"] {
+  min-height: var(--tap);
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r2);
+  cursor: pointer;
+}
+.osq-menu-list [data-focused] {
+  background: var(--bg);
+  outline: none;
+}
+.osq-menu-list [data-focus-visible] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.osq-more {
+  border-top: 1px solid var(--line);
+}
+.osq-more > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  color: var(--accent);
+  cursor: pointer;
+}

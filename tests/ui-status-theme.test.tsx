@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { scenario } from '@matteeh/osq/testing';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
-const THEME_DIR = path.join(ROOT, 'packages', 'ui', 'theme');
+const THEME_DIR = path.join(ROOT, 'packages', 'design', 'theme');
 const SRC_DIR = path.join(ROOT, 'packages', 'ui', 'src');
 const TOKENS_PATH = path.join(THEME_DIR, 'tokens.css');
 const FONTS_PATH = path.join(THEME_DIR, 'fonts.css');
@@ -301,6 +301,21 @@ scenario('web-inspection', 'Readable contrast', { covers: contrastFor }, async (
   });
 });
 
+scenario(
+  'web-inspection',
+  'Field borders can be seen',
+  { covers: contrastFor },
+  async ({ run, then }) => {
+    await then('each is at least 3', async () => {
+      for (const background of ['--bg', '--surface']) {
+        const ratios = await run('--edge', background);
+        assert.ok(ratios.light >= 3, `--edge on ${background} light is ${ratios.light}`);
+        assert.ok(ratios.dark >= 3, `--edge on ${background} dark is ${ratios.dark}`);
+      }
+    });
+  },
+);
+
 scenario('web-inspection', 'Bundled fonts', { covers: readFontFaces }, async ({ run, then }) => {
   const result = await run();
   await then(
@@ -344,8 +359,8 @@ describe('dashboard theme files', () => {
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
-    assert.equal(lines[0], '@import "../theme/fonts.css";');
-    assert.equal(lines[1], '@import "../theme/tokens.css";');
+    assert.equal(lines[0], '@import "../../design/theme/fonts.css";');
+    assert.equal(lines[1], '@import "../../design/theme/tokens.css";');
     const clean = stripComments(css);
     assert.equal(/@media\s*\(prefers-color-scheme/.test(clean), false);
     const root = blockText(clean, /:root\s*\{/);

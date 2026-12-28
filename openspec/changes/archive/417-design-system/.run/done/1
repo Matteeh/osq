@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:b2660a95d8f476296598389677b62f05a8bad7e68a1ed1f21375687136e232ed"
+build_stamp: "9ee3c1ea"
+project_commit: "31ba4142"
+exit_code: 0
+scope_files: {"docs/src/styles/tokens.css":"sha256:cff0ee33bdbff346c46b0189db2b0e0c7b301c0ee251a9115460b471f3ce2f9a","packages/design/theme/fonts.css":"sha256:1902cb1fe6594c34117748f4063682729cff235a7ea1ad951666111ade8213ca","packages/design/theme/host-grotesk-latin-500-normal.woff2":"sha256:f0ed67e22922ca7d77363ab42e5981f2c92cf96c517d2a3a9621cdf09e6769b7","packages/design/theme/host-grotesk-latin-600-normal.woff2":"sha256:be6b550178aff1ae9cf95c2efa5ad761c05557fc1d1ce129fe341b97b76e9d5e","packages/design/theme/ibm-plex-mono-latin-400-normal.woff2":"sha256:c1dd3fcb62def1a5bfc5147830295744a4e106bd9d354c7520b9c4a94387ec34","packages/design/theme/ibm-plex-sans-latin-400-normal.woff2":"sha256:f543dd7f3d94a815974c60aa4520f52ff7faa31b6edd4f892ed65a79e78a3d6e","packages/design/theme/ibm-plex-sans-latin-600-normal.woff2":"sha256:7b697ff95225ccf0ea2d2a168a16886d2051020d2e5bb7ca412db1f24c135ce5","packages/design/theme/tokens.css":"sha256:6cbe8c4f72c5a4518e7cb802b683301f1057da3c6e9b761748449d01d8b89b33","packages/ui/src/styles.css":"sha256:563ccec3ae2b083625be6c4b731fb191582f8d9eb445bf1f42a19165867ecc07","tests/ui-look.test.tsx":"sha256:e0695870c0c4b0a90ab9e5683605da6d84d4635a2211aeb3a7f5af987597d430","tests/ui-status-theme.test.tsx":"sha256:ca2d6e813dda9e14629b7b51840e76349892e9f568c3ee2dc57a03695903d706"}
+---
+2026-12-28T20:39:49.577Z

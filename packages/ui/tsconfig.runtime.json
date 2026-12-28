@@ -9,5 +9,6 @@
       "react-dom/server": ["./node_modules/react-dom/server"],
       "react-dom/client": ["./node_modules/react-dom/client"]
     }
-  }
+  },
+  "include": ["src", "../design", "../../tests/**/*.test.tsx"]
 }

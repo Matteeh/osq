@@ -11,6 +11,7 @@
   --bg: #f6f4f2;
   --surface: #ffffff;
   --line: #e8e2dc;
+  --edge: #857a71; /* borders you must see to use a thing, 3:1 */
   --fg: #1b1714;
   --muted: #5c544e;
 
@@ -49,6 +50,7 @@
     --bg: #141210;
     --surface: #1d1a17;
     --line: #322c27;
+    --edge: #857a71;
     --fg: #f1ebe6;
     --muted: #b0a69d;
     --accent: #f08a5d;
@@ -78,6 +80,7 @@
   --bg: #141210;
   --surface: #1d1a17;
   --line: #322c27;
+  --edge: #857a71;
   --fg: #f1ebe6;
   --muted: #b0a69d;
   --accent: #f08a5d;

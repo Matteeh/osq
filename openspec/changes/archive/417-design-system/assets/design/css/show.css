@@ -1,0 +1,227 @@
+/* Things that show state or hold content. */
+.osq-pill {
+  display: inline-block;
+  padding: 1px var(--s2);
+  border-radius: var(--r1);
+  background: var(--pill);
+  color: var(--pill-fg);
+  font: 400 var(--t1) / 1.5 var(--sans);
+  white-space: nowrap;
+}
+.osq-pill.num {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 500 13px / 20px var(--mono);
+  padding-inline: 6px;
+}
+.osq-pill.blue,
+.osq-notice.blue {
+  background: var(--blue);
+  color: var(--blue-fg);
+}
+.osq-pill.green,
+.osq-notice.green {
+  background: var(--green);
+  color: var(--green-fg);
+}
+.osq-pill.red,
+.osq-notice.red {
+  background: var(--red);
+  color: var(--red-fg);
+}
+.osq-pill.amber,
+.osq-notice.amber {
+  background: var(--amber);
+  color: var(--amber-fg);
+}
+.osq-pill.accent,
+.osq-notice.accent {
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+}
+.osq-pill.live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+  animation: osq-pulse 1.4s ease-in-out 3;
+}
+.osq-count {
+  display: inline-block;
+  min-width: 22px;
+  padding: 0 6px;
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--surface);
+  font: 600 13px / 22px var(--sans);
+  text-align: center;
+}
+
+.osq-notice {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r3);
+  background: var(--pill);
+  color: var(--pill-fg);
+}
+.osq-notice b {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.osq-notice p {
+  margin: 0;
+}
+
+.osq-card {
+  display: block;
+  width: 100%;
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+  color: var(--fg);
+  font: 400 var(--t2) / 1.5 var(--sans);
+  text-align: left;
+}
+button.osq-card {
+  cursor: pointer;
+}
+button.osq-card:hover,
+.osq-card.selected {
+  border-color: var(--accent);
+}
+.osq-card.you {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.osq-card.you.red {
+  box-shadow: inset 4px 0 var(--red-fg);
+}
+
+.osq-item {
+  display: block;
+  width: 100%;
+  padding: var(--s3) 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--fg);
+  font: 400 var(--t2) / 1.5 var(--sans);
+  text-align: left;
+}
+button.osq-item {
+  cursor: pointer;
+}
+button.osq-item:hover b,
+.osq-item > button:hover b {
+  color: var(--accent);
+}
+.osq-item b,
+.osq-item small,
+.osq-card b,
+.osq-card small {
+  display: block;
+  line-height: 1.35;
+}
+.osq-item b,
+.osq-card b {
+  font-weight: 600;
+}
+.osq-item small,
+.osq-card small {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--t1);
+}
+.osq-item > button:first-child {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.osq-heading + .osq-item,
+.osq-subheading + .osq-item {
+  margin-top: var(--s2);
+}
+.osq-item + .osq-subheading {
+  margin-top: var(--s4);
+}
+.osq-item > .osq-btn {
+  margin-top: var(--s2);
+}
+
+.osq-progress {
+  display: flex;
+  gap: var(--s1);
+  margin-top: var(--s2);
+}
+.osq-progress i {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line);
+}
+.osq-progress .done {
+  background: var(--green-fg);
+}
+.osq-progress .running {
+  background: var(--blue-fg);
+  animation: osq-pulse 1.4s 3;
+}
+.osq-progress i {
+  align-self: center;
+}
+.osq-progress .failed {
+  height: 9px;
+  background: var(--red-fg);
+}
+
+.osq-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.osq-tasks li {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+}
+.osq-tasks i {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 3px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+  color: var(--surface);
+}
+.osq-tasks .done i {
+  border-color: var(--green-fg);
+  background: var(--green-fg);
+}
+.osq-tasks .failed i {
+  border-color: var(--red-fg);
+  background: var(--red-fg);
+}
+.osq-tasks .running i {
+  border-color: var(--blue-fg);
+}
+.osq-tasks .running i::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--blue-fg);
+  animation: osq-pulse 1.4s 3;
+}

@@ -1,0 +1,82 @@
+body {
+  margin: 0;
+  background: var(--bg);
+}
+.gallery {
+  max-width: 1240px;
+  margin: auto;
+  padding: 32px 20px 80px;
+}
+.gallery section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 48px;
+}
+.case {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.case > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.w {
+  width: min(420px, 100%);
+}
+.swatches,
+.icons,
+.cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+}
+.cards {
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  align-items: start;
+}
+.icons > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.swatches i {
+  display: block;
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.frame {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.wide {
+  height: 760px;
+}
+.frames {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: center;
+}
+.phone {
+  width: 390px;
+  max-width: 100%;
+  height: 780px;
+}
+.hero {
+  flex: 1 1 500px;
+  height: 560px;
+}
+@media (max-width: 600px) {
+  .case {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}

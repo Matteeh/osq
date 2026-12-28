@@ -1,0 +1,22 @@
+/* Sizes. Colours and fonts are in tokens.css. Nothing below css/ writes a raw colour, corner or text size. */
+:root {
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 40px;
+
+  --r1: 5px; /* pills and marks */
+  --r2: 8px; /* things you press or type in */
+  --r3: 12px; /* cards, panels and frames */
+
+  --t1: 14px; /* notes, pills, marks */
+  --t2: 16px; /* reading and controls */
+  --t3: 21px; /* section headings */
+  --t4: 30px; /* page title */
+
+  --tap: 44px;
+  --shade: rgb(0 0 0 / 0.4);
+  --lift: 0 10px 30px rgb(0 0 0 / 0.2);
+}

@@ -1,5 +1,6 @@
 packages:
   - '.'
+  - 'packages/design'
   - 'packages/ui'
 allowBuilds:
   '@biomejs/biome': true

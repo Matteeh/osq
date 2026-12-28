@@ -1,5 +1,5 @@
-@import "../theme/fonts.css";
-@import "../theme/tokens.css";
+@import "../../design/theme/fonts.css";
+@import "../../design/theme/tokens.css";
 @import "./look.css";
 
 :root {

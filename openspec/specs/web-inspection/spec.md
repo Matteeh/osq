@@ -104,7 +104,7 @@ external request.
 - **THEN** static serving rejects it without disclosing a file or directory listing
 
 #### Scenario: Bundled fonts
-- **WHEN** the font faces in `packages/ui/theme/fonts.css` are read
+- **WHEN** the font faces in `packages/design/theme/fonts.css` are read
 - **THEN** they are Host Grotesk 500 and 600, IBM Plex Sans 400 and 600, and IBM Plex Mono 400, and each source is a relative path to a woff2 file that exists
 
 ### Requirement: Typed UI data boundary
@@ -278,10 +278,10 @@ labels, controls, and text in addition to color.
 - **THEN** navigation, controls, tables, and horizontally scrollable SVG views remain readable and usable
 
 ### Requirement: Code ownership
-<!-- source: src/core/web/**, packages/ui/**, tests/serve*.test.ts, tests/web*.test.ts, tests/ui*.test.ts, tests/fixtures/web/** -->
+<!-- source: src/core/web/**, packages/ui/**, packages/design/**, tests/serve*.test.ts, tests/web*.test.ts, tests/ui*.test.ts, tests/design*.test.tsx, tests/fixtures/web/** -->
 The Web Inspection capability SHALL own read-only web document composition,
 HTTP routing and static delivery, SSE invalidation, the browser application,
-and their focused fixtures and tests. CLI command registration, public
+the design system it shares with the landing page, and their focused fixtures and tests. CLI command registration, public
 configuration, root workspace packaging, and release smoke coverage SHALL
 remain owned by CLI Foundation. Existing report, inbox, show, parser, scope,
 state, and planning modules SHALL remain authoritative for their established
@@ -289,7 +289,7 @@ contracts and SHALL not depend on Web Inspection.
 
 #### Scenario: Codebase ownership boundaries
 - **WHEN** ownership is resolved for dashboard core or browser files
-- **THEN** `src/core/web/**`, `packages/ui/**`, focused web tests, and web fixtures map to web-inspection while existing core capabilities retain their dependency direction
+- **THEN** `src/core/web/**`, `packages/ui/**`, `packages/design/**`, focused web tests, and web fixtures map to web-inspection while existing core capabilities retain their dependency direction
 
 ### Requirement: Unreported web cost
 A change node's execution cost and planning cost, and a task's observed cost,
@@ -1755,11 +1755,12 @@ The home view SHALL label an `overlap-reapproved` item
 - **THEN** it returns `overlap approved again`
 
 ### Requirement: Dashboard theme tokens
-`packages/ui/theme/tokens.css` SHALL define every color and font family the
+`packages/design/theme/tokens.css` SHALL define every color and font family the
 dashboard and the landing page share, for light and for dark. `styles.css`
 SHALL import it. No file below `packages/ui/src` SHALL define one of its tokens
 or contain a literal color. Every text color SHALL have a contrast of at least
-4.5 to 1 against each background it is used on, in both themes.
+4.5 to 1 against each background it is used on, in both themes. `--edge`, the
+border of a field, SHALL have at least 3 to 1.
 
 #### Scenario: One copy of each token
 - **WHEN** the sources below `packages/ui/src` are scanned
@@ -1793,6 +1794,10 @@ or contain a literal color. Every text color SHALL have a contrast of at least
 | `--amber-fg` | `--bg` |
 | `--amber-fg` | `--surface` |
 
+#### Scenario: Field borders can be seen
+- **WHEN** the contrast of `--edge` against `--bg` and `--surface` is computed in light and in dark
+- **THEN** each is at least 3
+
 ### Requirement: Dashboard look
 `packages/ui/src/look.css` SHALL give the dashboard the landing page's pieces.
 A button SHALL be at least 44px tall with a 6px radius in the display font: a
@@ -1807,3 +1812,48 @@ Headings SHALL use the display font, and code the mono font.
 #### Scenario: A card keeps its notice stripe
 - **WHEN** a notice with severity red, amber or grey is shown as a card
 - **THEN** the card rule has no specificity, so the stripe color in `notices.css` wins
+
+### Requirement: Shared design components
+`packages/design` SHALL be a private pnpm workspace that holds what the
+dashboard and the landing page share: `theme/` for tokens and fonts, `css/` for
+the look, `icons.ts`, and `react/` for components. `react-aria-components`
+SHALL be its only runtime dependency besides React.
+
+#### Scenario: Design dependencies
+- **WHEN** `packages/design/package.json` is read
+- **THEN** it is private, and `react-aria-components` is its only entry in `dependencies`
+
+### Requirement: Design source rules
+A stylesheet below `packages/design/css` SHALL style only classes that start
+with `osq`, so it cannot change a page it is added to. A component SHALL draw
+the plain data it is given and SHALL NOT fetch, subscribe or start a repeating
+timer. Each file SHALL have at most 250 lines, no raw color outside `theme/`
+and `css/scale.css`, and no movement that never stops.
+
+#### Scenario: Design sources keep the rules
+- **WHEN** the files below `packages/design/css` and `packages/design/react` are scanned
+- **THEN** none is over 250 lines, holds a raw color, moves forever, fetches, or styles anything but an `osq` class
+
+### Requirement: Design gallery
+`packages/design/gallery` SHALL show every component with sample data, and a
+switch that turns it greyscale. `pnpm --filter @osq/design gallery` SHALL open
+it. It SHALL NOT be part of `ui/dist`.
+
+#### Scenario: Every component is in the gallery
+- **WHEN** the components exported from `packages/design/react` are compared with the gallery's sources
+- **THEN** each component is used there
+
+#### Scenario: Controls have names
+- **WHEN** the gallery is rendered to HTML
+- **THEN** every field has a label, every button has words or an `aria-label`, and no button is inside another
+
+#### Scenario: A state is said in words
+- **WHEN** a task list draws `A task` in the state below
+- **THEN** its text without markup is as below:
+
+| state | text |
+| --- | --- |
+| waiting | A task, waiting |
+| running | A task, running |
+| done | A task, done |
+| failed | A task, failed |
