@@ -182,10 +182,11 @@ fn failed(outcome: &VerifyOutcome) -> bool {
 
 /// The task verify's dead marker, with its command and output excerpt.
 fn task_marker(command: &str, outcome: &VerifyOutcome, log: &str, config: &Config) -> String {
+    let command = serde_json::Value::from(command);
     if outcome.timed_out {
         let excerpt = excerpt(&outcome.output, log, config);
         format!(
-            "---\nreason: verify_red\ntimed_out: true\ncommand: \"{command}\"\n---\nWatcher independent verify timed out:\n{excerpt}\n"
+            "---\nreason: verify_red\ntimed_out: true\ncommand: {command}\n---\nWatcher independent verify timed out:\n{excerpt}\n"
         )
     } else {
         let output = if outcome.output.is_empty() {
@@ -195,13 +196,14 @@ fn task_marker(command: &str, outcome: &VerifyOutcome, log: &str, config: &Confi
         };
         let excerpt = excerpt(&output, log, config);
         format!(
-            "---\nreason: verify_red\ncommand: \"{command}\"\n---\nWatcher independent verify failed:\n{excerpt}\n"
+            "---\nreason: verify_red\ncommand: {command}\n---\nWatcher independent verify failed:\n{excerpt}\n"
         )
     }
 }
 
 /// The proposal verify's dead marker, with its command and output excerpt.
 fn change_marker(command: &str, outcome: &VerifyOutcome, log: &str, config: &Config) -> String {
+    let command = serde_json::Value::from(command);
     let timed_out = if outcome.timed_out {
         "timed_out: true\n"
     } else {
@@ -214,7 +216,7 @@ fn change_marker(command: &str, outcome: &VerifyOutcome, log: &str, config: &Con
     };
     let excerpt = excerpt(&outcome.output, log, config);
     format!(
-        "---\nreason: change_verify_red\n{timed_out}command: \"{command}\"\nexit_code: {}\n---\nChange-level verification {result} after task verification passed.\n{excerpt}\n",
+        "---\nreason: change_verify_red\n{timed_out}command: {command}\nexit_code: {}\n---\nChange-level verification {result} after task verification passed.\n{excerpt}\n",
         outcome.exit_code
     )
 }

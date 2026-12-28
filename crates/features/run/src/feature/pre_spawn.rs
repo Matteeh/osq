@@ -104,10 +104,11 @@ fn marker(
     log: &str,
     config: &Config,
 ) -> String {
+    let command = serde_json::Value::from(command);
     let start = start_name(expected);
     let excerpt = verdict::excerpt(&outcome.output, log, config);
     format!(
-        "---\nreason: verify_precondition\ncommand: \"{command}\"\nexpected: {start}\nexit_code: {}\n---\nPre-spawn verify precondition not met (expected {start}, exit code {}):\n{excerpt}\n",
+        "---\nreason: verify_precondition\ncommand: {command}\nexpected: {start}\nexit_code: {}\n---\nPre-spawn verify precondition not met (expected {start}, exit code {}):\n{excerpt}\n",
         outcome.exit_code, outcome.exit_code
     )
 }

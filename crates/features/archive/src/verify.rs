@@ -153,11 +153,10 @@ fn one(
         ),
         Err(error) => (1, false, error.to_string(), Duration::ZERO),
     };
-    let millis = u64::try_from(duration.as_millis()).unwrap_or(u64::MAX);
     let run = record::Run {
         exit_code,
         output: &output,
-        millis,
+        duration,
     };
     let log = record::write(change, &step.target, &step.command, &run, &config.limits)
         .map_err(|error| failed(error.to_string()))?;
@@ -168,7 +167,7 @@ fn one(
             exit_code,
             output: &output,
             log: &log,
-            millis,
+            duration,
         };
         red::write(change, &red, &config.limits).map_err(|error| failed(error.to_string()))?;
         return Err(failed(format_args!("{folder}: {} failed", step.what)));

@@ -436,7 +436,7 @@ Each run SHALL be recorded in the change folder as TypeScript's
 written holding `*` and a newline when it is missing. Then one `verify_ran`
 event is appended to `.run/events/<target>.jsonl` through rust-core's
 `Envelope` and `event_line` with the current time: `command`, `exit_code`,
-`duration` in whole milliseconds, `log` the log's path relative to the
+`duration` in seconds with two decimals, as TypeScript rounds it, `log` the log's path relative to the
 change folder, and `output` the tail TypeScript's `tailVerifyOutput` keeps
 with `limits.marker_output_lines` and `limits.marker_line_chars`, left out
 when it is empty; every other field is none. These logs and `verify_ran`
@@ -447,7 +447,7 @@ then runs no later command, puts the living specs back and removes the
 record as "Archive put-back" does, leaves the change folder where it is,
 writes `.run/regressed/<target>.md` with rust-storage `write_durable`,
 appends one `regressed` event to `.run/events/<target>.jsonl` with `task`
-the target, `exit_code`, `duration`, `command` and `reason` `verify_red`,
+the target, `exit_code`, the same `duration`, `command` and `reason` `verify_red`,
 and fails with `<folder>: <what> failed`, `<what>` being
 `verify of task <id>`, `change verify` or `check`. The marker holds these
 lines, each followed by a newline:
@@ -502,6 +502,15 @@ In each row, the last line of the marker's target's `.run/events/<target>.jsonl`
 #### Scenario: Empty commands are not run
 - **WHEN** a test removes the `verify` line from the frontmatter of both tasks and of the proposal in a fresh scratch copy of `tests/fixtures/project`, seals the change again, removes the copy's `verify.cjs`, and runs `archive` with the argument `007`
 - **THEN** it gives the `Output` `openspec/changes/archive/007-sample`, and the archived folder holds no `.run/logs` and a `.run/events/change.jsonl` whose one line is the `archived` event
+
+#### Scenario: Durations in seconds
+- **WHEN** a test sets the verify of task 1 to the row's command in a fresh scratch copy of `tests/fixtures/project`, seals the change again, and runs `archive` with the argument `007`
+- **THEN** the row's events in the change's `.run/events/1.jsonl` each hold a `duration` of at least 0.3, at most the seconds the test measured around `archive` plus 0.01, and with no more than two decimals:
+
+| Command | Events |
+|---|---|
+| `sleep 0.3` | the last `verify_ran` |
+| `sleep 0.3; exit 1` | the last `verify_ran` and the `regressed` after it, with the same `duration` |
 
 ### Requirement: Missing verify paths
 Before it runs a command of "Archive verify", `archive` SHALL list the

@@ -3,6 +3,7 @@
 use std::fs;
 use std::io;
 use std::path::Path;
+use std::time::Duration;
 
 use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, event_line};
 use osq_kernel_config::Limits;
@@ -11,6 +12,7 @@ use osq_kernel_storage::{append_line, write_durable};
 use crate::time;
 
 use super::excerpt;
+use super::record;
 
 /// The regressed folder under a change's run folder.
 const REGRESSED: &str = ".run/regressed";
@@ -30,8 +32,8 @@ pub(crate) struct Red<'a> {
     pub(crate) output: &'a str,
     /// The change-folder-relative log of the output.
     pub(crate) log: &'a str,
-    /// How long the command took, in milliseconds.
-    pub(crate) millis: u64,
+    /// How long the command took.
+    pub(crate) duration: Duration,
 }
 
 /// One command that names paths the tree does not hold.
@@ -171,7 +173,7 @@ fn data(run: &Red<'_>) -> RegressedData {
     RegressedData {
         task: Some(run.target.to_owned()),
         exit_code: Some(i64::from(run.exit_code)),
-        duration: Some(serde_json::Number::from(run.millis)),
+        duration: record::seconds(run.duration),
         command: Some(run.command.to_owned()),
         differing_paths: None,
         missing_paths: None,

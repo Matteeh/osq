@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::Path;
+use std::time::Duration;
 
 use osq_core::event::{Envelope, Event, VerifyRanData, event_line};
 use osq_kernel_config::Limits;
@@ -18,14 +19,22 @@ const EVENTS: &str = ".run/events";
 /// The ignore file that keeps a log out of version control.
 const GITIGNORE: &str = ".gitignore";
 
-/// One run's exit code, output and duration in milliseconds.
+/// One run's exit code, output and duration.
 pub(crate) struct Run<'a> {
     /// The command's exit code.
     pub(crate) exit_code: i32,
     /// The command's whole output.
     pub(crate) output: &'a str,
-    /// How long the command took, in milliseconds.
-    pub(crate) millis: u64,
+    /// How long the command took.
+    pub(crate) duration: Duration,
+}
+
+/// The duration in seconds with two decimals, as TypeScript rounds it.
+///
+/// Implements: rust-archive/archive-verify
+pub(super) fn seconds(duration: Duration) -> Option<serde_json::Number> {
+    let rounded = (duration.as_secs_f64() * 100.0).round() / 100.0;
+    serde_json::Number::from_f64(rounded)
 }
 
 /// Writes the run's log and appends its `verify_ran` event, giving the log path.
@@ -118,7 +127,7 @@ fn append_event(
     let data = VerifyRanData {
         command: command.to_owned(),
         exit_code: Some(i64::from(run.exit_code)),
-        duration: Some(serde_json::Number::from(run.millis)),
+        duration: seconds(run.duration),
         log: Some(log.to_owned()),
         verify_command: None,
         output: (!tail.is_empty()).then_some(tail),

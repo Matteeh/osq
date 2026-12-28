@@ -335,6 +335,11 @@ and printed nothing gives the excerpt of `Process exited with code
 its output under `Watcher independent verify timed out:`. No tail size is
 a constant in the run crate.
 
+The marker's frontmatter SHALL hold the verify's command as a JSON string
+after `command: `, so it reads back as the task or the proposal gives it,
+whatever characters it holds. This also holds for the marker of "Pre-spawn
+verify".
+
 #### Scenario: Run outcomes
 - **WHEN** `run` runs with the arguments `1`, `1` on a git repository made in a new folder under `CARGO_TARGET_TMPDIR` from `crates/features/run/tests/fixtures/run-project/`, all committed, with an `osq.toml` naming the executor harness `pi` and the crate's fake pi as `pi.bin`, `.run/approved` holding the change folder's seal, and `fake-pi-mode` holding the row's mode
 - **THEN** the task ends as the row says:
@@ -363,6 +368,17 @@ a constant in the run crate.
 | `markerOutputLines = 1` under `[limits]` | task | `printf 'a\n✖ failing tests:\nb\nc\n'; exit 1` | `verify_red` | `Watcher independent verify failed:\n✖ failing tests:\nb\nc\nFull output: .run/logs/1-2.log\n` | `1.jsonl` | `c` | `1-2.log` |
 | `markerOutputLines = 2` under `[limits]`, `taskTimeoutSeconds = 1` under `[timeouts]` | task | `printf 'x\ny\nz\n'; sleep 5` | `verify_red` | `Watcher independent verify timed out:\ny\nz\nFull output: .run/logs/1-2.log\n` | `1.jsonl` | `y\nz` | `1-2.log` |
 | `markerOutputLines = 2` under `[limits]` | proposal | `printf 'one\ntwo\nthree\n'; exit 2` | `change_verify_red` | `Change-level verification failed after task verification passed.\ntwo\nthree\nFull output: .run/logs/change-1.log\n` | `change.jsonl` | `two\nthree` | `change-1.log` |
+
+#### Scenario: Marker command reads back
+- **WHEN** `run` runs with the arguments `1`, `1` on the "Run outcomes" repository with `fake-pi-mode` holding `done`, whose task 1 has the row's `verify_starts` and verify, whose proposal has the row's verify, whose `osq.toml` also holds the row's settings, and whose `.run/approved` holds the change folder's new seal
+- **THEN** the task dies with the row's reason, and rust-specs `parse_frontmatter` reads `.run/dead/1.md` with that `reason` and with the command of the row's red verify as `command`:
+
+| Red verify | `verify_starts` | Task verify | Proposal verify | Settings | Reason |
+|---|---|---|---|---|---|
+| task | `any` | `test "a\b" = "c"` | `true` | none | `verify_red` |
+| task | `any` | `echo "a: b"; sleep 5` | `true` | `taskTimeoutSeconds = 1` under `[timeouts]` | `verify_red` |
+| proposal | `any` | `true` | `node -e "process.exit(1)"` | none | `change_verify_red` |
+| pre-spawn | `green` | `test "a" = "c"` | `true` | none | `verify_precondition` |
 
 ### Requirement: Done record
 A task whose verdict passes SHALL get `.run/done/<task>` written with
@@ -560,9 +576,10 @@ mismatches.
 
 A mismatch SHALL kill the task as `verify_precondition` before pi starts,
 with the dead marker `---\nreason: verify_precondition\ncommand:
-"<verify>"\nexpected: <verify_starts>\nexit_code: <code>\n---\nPre-spawn
+<verify>\nexpected: <verify_starts>\nexit_code: <code>\n---\nPre-spawn
 verify precondition not met (expected <verify_starts>, exit code
-<code>):\n<excerpt>\n`, where `<excerpt>` is the "Run verdict" excerpt of
+<code>):\n<excerpt>\n`, where `<verify>` is the
+command as a JSON string and `<excerpt>` is the "Run verdict" excerpt of
 the run's output with its log as the source. A later attempt runs no
 pre-spawn verify; the first attempt's event stays the task's record.
 
