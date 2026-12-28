@@ -51,13 +51,15 @@ pub fn run(root: &Path, args: &[&str]) -> Result<Output, FeatureError> {
 }
 
 /// Every folder with no bytes and every file with its bytes, by relative path.
+#[allow(dead_code, reason = "not every archive test target inspects the tree")]
 pub fn tree(root: &Path) -> BTreeMap<String, Option<Vec<u8>>> {
     let mut entries = BTreeMap::new();
     collect(root, root, &mut entries);
     entries
 }
 
-/// The tree without the archive's verify records: its logs and `verify_ran` lines.
+/// The tree without the archive's verify records and archived event: its logs
+/// and `verify_ran` and `archived` lines.
 #[allow(
     dead_code,
     reason = "not every archive test target proves a verify record"
@@ -81,7 +83,7 @@ pub fn without_verify_records(
                 return Some((path, Some(bytes)));
             }
             let text = String::from_utf8(bytes).ok()?;
-            let kept = without_verify_ran_lines(&text);
+            let kept = without_record_lines(&text);
             (!kept.is_empty()).then(|| (path, Some(kept.into_bytes())))
         })
         .collect()
@@ -116,23 +118,24 @@ fn is_logs_path(path: &str) -> bool {
         .any(|pair| pair[0] == ".run" && pair[1] == "logs")
 }
 
-/// An event file without its `verify_ran` lines, keeping every other byte.
+/// An event file without its `verify_ran` and `archived` lines, keeping every
+/// other byte.
 #[allow(
     dead_code,
     reason = "not every archive test target proves a verify record"
 )]
-fn without_verify_ran_lines(text: &str) -> String {
+fn without_record_lines(text: &str) -> String {
     text.split_inclusive('\n')
-        .filter(|chunk| !is_verify_ran(chunk.trim_end_matches('\n')))
+        .filter(|chunk| !is_record_line(chunk.trim_end_matches('\n')))
         .collect()
 }
 
-/// Whether one event line is a `verify_ran` event.
+/// Whether one event line is a `verify_ran` or `archived` event.
 #[allow(
     dead_code,
     reason = "not every archive test target proves a verify record"
 )]
-fn is_verify_ran(line: &str) -> bool {
+fn is_record_line(line: &str) -> bool {
     serde_json::from_str::<serde_json::Value>(line)
         .ok()
         .and_then(|value| {
@@ -141,10 +144,11 @@ fn is_verify_ran(line: &str) -> bool {
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned)
         })
-        .is_some_and(|kind| kind == "verify_ran")
+        .is_some_and(|kind| kind == "verify_ran" || kind == "archived")
 }
 
 /// Adds one folder's entries and then their descendants to `entries`.
+#[allow(dead_code, reason = "not every archive test target inspects the tree")]
 fn collect(root: &Path, dir: &Path, entries: &mut BTreeMap<String, Option<Vec<u8>>>) {
     let Ok(read) = fs::read_dir(dir) else {
         return;

@@ -177,7 +177,7 @@ approve's output, its stderr empty and its code 0.
 
 #### Scenario: Steered approvals equal TypeScript's
 - **WHEN** `run_cli` runs with the registry's features and the arguments `approve`, `1` in `<root>/repo` of a scratch repository built as `golden/print-steered-goldens.mjs.txt` builds the row's case from the fixture `tests/fixtures/steered-repo`, a copy of rust-approve's `approve-repo`, with an `osq.toml` that git ignores, whose `[vcs]` table sets `enabled` as the case says, `author = "Osq Bot <bot@example.com>"` and `worktreeRoot` to `<root>/worktrees`, and then runs again with the argument `status` after the change folder's `.run/delivered/` is removed
-- **THEN** the first run gives code 0, empty stderr, and stdout equal to the approval lines of `tests/fixtures/steered-golden/<case>.txt`, each followed by a newline; its commit and record sections and its `.run/` tree, written as the script writes them, equal the golden's, leaving out of the tree `.run/delivery.lock`, every file under `.run/delivered/`, every `approved` event line, and an event file left with no line; and after the second run every file under the change folder's `.run/` other than `.run/delivered/` keeps the bytes the first run left:
+- **THEN** the first run gives code 0, empty stderr, and stdout equal to the approval lines of `tests/fixtures/steered-golden/<case>.txt`, each followed by a newline; its commit and record sections and its `.run/` tree, written as the script writes them, equal the golden's, leaving out of the tree `.run/.gitignore`, `.run/delivery.lock`, every file under `.run/delivered/`, every `approved` event line, and an event file left with no line; and after the second run every file under the change folder's `.run/` other than `.run/delivered/` keeps the bytes the first run left:
 
 | Case | Git |
 |---|---|
@@ -216,7 +216,7 @@ stderr the `Failed` error's display and a newline, and its code 1.
 
 #### Scenario: Default-branch approvals equal TypeScript's
 - **WHEN** `run_cli` runs with the registry's features and the arguments `approve`, `1` in `<root>/repo` of a scratch repository built as `golden/print-default-branch-goldens.mjs.txt` builds the row's case from the fixture `tests/fixtures/steered-repo`, with an `osq.toml` that git ignores, whose `[vcs]` table sets `enabled` as the case says, `author = "Osq Bot <bot@example.com>"` and `worktreeRoot` to `<root>/worktrees`
-- **THEN** it gives code 0, empty stderr, and stdout equal to the approval lines of `tests/fixtures/default-branch-golden/<case>.txt`, each followed by a newline; and its `commits:`, `branches:` and `record:` lines and its `tree:` of the change folder's `.run/`, written as the script writes them, equal the golden's, leaving out of the tree `.run/delivery.lock`, every file under `.run/delivered/`, every `approved` event line, and an event file left with no line, with the `synced` line's `duration` any number:
+- **THEN** it gives code 0, empty stderr, and stdout equal to the approval lines of `tests/fixtures/default-branch-golden/<case>.txt`, each followed by a newline; and its `commits:`, `branches:` and `record:` lines and its `tree:` of the change folder's `.run/`, written as the script writes them, equal the golden's, leaving out of the tree `.run/.gitignore`, `.run/delivery.lock`, every file under `.run/delivered/`, every `approved` event line, and an event file left with no line, with the `synced` line's `duration` any number:
 
 | Case | Git |
 |---|---|
@@ -348,3 +348,19 @@ do alone.
 #### Scenario: Killed after the last marker
 - **WHEN** a test builds a git repository with an `osq.toml` whose executor is `pi` with a `bin` that does not exist, and an approved change `001-a` with one task, a `.run/events/1.jsonl` with one `started` and one `exited` line, `.run/done/1`, an empty `.run/output/1.jsonl` and a `.run/running/1.pid` holding a pid that has exited started now, once as it is and once with a `done` line added to the events, and then twice calls `Loop::pass` and waits for its lanes
 - **THEN** both times `openspec/changes/archive/001-a` exists, `openspec/changes/001-a` does not, and the archived `.run/events/1.jsonl` holds one `done` line
+
+### Requirement: Archive records through the loop
+With `features()` in the loop and git on, a change whose tasks are done SHALL
+end up archived in one commit on its branch that holds the `archived` event and
+none of osq's bookkeeping, also when a change committed that bookkeeping
+before, and also when the archive commit failed and `retry` made it.
+
+#### Scenario: Archive commit without bookkeeping
+- **WHEN** a scratch repository has git on in `osq.toml` and an osq worktree on `osq/001-a` holding the approved change `001-a` with `land: manual`, verifies of `true`, its one task's marker and its `done` event, all committed, and the row's step runs
+- **THEN** the change is archived in the worktree, the tip of `osq/001-a` holds no path that contains `/delivery.lock`, `/delivered/`, `/.gitignore` or `.tmp`, the tip's `openspec/changes/archive/001-a/.run/events/change.jsonl` holds exactly one `archived` event, and `git status --porcelain` in the worktree is empty:
+
+| Case | Also committed in the change folder | Step |
+|---|---|---|
+| fresh | nothing | two passes of a `Loop` with `features()`, each followed by `wait_lanes` |
+| committed before | `.run/delivery.lock` holding a command's record, `.run/delivered/archive` holding `{}\n` and `.run/delivered/.approve.tmp` holding `{}\n` | the same two passes |
+| retried | nothing | `run_cli` with `archive`, `1` while a `pre-commit` hook exits 1, which gives code 1, then the hook removed and `run_cli` with `retry`, `1`, `change`, which gives code 0 |

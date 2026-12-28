@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 use super::record;
 use super::{ChangeLock, ChangeLockError, LockHolder, LockOutcome, WhenBusy};
 
+/// The ignore rules osq writes into a change's `.run` folder.
+const RUN_GITIGNORE: &str = "/.gitignore\n/delivery.lock\n/delivered/\n.*.tmp\n";
+
 /// What one busy try decides next.
 enum BusyStep {
     /// Leave at once.
@@ -28,6 +31,7 @@ enum BusyStep {
 /// or written.
 ///
 /// Implements: rust-loop/change-lock
+/// Implements: rust-loop/bookkeeping-out-of-git
 pub fn take_change_lock(
     change: &Path,
     name: &str,
@@ -36,6 +40,7 @@ pub fn take_change_lock(
 ) -> Result<LockOutcome, ChangeLockError> {
     let run = change.join(".run");
     fs::create_dir_all(&run).map_err(|error| ChangeLockError::io(name, &error))?;
+    ensure_ignored(&run, name)?;
     let mut file =
         open(&run.join("delivery.lock")).map_err(|error| ChangeLockError::io(name, &error))?;
     let first_try = Instant::now();
@@ -63,6 +68,17 @@ pub fn take_change_lock(
             BusyStep::Retry(retry) => thread::sleep(retry),
         }
     }
+}
+
+/// Writes the change's `.run/.gitignore` when it is missing.
+///
+/// Implements: rust-loop/bookkeeping-out-of-git
+fn ensure_ignored(run: &Path, name: &str) -> Result<(), ChangeLockError> {
+    let path = run.join(".gitignore");
+    if path.exists() {
+        return Ok(());
+    }
+    fs::write(path, RUN_GITIGNORE).map_err(|error| ChangeLockError::io(name, &error))
 }
 
 /// Opens the lock file, creating it and never truncating it.

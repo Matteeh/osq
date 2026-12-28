@@ -181,12 +181,30 @@ After the sidecars, `archive` SHALL remove the change's `plan-prompt.md`,
 create `<root>/openspec/changes/archive/`, and rename the change folder to
 `<folder>` there, or to the first free one of `<folder>-1`, `<folder>-2`
 and so on, as `relocateArchivedSpec` does. Its `Output` text SHALL be the
-archived folder's path relative to `<root>` with `/` separators. It SHALL
-NOT append an `archived` event.
+archived folder's path relative to `<root>` with `/` separators.
+
+After the move and the ticked task lines, and before any commit, `archive`
+SHALL append one `archived` event to the archived folder's
+`.run/events/change.jsonl`, creating the folder and the file when missing,
+through rust-core's `Envelope` and `event_line` with the current time, as
+`relocateArchivedSpec` does. Its data is `archivePath`, the path the `Output`
+names without ` on osq/<folder>`, and nothing else. No other step of osq
+appends an `archived` event, so a retried archive commit adds none.
 
 #### Scenario: Archived folder
 - **WHEN** a test runs `archive` with the argument `007` on a fresh scratch copy of `tests/fixtures/project`
-- **THEN** the output text is `openspec/changes/archive/007-sample`, the copy has no `openspec/changes/007-sample`, the archived folder holds no `plan-prompt.md`, and its `.run/events/change.jsonl` holds no `archived` event
+- **THEN** the output text is `openspec/changes/archive/007-sample`, the copy has no `openspec/changes/007-sample`, the archived folder holds no `plan-prompt.md`, and its `.run/events/change.jsonl` ends with an `archived` event
+
+#### Scenario: Archived event
+- **WHEN** a test runs `archive` with the argument `007` on the row's project, built from a fresh scratch copy of `tests/fixtures/project` or as "Worktree archive equals TypeScript's" and "Worktree archive commit fails" build theirs
+- **THEN** the row's `.run/events/change.jsonl` holds exactly one `archived` event, whose data is `{"archivePath":"<path>"}` with the row's path and whose timestamp is an ISO 8601 UTC time to the millisecond, at the row's place:
+
+| Project | File read | Path | Place |
+|---|---|---|---|
+| the copy | the archived folder's | `openspec/changes/archive/007-sample` | last line |
+| the copy, with the empty folder `openspec/changes/archive/007-sample` | the archived folder's | `openspec/changes/archive/007-sample-1` | last line |
+| the `worktree` case | the one in the tip commit of `osq/007-sample` | `openspec/changes/archive/007-sample` | last line |
+| the `hook-fails` case | the archived folder's, uncommitted | `openspec/changes/archive/007-sample` | the line before the last, which is the `regressed` event |
 
 #### Scenario: Archive name taken
 - **WHEN** a test creates the empty folders in the row under `openspec/changes/archive/` of a fresh scratch copy of `tests/fixtures/project` and runs `archive` with the argument `007`
@@ -250,13 +268,12 @@ whose text does not change, or that does not exist, is not written. So
 ### Requirement: Archive parity
 The files `archive` leaves under `<root>` SHALL be the files TypeScript's
 `archiveSpecFolder` in `src/watcher/archiver.ts` leaves for the same
-project, byte for byte, apart from the `archived` event that
-`archiveSpecFolder` appends to `.run/events/change.jsonl` and the verify
-records "Archive verify" writes.
+project, byte for byte, apart from the `archived` event, whose time and key
+order differ, and the verify records "Archive verify" writes.
 
 #### Scenario: Golden archive
 - **WHEN** a test runs `archive` with the argument `007` on a fresh scratch copy of `tests/fixtures/project`, which holds `verify.cjs` holding `process.exit(0);` and a newline
-- **THEN** the copy's files, by path relative to it, are exactly the files of `tests/golden/project`, each byte for byte, once the verify records are taken out of the copy: the archived folder's `.run/logs` folder and every `verify_ran` line of its `.run/events/*.jsonl`, an event file left with no line counting as absent; and the copy has no `openspec/specs/beta` and no `openspec/changes/007-sample` folder
+- **THEN** the copy's files, by path relative to it, are exactly the files of `tests/golden/project`, each byte for byte, once the verify records are taken out of the copy: the archived folder's `.run/logs` folder and every `verify_ran` and `archived` line of its `.run/events/*.jsonl`, an event file left with no line counting as absent; and the copy has no `openspec/specs/beta` and no `openspec/changes/007-sample` folder
 
 ### Requirement: Archive record
 Before the living spec writes, `archive` SHALL write the change's
@@ -295,7 +312,8 @@ could not be written.
 
 ### Requirement: Worktree archive
 With `vcs.enabled` on and a change that sits in a tree naming its folder,
-`archive` SHALL, after the move and the ticked task lines, commit the
+`archive` SHALL, after the move, the ticked task lines and the `archived`
+event, commit the
 archive in that tree as TypeScript's `commitWorktreeArchive` does. With a
 `GitVcs` at the tree's root with the config's `timeouts`, it takes every
 `path` and every `from` of rust-vcs `status` that equals, or lies under, the
@@ -341,7 +359,7 @@ itself.
 
 #### Scenario: Worktree archive equals TypeScript's
 - **WHEN** a test builds the scratch repository `openspec/changes/295-rust-archive-worktree/golden/print-archive-worktree-goldens.mjs.txt` describes for the row's case, from `tests/fixtures/project`, with `verify.cjs` holding `process.exit(0);` and a newline in the first commit on `main`, and runs `archive` with the argument `007` on `<scratch>/repo`
-- **THEN** it gives an `Output` with the row's text, and the row's tree gives, after `name: ` and the archived folder's name, the same `tip:`, `commit:` and `status:` lines as the row's golden in `tests/fixtures/worktree-golden/`, a copy of `openspec/changes/295-rust-archive-worktree/golden/`, once each line that ends with the archived folder's `.run/events/change.jsonl` is taken out; for the `worktree` case, the files under the tree's `openspec/` are also exactly the files under `tests/golden/project/openspec/`, each byte for byte, once the verify records are taken out as "Golden archive" takes them out:
+- **THEN** it gives an `Output` with the row's text, and the row's tree gives, after `name: ` and the archived folder's name, the same `tip:`, `commit:` and `status:` lines as the row's golden in `tests/fixtures/worktree-golden/`, a copy of `openspec/changes/295-rust-archive-worktree/golden/`, once each line that ends with the archived folder's `.run/events/change.jsonl` is taken out; for the `worktree` case, the files under the tree's `openspec/` are also exactly the files under `tests/golden/project/openspec/`, each byte for byte, once the verify records and the `archived` event are taken out as "Golden archive" takes them out:
 
 | Case | Tree | Output text | Golden |
 |---|---|---|---|
@@ -351,7 +369,7 @@ itself.
 
 #### Scenario: Worktree archive commit fails
 - **WHEN** a test builds the scratch repository of the `hook-fails` case, with `verify.cjs` holding `process.exit(0);` and a newline in the first commit on `main`, whose `pre-commit` hook prints `refused by hook` and exits 1, and runs `archive` with the argument `007` on `<scratch>/repo`
-- **THEN** it gives a `Failed` error whose display starts with `archive failed: osq could not commit the archive of 007-sample: ` and contains `refused by hook`, and `<scratch>/trees/007-sample` on `osq/007-sample` gives the same `name:`, `tree:`, `tip:`, `commit:` and `status:` lines as `archive-fails-007.txt` in `tests/fixtures/commit-failed-golden/`, a copy of `openspec/changes/310-rust-archive-commit-failed/golden/`, written as that folder's script writes them, each event's `timestamp` written `<timestamp>`, with the `tree:` lines leaving out the verify records: every file under `.run/logs` and every `verify_ran` line
+- **THEN** it gives a `Failed` error whose display starts with `archive failed: osq could not commit the archive of 007-sample: ` and contains `refused by hook`, and `<scratch>/trees/007-sample` on `osq/007-sample` gives the same `name:`, `tree:`, `tip:`, `commit:` and `status:` lines as `archive-fails-007.txt` in `tests/fixtures/commit-failed-golden/`, a copy of `openspec/changes/310-rust-archive-commit-failed/golden/`, written as that folder's script writes them, each event's `timestamp` written `<timestamp>`, with the `tree:` lines leaving out the verify records: every file under `.run/logs` and every `verify_ran` line, and the `archived` event
 
 #### Scenario: Config that does not load
 - **WHEN** a test writes `osq.toml` holding `[vcs]`, `enabled = true`, each followed by a newline, to a fresh scratch copy of `tests/fixtures/project`, and runs `archive` with the argument `007`
@@ -444,7 +462,7 @@ lines, each followed by a newline:
 
 #### Scenario: Archive runs every command in order
 - **WHEN** a test writes the verifier below to `verify.cjs` in a fresh scratch copy of `tests/fixtures/project`, sets the verify of task 1 to `node verify.cjs one`, of task 2 to `node verify.cjs two` and of the proposal to `node verify.cjs change`, adds `check: node verify.cjs check` to the proposal's frontmatter, seals the change again, and runs `archive` with the argument `007`
-- **THEN** it gives the `Output` `openspec/changes/archive/007-sample`, `calls.txt` in the copy holds the lines `one true <change>`, `two true <change>`, `change true <change>` and `check true <change>` in that order, `<change>` being the absolute path of `openspec/changes/007-sample` in the copy, and the archived folder's `.run/` holds the verify records of the table: each log holds its text, `.run/logs/.gitignore` holds `*` and a newline, and each event file's last lines are one `verify_ran` event per log, in the table's order, whose `command` is the row's, whose `exitCode` is 0, whose `log` is the row's, whose `output` is the log's text, whose `duration` is a number, and which has no `task`:
+- **THEN** it gives the `Output` `openspec/changes/archive/007-sample`, `calls.txt` in the copy holds the lines `one true <change>`, `two true <change>`, `change true <change>` and `check true <change>` in that order, `<change>` being the absolute path of `openspec/changes/007-sample` in the copy, and the archived folder's `.run/` holds the verify records of the table: each log holds its text, `.run/logs/.gitignore` holds `*` and a newline, and each event file's last lines, before the `archived` event that ends `change.jsonl`, are one `verify_ran` event per log, in the table's order, whose `command` is the row's, whose `exitCode` is 0, whose `log` is the row's, whose `output` is the log's text, whose `duration` is a number, and which has no `task`:
 
 | Command | Log | Log text | Event file |
 |---|---|---|---|
@@ -483,7 +501,7 @@ In each row, the last line of the marker's target's `.run/events/<target>.jsonl`
 
 #### Scenario: Empty commands are not run
 - **WHEN** a test removes the `verify` line from the frontmatter of both tasks and of the proposal in a fresh scratch copy of `tests/fixtures/project`, seals the change again, removes the copy's `verify.cjs`, and runs `archive` with the argument `007`
-- **THEN** it gives the `Output` `openspec/changes/archive/007-sample`, and the archived folder holds no `.run/logs` and no `.run/events/change.jsonl`
+- **THEN** it gives the `Output` `openspec/changes/archive/007-sample`, and the archived folder holds no `.run/logs` and a `.run/events/change.jsonl` whose one line is the `archived` event
 
 ### Requirement: Missing verify paths
 Before it runs a command of "Archive verify", `archive` SHALL list the

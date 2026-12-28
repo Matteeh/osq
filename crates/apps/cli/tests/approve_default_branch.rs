@@ -631,7 +631,10 @@ fn actual_tree(repo: &Repo, row: &Row, main: &str) -> Vec<(String, Vec<String>)>
     let root = repo.root.display().to_string();
     let mut sections = Vec::new();
     for path in files {
-        if path == ".run/delivery.lock" || path.starts_with(".run/delivered/") {
+        if path == ".run/delivery.lock"
+            || path == ".run/.gitignore"
+            || path.starts_with(".run/delivered/")
+        {
             continue;
         }
         let text = fs::read_to_string(change.join(&path))

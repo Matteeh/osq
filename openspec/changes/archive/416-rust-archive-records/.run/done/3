@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:c4e8ed7333a1dc2c8860c5a919507340f267d79f472db3a1eb66f41128fd75a9"
+build_stamp: "9ee3c1ea"
+project_commit: "bd1c1ad8"
+exit_code: 0
+scope_files: {"crates/apps/cli/tests/archive_records.rs":"sha256:2041135c0b81dbda461535a0a14eb496fe267e2d5fbe62437617dd59b32d06a1"}
+---
+2026-12-28T16:28:02.688Z

@@ -4,7 +4,10 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::tick;
+use osq_core::event::{ArchivedData, Envelope, Event, event_line};
+use osq_kernel_storage::append_line;
+
+use crate::{tick, time};
 
 /// The planning prompt removed before the change is moved.
 const PLAN_PROMPT: &str = "plan-prompt.md";
@@ -15,13 +18,14 @@ const ARCHIVE: &str = "openspec/changes/archive";
 /// The first suffix a taken archive name tries.
 const FIRST_SUFFIX: usize = 1;
 
-/// Removes the planning prompt, moves `change` into the archive and ticks it,
-/// returning the archived folder's path relative to `root` with `/`.
+/// Removes the planning prompt, moves `change` into the archive, ticks it and
+/// appends its `archived` event, returning the archived folder's path relative
+/// to `root` with `/`.
 ///
 /// # Errors
 ///
 /// Returns the operating system's error when the prompt, the archive folder,
-/// the rename or a `tasks.md` fails.
+/// the rename, a `tasks.md` or the archived event fails.
 ///
 /// Implements: rust-archive/archive-move
 pub(crate) fn run(root: &Path, change: &Path) -> io::Result<String> {
@@ -31,7 +35,25 @@ pub(crate) fn run(root: &Path, change: &Path) -> io::Result<String> {
     let target = free_target(&archive, &folder_name(change));
     fs::rename(change, &target)?;
     tick::folder(&target)?;
-    Ok(relative(root, &target))
+    let archived = relative(root, &target);
+    append_archived(&target, &archived)?;
+    Ok(archived)
+}
+
+/// Appends the `archived` event naming `archive_path` to the archived folder.
+fn append_archived(archived: &Path, archive_path: &str) -> io::Result<()> {
+    let path = archived.join(".run").join("events").join("change.jsonl");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let envelope = Envelope {
+        timestamp: time::format_utc(time::now_ms()),
+        event: Event::Archived(ArchivedData {
+            archive_path: archive_path.to_owned(),
+            verification: None,
+        }),
+    };
+    append_line(&path, &event_line(&envelope))
 }
 
 /// Removes the change's planning prompt, treating a missing one as removed.

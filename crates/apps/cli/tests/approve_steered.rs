@@ -365,7 +365,9 @@ fn actual_tree(change: &Path) -> Vec<(String, Vec<String>)> {
 
 /// Whether a `.run/` path is left out of the comparison.
 fn left_out_of_tree(relative: &str) -> bool {
-    relative == ".run/delivery.lock" || relative.starts_with(".run/delivered/")
+    relative == ".run/delivery.lock"
+        || relative == ".run/.gitignore"
+        || relative.starts_with(".run/delivered/")
 }
 
 /// Whether an event line is an `approved` event.

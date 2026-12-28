@@ -6,6 +6,8 @@ mod support;
 use std::fs;
 use std::path::Path;
 
+use serde_json::Value;
+
 use support::{fixture, run, scratch, tree};
 
 /// The fixture change the tests archive.
@@ -17,7 +19,7 @@ const ARCHIVE: &str = "openspec/changes/archive";
 /// The archived fixture change.
 const ARCHIVED: &str = "openspec/changes/archive/007-sample";
 
-/// Proves the moved folder's path, its removed prompt and its absent event.
+/// Proves the moved folder's path, its removed prompt and its last archived event.
 ///
 /// Covers: rust-archive/archived-folder
 #[test]
@@ -30,10 +32,12 @@ fn archived_folder() {
     assert!(!archived.join("plan-prompt.md").exists());
     let events = fs::read_to_string(archived.join(".run/events/change.jsonl"))
         .expect("the change events read");
-    assert!(
-        !events.contains("\"type\":\"archived\""),
-        "the archive appends no archived event"
-    );
+    let last = events
+        .lines()
+        .last()
+        .expect("the change events end with a line");
+    let value: Value = serde_json::from_str(last).expect("the last line is JSON");
+    assert_eq!(value["type"], "archived", "the stream ends with archived");
 }
 
 /// Proves a change with no planning prompt still archives.

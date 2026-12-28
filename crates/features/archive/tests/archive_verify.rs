@@ -294,7 +294,13 @@ fn empty_commands_are_not_run() {
     assert_eq!(output.text, ARCHIVED);
     let archived = root.join(ARCHIVED);
     assert!(!archived.join(".run/logs").exists());
-    assert!(!archived.join(".run/events/change.jsonl").exists());
+    let stream = events(&archived.join(".run/events/change.jsonl"));
+    assert_eq!(stream.len(), 1, "the change stream holds one line");
+    assert_eq!(stream[0]["type"], "archived");
+    assert_eq!(
+        stream[0]["data"],
+        serde_json::json!({"archivePath": ARCHIVED})
+    );
 }
 
 /// Proves marker excerpts keep the last lines, the failing-tests section and cuts.
