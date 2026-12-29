@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 import type { WebPlanHandoff } from '../../../../src/core/web/web-data.js';
+import { Button, Notice, Raw } from '../../../design/react/basics.js';
 
 /** The subset of `navigator.clipboard` the hand-off needs. */
 export interface ClipboardLike {
@@ -57,7 +58,7 @@ export interface HandoffBlockProps {
  *
  * @scenario web-inspection: Hand-off text
  * @scenario web-inspection: Prompt ready
- * @scenario web-inspection: Top block per state
+ * @scenario web-inspection: Copy outcome
  * @scenario web-inspection: Start planning button
  * @scenario web-inspection: Start planning after Plan it
  * @scenario web-inspection: No start without the action
@@ -81,35 +82,36 @@ export function HandoffBlock({
   };
 
   return (
-    <section className="handoff">
+    <div className="osq-stack tight">
       {start === null ? null : (
         <>
-          <button
-            type="button"
-            className="page-button handoff-start"
-            disabled={start.pending}
-            onClick={start.onStart}
-          >
-            Start planning
-          </button>
-          <p className="handoff-start-note">
+          <div className="osq-row">
+            <Button kind="primary" disabled={start.pending} onClick={start.onStart}>
+              Start planning
+            </Button>
+          </div>
+          <p className="osq-note">
             Runs the planner on the server, in its own tree, and brings the plan back here.
           </p>
         </>
       )}
-      {outcome === null ? null : <p className="handoff-outcome">{outcome}</p>}
-      <h3>Hand it to your planning agent</h3>
-      <p>Paste this into a new agent session.</p>
-      <pre className="handoff-text">{handoff.text}</pre>
+      {outcome === null ? null : <Notice tone="amber" title={outcome} />}
+      <h3 className="osq-subheading">Hand it to your planning agent</h3>
+      <p className="osq-note">Paste this into a new agent session.</p>
+      <Raw code>{handoff.text}</Raw>
       {handoff.promptReady ? null : (
-        <p className="handoff-no-prompt">
+        <p className="osq-note">
           This folder has no plan-prompt.md yet; run osq plan for this change first.
         </p>
       )}
-      <button type="button" className="page-button" onClick={onCopy}>
-        {copied ? 'Copied' : 'Copy hand-off'}
-      </button>
-      {failed ? <p className="handoff-failed">Copy failed; select the text above.</p> : null}
-    </section>
+      <div className="osq-row">
+        <Button kind={start === null ? 'primary' : 'secondary'} onClick={onCopy}>
+          {copied ? 'Copied' : 'Copy hand-off'}
+        </Button>
+        <output className="osq-note">
+          {failed ? 'Copy failed; select the text above.' : null}
+        </output>
+      </div>
+    </div>
   );
 }

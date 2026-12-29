@@ -5,6 +5,8 @@
 @import "../../design/css/base.css";
 @import "../../design/css/controls.css";
 @import "../../design/css/show.css";
+@import "../../design/css/read.css";
+@import "../../design/css/shell.css";
 
 :root {
   color-scheme: light dark;
@@ -158,10 +160,7 @@ thead th {
   color: var(--muted);
 }
 
-.num,
-.task-table td:nth-child(3),
-.task-table td:nth-child(5),
-.task-table td:nth-child(6) {
+.num {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }

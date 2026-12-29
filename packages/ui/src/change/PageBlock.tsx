@@ -1,16 +1,21 @@
 import type { ReactElement, ReactNode } from 'react';
-import type { ApprovalNotices, WebChange } from '../contracts.js';
+import { More, Notice, Raw } from '../../../design/react/basics.js';
+import { Progress } from '../../../design/react/change.js';
+import type { ApprovalFlag, WebChange } from '../contracts.js';
 import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
 import { NoticePanel } from './NoticePanel.js';
+import { diffLine, landHeadline, landLine, landTone } from './land-model.js';
+import { extraFlags } from './notice-state.js';
 import type { ChangePage } from './page-model.js';
-import { haltFacts, landLine, landedLine, planningLine, progressLine } from './page-model.js';
+import { haltFacts, landedLine, planningLine, progressLine } from './page-model.js';
+import { taskStep } from './state-model.js';
+import { reasonWords } from './task-model.js';
 
 export interface PageBlockProps {
   readonly change: WebChange;
   readonly page: ChangePage;
-  readonly notices: ApprovalNotices | null;
   readonly onOpenNotice: (id: string) => void;
-  /** The Start planning affordance when the change's actions hold a plan. */
+  /** The Start planning button, when the change's actions hold a plan. */
   readonly start?: HandoffStart | null;
   /** `planRunLine(change)`: the last planner run's outcome, or null. */
   readonly outcome?: string | null;
@@ -20,151 +25,164 @@ export interface PageBlockProps {
 
 /** The next step's detail with its first letter in capitals. */
 function capitalize(text: string): string {
-  if (text.length === 0) return text;
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** One path per line, or nothing when the list is empty. */
-function pathList(className: string, paths: readonly string[]): ReactElement | null {
+function Paths({
+  label,
+  paths,
+}: { readonly label: string; readonly paths: readonly string[] }): ReactElement | null {
   if (paths.length === 0) return null;
   return (
-    <ul className={className}>
-      {paths.map((entry) => (
-        <li key={entry}>
-          <code>{entry}</code>
-        </li>
-      ))}
-    </ul>
+    <>
+      <p className="osq-note">{label}</p>
+      <Raw code>{paths.join('\n')}</Raw>
+    </>
   );
 }
 
-function runningTask(change: WebChange): ReactElement | null {
-  const running = change.tasks.find((task) => task.state === 'running');
-  if (running === undefined) return null;
-  return <p className="page-task-title">{running.title}</p>;
+/** What the approval digest flags. All of it shows, since not every flag is also a notice. */
+function Flags({ flags }: { readonly flags: readonly ApprovalFlag[] }): ReactElement | null {
+  if (flags.length === 0) return null;
+  return (
+    <>
+      <h3 className="osq-subheading">Worth checking</h3>
+      <ul className="osq-list">
+        {flags.map((flag) => (
+          <li key={`${flag.id}:${flag.label}:${flag.excerpt}`}>
+            <b>{flag.label}</b> {flag.excerpt}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
-const NOTHING = 'Nothing for you to do. The inbox shows it when it needs you.';
+function Working({ change }: { readonly change: WebChange }): ReactElement {
+  const running = change.tasks.find((task) => task.state === 'running');
+  const detail = change.nextStep?.state === 'blocked' ? change.nextStep.detail : null;
+  return (
+    <>
+      <b>{progressLine(change)}</b>
+      <Progress steps={change.tasks.map((task) => taskStep(task.state))} />
+      {detail === null ? null : <p className="osq-text">{capitalize(detail)}</p>}
+      {running === undefined ? null : <p className="osq-text">{running.title}</p>}
+      <p className="osq-note">Nothing for you to do. The inbox shows it when it needs you.</p>
+    </>
+  );
+}
 
-function blockContent({
-  change,
-  page,
-  notices,
-  onOpenNotice,
-  start = null,
-  outcome = null,
-  now = Date.now(),
-}: PageBlockProps): ReactNode {
+function Halt({ change }: { readonly change: WebChange }): ReactElement {
+  const facts = haltFacts(change);
+  const stopped = change.tasks.find((task) => task.state === 'dead' || task.state === 'regressed');
+  return (
+    <>
+      <Notice tone="red" title={facts.heading}>
+        {reasonWords(facts.reason)}
+      </Notice>
+      {stopped?.result ? (
+        <More label="What the agent reported">
+          <Raw>{stopped.result}</Raw>
+        </More>
+      ) : null}
+      <Paths label="Files it touched" paths={facts.touched} />
+    </>
+  );
+}
+
+function blockContent(props: PageBlockProps): ReactNode {
+  const { change, page, onOpenNotice, start = null, outcome = null, now = Date.now() } = props;
   switch (page.state) {
-    case 'unplanned': {
-      const handoff = change.planHandoff ?? null;
-      return handoff === null ? null : (
-        <HandoffBlock handoff={handoff} start={start} outcome={outcome} />
-      );
-    }
+    case 'unplanned':
+      return change.planHandoff ? (
+        <HandoffBlock handoff={change.planHandoff} start={start} outcome={outcome} />
+      ) : null;
     case 'planning':
       return (
         <>
-          <p className="page-planning">{planningLine(change, now)}</p>
-          <p className="page-note">The plan comes back here when it lints clean.</p>
+          <b>{planningLine(change, now)}</b>
+          <p className="osq-note">The plan comes back here when it lints clean.</p>
         </>
       );
     case 'ready-for-approval':
-    case 'unknown':
-      return notices === null ? null : <NoticePanel notices={notices} onOpen={onOpenNotice} />;
+    case 'unknown': {
+      const review = change.review;
+      if (!review) return null;
+      const flags = extraFlags(review);
+      if (!review.notices && flags.length === 0) return null;
+      return (
+        <>
+          {review.notices ? <NoticePanel notices={review.notices} onOpen={onOpenNotice} /> : null}
+          <Flags flags={flags} />
+        </>
+      );
+    }
     case 'running':
+    case 'blocked':
+      return <Working change={change} />;
+    case 'dead':
+      return <Halt change={change} />;
+    case 'revised':
       return (
         <>
-          <p className="page-progress">{progressLine(change)}</p>
-          {runningTask(change)}
-          <p className="page-note">{NOTHING}</p>
+          <Notice tone="accent" title="Revised plan ready">
+            The automatic planner changed the plan, and it lints clean.
+          </Notice>
+          <Paths label="Changed" paths={change.autoSteer?.changed ?? []} />
         </>
       );
-    case 'blocked': {
-      const detail = change.nextStep?.detail ?? null;
-      return (
-        <>
-          <p className="page-progress">{progressLine(change)}</p>
-          {detail === null ? null : <p className="page-detail">{capitalize(detail)}</p>}
-          {runningTask(change)}
-          <p className="page-note">{NOTHING}</p>
-        </>
-      );
-    }
-    case 'dead': {
-      const facts = haltFacts(change);
-      return (
-        <>
-          <p className="page-halt">{facts.heading}</p>
-          <p className="page-reason">Reason: {facts.reason}</p>
-          {facts.touched.length === 0 ? null : (
-            <>
-              <p className="page-touched-label">Touched</p>
-              {pathList('page-touched', facts.touched)}
-            </>
-          )}
-        </>
-      );
-    }
-    case 'revised': {
-      const changed = change.autoSteer?.changed ?? [];
-      return (
-        <>
-          <p className="page-revised">Revised plan ready</p>
-          <p className="page-note">The automatic planner changed the plan, and it lints clean.</p>
-          {changed.length === 0 ? null : (
-            <>
-              <p className="page-changed-label">Changed</p>
-              {pathList('page-changed', changed)}
-            </>
-          )}
-        </>
-      );
-    }
-    case 'archived': {
-      const land = change.land ?? null;
-      if (land === null) return null;
-      return (
-        <>
-          <p className="page-land">{landLine(land)}</p>
-          {land.diff === null ? null : (
-            <p className="page-diff">
-              {land.diff.files} files changed, +{land.diff.added} -{land.diff.removed}
-            </p>
-          )}
-        </>
-      );
-    }
+    case 'archived':
     case 'landed':
-      return (
-        <>
-          <p className="page-landed">Landed</p>
-          <p className="page-landed-line">{landedLine(change)}</p>
-        </>
-      );
+      return <Landing change={change} landed={page.state === 'landed'} />;
     case 'rejected': {
       const reason = change.rejection?.reason ?? null;
-      return (
-        <p className="page-rejected">{reason === null ? 'Rejected' : `Rejected: ${reason}`}</p>
-      );
+      return <b>{reason === null ? 'Rejected' : `Rejected: ${reason}`}</b>;
     }
     default:
       return null;
   }
 }
 
+function Landing({
+  change,
+  landed,
+}: { readonly change: WebChange; readonly landed: boolean }): ReactElement | null {
+  const land = change.land ?? null;
+  const size = land === null ? null : diffLine(land);
+  if (land === null && !landed) return null;
+  return (
+    <>
+      {landed || land === null ? (
+        <Notice tone="green" title="Landed">
+          {landedLine(change)}
+        </Notice>
+      ) : (
+        <Notice tone={landTone(land)} title={landLine(land)}>
+          {landHeadline(land)}
+        </Notice>
+      )}
+      {size === null ? null : <p className="osq-note">{size}</p>}
+    </>
+  );
+}
+
 /**
- * The one top block of the change page, chosen by the model's state. It
- * reuses the notice panel and the hand-off block and reads only its props.
+ * The one block under the title: what the change needs now, chosen by the
+ * model's state.
  *
- * @scenario web-inspection: Top block per state
- * @scenario web-inspection: Page order
+ * @scenario web-inspection: Block for each state
+ * @scenario web-inspection: Flags before approving
  * @scenario web-inspection: Planning top block
  * @adr 013
  * @adr 019
+ * @adr 036
  */
 export function PageBlock(props: PageBlockProps): ReactElement | null {
   const content = blockContent(props);
   if (content === null) return null;
-  return <section className="page-block">{content}</section>;
+  return (
+    <section className="osq-card osq-stack tight" aria-label="What it needs now">
+      {content}
+    </section>
+  );
 }

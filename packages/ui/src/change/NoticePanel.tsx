@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { More, OpenNotice, type Tone } from '../../../design/react/basics.js';
 import type { ApprovalNotice, ApprovalNotices, NoticeSeverity } from '../contracts.js';
 
 export interface NoticePanelProps {
@@ -6,61 +7,56 @@ export interface NoticePanelProps {
   readonly onOpen: (id: string) => void;
 }
 
-const SEVERITY_WORD: Record<NoticeSeverity, string> = {
-  red: 'Red',
-  amber: 'Amber',
-  grey: 'Grey',
+const SEVERITY: Record<NoticeSeverity, { word: string; tone: Tone }> = {
+  red: { word: 'Red', tone: 'red' },
+  amber: { word: 'Amber', tone: 'amber' },
+  grey: { word: 'Grey', tone: 'neutral' },
 };
 
-function NoticeItem({
-  notice,
+function NoticeList({
+  notices,
   onOpen,
 }: {
-  readonly notice: ApprovalNotice;
+  readonly notices: readonly ApprovalNotice[];
   readonly onOpen: (id: string) => void;
 }): ReactElement {
   return (
-    <details
-      className={`notice notice-${notice.severity}`}
-      onToggle={(event) => {
-        if (event.currentTarget.open) onOpen(notice.id);
-      }}
-    >
-      <summary className="notice-summary">
-        <span className="notice-severity">{SEVERITY_WORD[notice.severity]}</span>{' '}
-        <span className="notice-label">{notice.label}</span>
-      </summary>
-      <p className="notice-detail">{notice.detail}</p>
-    </details>
+    <div className="osq-stack tight">
+      {notices.map((notice) => (
+        <OpenNotice
+          key={notice.id}
+          {...SEVERITY[notice.severity]}
+          title={notice.label}
+          onOpen={() => onOpen(notice.id)}
+        >
+          {notice.detail}
+        </OpenNotice>
+      ))}
+    </div>
   );
 }
 
 /**
- * The `Notices` block that leads the change view: `Nothing unusual` when
- * nothing red or amber fired, one openable item per shown notice, and one item
- * holding the rest when there are more than `maxShown`.
+ * The approve notices: `Nothing unusual` when nothing red or amber fired, one
+ * openable notice each, and the rest behind one line when there are more than
+ * `maxShown`.
  *
- * @scenario web-inspection: Nothing unusual
- * @scenario web-inspection: Folded notices
+ * @scenario web-inspection: Quiet notices
+ * @scenario web-inspection: More notices than fit
  */
 export function NoticePanel({ notices, onOpen }: NoticePanelProps): ReactElement {
   const shown = notices.notices.slice(0, notices.maxShown);
   const folded = notices.notices.slice(notices.maxShown);
   return (
-    <section className="notices" aria-labelledby="notices-title">
-      <h3 id="notices-title">Notices</h3>
-      {notices.unusual ? null : <p className="notices-none">Nothing unusual</p>}
-      {shown.map((notice) => (
-        <NoticeItem key={notice.id} notice={notice} onOpen={onOpen} />
-      ))}
+    <>
+      <h3 className="osq-subheading">Notices</h3>
+      {notices.unusual ? null : <p className="osq-note">Nothing unusual</p>}
+      <NoticeList notices={shown} onOpen={onOpen} />
       {folded.length > 0 ? (
-        <details className="notices-folder">
-          <summary className="notice-summary">{folded.length} more</summary>
-          {folded.map((notice) => (
-            <NoticeItem key={notice.id} notice={notice} onOpen={onOpen} />
-          ))}
-        </details>
+        <More label={`${folded.length} more`}>
+          <NoticeList notices={folded} onOpen={onOpen} />
+        </More>
       ) : null}
-    </section>
+    </>
   );
 }

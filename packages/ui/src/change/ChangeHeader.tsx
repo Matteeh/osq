@@ -27,7 +27,7 @@ function runsAfterLabel(entries: NonNullable<WebChange['runsAfter']>): string {
  */
 export function ChangeHeader({ change }: ChangeHeaderProps): ReactElement {
   return (
-    <dl className="change-meta">
+    <dl className="osq-facts">
       <dt>Folder key</dt>
       <dd>{change.folderKey}</dd>
       <dt>Location</dt>

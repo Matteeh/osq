@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  ActionBar,
   AddSlot,
   AgentCard,
   Button,
@@ -9,11 +10,14 @@ import {
   Item,
   LockedCheck,
   More,
+  OpenNotice,
   Panel,
   PartBox,
+  Raw,
   SaveBar,
   ServicePicture,
   SidePanel,
+  TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
 import { c, columns, links, team, touches } from './sample.js';
@@ -51,6 +55,44 @@ export function Pieces() {
             <p className="osq-note">Nothing this week.</p>
           </More>
         </Panel>
+      </Section>
+      <Section title="One change" note="What the page of a change is made of.">
+        <OpenNotice tone="red" word="Red" title="removes requirements">
+          web-inspection: Changes list
+        </OpenNotice>
+        <OpenNotice tone="amber" word="Amber" title="assumptions">
+          The list opens on Open.
+        </OpenNotice>
+        <OpenNotice word="Grey" title="new capability">
+          billing
+        </OpenNotice>
+        <Raw>{'Text as it was written,\nwith its own line breaks.'}</Raw>
+        <Raw code>pnpm verify</Raw>
+        <TaskList
+          tasks={[
+            { title: '1. Read the file', state: 'done', note: 'Done · 1 attempt · 4 min · $0.12' },
+            {
+              title: '2. Write the test',
+              state: 'failed',
+              note: 'Dead · 2 attempts · 9 min',
+              more: (
+                <More label="Task 2 details" open>
+                  <Raw code>pnpm verify</Raw>
+                </More>
+              ),
+            },
+            { title: '3. Update the page', state: 'waiting', note: 'Waiting' },
+          ]}
+        />
+        <ActionBar>
+          <p className="osq-note">Open each red notice to approve: removes requirements</p>
+          <div className="osq-row">
+            <Button kind="primary" disabled>
+              Approve 424
+            </Button>
+            <Button>Plan again</Button>
+          </div>
+        </ActionBar>
       </Section>
       <Section title="The picture of a service" note="Pick a change to light its path.">
         <div className="osq-row">

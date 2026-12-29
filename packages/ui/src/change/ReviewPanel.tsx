@@ -1,48 +1,30 @@
 import type { ReactElement } from 'react';
+import { Raw } from '../../../design/react/basics.js';
 import type { WebReview } from '../contracts.js';
-import { DeltaReview } from './DeltaReview.js';
 
-export interface ReviewPanelProps {
-  readonly review: WebReview;
-}
-
-interface ReviewSectionData {
-  readonly title: string;
-  readonly text: string;
-}
-
-function sections(review: WebReview): readonly ReviewSectionData[] {
-  return [
-    { title: 'Goal', text: review.goal },
-    { title: 'Non-goals', text: review.nonGoals },
-    { title: 'Surface', text: review.surface },
-    { title: 'Decisions', text: review.decisions },
-    { title: 'Human steps', text: review.humanSteps },
-    { title: 'Contract', text: review.contract },
-  ];
-}
-
-function ReviewSection({ title, text }: ReviewSectionData): ReactElement {
+function Part({ title, text }: { readonly title: string; readonly text: string }): ReactElement {
   return (
-    <section className="review-section">
-      <h3>{title}</h3>
-      {text.length > 0 ? (
-        <pre className="review-text">{text}</pre>
-      ) : (
-        <p className="review-none">None</p>
-      )}
+    <section>
+      <h3 className="osq-subheading">{title}</h3>
+      {text.length > 0 ? <Raw>{text}</Raw> : <p className="osq-note">None</p>}
     </section>
   );
 }
 
-/** The proposal's review sections followed by every delta requirement. */
-export function ReviewPanel({ review }: ReviewPanelProps): ReactElement {
+/**
+ * The proposal's sections, as the planner wrote them.
+ *
+ * @scenario web-inspection: Plan in reading order
+ */
+export function ReviewPanel({ review }: { readonly review: WebReview }): ReactElement {
   return (
-    <div className="review">
-      {sections(review).map((section) => (
-        <ReviewSection key={section.title} title={section.title} text={section.text} />
-      ))}
-      <DeltaReview deltas={review.deltas} />
+    <div className="osq-stack">
+      <Part title="Goal" text={review.goal} />
+      <Part title="Non-goals" text={review.nonGoals} />
+      <Part title="Surface" text={review.surface} />
+      <Part title="Decisions" text={review.decisions} />
+      <Part title="Human steps" text={review.humanSteps} />
+      <Part title="Contract" text={review.contract} />
     </div>
   );
 }

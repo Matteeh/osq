@@ -221,15 +221,14 @@ usable narrow-window width.
 
 ### Requirement: Change evidence visualization
 The change view SHALL render the brief body when present and otherwise the
-proposal goal under a visible `brief absent` label. It SHALL show nullable
-planner attribution and a task table with state, attempts, reason, duration,
-cost, and cost coverage.
+proposal goal under a line that says so. It SHALL show nullable planner
+attribution and the lines of "Task lines on the change page".
 
 Each task SHALL expose its declared and resolved scope, acceptance lines,
 verify command, human recertifications, and result text. Result text SHALL be
 verbatim and collapsed initially in a native disclosure control. Missing
 planner, reason, duration, cost, brief, result, or recertification evidence
-SHALL be labeled unavailable or empty and SHALL not be inferred.
+SHALL be labeled unavailable, not reported or empty and SHALL not be inferred.
 
 A running task SHALL show the elapsed seconds computed by the server. A
 relevant changed event SHALL cause the data module to refetch the document, so
@@ -237,7 +236,7 @@ the view updates state and elapsed time without reading markers in the browser.
 
 #### Scenario: Brief absent
 - **WHEN** a change document has no brief body
-- **THEN** the view labels the brief absent and renders the proposal goal
+- **THEN** the view says no brief was recorded and renders the proposal goal
 
 #### Scenario: Folded result evidence
 - **WHEN** a task has result text
@@ -309,7 +308,7 @@ reported cost SHALL remain the sum of reported values.
 ### Requirement: Honest dashboard labels
 The dashboard SHALL format every cost through one shared function. A null
 cost, or a cost with zero reported coverage, SHALL read `not reported`. The
-brief panel's heading SHALL be `Brief` alone, followed by a plain note when the
+brief's heading SHALL be `Brief` alone, followed by a plain note when the
 change has no brief. The repository totals SHALL show the unmarked count when
 it is above zero.
 
@@ -319,7 +318,7 @@ it is above zero.
 
 #### Scenario: Change without a brief
 - **WHEN** a change has no brief
-- **THEN** the panel heading reads `Brief` and a note under it says the proposal goal is shown instead
+- **THEN** the heading reads `Brief` and a note under it says the proposal goal is shown instead
 
 ### Requirement: Change task progress
 Each `WebGraph` change node SHALL carry `doneCount`, the number of its tasks
@@ -353,8 +352,10 @@ Each empty group SHALL say so in one line.
 - **THEN** home shows it under Running with `paused until 2099-01-01 09:30 UTC`, a link to change `007`, and no `elapsed` text
 
 ### Requirement: Dashboard status palette and hierarchy
-Every task status SHALL render through one status badge: a pill with a soft
-background, holding a dot in the status color, then the status word.
+A task status outside the change page SHALL render through one status badge: a
+pill with a soft background, holding a dot in the status color, then the status
+word. The change page names it as "Task lines on the change page" says, in the
+same color.
 `styles.css` SHALL map verified, dead, regressed, running and pending onto the
 theme tokens, each to its own text color and soft background, none of them the
 accent. Tables SHALL be left-aligned and full-width, with right-aligned tabular
@@ -362,7 +363,7 @@ numbers and a distinct header row. Headings SHALL set the hierarchy through
 size and weight.
 
 #### Scenario: Same status, every view
-- **WHEN** a dead task appears on the home view and on its change page
+- **WHEN** dead tasks of two changes appear on the home view
 - **THEN** both render the same badge with the word `dead`
 
 #### Scenario: Statuses stay apart
@@ -824,52 +825,6 @@ the one-action slot only that long.
 - **WHEN** the server's action runner, `osq serve`'s default table or the server worker's `createServerCommands`, runs a `plan` request for change `001` with notes `use the cache`
 - **THEN** it calls `planCommand` with `001`, `run` true and notes `use the cache`, with the request's inputs
 
-### Requirement: Change actions
-The change view SHALL show, when the dashboard is served by `osq serve` and
-not a static export, the actions of the change's `WebActions` where they
-apply. When the page's `main` is `approve` and the actions hold `approve`,
-the button bar SHALL show an `Approve` button; when `main` is `land` and the
-actions hold `land`, a `Land` button. Each is a `button` with class
-`action-button` inside a `div` with class `action-item`, which for Approve
-also holds the red-notice note and the review's flags. When the actions hold
-no `approve`, the flags SHALL show above the button bar.
-
-The head SHALL hold a `More actions` menu, a `<details class="page-menu">`
-whose summary has `aria-label="More actions"`, when the actions hold
-`reject`, a `retry` with target `change`, or a `manual` command. It SHALL
-show `Reject` with a reason text field that must be non-empty, `Retry
-change`, and each `manual` command as code to run in a shell. A `retry` with
-a task target SHALL show as a `Retry task <n>` button in that task's row of
-the task table.
-
-A tap SHALL post one request with the document's token, disable every action
-button until it answers, then show the exit code, the captured stdout and
-stderr, and on failure the error message and its `Next:` step, and load the
-actions again. A 409 answer SHALL show that another action is running. The
-actions SHALL load again whenever a fresh change document arrives. A static
-export SHALL make no actions request and show no action button.
-
-`createActionClient(fetch)` in `packages/ui/src/change/actions-client.ts`
-SHALL load `GET /api/actions/<id>`, giving null on 404, and post a
-`WebActionRequest` without `change` as JSON with `Content-Type:
-application/json` and `X-Osq-Token`.
-
-#### Scenario: Approval buttons
-- **WHEN** the change page renders a `ready-for-approval` change with actions holding `approve` and a `manual` `osq plan 001`
-- **THEN** the button bar shows an `Approve` action button, the `More actions` menu shows the text `osq plan 001`, and no other action button shows
-
-#### Scenario: Result after a tap
-- **WHEN** a tap answers with exit code 1, an error message, and next step `osq retry 001 2`
-- **THEN** the view shows the exit code, the message, and `Next: osq retry 001 2`
-
-#### Scenario: Static export has no buttons
-- **WHEN** the change view renders without an action client
-- **THEN** it shows no action button and makes no actions request
-
-#### Scenario: Reject in the menu
-- **WHEN** the change page renders actions holding `approve`, `reject` and `retry` with target `2`, and task 2 is in the task table
-- **THEN** `Reject` and its reason field are inside the `More actions` menu, `Retry task 2` is inside task 2's row, and the button bar holds only `Approve`
-
 ### Requirement: Approve review document
 `WebChange` SHALL carry `review`, a `WebReview` for an active change without
 `.run/approved` and null for every other change. `getWebChange` SHALL always
@@ -908,42 +863,6 @@ requirement matches). No field SHALL be estimated or diffed.
 - **WHEN** the change has `.run/approved`, or is archived or rejected
 - **THEN** `review` is null
 
-### Requirement: Approve review view
-For a change document with a `review`, the change view SHALL show, after the
-header and brief, the sections `Goal`, `Non-goals`, `Surface`, `Decisions`,
-`Human steps` and `Contract`, then `Deltas`, then the task table, then
-`Approval digest`, then the actions. Section and requirement text SHALL be
-plain preformatted text that wraps at narrow widths; no Markdown is rendered.
-An empty section SHALL show `None`.
-
-Each delta requirement SHALL show its operation and name, with the living
-text and the proposed text side by side, stacked at narrow widths. An added
-requirement's living side SHALL read `New requirement`, a removed one's
-proposed side `Removed`, and a renamed one shows `Renamed from <from>` with
-the living text. A requirement with no living match SHALL say so.
-
-The digest section SHALL show `digestText`. When the dashboard has actions,
-each flag's label and excerpt SHALL show inside the Approve button's item, or
-above the buttons when there is no approve action; without actions, the
-digest section SHALL list the flags. A change document without a `review`
-SHALL render exactly as before this requirement.
-
-#### Scenario: Review in order
-- **WHEN** the change view renders a document with a review
-- **THEN** the headings appear in the order Goal, Non-goals, Surface, Decisions, Human steps, Contract, Deltas, Tasks, Approval digest
-
-#### Scenario: Flag beside Approve
-- **WHEN** the actions hold `approve` and the review digest has a flag
-- **THEN** the flag's label and excerpt render inside the Approve button's item
-
-#### Scenario: Reviewed change unchanged
-- **WHEN** the change view renders a document whose `review` is null or missing
-- **THEN** the markup equals the markup it rendered before this requirement
-
-#### Scenario: Phone width
-- **WHEN** the review is viewed at a narrow width
-- **THEN** its text wraps and each living and proposed pair stacks without horizontal page scroll
-
 ### Requirement: Land view document
 `WebChange` SHALL carry `land`, the `LandView` that `readLandView` returns
 for an archived change and null for every other change. `getWebChange` SHALL
@@ -960,9 +879,8 @@ mean the same as null.
 - **THEN** `land` is null
 
 ### Requirement: Land view
-For a change document with a `land`, the change view SHALL show a `Land`
-section after the brief and before the actions and the task table, readable
-at phone width, holding:
+For a change document with a `land`, `Landing` on the change page SHALL open
+to the parts below, readable at phone width:
 
 - a headline: `Landed`; `Git is off`; `Not landed. <branch> has <n> new
   commits since archive; Land will merge them and run verify again`;
@@ -981,7 +899,7 @@ at phone width, holding:
   with the reason and message when `lastSyncStop` is set
 
 The Land button stays the existing `land` action, and its result shows as
-every action result does. A landed change SHALL show the same section, and
+every action result does. A landed change SHALL show the same parts, and
 no Land button, because its actions hold no `land`. A change document
 without a `land` SHALL render exactly as before this requirement.
 
@@ -991,11 +909,11 @@ without a `land` SHALL render exactly as before this requirement.
 
 #### Scenario: Landed record
 - **WHEN** the change view renders a document whose `land.landed` is true
-- **THEN** the section's headline is `Landed` and the other parts still show
+- **THEN** its headline is `Landed` and the other parts still show
 
 #### Scenario: Land section before the actions
 - **WHEN** the change view renders a document with a `land` and an action client
-- **THEN** the `Land` heading comes before the actions panel and the task table
+- **THEN** `Landing` comes before the tasks and the bar with the buttons
 
 #### Scenario: Document without land unchanged
 - **WHEN** the change view renders a document whose `land` is null or missing
@@ -1010,39 +928,6 @@ so documents built before it stay valid.
 #### Scenario: Review with notices
 - **WHEN** an unapproved change's delta removes a requirement
 - **THEN** `review.notices` equals `buildApprovalNotices` for the folder and holds the `removed_requirement` notice
-
-### Requirement: Notice block view
-For a review with `notices`, the change view SHALL show a `Notices` section
-after the header and before the brief. When `unusual` is false, it SHALL first
-read `Nothing unusual`. Each of the first `maxShown` notices SHALL be an item
-that opens to its detail; its summary names the severity in a word (`Red`,
-`Amber` or `Grey`) and the label, and the item's severity class draws a
-coloured stripe from the dashboard's status tokens, so severity reads by word,
-stripe and colour in both themes. The other notices SHALL sit inside one item
-summarised `<k> more`. The section's text SHALL wrap at phone width without
-horizontal page scroll.
-
-While a red notice has not been opened in the view, the Approve button SHALL
-be disabled, with `Open each red notice to approve: <label>, <label>` beside
-it. An Approve tap SHALL post `opened`, the ids of the notices opened so far,
-sorted. A review without `notices` SHALL render and post exactly as before
-this requirement.
-
-#### Scenario: Nothing unusual
-- **WHEN** a review's notices hold only a grey notice
-- **THEN** the `Notices` section reads `Nothing unusual` and shows the grey notice with the word `Grey`
-
-#### Scenario: Folded notices
-- **WHEN** a review holds seven notices with `maxShown` 5
-- **THEN** five items show and a sixth item summarised `2 more` holds the other two
-
-#### Scenario: Red notice gates Approve
-- **WHEN** the actions hold `approve` and the review's red notice `removed_requirement` has not been opened
-- **THEN** the Approve button is disabled and names `removes requirements`, and once it is opened the button is enabled and a tap posts `{"verb":"approve","opened":["removed_requirement"]}`
-
-#### Scenario: Notices at phone width
-- **WHEN** the notice block is viewed at a narrow width
-- **THEN** its text wraps and nothing scrolls the page sideways
 
 ### Requirement: Project paths on a server
 `startWebServer` SHALL take an optional `site`, a `WebServerSite` from
@@ -1498,89 +1383,21 @@ counts the done tasks with exactly 1 attempt.
 | `failed`, detail `exit 1\nmore` | `The last planner run failed: exit 1` |
 | `failed`, detail null | `The last planner run failed.` |
 
-### Requirement: Change page layout
-The change view SHALL show one layout for every change, built from
-`changePage` and the functions beside it, in this order:
-
-1. The head: the label in `<p class="page-label">`, the title as the `h2`
-   with id `change-view-title`, and the summary in `<p class="page-summary">`.
-2. The error alert with its Retry button, as before this requirement.
-3. The hand-off block, when a plan button opened it.
-4. The top block in `<section class="page-block">`, by state: for
-   `unplanned`, the hand-off block; for `ready-for-approval` and `unknown`,
-   the `Notices` section when the review has notices; for `running`, the
-   progress line, the running task's title, and `Nothing for you to do. The
-   inbox shows it when it needs you.`; for `blocked`, the same with the next
-   step's detail, its first letter in capitals, after the progress line; for
-   `dead`, the halt heading, `Reason: <reason>`, and `Touched` with each path
-   when there are any; for `revised`, `Revised plan ready`, `The automatic
-   planner changed the plan, and it lints clean.`, and `Changed` with each
-   path of `autoSteer.changed`; for `archived`, the land line and, when the
-   land view has a diff, `<files> files changed, +<added> -<removed>`; for
-   `landed`, `Landed` and the landed line; for `rejected`, `Rejected:
-   <reason>`, or `Rejected` without a rejection.
-5. The folds, each a `<details class="page-fold">` closed at first, in this
-   order and each only when it has content: `Brief` with the brief panel,
-   `Plan` with the review sections and deltas, `Land` with the land section,
-   `Tasks · <k> of <n> done` with the task table, `Approval digest` with the
-   digest, and `About this change` with the header's folder key, location,
-   state, runs after, planner, derivation time and rejection.
-6. The button bar, `<div class="page-buttons">`: the main button, then the
-   second button. `plan-it`, `plan-again` and `plan-it-myself` SHALL be
-   buttons with class `page-button` labelled `Plan it`, `Plan again` and
-   `Plan it myself`, shown with or without an action client and only when
-   the document has a `planHandoff`. `approve` and `land` SHALL follow
-   "Change actions". `copy` is the hand-off block's own button.
-
-The page SHALL work at 390 px wide with no horizontal page scroll: text in
-the head, the blocks and the hand-off wraps, and the task table scrolls
-inside its fold. Every button and every fold or menu summary SHALL be at
-least 44 px tall. The same page SHALL serve wider screens.
-
-#### Scenario: Page order
-- **WHEN** the change view renders a `running` document with a review, a brief and two tasks
-- **THEN** the label, the title, the summary, the top block, the folds `Brief`, `Plan`, `Tasks · 0 of 2 done`, `Approval digest` and `About this change`, and the button bar appear in that order, and every fold is closed
-
-#### Scenario: Top block per state
-- **WHEN** the change view renders a document in each state below
-- **THEN** its top block holds:
-
-| State | Top block holds |
-|---|---|
-| `unplanned` | `Hand it to your planning agent` and the `Copy hand-off` button |
-| `ready-for-approval` with a review with notices | the `Notices` heading |
-| `running`, task 2 of 3 running for 42 seconds | `Task 2 of 3 running · 42s` and `Nothing for you to do. The inbox shows it when it needs you.` |
-| `blocked`, detail `waiting for 001-a` | `Waiting for 001-a` |
-| `dead`, task 4 `Inbox rows` dead with reason `verify_red` | `Task 4 stopped: Inbox rows` and `Reason: verify_red` |
-| `revised`, `autoSteer.changed` `['tasks/2.md']` | `Revised plan ready` and `tasks/2.md` |
-| `archived`, four passed gates | `All 4 gates passed` |
-| `landed`, two done tasks with 1 attempt | `Landed` and `2 tasks, 2 first try` |
-| `rejected`, reason `superseded` | `Rejected: superseded` |
-
-#### Scenario: Plan buttons without an action client
-- **WHEN** the change view renders a `dead` document with a `planHandoff` and no action client
-- **THEN** it shows a `Plan it` button with class `page-button` and no `action-button`
-
-#### Scenario: Change page at phone width
-- **WHEN** the change page's style sheet is read
-- **THEN** `.page-button`, `.action-button`, `.page-fold > summary` and `.page-menu > summary` each have `min-height: 44px`, the hand-off and block text wraps with `overflow-wrap: anywhere`, and the task table's container scrolls with `overflow-x: auto`
-
 ### Requirement: Change page hand-off
-The hand-off block SHALL be a `<section class="handoff">` holding the heading
+The hand-off SHALL hold the heading
 `Hand it to your planning agent`, `Paste this into a new agent session.`,
-the `planHandoff.text` in `<pre class="handoff-text">`, the line `This folder
+the `planHandoff.text` as written, the line `This folder
 has no plan-prompt.md yet; run osq plan for this change first.` only when
-`promptReady` is false, and a `Copy hand-off` button with class
-`page-button`. Without a `planHandoff` there SHALL be no hand-off block.
+`promptReady` is false, and a `Copy hand-off` button. Without a `planHandoff` there SHALL be no hand-off block.
 
 When the change's `WebActions` hold a `plan` action, the hand-off block SHALL
-start with a `Start planning` button with class `page-button` and the line
+start with a `Start planning` button as its main button, and the line
 `Runs the planner on the server, in its own tree, and brings the plan back
 here.` A tap SHALL run that action as every other action runs, and the button
 SHALL be disabled while an action is pending. Without a `plan` action, or in
 a static export, there SHALL be no `Start planning` button. When
-`planRunLine(change)` is not null, the hand-off block SHALL show it in
-`<p class="handoff-outcome">` before the paste text.
+`planRunLine(change)` is not null, the hand-off block SHALL show it
+before the paste text.
 
 A tap on `Copy hand-off` SHALL call `copyText(text, clipboard)` from
 `packages/ui/src/change/HandoffBlock.tsx` with `navigator.clipboard`, which
@@ -1588,11 +1405,11 @@ resolves true after `writeText(text)` succeeds and false when the clipboard
 is missing or `writeText` rejects. After true the button SHALL read
 `Copied`; after false the block SHALL show `Copy failed; select the text
 above.` A tap on `Plan it`, `Plan again` or `Plan it myself` SHALL show the
-hand-off block for the same change, and a second tap SHALL hide it.
+same hand-off in a panel beside the page, which starting the planner closes.
 
 #### Scenario: Hand-off text
 - **WHEN** the change view renders an `unplanned` document whose `planHandoff` is `{ text: 'You are the planner for osq change 001-demo.\n', promptReady: false }`
-- **THEN** the hand-off block shows that text in `<pre class="handoff-text">`, the no-prompt line, and the `Copy hand-off` button
+- **THEN** the hand-off block shows that text, the no-prompt line, and the `Copy hand-off` button
 
 #### Scenario: Prompt ready
 - **WHEN** the same document's `promptReady` is true
@@ -1622,7 +1439,7 @@ hand-off block for the same change, and a second tap SHALL hide it.
 
 #### Scenario: Last run outcome
 - **WHEN** the change view renders an `unplanned` document whose `planRun` is `{ outcome: 'lint_red', startedAt: null, detail: '- tasks/1.md: bad' }`
-- **THEN** the hand-off block shows `The last planner run left the plan failing osq lint.` in `<p class="handoff-outcome">`
+- **THEN** the hand-off block shows `The last planner run left the plan failing osq lint.` before the paste text
 
 ### Requirement: Change documents carry the planner run
 A change document SHALL carry `planRun`, a `WebPlanRun`
@@ -1646,10 +1463,9 @@ archived or rejected change, and when the state cannot be derived. On the
 - **THEN** `planRun` is null
 
 ### Requirement: Change page while planning
-When the page's state is `planning`, the top block SHALL show
-`<p class="page-planning">` with `planningLine(change, now)` and
-`<p class="page-note">` with `The plan comes back here when it lints clean.`,
-and no hand-off block and no plan button SHALL show. `ChangeView` SHALL pass
+When the page's state is `planning`, the block SHALL show
+`planningLine(change, now)` and `The plan comes back here when it lints clean.`,
+and no hand-off and no plan button SHALL show. `ChangeView` SHALL pass
 `now` as the time of its last render and render again every 30 seconds while
 the state is `planning`, so the minutes move without a new document.
 
@@ -1786,21 +1602,6 @@ border of a field, SHALL have at least 3 to 1.
 - **WHEN** the contrast of `--edge` against `--bg` and `--surface` is computed in light and in dark
 - **THEN** each is at least 3
 
-### Requirement: Dashboard look
-`packages/ui/src/look.css` SHALL give the dashboard the landing page's pieces.
-A button SHALL be at least 44px tall with a 6px radius in the display font: a
-main action filled with the accent, any other on the surface with a line
-border. A card SHALL sit on the surface with a line border and an 8px radius.
-Headings SHALL use the display font, and code the mono font.
-
-#### Scenario: Main and other buttons
-- **WHEN** the button rules are read
-- **THEN** `.page-button` and `.action-button` have the accent background and surface text, and a plain `button` has the surface background and accent text
-
-#### Scenario: A card keeps its notice stripe
-- **WHEN** a notice with severity red, amber or grey is shown as a card
-- **THEN** the card rule has no specificity, so the stripe color in `notices.css` wins
-
 ### Requirement: Shared design components
 `packages/design` SHALL be a private pnpm workspace that holds what the
 dashboard and the landing page share: `theme/` for tokens and fonts, `css/` for
@@ -1930,3 +1731,216 @@ SHALL come first, then the rest, each group by descending id.
 - **WHEN** the app opens on `#/changes` with those five changes
 - **THEN** `Open` is picked, and the list says `2 changes`
 - **AND** it draws one link for 6 and one for 5, and nothing else
+
+### Requirement: Change page in order
+The change view SHALL be one page for every change, built from `changePage`
+and drawn with the shared components of `packages/design`, in this order:
+
+1. The head: the change's number, `page.label` as a pill in the state's
+   colour, the title as the `h2` with id `change-view-title`, and
+   `page.summary`. The colour and the live dot come from `state-model.ts`, the
+   same ones the changes list uses.
+2. The error with its `Retry` button, when the document could not be loaded.
+3. One block that says what the change needs now, by state.
+4. The details, each one line that opens and only there when it has content:
+   `Brief`, `Plan`, `Spec changes · <n>`, `Landing`, `Tasks · <k> of <n>
+   done`, `Approval digest`, `To run in a terminal` with the actions' `manual`
+   commands, and `About this change` with the header's facts. All start closed,
+   except the tasks of a change that is running, blocked or halted.
+5. The bar of "Change page buttons".
+
+The page SHALL work at 390 px wide with no horizontal page scroll. The page's
+state SHALL NOT carry over from one change to another.
+
+#### Scenario: Page in order
+- **WHEN** the change view renders a `ready-for-approval` document 424 with a brief, a review with notices and one delta requirement, and two tasks
+- **THEN** these appear in this order: `424`, `Waiting for you`, the title, `2 tasks`, `Notices`, `Brief`, `Plan`, `Spec changes · 1`, `Tasks · 0 of 2 done`, `Approval digest`, `About this change`
+- **AND** no detail is open, and the same change while running has only `Tasks · 0 of 2 done` open
+
+#### Scenario: Block for each state
+- **WHEN** the change view renders a document in each state below
+- **THEN** its block holds these texts:
+
+| state | block holds |
+| --- | --- |
+| `unplanned` | `Hand it to your planning agent`, `Copy hand-off` |
+| `ready-for-approval` | `Notices`, `Nothing unusual` |
+| `running`, task 2 of 3 for 42 seconds | `Task 2 of 3 running · 42s`, `Nothing for you to do. The inbox shows it when it needs you.` |
+| `blocked`, detail `waiting for 001-a` | `1 of 3 tasks done`, `Waiting for 001-a` |
+| `dead`, task 2 `Two` dead with reason `verify_red` and a result | `Task 2 stopped: Two`, `The task's own check failed (verify_red)`, `What the agent reported`, `Files it touched` |
+| `revised`, changed `tasks/2.md` | `Revised plan ready`, `tasks/2.md` |
+| `archived`, two passed gates, `main` 3 commits ahead | `All 2 gates passed`, `main has 3 new commits since archive`, `4 files changed, +12 -3` |
+| `landed`, two done tasks with 1 attempt | `Landed`, `2 tasks, 2 first try` |
+| `rejected`, reason `superseded` | `Rejected: superseded` |
+
+### Requirement: Change page buttons
+What a person can do SHALL sit in one bar at the bottom of the page that stays
+in view while the page scrolls. It SHALL hold at most one main button, from
+`page.main`, and the second one, from `page.second`; a page with nothing to do
+and no answer to show SHALL have no bar. `Approve <number>` and `Land <number>`
+SHALL show only while the loaded actions hold that verb. The plan buttons SHALL
+show with or without actions, only when the document has a `planHandoff`, and
+open the hand-off in a panel beside the page.
+
+The head SHALL hold a `More actions` menu for what is rarely done: `Retry
+change` when the actions hold a `retry` for the change, and `Reject…`, which
+asks for a reason in a panel and waits until there is one. A `retry` with a
+task target SHALL be a `Retry task <n>` button beside that task.
+
+A tap SHALL post one request with the document's token, disable every action
+button until it answers, then load the actions again. The answer SHALL show in
+the bar until it is closed or the next tap: the error message and its `Next:`
+step on failure, and the exit code and output one press away. A 409 answer
+SHALL show that another action is running. The actions SHALL load again
+whenever a fresh change document arrives. A static export SHALL make no actions
+request and show no action button.
+
+`createActionClient(fetch)` in `packages/ui/src/change/actions-client.ts`
+SHALL load `GET /api/actions/<id>`, giving null on 404, and post a
+`WebActionRequest` without `change` as JSON with `Content-Type:
+application/json` and `X-Osq-Token`.
+
+#### Scenario: Buttons for each state
+- **WHEN** the bar is drawn for change 424 in each state below, with a `planHandoff` and the actions below
+- **THEN** its main and second button are:
+
+| state | actions | main | second |
+| --- | --- | --- | --- |
+| `unplanned` | `plan` | none | none |
+| `ready-for-approval` | `approve` | `Approve 424` | `Plan again` |
+| `ready-for-approval` | not loaded | none | `Plan again` |
+| `running` | `reject` | none | none |
+| `dead` | `plan` | `Plan it` | none |
+| `revised` | `approve` | `Approve 424` | `Plan it myself` |
+| `archived` | `land` | `Land 424` | `Plan again` |
+| `landed` | none | none | none |
+
+#### Scenario: Menu entries
+- **WHEN** `menuEntries` reads each set of actions below
+- **THEN** the menu offers:
+
+| actions | menu |
+| --- | --- |
+| `approve`, `reject` | `Reject…` |
+| `retry change`, `reject`, `retry 2` | `Retry change`, `Reject…` |
+| `approve` | nothing |
+
+#### Scenario: Reject waits for a reason
+- **WHEN** the reject panel is drawn with an empty reason, and with the reason `because`
+- **THEN** its `Reject` button is disabled for the first and enabled for the second
+
+#### Scenario: Retry beside its task
+- **WHEN** the tasks are drawn with a retry for task `2`
+- **THEN** task 2 has the only `Retry task 2` button, and it is disabled while an action is pending
+
+#### Scenario: Result after a tap
+- **WHEN** a tap answers with exit code 1, an error message, and next step `osq retry 001 2`
+- **THEN** the view shows the exit code, the message, and `Next: osq retry 001 2`
+
+#### Scenario: Static export has no buttons
+- **WHEN** the change view renders without an action client
+- **THEN** it shows no action button and makes no actions request
+
+### Requirement: Approving on the change page
+For a change document with a `review`, the block SHALL show the review's
+notices under `Notices`. When `unusual` is false, it SHALL first read `Nothing
+unusual`. Each of the first `maxShown` notices SHALL be an item that opens to
+its detail and says its severity in a word (`Red`, `Amber` or `Grey`), not by
+colour alone. The other notices SHALL sit behind one line, `<k> more`. The
+digest's flags SHALL follow under `Worth checking`, without those a notice with
+the same id already says.
+
+While a red notice has not been opened in the view, the Approve button SHALL
+be disabled, with `Open each red notice to approve: <label>, <label>` beside
+it. An Approve tap SHALL post `opened`, the ids of the notices opened so far,
+sorted. A review without `notices` SHALL post none.
+
+`Plan` SHALL open to `Goal`, `Non-goals`, `Surface`, `Decisions`, `Human steps`
+and `Contract`, and `Spec changes` to every delta requirement: whether it is
+new, changed, removed or renamed, its name, and its text now beside its text
+after this change, one above the other when there is no room. An added
+requirement's text now SHALL read `New requirement`, a removed one's text after
+`Removed`, and a renamed one SHALL show `Renamed from <from>` with the living
+text. A requirement with no living match SHALL say so. An empty section SHALL
+show `None`. All of it SHALL be shown as written; no Markdown is rendered.
+
+#### Scenario: Quiet notices
+- **WHEN** a review's notices hold only a grey notice
+- **THEN** the notices read `Nothing unusual` and show the grey notice with the word `Grey`
+
+#### Scenario: More notices than fit
+- **WHEN** a review holds seven notices with `maxShown` 5
+- **THEN** five items show and one line, `2 more`, opens to the other two
+
+#### Scenario: Red notice holds Approve
+- **WHEN** the actions hold `approve` and the review's red notice `removed_requirement` has not been opened
+- **THEN** the Approve button is disabled and names `removes requirements`
+- **AND** once it is opened nothing holds the button, and a tap posts `{"verb":"approve","opened":["removed_requirement"]}`
+
+#### Scenario: Flags before approving
+- **WHEN** a review's digest flags `removed_requirement` and `shared_file`, and its notices hold `removed_requirement`
+- **THEN** only the `shared_file` flag is listed under `Worth checking`
+
+#### Scenario: Plan in reading order
+- **WHEN** the change view renders a document with a review
+- **THEN** the headings appear in the order Goal, Non-goals, Surface, Decisions, Human steps, Contract, then the capability of its delta, then the tasks
+
+### Requirement: Task lines on the change page
+The tasks SHALL be one list, readable at phone width without a sideways
+scroll. `taskItem(task)` in `packages/ui/src/change/task-model.ts` SHALL build
+each line: the task's number and title, its step, and a note joined with ` · `.
+A task that never ran SHALL say only its state; one that ran also says its
+attempts, time and cost, and the cost says how many attempts reported one when
+not all did. A stop reason SHALL be said in words, with osq's own name for it
+in brackets, and one without words shown as it is.
+
+#### Scenario: Task lines
+- **WHEN** `taskItem` reads task 2 `Two` in each case below
+- **THEN** its step and note are:
+
+| case | step | note |
+| --- | --- | --- |
+| never ran | `waiting` | `Waiting` |
+| running for 750 seconds | `running` | `Running · 12 min` |
+| done in 1 attempt, 12 seconds, `$0.50` | `done` | `Done · 1 attempt · 12s · $0.50` |
+| dead with `timeout` after 2 attempts, 1300 seconds, `$1.20` reported by 1 of 2 | `failed` | `Stopped · It ran out of time (timeout) · 2 attempts · 21 min · $1.20 (1 of 2 attempts reported)` |
+| regressed after 1 attempt, no time and no cost | `failed` | `Passed before, fails now · 1 attempt · time unavailable · cost not reported` |
+
+#### Scenario: Stop reasons in words
+- **WHEN** `reasonWords` reads each reason below
+- **THEN** it returns:
+
+| reason | words |
+| --- | --- |
+| `verify_red` | `The task's own check failed (verify_red)` |
+| `change_verify_red` | `The whole project's check failed after this task (change_verify_red)` |
+| `blocked` | `The agent could not do it as planned and says what it needs (blocked)` |
+| `crashed` | `The agent stopped without finishing (crashed)` |
+| `scope_violation` | `It changed files the plan does not give it (scope_violation)` |
+| `needs steering` | `needs steering` |
+
+### Requirement: Look of screens not moved yet
+Until every screen uses `packages/design`, `packages/ui/src/look.css` SHALL
+style the plain buttons and cards of the others: a `button` at least 44px tall
+with a 6px radius in the display font, on the surface with a line border, and a
+card on the surface with a line border and an 8px radius. A rule there SHALL
+NOT win over a class of `packages/design`. Headings SHALL use the display font,
+and code the mono font.
+
+#### Scenario: Plain buttons and cards
+- **WHEN** the rules of `look.css` are read
+- **THEN** a plain `button` has the surface background and accent text
+- **AND** the card rule has no specificity
+
+### Requirement: Shared pieces of a change page
+`packages/design` SHALL export the pieces a change's page is made of:
+`OpenNotice`, a notice whose text opens under it; `Raw`, text exactly as
+someone wrote it; `ActionBar`, the buttons that stay at the bottom of the
+screen; and `TaskList`, whose tasks can carry a note and more under the title.
+How much a notice matters SHALL be said in a word, not only in a colour.
+
+#### Scenario: Shared pieces drawn
+- **WHEN** a red `OpenNotice`, a `Raw` of two lines, and a `TaskList` with a failed task that has a note and a button are rendered to HTML
+- **THEN** the notice is a closed `details` with its word and title in the `summary` and its text below it
+- **AND** the raw text keeps its line break, and markup in it is shown as text
+- **AND** the task says its title, its state, its note and its button, in that order

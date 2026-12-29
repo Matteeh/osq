@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { type ReactElement, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { ActionResult } from '../packages/ui/src/change/ActionResult.js';
 import {
   ChangeView,
   PLANNING_REFRESH_MS,
+  PlanPanel,
   planStart,
 } from '../packages/ui/src/change/ChangeView.js';
 import { HandoffBlock } from '../packages/ui/src/change/HandoffBlock.js';
+import { ActionResult } from '../packages/ui/src/change/PageActions.js';
 import { PageBlock } from '../packages/ui/src/change/PageBlock.js';
 import {
   type ActionFetch,
@@ -114,11 +115,9 @@ describe('Start planning button', () => {
     const start = planStart(actionsDoc([PLAN]), false, (action) => calls.push(action));
     assert.ok(start !== null, 'a plan action should yield a start');
     const html = render(createElement(HandoffBlock, { handoff: HANDOFF, start }));
-    assert.ok(
-      html.startsWith(
-        '<section class="handoff"><button type="button" class="page-button handoff-start">Start planning</button>',
-      ),
-      `the hand-off block should start with Start planning: ${html}`,
+    assert.match(
+      html,
+      /^<div[^>]*><div[^>]*><button[^>]*class="osq-btn primary"[^>]*>Start planning</,
     );
     assert.equal(/<button[^>]*disabled[^>]*>Start planning/.test(html), false);
     assert.ok(
@@ -158,14 +157,13 @@ describe('Start planning after Plan it', () => {
       planHandoff: HANDOFF,
       tasks: [webTask({ taskNumber: '1', title: 'One', state: 'dead', reason: 'blocked' })],
     });
-    assert.match(render(createElement(ChangeView, { change: halted })), />Plan it<\/button>/);
-
     const start = planStart(actionsDoc([PLAN]), false, NOOP);
     assert.ok(start !== null, 'the loaded actions hold a plan action');
-    const opened = render(createElement(HandoffBlock, { handoff: HANDOFF, start }));
-    assert.match(
-      opened,
-      /^<section class="handoff"><button[^>]*class="page-button handoff-start"[^>]*>Start planning<\/button>/,
+    const panel = render(createElement(PlanPanel, { change: halted, start, onClose: NOOP }));
+    assert.match(panel, /^<dialog[^>]*aria-label="Plan this change"/);
+    assert.deepEqual(
+      [...panel.matchAll(/<button[^>]*>([^<]+)</g)].map((match) => match[1]),
+      ['Close', 'Start planning', 'Copy hand-off'],
     );
   });
 });
@@ -188,7 +186,6 @@ describe('No start without the action', () => {
       createElement(PageBlock, {
         change,
         page: changePage(change),
-        notices: null,
         onOpenNotice: NOOP,
         start: null,
       }),
@@ -206,19 +203,18 @@ describe('Last run outcome', () => {
       detail: '- tasks/1.md: bad',
     });
     const html = render(createElement(ChangeView, { change }));
-    const outcome =
-      '<p class="handoff-outcome">The last planner run left the plan failing osq lint.</p>';
+    const outcome = 'The last planner run left the plan failing osq lint.';
     const index = html.indexOf(outcome);
     assert.ok(index >= 0, `the outcome line should render: ${html}`);
     assert.ok(
-      index < html.indexOf('<pre class="handoff-text">'),
+      index < html.indexOf('<pre class="osq-raw code">'),
       'the outcome line should precede the paste text',
     );
   });
 
   it('leaves the hand-off block unchanged without a plan run', () => {
     const html = render(createElement(ChangeView, { change: unplanned() }));
-    assert.equal(html.includes('handoff-outcome'), false);
+    assert.equal(html.includes('The last planner run'), false);
   });
 });
 
@@ -243,7 +239,7 @@ describe('Planning top block', () => {
       },
     });
     const html = render(createElement(ChangeView, { change }));
-    assert.match(html, /<p class="page-planning">Planning on server · 12 min<\/p>/);
+    assert.match(html, /Planning on server · 12 min</);
     assert.ok(html.includes('The plan comes back here when it lints clean.'));
     assert.equal(html.includes('Copy hand-off'), false);
     assert.equal(html.includes('Start planning'), false);

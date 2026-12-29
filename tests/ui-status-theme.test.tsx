@@ -405,7 +405,7 @@ describe('dashboard theme files', () => {
     assert.match(css, /\.graph-mark-connector\s*\{[^}]*stroke:\s*var\(--muted\)/);
   });
 
-  it('replaces graph and button literal colors with tokens', async () => {
+  it('replaces graph literal colors with tokens', async () => {
     const mark = await fs.readFile(path.join(SRC_DIR, 'graph', 'ChangeMark.tsx'), 'utf8');
     assert.ok(mark.includes("? 'var(--accent)' : 'var(--blue-fg)'"));
     const canvas = await fs.readFile(path.join(SRC_DIR, 'graph', 'GraphCanvas.tsx'), 'utf8');
@@ -419,10 +419,6 @@ describe('dashboard theme files', () => {
     ]) {
       assert.ok(canvas.includes(snippet), `GraphCanvas should contain ${snippet}`);
     }
-    const actions = await fs.readFile(path.join(SRC_DIR, 'change', 'actions.css'), 'utf8');
-    assert.match(actions, /\.action-button\s*\{[^}]*color:\s*var\(--surface\)/);
-    const page = await fs.readFile(path.join(SRC_DIR, 'change', 'page.css'), 'utf8');
-    assert.match(page, /\.page-button\s*\{[^}]*color:\s*var\(--surface\)/);
   });
 
   it('ships the shared theme files and font licences', async () => {

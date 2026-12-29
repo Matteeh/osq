@@ -1,74 +1,75 @@
 import type { ReactElement } from 'react';
-import type { ApprovalFlag, LandView, WebChange, WebReview } from '../contracts.js';
+import { More, Raw } from '../../../design/react/basics.js';
+import type { WebChange } from '../contracts.js';
 import { BriefPanel } from './BriefPanel.js';
 import { ChangeHeader } from './ChangeHeader.js';
-import { DigestPanel } from './DigestPanel.js';
+import { DeltaReview } from './DeltaReview.js';
 import { LandPanel } from './LandPanel.js';
 import { ReviewPanel } from './ReviewPanel.js';
-import { TaskTable } from './TaskTable.js';
+import { TaskRows } from './TaskRows.js';
+import type { ChangePageState } from './state-model.js';
+import type { TaskRetry } from './useChangeActions.js';
 
 export interface PageFoldsProps {
   readonly change: WebChange;
-  readonly review: WebReview | null;
-  readonly land: LandView | null;
-  readonly digestFlags: readonly ApprovalFlag[];
+  readonly state: ChangePageState;
+  readonly retry?: TaskRetry | null;
+  /** Commands only a terminal can run. */
+  readonly manual?: readonly string[];
 }
 
-function doneCount(change: WebChange): number {
-  return change.tasks.filter((task) => task.state === 'done').length;
-}
-
-function Fold({
-  title,
-  children,
-}: { readonly title: string; readonly children: ReactElement }): ReactElement {
-  return (
-    <details className="page-fold">
-      <summary>{title}</summary>
-      {children}
-    </details>
-  );
-}
+/** The states where the tasks are what you came to see. */
+const TASKS_OPEN: readonly ChangePageState[] = ['running', 'blocked', 'dead', 'revised'];
 
 /**
- * The folded details of the change page, closed at first: the brief, the
- * plan, the land view, the task table inside its own scroll container, the
- * approval digest, and the header's change facts.
+ * The details of a change, one line each until you open them.
  *
- * @scenario web-inspection: Page order
+ * @scenario web-inspection: Page in order
+ * @scenario web-inspection: Plan in reading order
  * @adr 013
+ * @adr 036
  */
-export function PageFolds({ change, review, land, digestFlags }: PageFoldsProps): ReactElement {
-  const tasksCount = change.tasks.length;
-  const tasksTitle = `Tasks · ${doneCount(change)} of ${tasksCount} done`;
+export function PageFolds(props: PageFoldsProps): ReactElement {
+  const { change, state, retry = null, manual = [] } = props;
+  const { tasks, review, land } = change;
+  const done = tasks.filter((task) => task.state === 'done').length;
+  const written = review?.deltas.reduce((sum, entry) => sum + entry.requirements.length, 0) ?? 0;
   return (
-    <>
-      <Fold title="Brief">
+    <div>
+      <More label="Brief">
         <BriefPanel brief={change.brief} goal={change.goal} />
-      </Fold>
-      {review === null ? null : (
-        <Fold title="Plan">
-          <ReviewPanel review={review} />
-        </Fold>
-      )}
-      {land === null ? null : (
-        <Fold title="Land">
+      </More>
+      {review ? (
+        <>
+          <More label="Plan">
+            <ReviewPanel review={review} />
+          </More>
+          <More label={`Spec changes · ${written}`}>
+            <DeltaReview deltas={review.deltas} />
+          </More>
+        </>
+      ) : null}
+      {land ? (
+        <More label="Landing">
           <LandPanel land={land} />
-        </Fold>
+        </More>
+      ) : null}
+      <More label={`Tasks · ${done} of ${tasks.length} done`} open={TASKS_OPEN.includes(state)}>
+        <TaskRows tasks={tasks} retry={retry} />
+      </More>
+      {review ? (
+        <More label="Approval digest">
+          <Raw code>{review.digestText}</Raw>
+        </More>
+      ) : null}
+      {manual.length === 0 ? null : (
+        <More label="To run in a terminal">
+          <Raw code>{manual.join('\n')}</Raw>
+        </More>
       )}
-      <Fold title={tasksTitle}>
-        <div className="table-scroll">
-          <TaskTable tasks={change.tasks} />
-        </div>
-      </Fold>
-      {review === null ? null : (
-        <Fold title="Approval digest">
-          <DigestPanel digestText={review.digestText} flags={digestFlags} />
-        </Fold>
-      )}
-      <Fold title="About this change">
+      <More label="About this change">
         <ChangeHeader change={change} />
-      </Fold>
-    </>
+      </More>
+    </div>
   );
 }

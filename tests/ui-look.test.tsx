@@ -9,9 +9,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const SRC_DIR = path.join(ROOT, 'packages', 'ui', 'src');
 const STYLES_PATH = path.join(SRC_DIR, 'styles.css');
 const LOOK_PATH = path.join(SRC_DIR, 'look.css');
-const ACTIONS_PATH = path.join(SRC_DIR, 'change', 'actions.css');
-const PAGE_PATH = path.join(SRC_DIR, 'change', 'page.css');
-const NOTICES_PATH = path.join(SRC_DIR, 'change', 'notices.css');
 const SERVER_PATH = path.join(SRC_DIR, 'server', 'server.css');
 const MAIN_PATH = path.join(SRC_DIR, 'main.tsx');
 
@@ -92,102 +89,34 @@ function hasSelector(rules: readonly Rule[], selector: string): boolean {
   return rules.some((rule) => selectors(rule).includes(selector));
 }
 
-interface ButtonRules {
-  readonly button: Declarations;
-  readonly pageButton: Declarations;
-  readonly actionButton: Declarations;
-}
-
-async function readButtonRules(): Promise<ButtonRules> {
+async function readLook(): Promise<{ button: Declarations; card: Rule | undefined }> {
   const rules = await readRules(LOOK_PATH);
   return {
     button: effective(rules, 'button'),
-    pageButton: effective(rules, '.page-button'),
-    actionButton: effective(rules, '.action-button'),
-  };
-}
-
-interface CardRules {
-  readonly selector: string;
-  readonly declarations: Declarations;
-  readonly notice: Declarations;
-  readonly stripes: readonly {
-    readonly severity: string;
-    readonly declarations: Declarations;
-    readonly token: string;
-  }[];
-}
-
-async function readCardRules(): Promise<CardRules> {
-  const look = stripComments(await fs.readFile(LOOK_PATH, 'utf8'));
-  const match = /:where\([\s\S]*?\)\s*\{[\s\S]*?\}/.exec(look);
-  const raw = match?.[0] ?? '';
-  const open = raw.indexOf('{');
-  const selector = open === -1 ? '' : raw.slice(0, open).trim();
-  const body = open === -1 ? '' : raw.slice(open + 1, raw.lastIndexOf('}'));
-  const notices = await readRules(NOTICES_PATH);
-  const tokens: Record<string, string> = {
-    red: 'var(--status-dead)',
-    amber: 'var(--status-regressed)',
-    grey: 'var(--status-pending)',
-  };
-  return {
-    selector,
-    declarations: parseDeclarations(body),
-    notice: effective(notices, '.notice'),
-    stripes: ['red', 'amber', 'grey'].map((severity) => ({
-      severity,
-      declarations: effective(notices, `.notice-${severity}`),
-      token: tokens[severity],
-    })),
+    card: rules.find((rule) => rule.selector.includes('.home-group,')),
   };
 }
 
 scenario(
   'web-inspection',
-  'Main and other buttons',
-  { covers: readButtonRules },
+  'Plain buttons and cards',
+  { covers: readLook },
   async ({ run, then }) => {
-    const result = await run();
-    await then(
-      '`.page-button` and `.action-button` have the accent background and surface text, and a plain `button` has the surface background and accent text',
-      () => {
-        assert.equal(result.button.background, 'var(--surface)');
-        assert.equal(result.button.color, 'var(--accent)');
-        assert.equal(result.button['min-height'], '44px');
-        assert.equal(result.button['border-radius'], '6px');
-        assert.match(result.button.font ?? '', /var\(--display\)/);
-        for (const primary of [result.pageButton, result.actionButton]) {
-          assert.equal(primary.background, 'var(--accent)');
-          assert.equal(primary.color, 'var(--surface)');
-        }
-      },
-    );
-  },
-);
-
-scenario(
-  'web-inspection',
-  'A card keeps its notice stripe',
-  { covers: readCardRules },
-  async ({ run, then }) => {
-    const result = await run();
-    await then(
-      'the card rule has no specificity, so the stripe color in `notices.css` wins',
-      () => {
-        assert.ok(result.selector.startsWith(':where('), 'the card rule is inside :where()');
-        assert.ok(result.selector.includes('.notice'), 'the card rule covers .notice');
-        assert.equal(result.declarations.border, '1px solid var(--line)');
-        assert.equal(result.declarations['border-radius'], '8px');
-        assert.equal(result.declarations.background, 'var(--surface)');
-        assert.equal(result.notice.border, undefined, '.notice declares no border');
-        assert.equal(result.notice['border-radius'], undefined, '.notice declares no radius');
-        for (const stripe of result.stripes) {
-          const value = stripe.declarations['border-inline-start'] ?? '';
-          assert.ok(value.includes(stripe.token), `${stripe.severity} uses ${stripe.token}`);
-        }
-      },
-    );
+    const { button, card } = await run();
+    await then('a plain `button` has the surface background and accent text', () => {
+      assert.equal(button.background, 'var(--surface)');
+      assert.equal(button.color, 'var(--accent)');
+      assert.equal(button['min-height'], '44px');
+      assert.equal(button['border-radius'], '6px');
+      assert.match(button.font ?? '', /var\(--display\)/);
+    });
+    await then('the card rule has no specificity', () => {
+      assert.ok(card, 'look.css has a card rule');
+      assert.ok(card.selector.startsWith(':where('));
+      assert.equal(card.declarations.border, '1px solid var(--line)');
+      assert.equal(card.declarations['border-radius'], '8px');
+      assert.equal(card.declarations.background, 'var(--surface)');
+    });
   },
 );
 
@@ -252,73 +181,10 @@ describe('dashboard look stylesheet', () => {
     assert.match(active['text-decoration'] ?? '', /underline/);
   });
 
-  it('drops button and card declarations now supplied by look.css', async () => {
-    const dropped = new Set([
-      'background',
-      'color',
-      'border',
-      'border-color',
-      'border-radius',
-      'padding',
-      'cursor',
-      'font',
-      'font-family',
-      'font-size',
-      'font-weight',
-    ]);
-    const actions = await readRules(ACTIONS_PATH);
-    for (const selector of ['.menu-button', '.action-retry', '.action-button']) {
-      for (const rule of actions) {
-        if (!selectors(rule).includes(selector)) continue;
-        for (const property of Object.keys(rule.declarations)) {
-          assert.equal(dropped.has(property), false, `${selector} still declares ${property}`);
-        }
-      }
-      assert.equal(hasSelector(actions, `${selector}:disabled`), false, selector);
-    }
-    assert.equal(effective(actions, '.action-result').border, undefined);
-    assert.equal(effective(actions, '.action-result')['border-radius'], undefined);
-
-    const page = await readRules(PAGE_PATH);
-    for (const selector of ['.page-button', '.action-button']) {
-      assert.equal(effective(page, selector)['min-height'], '44px', selector);
-    }
-    for (const rule of page) {
-      for (const selector of ['.page-button', '.action-button']) {
-        if (!selectors(rule).includes(selector)) continue;
-        for (const property of Object.keys(rule.declarations)) {
-          assert.equal(dropped.has(property), false, `${selector} still declares ${property}`);
-        }
-      }
-    }
-    assert.equal(hasSelector(page, '.page-button:disabled'), false);
-    assert.equal(hasSelector(page, '.action-button:disabled'), false);
-    for (const selector of ['.page-fold', '.handoff']) {
-      assert.equal(effective(page, selector).border, undefined, selector);
-      assert.equal(effective(page, selector)['border-radius'], undefined, selector);
-    }
-
-    const notices = await readRules(NOTICES_PATH);
-    assert.equal(effective(notices, '.notice').border, undefined);
-    assert.equal(effective(notices, '.notice')['border-radius'], undefined);
-    assert.match(
-      effective(notices, '.notice-red')['border-inline-start'] ?? '',
-      /var\(--status-dead\)/,
-    );
-
+  it('leaves the service panel card to look.css', async () => {
     const server = await readRules(SERVER_PATH);
     assert.equal(effective(server, '.service-panel').border, undefined);
     assert.equal(effective(server, '.service-panel')['border-radius'], undefined);
-  });
-
-  it('styles the page label like the landing page small label', async () => {
-    const label = effective(await readRules(PAGE_PATH), '.page-label');
-    assert.equal(label['font-family'], 'var(--display)');
-    assert.equal(label['font-size'], '0.75rem');
-    assert.equal(label['font-weight'], '600');
-    assert.equal(label['letter-spacing'], '0.08em');
-    assert.equal(label['text-transform'], 'uppercase');
-    assert.equal(label.color, 'var(--muted)');
   });
 
   it('gives each status its soft background and text color', async () => {

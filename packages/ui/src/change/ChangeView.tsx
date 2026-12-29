@@ -1,17 +1,17 @@
-import type { ReactElement } from 'react';
-import { useEffect, useState } from 'react';
+import { type ReactElement, useEffect, useState } from 'react';
+import { Button, Pill } from '../../../design/react/basics.js';
+import { SidePanel } from '../../../design/react/shell.js';
 import type { WebAction, WebActionsDocument, WebChange } from '../contracts.js';
-import { ActionButtons } from './ActionButtons.js';
 import { ActionMenu } from './ActionMenu.js';
-import { ActionResult } from './ActionResult.js';
-import { TaskRetryContext } from './ActionRetry.js';
 import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
+import { PageActions } from './PageActions.js';
 import { PageBlock } from './PageBlock.js';
 import { PageFolds } from './PageFolds.js';
 import type { ActionClient } from './actions-client.js';
 import { unopenedRedLabels } from './notice-state.js';
-import { type ChangePageState, changePage, planRunLine } from './page-model.js';
-import { useChangeActions } from './useChangeActions.js';
+import { type ChangePage, type ChangePageState, changePage, planRunLine } from './page-model.js';
+import { STATE_TONE, isLive } from './state-model.js';
+import { type ChangeActionsState, useChangeActions } from './useChangeActions.js';
 
 /** How often the page re-renders while a planner runs. */
 export const PLANNING_REFRESH_MS = 30_000;
@@ -61,23 +61,90 @@ export interface ChangeViewProps {
   readonly actionClient?: ActionClient;
 }
 
+/** The number, the state in words, the title and one line about it, with the menu beside them. */
+function PageHead({
+  change,
+  page,
+  actions,
+}: {
+  readonly change: WebChange;
+  readonly page: ChangePage;
+  readonly actions: ChangeActionsState;
+}): ReactElement {
+  return (
+    <header className="osq-stack tight">
+      <div className="osq-row apart">
+        <span className="osq-row">
+          {change.id === null ? null : <span className="osq-mono">{change.id}</span>}
+          <Pill tone={STATE_TONE[page.state]} live={isLive(page.state)}>
+            {page.label}
+          </Pill>
+        </span>
+        {actions.document === null ? null : (
+          <ActionMenu
+            document={actions.document}
+            pending={actions.pending}
+            reason={actions.reason}
+            onReasonChange={actions.setReason}
+            onRun={actions.run}
+          />
+        )}
+      </div>
+      <h2 id="change-view-title" className="osq-title">
+        {change.title}
+      </h2>
+      <p className="osq-note">{page.summary}</p>
+    </header>
+  );
+}
+
 /**
- * The change route: one page for every change. The head carries the label,
- * title, summary and the actions menu; the top block says what the change
- * needs now; the details are folded below; and the button bar holds the main
- * action plus the plan buttons that open the hand-off. The view owns no
- * subscription or marker read; its one timer re-renders the planning line.
+ * The same hand-off the unplanned page shows, beside the page you asked for it on.
  *
- * @scenario web-inspection: Page order
- * @scenario web-inspection: Top block per state
- * @scenario web-inspection: Plan buttons without an action client
- * @scenario web-inspection: Approval buttons
+ * @scenario web-inspection: Start planning after Plan it
+ * @adr 019
+ */
+export function PlanPanel({
+  change,
+  start,
+  onClose,
+}: {
+  readonly change: WebChange;
+  readonly start: HandoffStart | null;
+  readonly onClose: () => void;
+}): ReactElement | null {
+  if (!change.planHandoff) return null;
+  const startAndClose = start && {
+    ...start,
+    onStart: () => {
+      onClose();
+      start.onStart();
+    },
+  };
+  return (
+    <SidePanel label="Plan this change" onClose={onClose}>
+      <HandoffBlock
+        handoff={change.planHandoff}
+        start={startAndClose}
+        outcome={planRunLine(change)}
+      />
+    </SidePanel>
+  );
+}
+
+/**
+ * The change route: one page for every change. The head says what it is, the
+ * block what it needs now, the lines below open to the details, and the bar at
+ * the bottom holds what you can do. The view owns no subscription or marker
+ * read; its one timer re-renders the planning line.
+ *
+ * @scenario web-inspection: Page in order
  * @scenario web-inspection: Static export has no buttons
  * @scenario web-inspection: Start planning button
- * @scenario web-inspection: Start planning after Plan it
  * @scenario web-inspection: Planning top block
  * @adr 013
  * @adr 019
+ * @adr 036
  */
 export function ChangeView({
   change,
@@ -88,98 +155,56 @@ export function ChangeView({
   const page = changePage(change);
   const now = usePlanningNow(page.state);
   const review = change.review ?? null;
-  const land = change.land ?? null;
-  const notices = review?.notices ?? null;
-  const planHandoff = change.planHandoff ?? null;
   const [opened, setOpened] = useState<readonly string[]>([]);
-  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const actions = useChangeActions(
     change.folderKey,
     change.asOf,
     actionClient,
     review === null ? undefined : opened,
   );
-
-  const openNotice = (id: string): void => {
-    setOpened((current) => (current.includes(id) ? current : [...current, id]));
-  };
-
-  const toggleHandoff = (): void => setHandoffOpen((current) => !current);
-
-  const approveBlockedBy = notices === null ? [] : unopenedRedLabels(notices, opened);
-  const digestFlags = actionClient === undefined && review !== null ? review.digest.flags : [];
-  const showPlanButtons = planHandoff !== null;
-  const openedHandoff = handoffOpen && planHandoff !== null && page.state !== 'unplanned';
   const start = planStart(actions.document, actions.pending, actions.run);
-  const outcome = planRunLine(change);
+  const openNotice = (id: string): void =>
+    setOpened((current) => (current.includes(id) ? current : [...current, id]));
 
   return (
-    <section className="view change-view" aria-labelledby="change-view-title">
-      <p className="page-label">{page.label}</p>
-      <h2 id="change-view-title">{change.title}</h2>
-      <p className="page-summary">{page.summary}</p>
-      {actions.document === null ? null : (
-        <ActionMenu
-          document={actions.document}
-          pending={actions.pending}
-          reason={actions.reason}
-          onReasonChange={actions.setReason}
-          onRun={actions.run}
-        />
+    <section className="view osq osq-stack" aria-labelledby="change-view-title">
+      <PageHead change={change} page={page} actions={actions} />
+      {error === null ? null : (
+        <div className="osq-row" role="alert">
+          <span className="osq-note bad">{error}</span>
+          {onRefresh === undefined ? null : <Button onClick={onRefresh}>Retry</Button>}
+        </div>
       )}
-      {error !== null ? (
-        <p className="state state-error" role="alert">
-          {error}{' '}
-          {onRefresh !== undefined ? (
-            <button type="button" className="change-retry" onClick={onRefresh}>
-              Retry
-            </button>
-          ) : null}
-        </p>
+      <PageBlock
+        change={change}
+        page={page}
+        onOpenNotice={openNotice}
+        start={start}
+        outcome={planRunLine(change)}
+        now={now}
+      />
+      <PageFolds
+        change={change}
+        state={page.state}
+        retry={actions.retry}
+        manual={actions.document?.manual}
+      />
+      <PageActions
+        page={page}
+        id={change.id}
+        document={actions.document}
+        pending={actions.pending}
+        result={actions.result}
+        blockedBy={review?.notices ? unopenedRedLabels(review.notices, opened) : []}
+        canPlan={Boolean(change.planHandoff)}
+        onRun={actions.run}
+        onPlan={() => setPlanning(true)}
+        onClose={actions.clearResult}
+      />
+      {planning ? (
+        <PlanPanel change={change} start={start} onClose={() => setPlanning(false)} />
       ) : null}
-      {openedHandoff ? (
-        <HandoffBlock handoff={planHandoff} start={start} outcome={outcome} />
-      ) : null}
-      <TaskRetryContext.Provider value={actions.retry}>
-        <PageBlock
-          change={change}
-          page={page}
-          notices={notices}
-          onOpenNotice={openNotice}
-          start={start}
-          outcome={outcome}
-          now={now}
-        />
-        <PageFolds change={change} review={review} land={land} digestFlags={digestFlags} />
-      </TaskRetryContext.Provider>
-      <div className="page-buttons">
-        {actions.document === null ? null : (
-          <ActionButtons
-            document={actions.document}
-            main={page.main}
-            pending={actions.pending}
-            onRun={actions.run}
-            flags={review === null ? [] : review.digest.flags}
-            approveBlockedBy={approveBlockedBy}
-          />
-        )}
-        {showPlanButtons && page.main === 'plan-it' ? (
-          <button type="button" className="page-button" onClick={toggleHandoff}>
-            Plan it
-          </button>
-        ) : null}
-        {showPlanButtons && page.second === 'plan-again' ? (
-          <button type="button" className="page-button" onClick={toggleHandoff}>
-            Plan again
-          </button>
-        ) : null}
-        {showPlanButtons && page.second === 'plan-it-myself' ? (
-          <button type="button" className="page-button" onClick={toggleHandoff}>
-            Plan it myself
-          </button>
-        ) : null}
-      </div>
-      {actions.result === null ? null : <ActionResult result={actions.result} />}
     </section>
   );
 }

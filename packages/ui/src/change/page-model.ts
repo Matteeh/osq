@@ -1,6 +1,8 @@
-import type { LandView, WebChange } from '../contracts.js';
+import type { WebChange } from '../contracts.js';
+import { elapsedText } from './format.js';
 import { type ChangePageState, STATE_LABEL, changeState } from './state-model.js';
 
+export { landLine } from './land-model.js';
 export type { ChangePageState } from './state-model.js';
 
 /**
@@ -112,12 +114,6 @@ export function changePage(change: WebChange): ChangePage {
   }
 }
 
-function elapsedText(seconds: number | null): string {
-  if (seconds === null) return 'unavailable';
-  if (seconds < 60) return `${seconds}s`;
-  return `${Math.floor(seconds / 60)} min`;
-}
-
 /**
  * The progress line of a change: its first running task, or its done count.
  *
@@ -197,30 +193,6 @@ export function haltFacts(change: WebChange): HaltFacts {
     reason: change.nextStep?.detail ?? 'unavailable',
     touched: [],
   };
-}
-
-function gateName(gate: LandView['gates'][number]): string {
-  if (gate.kind === 'task') return `Task ${gate.task ?? ''}`.trimEnd();
-  if (gate.kind === 'verify') return 'Verify';
-  if (gate.kind === 'check') return 'Check';
-  return 'Validator';
-}
-
-/**
- * The first land line that applies to a land view: a halt, a sync stop, a
- * failed gate, no gates, or every gate passed.
- *
- * @scenario web-inspection: Land line
- * @adr 013
- */
-export function landLine(land: LandView): string {
-  if (land.halt) return `Halted: ${land.halt.message}`;
-  if (land.lastSyncStop) return `Sync stopped: ${land.lastSyncStop.message}`;
-  const failed = land.gates.find((gate) => gate.outcome === 'failed');
-  if (failed) return `${gateName(failed)} failed`;
-  const g = land.gates.length;
-  if (g === 0) return 'No gates recorded';
-  return `All ${g} ${g === 1 ? 'gate' : 'gates'} passed`;
 }
 
 /**

@@ -178,7 +178,7 @@ describe('land view sections', () => {
 
   it('says None recorded without gates', () => {
     const html = render(webChange({ land: landView() }));
-    assert.match(html, /Gates at archive<\/h4><p class="review-none">None recorded<\/p>/);
+    assert.match(html, /Gates at archive<\/h3><p class="osq-note">None recorded<\/p>/);
   });
 
   it('renders the diff line or Unavailable', () => {
@@ -187,7 +187,7 @@ describe('land view sections', () => {
     );
     assert.match(withDiff, /4 files changed, \+12 -3/);
     const withoutDiff = render(webChange({ land: landView() }));
-    assert.match(withoutDiff, /Diff<\/h4><p class="land-diff">Unavailable<\/p>/);
+    assert.match(withoutDiff, /Diff<\/h3><p class="osq-text">Unavailable<\/p>/);
   });
 
   it('renders each capability spec change and a rename as from to', () => {
@@ -215,8 +215,8 @@ describe('land view sections', () => {
 
   it('says None without spec changes or disclosures', () => {
     const html = render(webChange({ land: landView() }));
-    assert.match(html, /Spec changes<\/h4><p class="review-none">None<\/p>/);
-    assert.match(html, /Executor disclosures<\/h4><p class="review-none">None<\/p>/);
+    assert.match(html, /Spec changes<\/h3><p class="osq-note">None<\/p>/);
+    assert.match(html, /Executor disclosures<\/h3><p class="osq-note">None<\/p>/);
   });
 
   it('renders disclosure text in a wrapping preformatted element', () => {
@@ -229,8 +229,8 @@ describe('land view sections', () => {
         }),
       }),
     );
-    assert.match(html, /<pre class="review-text">Renamed the helper\.<\/pre>/);
-    assert.match(html, /<pre class="review-text">Found a stale test\.<\/pre>/);
+    assert.match(html, /<pre class="osq-raw">Renamed the helper\.<\/pre>/);
+    assert.match(html, /<pre class="osq-raw">Found a stale test\.<\/pre>/);
     assert.match(html, /Task 1/);
   });
 
@@ -247,10 +247,10 @@ describe('land view sections', () => {
         }),
       }),
     );
-    assert.match(html, /<h4>Halted<\/h4>/);
+    assert.match(html, />Halted<\/h3>/);
     assert.match(html, /verify_red/);
     assert.match(html, /verify failed/);
-    assert.match(html, /<h4>Sync stopped<\/h4>/);
+    assert.match(html, />Sync stopped<\/h3>/);
     assert.match(html, /sync_conflict/);
     assert.match(html, /src\/a\.ts conflicts/);
   });
@@ -269,12 +269,12 @@ describe('land view placement', () => {
       }),
     );
     const order = [
-      '<h3 id="land-title">Land</h3>',
-      '<h4>Gates at archive</h4>',
-      '<h4>Diff</h4>',
-      '<h4>Spec changes</h4>',
-      '<h4>Executor disclosures</h4>',
-      '<table class="task-table">',
+      '<summary>Landing<',
+      '>Gates at archive</h3>',
+      '>Diff</h3>',
+      '>Spec changes</h3>',
+      '>Executor disclosures</h3>',
+      'class="osq-tasks"',
     ];
     let previous = -1;
     for (const marker of order) {
@@ -289,7 +289,7 @@ describe('land view placement', () => {
     const missing = render(change);
     const nulled = render({ ...change, land: null });
     assert.equal(missing, nulled);
-    assert.equal(missing.includes('<h3 id="land-title">'), false);
+    assert.equal(missing.includes('<summary>Landing<'), false);
   });
 });
 
@@ -301,7 +301,7 @@ describe('land view against a real document', () => {
     const document = await getWebChange(root, '002-archived-change', DEFAULT_CONFIG);
     assert.ok(document.land, 'an archived change should carry a land view');
     const html = render(document);
-    assert.match(html, /<h3 id="land-title">Land<\/h3>/);
+    assert.match(html, /<summary>Landing</);
     assert.match(html, /Gates at archive/);
   });
 });

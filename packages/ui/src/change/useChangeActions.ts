@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
-import type { TaskRetry } from './ActionRetry.js';
 import type { ActionClient, WebActionInput } from './actions-client.js';
 import { approveInput } from './notice-state.js';
+
+/** The retry buttons of the task list, from the same loaded actions. */
+export interface TaskRetry {
+  /** The task numbers a human may retry, in action order. */
+  readonly targets: readonly string[];
+  /** True while one tap runs; every retry button is disabled. */
+  readonly pending: boolean;
+  readonly onRetry: (target: string) => void;
+}
 
 /** Everything the change view needs from its loaded actions. */
 export interface ChangeActionsState {
@@ -10,11 +18,13 @@ export interface ChangeActionsState {
   readonly document: WebActionsDocument | null;
   readonly pending: boolean;
   readonly result: WebActionResult | null;
+  /** Put the last answer away. */
+  readonly clearResult: () => void;
   readonly reason: string;
   readonly setReason: (reason: string) => void;
   /** Run one action: post it, show the answer, then load the actions again. */
   readonly run: (action: WebAction) => void;
-  /** The task-table retry controls, derived from the same loaded document. */
+  /** The task list's retry controls, derived from the same loaded document. */
   readonly retry: TaskRetry;
 }
 
@@ -65,10 +75,10 @@ function taskTargets(document: WebActionsDocument | null): string[] {
  * again. A static export passes no client, so it loads nothing and every
  * action affordance stays hidden.
  *
- * @scenario web-inspection: Approval buttons
+ * @scenario web-inspection: Buttons for each state
  * @scenario web-inspection: Result after a tap
  * @scenario web-inspection: Static export has no buttons
- * @scenario web-inspection: Reject in the menu
+ * @scenario web-inspection: Menu entries
  * @adr 013
  * @adr 019
  */
@@ -129,5 +139,7 @@ export function useChangeActions(
     onRetry: (target: string) => run({ verb: 'retry', command: '', target }),
   };
 
-  return { document, pending, result, reason, setReason, run, retry };
+  const clearResult = useCallback(() => setResult(null), []);
+
+  return { document, pending, result, clearResult, reason, setReason, run, retry };
 }

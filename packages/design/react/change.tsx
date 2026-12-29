@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Icon, Mark, Pill, type Tone, cx } from './basics.js';
 
 export type StepState = 'waiting' | 'running' | 'done' | 'failed';
@@ -32,19 +33,36 @@ export function Progress({ steps }: { steps: readonly StepState[] }) {
   );
 }
 
-export function TaskList({ tasks }: { tasks: readonly { title: string; state: StepState }[] }) {
+export interface TaskItem {
+  title: string;
+  state: StepState;
+  note?: string;
+  /** What belongs to the task: a button, or more to open. */
+  more?: ReactNode;
+}
+
+/**
+ * The tasks of a change, each with a step and what belongs to it.
+ *
+ * @scenario web-inspection: Shared pieces drawn
+ * @adr 036
+ */
+export function TaskList({ tasks }: { tasks: readonly TaskItem[] }) {
   return (
     <ul className="osq-tasks">
-      {tasks.map((task) => (
-        <li key={task.title} className={task.state}>
+      {tasks.map((task, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two tasks can share a title
+        <li key={index} className={task.state}>
           <i>
             {task.state === 'done' && <Icon name="check" size="tiny" />}
             {task.state === 'failed' && <Icon name="cross" size="tiny" />}
           </i>
-          <span>
+          <div>
             {task.title}
             <span className="osq-hidden">, {task.state}</span>
-          </span>
+            {task.note && <p className="osq-note">{task.note}</p>}
+            {task.more}
+          </div>
         </li>
       ))}
     </ul>

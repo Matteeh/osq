@@ -1,6 +1,6 @@
 /* The landing page's buttons, pills and cards, on the shared tokens. */
 
-/* Every button is the secondary one; the primary classes below fill it. */
+/* Every button is the secondary one; a main button comes from packages/design. */
 button {
   display: inline-flex;
   align-items: center;
@@ -22,19 +22,6 @@ button:hover:not(:disabled) {
 button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
-}
-
-.page-button,
-.action-button {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--surface);
-}
-
-.page-button:hover:not(:disabled),
-.action-button:hover:not(:disabled) {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 
 .status-badge {
@@ -75,16 +62,7 @@ button:disabled {
 }
 
 /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
-:where(
-    .home-group,
-    .report-figure,
-    .service-panel,
-    .page-fold,
-    .handoff,
-    .notice,
-    .action-result,
-    .graph-capability
-  ) {
+:where(.home-group, .report-figure, .service-panel, .graph-capability) {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);

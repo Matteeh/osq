@@ -45,19 +45,8 @@ export function coverageText(coverage: WebCoverage): string {
   return `${formatCount(coverage.reported)} of ${formatCount(coverage.total)}`;
 }
 
-/** A cost value with its exact coverage immediately beside it. */
-export function costWithCoverage(value: number | null, coverage: WebCoverage): string {
-  return `${formatCost(value, coverage)} (${coverageText(coverage)} attempts reported)`;
-}
-
-/** The server-derived running start and elapsed seconds, never a client timer. */
-export function runningDescription(task: {
-  readonly state: string;
-  readonly runningStart: string | null;
-  readonly runningElapsedSeconds: number | null;
-}): string | null {
-  if (task.state !== 'running') return null;
-  const started = formatTimestamp(task.runningStart);
-  const elapsed = formatSeconds(task.runningElapsedSeconds);
-  return `running since ${started}, ${elapsed} elapsed`;
+/** A number of seconds as `42s` or `12 min`, or the explicit unavailable label. */
+export function elapsedText(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return UNAVAILABLE;
+  return seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)} min`;
 }

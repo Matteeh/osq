@@ -1,132 +1,89 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+import { Raw } from '../../../design/react/basics.js';
 import type { LandDisclosure, LandGate, LandView } from '../contracts.js';
+import { diffLine, gateName, landHeadline } from './land-model.js';
 
-export interface LandPanelProps {
-  readonly land: LandView;
-}
-
-/** The one-line verdict a lander reads first. */
-function headline(land: LandView): string {
-  if (land.landed === null) return 'Git is off';
-  if (land.landed) return 'Landed';
-  const branch = land.defaultBranch ?? 'main';
-  if (land.mainCommits === null) {
-    return `Not landed. Branch osq/${land.folderName} not found`;
-  }
-  if (land.mainCommits === 0) {
-    return `Not landed. ${branch} has not moved since archive`;
-  }
-  const noun = land.mainCommits === 1 ? 'commit' : 'commits';
-  return `Not landed. ${branch} has ${land.mainCommits} new ${noun} since archive; Land will merge them and run verify again`;
-}
-
-function gateName(gate: LandGate): string {
-  if (gate.kind === 'task') return `Task ${gate.task ?? ''}`.trimEnd();
-  if (gate.kind === 'verify') return 'Verify';
-  if (gate.kind === 'check') return 'Check';
-  return 'Validator';
-}
-
-function GateItem({ gate }: { readonly gate: LandGate }): ReactElement {
-  const duration = gate.durationSeconds === null ? null : `in ${Math.round(gate.durationSeconds)}s`;
-  const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `exit ${gate.exitCode}` : null;
-  const findings =
-    gate.kind === 'validator' && gate.findings !== null ? `${gate.findings} findings` : null;
+function Part({
+  title,
+  children,
+}: { readonly title: string; readonly children: ReactNode }): ReactElement {
   return (
-    <li className="land-gate">
-      <strong>{gateName(gate)}</strong>
-      {': '}
-      <span className="land-outcome">{gate.outcome}</span>
-      {duration !== null ? ` ${duration}` : ''}
-      {exit !== null ? ` ${exit}` : ''}
-      {findings !== null ? `, ${findings}` : ''}{' '}
-      <code className="land-command">{gate.command}</code>
+    <section>
+      <h3 className="osq-subheading">{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+const None = ({ text = 'None' }: { readonly text?: string }): ReactElement => (
+  <p className="osq-note">{text}</p>
+);
+
+/** `Task 2: failed in 3s, exit 7`, with the command under it. */
+function GateItem({ gate }: { readonly gate: LandGate }): ReactElement {
+  const time = gate.durationSeconds === null ? '' : ` in ${Math.round(gate.durationSeconds)}s`;
+  const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `, exit ${gate.exitCode}` : '';
+  const findings =
+    gate.kind === 'validator' && gate.findings !== null ? `, ${gate.findings} findings` : '';
+  return (
+    <li>
+      <b>{gateName(gate)}</b>: {`${gate.outcome}${time}${exit}${findings}`}
+      <Raw code>{gate.command}</Raw>
     </li>
   );
 }
 
-function GateList({ gates }: { readonly gates: readonly LandGate[] }): ReactElement {
-  if (gates.length === 0) return <p className="review-none">None recorded</p>;
+function SpecChanges({ land }: { readonly land: LandView }): ReactElement {
+  if (land.capabilities.length === 0) return <None />;
   return (
-    <ul className="land-gates">
-      {gates.map((gate, index) => (
-        <GateItem key={`${gate.kind}-${gate.task ?? index}-${gate.timestamp}`} gate={gate} />
-      ))}
-    </ul>
+    <>
+      {land.capabilities.map((capability) => {
+        const lines = [
+          ...(['added', 'modified', 'removed'] as const).map(
+            (kind) => [kind, capability[kind]] as const,
+          ),
+          ['renamed', capability.renamed.map((entry) => `${entry.from} → ${entry.to}`)] as const,
+        ];
+        return (
+          <div key={capability.name}>
+            <b>{capability.name}</b>
+            <ul className="osq-list">
+              {lines.map(([kind, names]) =>
+                names.length === 0 ? null : (
+                  <li key={kind}>
+                    {kind}: {names.join(', ')}
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+        );
+      })}
+    </>
   );
 }
 
-function DiffLine({ land }: { readonly land: LandView }): ReactElement {
-  if (land.diff === null) return <p className="land-diff">Unavailable</p>;
+function Disclosure({ entry }: { readonly entry: LandDisclosure }): ReactElement {
   return (
-    <p className="land-diff">
-      {land.diff.files} files changed, +{land.diff.added} -{land.diff.removed}
-    </p>
-  );
-}
-
-function SpecChanges({
-  capabilities,
-}: {
-  readonly capabilities: LandView['capabilities'];
-}): ReactElement {
-  if (capabilities.length === 0) return <p className="review-none">None</p>;
-  return (
-    <div className="land-spec-changes">
-      {capabilities.map((capability) => (
-        <div className="land-capability" key={capability.name}>
-          <p className="land-capability-name">{capability.name}</p>
-          <ul className="land-spec-list">
-            {capability.added.length > 0 ? <li>added: {capability.added.join(', ')}</li> : null}
-            {capability.modified.length > 0 ? (
-              <li>modified: {capability.modified.join(', ')}</li>
-            ) : null}
-            {capability.removed.length > 0 ? (
-              <li>removed: {capability.removed.join(', ')}</li>
-            ) : null}
-            {capability.renamed.length > 0 ? (
-              <li>
-                renamed:{' '}
-                {capability.renamed.map((rename) => `${rename.from} → ${rename.to}`).join(', ')}
-              </li>
-            ) : null}
-          </ul>
-        </div>
-      ))}
+    <div>
+      <b>Task {entry.task}</b>
+      {entry.deviated === null ? null : (
+        <>
+          <p className="osq-note">Did differently</p>
+          <Raw>{entry.deviated}</Raw>
+        </>
+      )}
+      {entry.outsideScope === null ? null : (
+        <>
+          <p className="osq-note">Found outside its scope</p>
+          <Raw>{entry.outsideScope}</Raw>
+        </>
+      )}
     </div>
   );
 }
 
-function Disclosures({
-  disclosures,
-}: {
-  readonly disclosures: readonly LandDisclosure[];
-}): ReactElement {
-  if (disclosures.length === 0) return <p className="review-none">None</p>;
-  return (
-    <div className="land-disclosures">
-      {disclosures.map((entry) => (
-        <div className="land-disclosure" key={entry.task}>
-          <p className="land-task">Task {entry.task}</p>
-          {entry.deviated !== null ? (
-            <>
-              <p className="land-label">deviated</p>
-              <pre className="review-text">{entry.deviated}</pre>
-            </>
-          ) : null}
-          {entry.outsideScope !== null ? (
-            <>
-              <p className="land-label">outside scope</p>
-              <pre className="review-text">{entry.outsideScope}</pre>
-            </>
-          ) : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function MessageSection({
+function Stop({
   title,
   reason,
   message,
@@ -136,42 +93,49 @@ function MessageSection({
   readonly message: string;
 }): ReactElement {
   return (
-    <section className="land-subsection">
-      <h4>{title}</h4>
-      {reason !== null ? <p className="land-reason">{reason}</p> : null}
-      <pre className="review-text land-text">{message}</pre>
-    </section>
+    <Part title={title}>
+      {reason === null ? null : <p className="osq-note">{reason}</p>}
+      <Raw code>{message}</Raw>
+    </Part>
   );
 }
 
 /**
- * What landing an archived change will do: its archive gates, diff, spec
- * changes, executor disclosures, and any halt or sync stop. It only reads the
- * `LandView` it is given.
+ * What landing an archived change will do: its gates, size, spec changes, what
+ * the agents disclosed, and any halt or sync stop.
+ *
+ * @scenario web-inspection: Ready to land
+ * @scenario web-inspection: Landed record
  */
-export function LandPanel({ land }: LandPanelProps): ReactElement {
+export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
+  const { gates, disclosures, halt, lastSyncStop } = land;
   return (
-    <section className="land" aria-labelledby="land-title">
-      <h3 id="land-title">Land</h3>
-      <p className="land-headline">{headline(land)}</p>
-      <h4>Gates at archive</h4>
-      <GateList gates={land.gates} />
-      <h4>Diff</h4>
-      <DiffLine land={land} />
-      <h4>Spec changes</h4>
-      <SpecChanges capabilities={land.capabilities} />
-      <h4>Executor disclosures</h4>
-      <Disclosures disclosures={land.disclosures} />
-      {land.halt !== null ? (
-        <MessageSection title="Halted" reason={land.halt.reason} message={land.halt.message} />
-      ) : null}
-      {land.lastSyncStop !== null ? (
-        <MessageSection
-          title="Sync stopped"
-          reason={land.lastSyncStop.reason}
-          message={land.lastSyncStop.message}
-        />
-      ) : null}
-    </section>
+    <div className="osq-stack">
+      <p className="osq-text">{landHeadline(land)}</p>
+      <Part title="Gates at archive">
+        {gates.length === 0 ? <None text="None recorded" /> : null}
+        <ul className="osq-list">
+          {gates.map((gate, index) => (
+            <GateItem key={`${gate.kind}-${gate.task ?? index}-${gate.timestamp}`} gate={gate} />
+          ))}
+        </ul>
+      </Part>
+      <Part title="Diff">
+        <p className="osq-text">{diffLine(land) ?? 'Unavailable'}</p>
+      </Part>
+      <Part title="Spec changes">
+        <SpecChanges land={land} />
+      </Part>
+      <Part title="Executor disclosures">
+        {disclosures.length === 0 ? <None /> : null}
+        {disclosures.map((entry) => (
+          <Disclosure key={entry.task} entry={entry} />
+        ))}
+      </Part>
+      {halt === null ? null : <Stop title="Halted" {...halt} />}
+      {lastSyncStop === null ? null : (
+        <Stop title="Sync stopped" reason={lastSyncStop.reason} message={lastSyncStop.message} />
+      )}
+    </div>
   );
 }

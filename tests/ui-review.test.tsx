@@ -5,19 +5,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import {
-  ActionButtons,
-  ApprovalFlags,
-  ChangeView,
-  DeltaReview,
-} from '../packages/ui/src/change/index.js';
-import type {
-  ApprovalFlag,
-  WebAction,
-  WebChange,
-  WebDeltaRequirement,
-  WebReview,
-} from '../packages/ui/src/contracts.js';
+import { DeltaReview } from '../packages/ui/src/change/DeltaReview.js';
+import { ChangeView } from '../packages/ui/src/change/index.js';
+import type { WebChange, WebDeltaRequirement, WebReview } from '../packages/ui/src/contracts.js';
 import { DEFAULT_CONFIG } from '../src/core/foundation/config.js';
 import type { ApprovalDigest } from '../src/core/spec/digest.js';
 import { getWebChange } from '../src/core/web/web-data.js';
@@ -26,9 +16,6 @@ import { createChange, createProject, restoreEnv } from './planning-observed-hel
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const OPENSPEC_ROOT = DEFAULT_CONFIG.paths.openspecRoot;
 const REVIEW_CSS = path.join(ROOT, 'packages', 'ui', 'src', 'change', 'review.css');
-
-const APPROVE: WebAction = { verb: 'approve', command: 'osq approve 001', target: null };
-const RETRY: WebAction = { verb: 'retry', command: 'osq retry 001 change', target: 'change' };
 
 const LIVING_ALPHA = [
   '# alpha Specification',
@@ -102,15 +89,6 @@ async function write(root: string, relative: string, content: string): Promise<v
   await fs.writeFile(target, content, 'utf8');
 }
 
-function approvalFlag(overrides: Partial<ApprovalFlag> = {}): ApprovalFlag {
-  return {
-    id: 'removed_requirement',
-    label: 'removes 1 requirements from alpha',
-    excerpt: 'Alpha three',
-    ...overrides,
-  };
-}
-
 function digest(overrides: Partial<ApprovalDigest> = {}): ApprovalDigest {
   return {
     change: '001-review-change',
@@ -177,52 +155,14 @@ function render(element: ReturnType<typeof createElement>): string {
 }
 
 describe('approve review view', () => {
-  it('shows the review sections in order, then the tasks and the digest', () => {
-    const html = render(createElement(ChangeView, { change: webChange({ review: review() }) }));
-    const order = [
-      '<h3>Goal</h3>',
-      '<h3>Non-goals</h3>',
-      '<h3>Surface</h3>',
-      '<h3>Decisions</h3>',
-      '<h3>Human steps</h3>',
-      '<h3>Contract</h3>',
-      '<h3>Deltas</h3>',
-      '<p class="tasks-empty">No tasks are recorded for this change.</p>',
-      '<h3>Approval digest</h3>',
-    ];
-    let previous = -1;
-    for (const marker of order) {
-      const index = html.indexOf(marker);
-      assert.ok(index > previous, `${marker} should follow the previous section`);
-      previous = index;
-    }
-    assert.match(html, /<pre class="review-text">The review goal\.<\/pre>/);
-    assert.match(html, /<pre class="review-text">Approval digest body\.<\/pre>/);
-  });
-
   it('says None for an empty review section', () => {
     const html = render(
       createElement(ChangeView, {
         change: webChange({ review: review({ nonGoals: '', surface: '' }) }),
       }),
     );
-    assert.match(html, /<h3>Non-goals<\/h3><p class="review-none">None<\/p>/);
-    assert.match(html, /<h3>Surface<\/h3><p class="review-none">None<\/p>/);
-  });
-
-  it('lists the digest flags when there is no action client', () => {
-    const flag = approvalFlag({ excerpt: 'the removed name' });
-    const html = render(
-      createElement(ChangeView, {
-        change: webChange({ review: review({ digest: digest({ flags: [flag] }) }) }),
-      }),
-    );
-    const digestIndex = html.indexOf('<h3>Approval digest</h3>');
-    const labelIndex = html.indexOf(flag.label);
-    const excerptIndex = html.indexOf(flag.excerpt);
-    assert.ok(labelIndex > digestIndex);
-    assert.ok(excerptIndex > digestIndex);
-    assert.match(html, /<strong>removes 1 requirements from alpha<\/strong>/);
+    assert.match(html, />Non-goals<\/h3><p class="osq-note">None<\/p>/);
+    assert.match(html, />Surface<\/h3><p class="osq-note">None<\/p>/);
   });
 
   it('shows New requirement, Removed, and Renamed from wording', () => {
@@ -259,69 +199,15 @@ describe('approve review view', () => {
     const missing = render(createElement(ChangeView, { change }));
     const nulled = render(createElement(ChangeView, { change: { ...change, review: null } }));
     assert.equal(missing, nulled);
-    assert.equal(missing.includes('<h3>Non-goals</h3>'), false);
+    assert.equal(missing.includes('Non-goals'), false);
   });
 
-  it('styles the review text and the delta pair to wrap at phone width', async () => {
+  it('puts the two sides of a requirement above each other when there is no room', async () => {
     const css = await fs.readFile(REVIEW_CSS, 'utf8');
-    assert.match(css, /\.review-text\s*\{[^}]*white-space:\s*pre-wrap/);
-    assert.match(css, /\.review-text\s*\{[^}]*overflow-wrap:\s*anywhere/);
-    assert.match(css, /\.delta-pair\s*\{[^}]*display:\s*grid/);
     assert.match(
       css,
       /\.delta-pair\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*18rem\),\s*1fr\)\)/,
     );
-  });
-});
-
-describe('approval flags', () => {
-  it('renders nothing for an empty flag list', () => {
-    assert.equal(render(createElement(ApprovalFlags, { flags: [] })), '');
-  });
-
-  it('places each flag and excerpt inside the Approve button item', () => {
-    const flag = approvalFlag({ excerpt: 'the removed name' });
-    const html = render(
-      createElement(ActionButtons, {
-        document: { folderKey: '001-review-change', token: 'tok', actions: [APPROVE], manual: [] },
-        main: 'approve',
-        pending: false,
-        onRun: () => {},
-        flags: [flag],
-      }),
-    );
-    assert.match(
-      html,
-      /<div class="action-item"><button[^>]*>Approve<\/button><ul class="approval-flags">/,
-    );
-    assert.match(
-      html,
-      /<li class="approval-flag"><strong>removes 1 requirements from alpha<\/strong>/,
-    );
-    assert.match(html, /the removed name/);
-  });
-
-  it('places the flags before the buttons when there is no approve action', () => {
-    const flag = approvalFlag();
-    const html = render(
-      createElement(
-        'div',
-        { className: 'page-buttons' },
-        createElement(ActionButtons, {
-          document: { folderKey: '001-review-change', token: 'tok', actions: [RETRY], manual: [] },
-          main: 'approve',
-          pending: false,
-          onRun: () => {},
-          flags: [flag],
-        }),
-        createElement('button', { type: 'button', className: 'page-button' }, 'Plan again'),
-      ),
-    );
-    const flagsIndex = html.indexOf('<ul class="approval-flags">');
-    const buttonsIndex = html.indexOf('Plan again');
-    assert.ok(flagsIndex >= 0);
-    assert.ok(flagsIndex < buttonsIndex);
-    assert.equal(html.includes('action-button'), false);
   });
 });
 
@@ -351,7 +237,10 @@ describe('approve review against a real document', () => {
     const html = render(createElement(ChangeView, { change: document }));
     assert.ok(html.includes(modified.living));
     assert.ok(html.includes(modified.proposed));
-    assert.ok(html.includes(removedFlag.label));
-    assert.ok(html.includes(removedFlag.excerpt));
+    // The notice with the same id says it, so the flag is not said twice.
+    assert.match(html, /removes requirements/);
+    const extra = html.slice(html.indexOf('Worth checking'));
+    assert.match(extra, /verify without a test/);
+    assert.equal(extra.includes(`<b>${removedFlag.label}`), false);
   });
 });

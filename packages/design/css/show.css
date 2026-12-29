@@ -193,12 +193,16 @@ button.osq-item:hover b,
   padding: 0;
   list-style: none;
 }
-.osq-tasks li {
+.osq-tasks > li {
   display: flex;
   gap: 10px;
   padding: 6px 0;
 }
-.osq-tasks i {
+.osq-tasks > li > div {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.osq-tasks > li > i {
   display: grid;
   flex: none;
   place-items: center;
@@ -209,18 +213,18 @@ button.osq-item:hover b,
   border-radius: 50%;
   color: var(--surface);
 }
-.osq-tasks .done i {
+.osq-tasks > .done > i {
   border-color: var(--green-fg);
   background: var(--green-fg);
 }
-.osq-tasks .failed i {
+.osq-tasks > .failed > i {
   border-color: var(--red-fg);
   background: var(--red-fg);
 }
-.osq-tasks .running i {
+.osq-tasks > .running > i {
   border-color: var(--blue-fg);
 }
-.osq-tasks .running i::before {
+.osq-tasks > .running > i::before {
   content: "";
   width: 8px;
   height: 8px;

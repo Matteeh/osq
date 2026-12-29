@@ -151,7 +151,13 @@ function ChangeRoute({
     );
   }
   return (
-    <ChangeView change={change} error={error} onRefresh={onRefresh} actionClient={actionClient} />
+    <ChangeView
+      key={change.folderKey}
+      change={change}
+      error={error}
+      onRefresh={onRefresh}
+      actionClient={actionClient}
+    />
   );
 }
 

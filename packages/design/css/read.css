@@ -1,0 +1,103 @@
+/* Things you read or act on at the end of a page: text as it was written, notices that open, the button bar. */
+.osq-raw {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 400 var(--t2) / 1.5 var(--sans);
+}
+/* A comfortable line to read; code keeps the whole width. */
+.osq-raw:not(.code) {
+  max-width: 75ch;
+}
+.osq-raw.code {
+  padding: var(--s3);
+  border-radius: var(--r2);
+  background: var(--pill);
+  color: var(--fg);
+  font: 400 var(--t1) / 1.5 var(--mono);
+}
+
+.osq-notice > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--tap);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.osq-notice > summary > b {
+  flex: 1;
+}
+.osq-notice > summary > .osq-icon:last-child,
+.osq-more > summary > .osq-icon {
+  transition: transform 0.15s;
+}
+.osq-notice[open] > summary > .osq-icon:last-child,
+.osq-more[open] > summary > .osq-icon {
+  transform: rotate(180deg);
+}
+.osq-notice.opens {
+  padding-block: var(--s1);
+}
+.osq-notice.opens > .osq-raw {
+  padding-bottom: var(--s2);
+}
+
+.osq-card .osq-notice b {
+  display: flex;
+}
+.osq-card .osq-more,
+.osq-tasks .osq-more {
+  border-top: 0;
+}
+.osq-more[open] {
+  padding-bottom: var(--s4);
+}
+
+/* Stays at the bottom of the screen while the page above it scrolls, and never covers what has focus. */
+:root:has(.osq-actions) {
+  scroll-padding-bottom: 200px;
+}
+.osq-actions {
+  max-height: 70vh;
+  overflow: auto;
+  position: sticky;
+  z-index: 4;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s3) 0 max(var(--s3), env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.osq-actions > .osq-row > .osq-btn {
+  flex: 1 1 140px;
+  max-width: 400px;
+}
+
+.osq-list {
+  margin: 0;
+  padding-left: 20px;
+  overflow-wrap: anywhere;
+}
+.osq-list > li + li {
+  margin-top: var(--s1);
+}
+.osq-facts {
+  display: grid;
+  grid-template-columns: fit-content(40%) 1fr;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.osq-facts dt {
+  color: var(--muted);
+}
+.osq-facts dd {
+  margin: 0;
+}
+.osq-actions .osq-more {
+  flex: 1;
+  border-top: 0;
+}

@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { Raw } from '../../../design/react/basics.js';
 import type { WebDeltaCapability, WebDeltaRequirement } from '../contracts.js';
 
 export interface DeltaReviewProps {
@@ -21,52 +22,37 @@ function proposedText(requirement: WebDeltaRequirement): string {
   return requirement.proposed ?? 'None';
 }
 
-function DeltaColumn({
-  title,
-  text,
-}: { readonly title: string; readonly text: string }): ReactElement {
+function Side({ title, text }: { readonly title: string; readonly text: string }): ReactElement {
   return (
-    <div className="delta-column">
-      <h5>{title}</h5>
-      <pre className="review-text">{text}</pre>
+    <div>
+      <p className="osq-note">{title}</p>
+      <Raw code>{text}</Raw>
     </div>
   );
 }
 
-function DeltaRequirement({
-  requirement,
-}: { readonly requirement: WebDeltaRequirement }): ReactElement {
-  return (
-    <li className="delta-requirement">
-      <p className="delta-heading">
-        <strong>{requirement.operation}</strong> {requirement.name}
-      </p>
-      <div className="delta-pair">
-        <DeltaColumn title="Living" text={livingText(requirement)} />
-        <DeltaColumn title="Proposed" text={proposedText(requirement)} />
-      </div>
-    </li>
-  );
-}
+const WORD = { added: 'New', modified: 'Changed', removed: 'Removed', renamed: 'Renamed' } as const;
 
-/** Every delta capability and its requirements beside the living text. */
+/** Every requirement the change writes, beside the living text it replaces. */
 export function DeltaReview({ deltas }: DeltaReviewProps): ReactElement {
   return (
-    <section className="review-deltas">
-      <h3>Deltas</h3>
+    <div className="osq-stack">
       {deltas.map((capability) => (
-        <div key={capability.capability} className="delta-capability">
-          <h4>{capability.capability}</h4>
-          <ul className="delta-list">
-            {capability.requirements.map((requirement, index) => (
-              <DeltaRequirement
-                key={`${requirement.operation}:${requirement.name}:${index}`}
-                requirement={requirement}
-              />
-            ))}
-          </ul>
-        </div>
+        <section key={capability.capability} className="osq-stack">
+          <h3 className="osq-subheading">{capability.capability}</h3>
+          {capability.requirements.map((requirement, index) => (
+            <div key={`${requirement.operation}:${requirement.name}:${index}`}>
+              <p className="osq-text">
+                <b>{WORD[requirement.operation]}</b> {requirement.name}
+              </p>
+              <div className="delta-pair">
+                <Side title="Now" text={livingText(requirement)} />
+                <Side title="After this change" text={proposedText(requirement)} />
+              </div>
+            </div>
+          ))}
+        </section>
       ))}
-    </section>
+    </div>
   );
 }

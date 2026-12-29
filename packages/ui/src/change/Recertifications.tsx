@@ -1,70 +1,35 @@
 import type { ReactElement } from 'react';
-import type { WebTask } from '../../../../src/core/web/web-data-types.js';
+import { Raw } from '../../../design/react/basics.js';
+import type { WebChange } from '../contracts.js';
 import { UNAVAILABLE, formatExitCode, formatTimeout, formatTimestamp } from './format.js';
 
+type Recertification = WebChange['tasks'][number]['recertifications'][number];
+
 export interface RecertificationsProps {
-  readonly task: WebTask;
+  readonly rows: readonly Recertification[];
 }
 
-/** Typed human recertification rows in recorded order, or an explicit empty state. */
-export function Recertifications({ task }: RecertificationsProps): ReactElement {
-  const rows = task.recertifications;
+/** One entry per time a human passed the task again, in recorded order. */
+export function Recertifications({ rows }: RecertificationsProps): ReactElement {
+  if (rows.length === 0) return <p className="osq-note">No recertifications recorded.</p>;
   return (
-    <section
-      className="task-recertifications"
-      aria-label={`Recertifications for task ${task.taskNumber}`}
-    >
-      <h4>Recertifications</h4>
-      {rows.length === 0 ? (
-        <p className="evidence-empty">No recertifications recorded.</p>
-      ) : (
-        <table className="recertification-table">
-          <caption>Human recertification history</caption>
-          <thead>
-            <tr>
-              <th scope="col">Actor</th>
-              <th scope="col">Outcome</th>
-              <th scope="col">Time</th>
-              <th scope="col">Verify</th>
-              <th scope="col">Exit</th>
-              <th scope="col">Timeout</th>
-              <th scope="col">Differing paths and attribution</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr
-                key={`${row.taskNumber}-${row.timestamp ?? 'unknown'}-${row.outcome ?? 'none'}-${row.verify ?? 'none'}`}
-              >
-                <td>{row.actor}</td>
-                <td>{row.outcome ?? UNAVAILABLE}</td>
-                <td>{formatTimestamp(row.timestamp)}</td>
-                <td>
-                  <code>{row.verify ?? UNAVAILABLE}</code>
-                </td>
-                <td>{formatExitCode(row.exitCode)}</td>
-                <td>{formatTimeout(row.timedOut)}</td>
-                <td>
-                  <ul className="recertification-paths">
-                    {row.differingPaths.map((differing) => (
-                      <li key={differing}>
-                        <code>{differing}</code>
-                      </li>
-                    ))}
-                  </ul>
-                  <ul className="recertification-attribution">
-                    {row.attribution.map((item) => (
-                      <li key={`${item.path}:${item.attribution}`}>
-                        {item.path}: {item.attribution}
-                      </li>
-                    ))}
-                  </ul>
-                </td>
-              </tr>
+    <ol className="osq-list">
+      {rows.map((row, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: recorded rows have no id and never move
+        <li key={index}>
+          {row.outcome ?? UNAVAILABLE} by {row.actor} · {formatTimestamp(row.timestamp)} · exit{' '}
+          {formatExitCode(row.exitCode)} · {formatTimeout(row.timedOut)}
+          <Raw code>{row.verify ?? UNAVAILABLE}</Raw>
+          <ul className="osq-list">
+            {row.differingPaths.map((path) => (
+              <li key={path}>
+                {path}:{' '}
+                {row.attribution.find((item) => item.path === path)?.attribution ?? UNAVAILABLE}
+              </li>
             ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+          </ul>
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,0 +1,3342 @@
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 27488e55..16d8b4f0 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -151,7 +151,13 @@ function ChangeRoute({
+     );
+   }
+   return (
+-    <ChangeView change={change} error={error} onRefresh={onRefresh} actionClient={actionClient} />
++    <ChangeView
++      key={change.folderKey}
++      change={change}
++      error={error}
++      onRefresh={onRefresh}
++      actionClient={actionClient}
++    />
+   );
+ }
+ 
+diff --git a/packages/ui/src/change/ActionMenu.tsx b/packages/ui/src/change/ActionMenu.tsx
+index 0c505faa..29ad86f2 100644
+--- a/packages/ui/src/change/ActionMenu.tsx
++++ b/packages/ui/src/change/ActionMenu.tsx
+@@ -1,6 +1,57 @@
+-import type { ReactElement } from 'react';
++import { type ReactElement, useEffect, useRef, useState } from 'react';
++import { Button } from '../../../design/react/basics.js';
++import { TextField } from '../../../design/react/form.js';
++import { Menu, type MenuEntry } from '../../../design/react/menu.js';
++import { SidePanel } from '../../../design/react/shell.js';
+ import type { WebAction, WebActionsDocument } from '../contracts.js';
+ 
++const isRetryChange = (action: WebAction): boolean =>
++  action.verb === 'retry' && (action.target === null || action.target === 'change');
++
++/**
++ * What the head's menu offers: the things you rarely do, so they are not
++ * buttons on the page.
++ *
++ * @scenario web-inspection: Menu entries
++ * @adr 013
++ */
++export function menuEntries(document: WebActionsDocument): MenuEntry[] {
++  const entries: MenuEntry[] = [];
++  if (document.actions.some(isRetryChange)) entries.push({ id: 'retry', label: 'Retry change' });
++  if (document.actions.some((action) => action.verb === 'reject')) {
++    entries.push({ id: 'reject', label: 'Reject…' });
++  }
++  return entries;
++}
++
++export interface RejectFormProps {
++  readonly pending: boolean;
++  readonly reason: string;
++  readonly onReasonChange: (reason: string) => void;
++  readonly onReject: () => void;
++}
++
++/** The reason osq keeps with a rejected change, and the button that waits for it. */
++export function RejectForm(props: RejectFormProps): ReactElement {
++  const { pending, reason, onReasonChange, onReject } = props;
++  return (
++    <div className="osq-stack">
++      <h2 className="osq-heading">Reject this change</h2>
++      <TextField
++        label="Reason"
++        note="osq keeps it with the change, so a planner knows next time."
++        value={reason}
++        onChange={(event) => onReasonChange(event.target.value)}
++      />
++      <div>
++        <Button kind="primary" disabled={pending || reason.trim().length === 0} onClick={onReject}>
++          Reject
++        </Button>
++      </div>
++    </div>
++  );
++}
++
+ export interface ActionMenuProps {
+   readonly document: WebActionsDocument;
+   readonly pending: boolean;
+@@ -9,76 +60,44 @@ export interface ActionMenuProps {
+   readonly onRun: (action: WebAction) => void;
+ }
+ 
+-/**
+- * The head's `More actions` menu: Reject with its reason field, Retry change,
+- * and each manual command as code to run in a shell. It renders nothing when
+- * none of those applies, so a change with only Approve shows no menu.
+- *
+- * @scenario web-inspection: Approval buttons
+- * @scenario web-inspection: Reject in the menu
+- * @adr 013
+- */
+-export function ActionMenu({
+-  document,
+-  pending,
+-  reason,
+-  onReasonChange,
+-  onRun,
+-}: ActionMenuProps): ReactElement | null {
+-  const reject = document.actions.find((action) => action.verb === 'reject');
+-  const retryChange = document.actions.find(
+-    (action) => action.verb === 'retry' && (action.target === null || action.target === 'change'),
+-  );
+-  if (reject === undefined && retryChange === undefined && document.manual.length === 0) {
+-    return null;
+-  }
+-  const needsReason = reason.trim().length === 0;
++/** The head's menu. It is not there when it would be empty. */
++export function ActionMenu(props: ActionMenuProps): ReactElement | null {
++  const { document, pending, onRun } = props;
++  const [rejecting, setRejecting] = useState(false);
++  const menu = useRef<HTMLDivElement>(null);
++  const wasRejecting = useRef(false);
++  // The menu item that opened the panel is gone, so focus goes back to the menu.
++  useEffect(() => {
++    if (wasRejecting.current && !rejecting) menu.current?.querySelector('button')?.focus();
++    wasRejecting.current = rejecting;
++  }, [rejecting]);
++  const entries = menuEntries(document);
++  if (entries.length === 0) return null;
++  const run = (action: WebAction | undefined): void => {
++    if (action !== undefined && !pending) onRun(action);
++  };
+   return (
+-    <details className="page-menu">
+-      <summary aria-label="More actions">More actions</summary>
+-      {reject === undefined ? null : (
+-        <div className="menu-row">
+-          <button
+-            type="button"
+-            className="menu-button"
+-            disabled={pending || needsReason}
+-            onClick={() => onRun(reject)}
+-          >
+-            Reject
+-          </button>
+-          <label className="action-reason">
+-            Reason
+-            <input
+-              type="text"
+-              className="action-reason-input"
+-              aria-label={`Reason for ${reject.command}`}
+-              value={reason}
+-              onChange={(event) => onReasonChange(event.target.value)}
+-            />
+-          </label>
+-        </div>
+-      )}
+-      {retryChange === undefined ? null : (
+-        <div className="menu-row">
+-          <button
+-            type="button"
+-            className="menu-button"
+-            disabled={pending}
+-            onClick={() => onRun(retryChange)}
+-          >
+-            Retry change
+-          </button>
+-        </div>
+-      )}
+-      {document.manual.length === 0 ? null : (
+-        <ul className="action-manual">
+-          {document.manual.map((command) => (
+-            <li key={command}>
+-              <code>{command}</code>
+-            </li>
+-          ))}
+-        </ul>
+-      )}
+-    </details>
++    <div ref={menu}>
++      <Menu
++        label="More actions"
++        entries={entries}
++        onPick={(id) =>
++          id === 'reject' ? setRejecting(true) : run(document.actions.find(isRetryChange))
++        }
++      />
++      {rejecting ? (
++        <SidePanel label="Reject this change" onClose={() => setRejecting(false)}>
++          <RejectForm
++            pending={pending}
++            reason={props.reason}
++            onReasonChange={props.onReasonChange}
++            onReject={() => {
++              setRejecting(false);
++              run(document.actions.find((action) => action.verb === 'reject'));
++            }}
++          />
++        </SidePanel>
++      ) : null}
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/BriefPanel.tsx b/packages/ui/src/change/BriefPanel.tsx
+index 525ec2c2..72779333 100644
+--- a/packages/ui/src/change/BriefPanel.tsx
++++ b/packages/ui/src/change/BriefPanel.tsx
+@@ -1,29 +1,18 @@
+ import type { ReactElement } from 'react';
++import { Raw } from '../../../design/react/basics.js';
+ 
+ export interface BriefPanelProps {
+   readonly brief: string | null;
+   readonly goal: string;
+ }
+ 
+-/**
+- * The brief body when present; otherwise a plain `Brief` heading, a note that
+- * the proposal goal follows, and the complete goal. Both bodies are plain
+- * escaped React text.
+- */
++/** The brief as it was written, or the proposal's goal and a line that says so. */
+ export function BriefPanel({ brief, goal }: BriefPanelProps): ReactElement {
+-  if (brief !== null && brief.length > 0) {
+-    return (
+-      <section className="change-brief" aria-labelledby="change-brief-title">
+-        <h3 id="change-brief-title">Brief</h3>
+-        <pre className="brief-body">{brief}</pre>
+-      </section>
+-    );
+-  }
++  if (brief !== null && brief.length > 0) return <Raw>{brief}</Raw>;
+   return (
+-    <section className="change-brief" aria-labelledby="change-brief-title">
+-      <h3 id="change-brief-title">Brief</h3>
+-      <p className="brief-absent">No brief was recorded; the proposal goal follows.</p>
+-      <pre className="brief-goal">{goal}</pre>
+-    </section>
++    <>
++      <p className="osq-note">No brief was recorded; the proposal goal follows.</p>
++      <Raw>{goal}</Raw>
++    </>
+   );
+ }
+diff --git a/packages/ui/src/change/ChangeHeader.tsx b/packages/ui/src/change/ChangeHeader.tsx
+index 91ec175d..92fa4920 100644
+--- a/packages/ui/src/change/ChangeHeader.tsx
++++ b/packages/ui/src/change/ChangeHeader.tsx
+@@ -27,7 +27,7 @@ function runsAfterLabel(entries: NonNullable<WebChange['runsAfter']>): string {
+  */
+ export function ChangeHeader({ change }: ChangeHeaderProps): ReactElement {
+   return (
+-    <dl className="change-meta">
++    <dl className="osq-facts">
+       <dt>Folder key</dt>
+       <dd>{change.folderKey}</dd>
+       <dt>Location</dt>
+diff --git a/packages/ui/src/change/ChangeView.tsx b/packages/ui/src/change/ChangeView.tsx
+index 62476da7..ea7d8346 100644
+--- a/packages/ui/src/change/ChangeView.tsx
++++ b/packages/ui/src/change/ChangeView.tsx
+@@ -1,17 +1,17 @@
+-import type { ReactElement } from 'react';
+-import { useEffect, useState } from 'react';
++import { type ReactElement, useEffect, useState } from 'react';
++import { Button, Pill } from '../../../design/react/basics.js';
++import { SidePanel } from '../../../design/react/shell.js';
+ import type { WebAction, WebActionsDocument, WebChange } from '../contracts.js';
+-import { ActionButtons } from './ActionButtons.js';
+ import { ActionMenu } from './ActionMenu.js';
+-import { ActionResult } from './ActionResult.js';
+-import { TaskRetryContext } from './ActionRetry.js';
+ import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
++import { PageActions } from './PageActions.js';
+ import { PageBlock } from './PageBlock.js';
+ import { PageFolds } from './PageFolds.js';
+ import type { ActionClient } from './actions-client.js';
+ import { unopenedRedLabels } from './notice-state.js';
+-import { type ChangePageState, changePage, planRunLine } from './page-model.js';
+-import { useChangeActions } from './useChangeActions.js';
++import { type ChangePage, type ChangePageState, changePage, planRunLine } from './page-model.js';
++import { STATE_TONE, isLive } from './state-model.js';
++import { type ChangeActionsState, useChangeActions } from './useChangeActions.js';
+ 
+ /** How often the page re-renders while a planner runs. */
+ export const PLANNING_REFRESH_MS = 30_000;
+@@ -61,23 +61,90 @@ export interface ChangeViewProps {
+   readonly actionClient?: ActionClient;
+ }
+ 
++/** The number, the state in words, the title and one line about it, with the menu beside them. */
++function PageHead({
++  change,
++  page,
++  actions,
++}: {
++  readonly change: WebChange;
++  readonly page: ChangePage;
++  readonly actions: ChangeActionsState;
++}): ReactElement {
++  return (
++    <header className="osq-stack tight">
++      <div className="osq-row apart">
++        <span className="osq-row">
++          {change.id === null ? null : <span className="osq-mono">{change.id}</span>}
++          <Pill tone={STATE_TONE[page.state]} live={isLive(page.state)}>
++            {page.label}
++          </Pill>
++        </span>
++        {actions.document === null ? null : (
++          <ActionMenu
++            document={actions.document}
++            pending={actions.pending}
++            reason={actions.reason}
++            onReasonChange={actions.setReason}
++            onRun={actions.run}
++          />
++        )}
++      </div>
++      <h2 id="change-view-title" className="osq-title">
++        {change.title}
++      </h2>
++      <p className="osq-note">{page.summary}</p>
++    </header>
++  );
++}
++
++/**
++ * The same hand-off the unplanned page shows, beside the page you asked for it on.
++ *
++ * @scenario web-inspection: Start planning after Plan it
++ * @adr 019
++ */
++export function PlanPanel({
++  change,
++  start,
++  onClose,
++}: {
++  readonly change: WebChange;
++  readonly start: HandoffStart | null;
++  readonly onClose: () => void;
++}): ReactElement | null {
++  if (!change.planHandoff) return null;
++  const startAndClose = start && {
++    ...start,
++    onStart: () => {
++      onClose();
++      start.onStart();
++    },
++  };
++  return (
++    <SidePanel label="Plan this change" onClose={onClose}>
++      <HandoffBlock
++        handoff={change.planHandoff}
++        start={startAndClose}
++        outcome={planRunLine(change)}
++      />
++    </SidePanel>
++  );
++}
++
+ /**
+- * The change route: one page for every change. The head carries the label,
+- * title, summary and the actions menu; the top block says what the change
+- * needs now; the details are folded below; and the button bar holds the main
+- * action plus the plan buttons that open the hand-off. The view owns no
+- * subscription or marker read; its one timer re-renders the planning line.
++ * The change route: one page for every change. The head says what it is, the
++ * block what it needs now, the lines below open to the details, and the bar at
++ * the bottom holds what you can do. The view owns no subscription or marker
++ * read; its one timer re-renders the planning line.
+  *
+- * @scenario web-inspection: Page order
+- * @scenario web-inspection: Top block per state
+- * @scenario web-inspection: Plan buttons without an action client
+- * @scenario web-inspection: Approval buttons
++ * @scenario web-inspection: Page in order
+  * @scenario web-inspection: Static export has no buttons
+  * @scenario web-inspection: Start planning button
+- * @scenario web-inspection: Start planning after Plan it
+  * @scenario web-inspection: Planning top block
+  * @adr 013
+  * @adr 019
++ * @adr 036
+  */
+ export function ChangeView({
+   change,
+@@ -88,98 +155,56 @@ export function ChangeView({
+   const page = changePage(change);
+   const now = usePlanningNow(page.state);
+   const review = change.review ?? null;
+-  const land = change.land ?? null;
+-  const notices = review?.notices ?? null;
+-  const planHandoff = change.planHandoff ?? null;
+   const [opened, setOpened] = useState<readonly string[]>([]);
+-  const [handoffOpen, setHandoffOpen] = useState(false);
++  const [planning, setPlanning] = useState(false);
+   const actions = useChangeActions(
+     change.folderKey,
+     change.asOf,
+     actionClient,
+     review === null ? undefined : opened,
+   );
+-
+-  const openNotice = (id: string): void => {
+-    setOpened((current) => (current.includes(id) ? current : [...current, id]));
+-  };
+-
+-  const toggleHandoff = (): void => setHandoffOpen((current) => !current);
+-
+-  const approveBlockedBy = notices === null ? [] : unopenedRedLabels(notices, opened);
+-  const digestFlags = actionClient === undefined && review !== null ? review.digest.flags : [];
+-  const showPlanButtons = planHandoff !== null;
+-  const openedHandoff = handoffOpen && planHandoff !== null && page.state !== 'unplanned';
+   const start = planStart(actions.document, actions.pending, actions.run);
+-  const outcome = planRunLine(change);
++  const openNotice = (id: string): void =>
++    setOpened((current) => (current.includes(id) ? current : [...current, id]));
+ 
+   return (
+-    <section className="view change-view" aria-labelledby="change-view-title">
+-      <p className="page-label">{page.label}</p>
+-      <h2 id="change-view-title">{change.title}</h2>
+-      <p className="page-summary">{page.summary}</p>
+-      {actions.document === null ? null : (
+-        <ActionMenu
+-          document={actions.document}
+-          pending={actions.pending}
+-          reason={actions.reason}
+-          onReasonChange={actions.setReason}
+-          onRun={actions.run}
+-        />
++    <section className="view osq osq-stack" aria-labelledby="change-view-title">
++      <PageHead change={change} page={page} actions={actions} />
++      {error === null ? null : (
++        <div className="osq-row" role="alert">
++          <span className="osq-note bad">{error}</span>
++          {onRefresh === undefined ? null : <Button onClick={onRefresh}>Retry</Button>}
++        </div>
+       )}
+-      {error !== null ? (
+-        <p className="state state-error" role="alert">
+-          {error}{' '}
+-          {onRefresh !== undefined ? (
+-            <button type="button" className="change-retry" onClick={onRefresh}>
+-              Retry
+-            </button>
+-          ) : null}
+-        </p>
+-      ) : null}
+-      {openedHandoff ? (
+-        <HandoffBlock handoff={planHandoff} start={start} outcome={outcome} />
++      <PageBlock
++        change={change}
++        page={page}
++        onOpenNotice={openNotice}
++        start={start}
++        outcome={planRunLine(change)}
++        now={now}
++      />
++      <PageFolds
++        change={change}
++        state={page.state}
++        retry={actions.retry}
++        manual={actions.document?.manual}
++      />
++      <PageActions
++        page={page}
++        id={change.id}
++        document={actions.document}
++        pending={actions.pending}
++        result={actions.result}
++        blockedBy={review?.notices ? unopenedRedLabels(review.notices, opened) : []}
++        canPlan={Boolean(change.planHandoff)}
++        onRun={actions.run}
++        onPlan={() => setPlanning(true)}
++        onClose={actions.clearResult}
++      />
++      {planning ? (
++        <PlanPanel change={change} start={start} onClose={() => setPlanning(false)} />
+       ) : null}
+-      <TaskRetryContext.Provider value={actions.retry}>
+-        <PageBlock
+-          change={change}
+-          page={page}
+-          notices={notices}
+-          onOpenNotice={openNotice}
+-          start={start}
+-          outcome={outcome}
+-          now={now}
+-        />
+-        <PageFolds change={change} review={review} land={land} digestFlags={digestFlags} />
+-      </TaskRetryContext.Provider>
+-      <div className="page-buttons">
+-        {actions.document === null ? null : (
+-          <ActionButtons
+-            document={actions.document}
+-            main={page.main}
+-            pending={actions.pending}
+-            onRun={actions.run}
+-            flags={review === null ? [] : review.digest.flags}
+-            approveBlockedBy={approveBlockedBy}
+-          />
+-        )}
+-        {showPlanButtons && page.main === 'plan-it' ? (
+-          <button type="button" className="page-button" onClick={toggleHandoff}>
+-            Plan it
+-          </button>
+-        ) : null}
+-        {showPlanButtons && page.second === 'plan-again' ? (
+-          <button type="button" className="page-button" onClick={toggleHandoff}>
+-            Plan again
+-          </button>
+-        ) : null}
+-        {showPlanButtons && page.second === 'plan-it-myself' ? (
+-          <button type="button" className="page-button" onClick={toggleHandoff}>
+-            Plan it myself
+-          </button>
+-        ) : null}
+-      </div>
+-      {actions.result === null ? null : <ActionResult result={actions.result} />}
+     </section>
+   );
+ }
+diff --git a/packages/ui/src/change/DeltaReview.tsx b/packages/ui/src/change/DeltaReview.tsx
+index 961ba29b..53e5805f 100644
+--- a/packages/ui/src/change/DeltaReview.tsx
++++ b/packages/ui/src/change/DeltaReview.tsx
+@@ -1,4 +1,5 @@
+ import type { ReactElement } from 'react';
++import { Raw } from '../../../design/react/basics.js';
+ import type { WebDeltaCapability, WebDeltaRequirement } from '../contracts.js';
+ 
+ export interface DeltaReviewProps {
+@@ -21,52 +22,37 @@ function proposedText(requirement: WebDeltaRequirement): string {
+   return requirement.proposed ?? 'None';
+ }
+ 
+-function DeltaColumn({
+-  title,
+-  text,
+-}: { readonly title: string; readonly text: string }): ReactElement {
++function Side({ title, text }: { readonly title: string; readonly text: string }): ReactElement {
+   return (
+-    <div className="delta-column">
+-      <h5>{title}</h5>
+-      <pre className="review-text">{text}</pre>
++    <div>
++      <p className="osq-note">{title}</p>
++      <Raw code>{text}</Raw>
+     </div>
+   );
+ }
+ 
+-function DeltaRequirement({
+-  requirement,
+-}: { readonly requirement: WebDeltaRequirement }): ReactElement {
+-  return (
+-    <li className="delta-requirement">
+-      <p className="delta-heading">
+-        <strong>{requirement.operation}</strong> {requirement.name}
+-      </p>
+-      <div className="delta-pair">
+-        <DeltaColumn title="Living" text={livingText(requirement)} />
+-        <DeltaColumn title="Proposed" text={proposedText(requirement)} />
+-      </div>
+-    </li>
+-  );
+-}
++const WORD = { added: 'New', modified: 'Changed', removed: 'Removed', renamed: 'Renamed' } as const;
+ 
+-/** Every delta capability and its requirements beside the living text. */
++/** Every requirement the change writes, beside the living text it replaces. */
+ export function DeltaReview({ deltas }: DeltaReviewProps): ReactElement {
+   return (
+-    <section className="review-deltas">
+-      <h3>Deltas</h3>
++    <div className="osq-stack">
+       {deltas.map((capability) => (
+-        <div key={capability.capability} className="delta-capability">
+-          <h4>{capability.capability}</h4>
+-          <ul className="delta-list">
+-            {capability.requirements.map((requirement, index) => (
+-              <DeltaRequirement
+-                key={`${requirement.operation}:${requirement.name}:${index}`}
+-                requirement={requirement}
+-              />
+-            ))}
+-          </ul>
+-        </div>
++        <section key={capability.capability} className="osq-stack">
++          <h3 className="osq-subheading">{capability.capability}</h3>
++          {capability.requirements.map((requirement, index) => (
++            <div key={`${requirement.operation}:${requirement.name}:${index}`}>
++              <p className="osq-text">
++                <b>{WORD[requirement.operation]}</b> {requirement.name}
++              </p>
++              <div className="delta-pair">
++                <Side title="Now" text={livingText(requirement)} />
++                <Side title="After this change" text={proposedText(requirement)} />
++              </div>
++            </div>
++          ))}
++        </section>
+       ))}
+-    </section>
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/HandoffBlock.tsx b/packages/ui/src/change/HandoffBlock.tsx
+index 1c9de61c..5c9da85d 100644
+--- a/packages/ui/src/change/HandoffBlock.tsx
++++ b/packages/ui/src/change/HandoffBlock.tsx
+@@ -1,6 +1,7 @@
+ import type { ReactElement } from 'react';
+ import { useState } from 'react';
+ import type { WebPlanHandoff } from '../../../../src/core/web/web-data.js';
++import { Button, Notice, Raw } from '../../../design/react/basics.js';
+ 
+ /** The subset of `navigator.clipboard` the hand-off needs. */
+ export interface ClipboardLike {
+@@ -57,7 +58,7 @@ export interface HandoffBlockProps {
+  *
+  * @scenario web-inspection: Hand-off text
+  * @scenario web-inspection: Prompt ready
+- * @scenario web-inspection: Top block per state
++ * @scenario web-inspection: Copy outcome
+  * @scenario web-inspection: Start planning button
+  * @scenario web-inspection: Start planning after Plan it
+  * @scenario web-inspection: No start without the action
+@@ -81,35 +82,36 @@ export function HandoffBlock({
+   };
+ 
+   return (
+-    <section className="handoff">
++    <div className="osq-stack tight">
+       {start === null ? null : (
+         <>
+-          <button
+-            type="button"
+-            className="page-button handoff-start"
+-            disabled={start.pending}
+-            onClick={start.onStart}
+-          >
+-            Start planning
+-          </button>
+-          <p className="handoff-start-note">
++          <div className="osq-row">
++            <Button kind="primary" disabled={start.pending} onClick={start.onStart}>
++              Start planning
++            </Button>
++          </div>
++          <p className="osq-note">
+             Runs the planner on the server, in its own tree, and brings the plan back here.
+           </p>
+         </>
+       )}
+-      {outcome === null ? null : <p className="handoff-outcome">{outcome}</p>}
+-      <h3>Hand it to your planning agent</h3>
+-      <p>Paste this into a new agent session.</p>
+-      <pre className="handoff-text">{handoff.text}</pre>
++      {outcome === null ? null : <Notice tone="amber" title={outcome} />}
++      <h3 className="osq-subheading">Hand it to your planning agent</h3>
++      <p className="osq-note">Paste this into a new agent session.</p>
++      <Raw code>{handoff.text}</Raw>
+       {handoff.promptReady ? null : (
+-        <p className="handoff-no-prompt">
++        <p className="osq-note">
+           This folder has no plan-prompt.md yet; run osq plan for this change first.
+         </p>
+       )}
+-      <button type="button" className="page-button" onClick={onCopy}>
+-        {copied ? 'Copied' : 'Copy hand-off'}
+-      </button>
+-      {failed ? <p className="handoff-failed">Copy failed; select the text above.</p> : null}
+-    </section>
++      <div className="osq-row">
++        <Button kind={start === null ? 'primary' : 'secondary'} onClick={onCopy}>
++          {copied ? 'Copied' : 'Copy hand-off'}
++        </Button>
++        <output className="osq-note">
++          {failed ? 'Copy failed; select the text above.' : null}
++        </output>
++      </div>
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/LandPanel.tsx b/packages/ui/src/change/LandPanel.tsx
+index 853503c4..d63af3a2 100644
+--- a/packages/ui/src/change/LandPanel.tsx
++++ b/packages/ui/src/change/LandPanel.tsx
+@@ -1,132 +1,89 @@
+-import type { ReactElement } from 'react';
++import type { ReactElement, ReactNode } from 'react';
++import { Raw } from '../../../design/react/basics.js';
+ import type { LandDisclosure, LandGate, LandView } from '../contracts.js';
++import { diffLine, gateName, landHeadline } from './land-model.js';
+ 
+-export interface LandPanelProps {
+-  readonly land: LandView;
+-}
+-
+-/** The one-line verdict a lander reads first. */
+-function headline(land: LandView): string {
+-  if (land.landed === null) return 'Git is off';
+-  if (land.landed) return 'Landed';
+-  const branch = land.defaultBranch ?? 'main';
+-  if (land.mainCommits === null) {
+-    return `Not landed. Branch osq/${land.folderName} not found`;
+-  }
+-  if (land.mainCommits === 0) {
+-    return `Not landed. ${branch} has not moved since archive`;
+-  }
+-  const noun = land.mainCommits === 1 ? 'commit' : 'commits';
+-  return `Not landed. ${branch} has ${land.mainCommits} new ${noun} since archive; Land will merge them and run verify again`;
++function Part({
++  title,
++  children,
++}: { readonly title: string; readonly children: ReactNode }): ReactElement {
++  return (
++    <section>
++      <h3 className="osq-subheading">{title}</h3>
++      {children}
++    </section>
++  );
+ }
+ 
+-function gateName(gate: LandGate): string {
+-  if (gate.kind === 'task') return `Task ${gate.task ?? ''}`.trimEnd();
+-  if (gate.kind === 'verify') return 'Verify';
+-  if (gate.kind === 'check') return 'Check';
+-  return 'Validator';
+-}
++const None = ({ text = 'None' }: { readonly text?: string }): ReactElement => (
++  <p className="osq-note">{text}</p>
++);
+ 
++/** `Task 2: failed in 3s, exit 7`, with the command under it. */
+ function GateItem({ gate }: { readonly gate: LandGate }): ReactElement {
+-  const duration = gate.durationSeconds === null ? null : `in ${Math.round(gate.durationSeconds)}s`;
+-  const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `exit ${gate.exitCode}` : null;
++  const time = gate.durationSeconds === null ? '' : ` in ${Math.round(gate.durationSeconds)}s`;
++  const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `, exit ${gate.exitCode}` : '';
+   const findings =
+-    gate.kind === 'validator' && gate.findings !== null ? `${gate.findings} findings` : null;
++    gate.kind === 'validator' && gate.findings !== null ? `, ${gate.findings} findings` : '';
+   return (
+-    <li className="land-gate">
+-      <strong>{gateName(gate)}</strong>
+-      {': '}
+-      <span className="land-outcome">{gate.outcome}</span>
+-      {duration !== null ? ` ${duration}` : ''}
+-      {exit !== null ? ` ${exit}` : ''}
+-      {findings !== null ? `, ${findings}` : ''}{' '}
+-      <code className="land-command">{gate.command}</code>
++    <li>
++      <b>{gateName(gate)}</b>: {`${gate.outcome}${time}${exit}${findings}`}
++      <Raw code>{gate.command}</Raw>
+     </li>
+   );
+ }
+ 
+-function GateList({ gates }: { readonly gates: readonly LandGate[] }): ReactElement {
+-  if (gates.length === 0) return <p className="review-none">None recorded</p>;
++function SpecChanges({ land }: { readonly land: LandView }): ReactElement {
++  if (land.capabilities.length === 0) return <None />;
+   return (
+-    <ul className="land-gates">
+-      {gates.map((gate, index) => (
+-        <GateItem key={`${gate.kind}-${gate.task ?? index}-${gate.timestamp}`} gate={gate} />
+-      ))}
+-    </ul>
++    <>
++      {land.capabilities.map((capability) => {
++        const lines = [
++          ...(['added', 'modified', 'removed'] as const).map(
++            (kind) => [kind, capability[kind]] as const,
++          ),
++          ['renamed', capability.renamed.map((entry) => `${entry.from} → ${entry.to}`)] as const,
++        ];
++        return (
++          <div key={capability.name}>
++            <b>{capability.name}</b>
++            <ul className="osq-list">
++              {lines.map(([kind, names]) =>
++                names.length === 0 ? null : (
++                  <li key={kind}>
++                    {kind}: {names.join(', ')}
++                  </li>
++                ),
++              )}
++            </ul>
++          </div>
++        );
++      })}
++    </>
+   );
+ }
+ 
+-function DiffLine({ land }: { readonly land: LandView }): ReactElement {
+-  if (land.diff === null) return <p className="land-diff">Unavailable</p>;
++function Disclosure({ entry }: { readonly entry: LandDisclosure }): ReactElement {
+   return (
+-    <p className="land-diff">
+-      {land.diff.files} files changed, +{land.diff.added} -{land.diff.removed}
+-    </p>
+-  );
+-}
+-
+-function SpecChanges({
+-  capabilities,
+-}: {
+-  readonly capabilities: LandView['capabilities'];
+-}): ReactElement {
+-  if (capabilities.length === 0) return <p className="review-none">None</p>;
+-  return (
+-    <div className="land-spec-changes">
+-      {capabilities.map((capability) => (
+-        <div className="land-capability" key={capability.name}>
+-          <p className="land-capability-name">{capability.name}</p>
+-          <ul className="land-spec-list">
+-            {capability.added.length > 0 ? <li>added: {capability.added.join(', ')}</li> : null}
+-            {capability.modified.length > 0 ? (
+-              <li>modified: {capability.modified.join(', ')}</li>
+-            ) : null}
+-            {capability.removed.length > 0 ? (
+-              <li>removed: {capability.removed.join(', ')}</li>
+-            ) : null}
+-            {capability.renamed.length > 0 ? (
+-              <li>
+-                renamed:{' '}
+-                {capability.renamed.map((rename) => `${rename.from} → ${rename.to}`).join(', ')}
+-              </li>
+-            ) : null}
+-          </ul>
+-        </div>
+-      ))}
++    <div>
++      <b>Task {entry.task}</b>
++      {entry.deviated === null ? null : (
++        <>
++          <p className="osq-note">Did differently</p>
++          <Raw>{entry.deviated}</Raw>
++        </>
++      )}
++      {entry.outsideScope === null ? null : (
++        <>
++          <p className="osq-note">Found outside its scope</p>
++          <Raw>{entry.outsideScope}</Raw>
++        </>
++      )}
+     </div>
+   );
+ }
+ 
+-function Disclosures({
+-  disclosures,
+-}: {
+-  readonly disclosures: readonly LandDisclosure[];
+-}): ReactElement {
+-  if (disclosures.length === 0) return <p className="review-none">None</p>;
+-  return (
+-    <div className="land-disclosures">
+-      {disclosures.map((entry) => (
+-        <div className="land-disclosure" key={entry.task}>
+-          <p className="land-task">Task {entry.task}</p>
+-          {entry.deviated !== null ? (
+-            <>
+-              <p className="land-label">deviated</p>
+-              <pre className="review-text">{entry.deviated}</pre>
+-            </>
+-          ) : null}
+-          {entry.outsideScope !== null ? (
+-            <>
+-              <p className="land-label">outside scope</p>
+-              <pre className="review-text">{entry.outsideScope}</pre>
+-            </>
+-          ) : null}
+-        </div>
+-      ))}
+-    </div>
+-  );
+-}
+-
+-function MessageSection({
++function Stop({
+   title,
+   reason,
+   message,
+@@ -136,42 +93,49 @@ function MessageSection({
+   readonly message: string;
+ }): ReactElement {
+   return (
+-    <section className="land-subsection">
+-      <h4>{title}</h4>
+-      {reason !== null ? <p className="land-reason">{reason}</p> : null}
+-      <pre className="review-text land-text">{message}</pre>
+-    </section>
++    <Part title={title}>
++      {reason === null ? null : <p className="osq-note">{reason}</p>}
++      <Raw code>{message}</Raw>
++    </Part>
+   );
+ }
+ 
+ /**
+- * What landing an archived change will do: its archive gates, diff, spec
+- * changes, executor disclosures, and any halt or sync stop. It only reads the
+- * `LandView` it is given.
++ * What landing an archived change will do: its gates, size, spec changes, what
++ * the agents disclosed, and any halt or sync stop.
++ *
++ * @scenario web-inspection: Ready to land
++ * @scenario web-inspection: Landed record
+  */
+-export function LandPanel({ land }: LandPanelProps): ReactElement {
++export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
++  const { gates, disclosures, halt, lastSyncStop } = land;
+   return (
+-    <section className="land" aria-labelledby="land-title">
+-      <h3 id="land-title">Land</h3>
+-      <p className="land-headline">{headline(land)}</p>
+-      <h4>Gates at archive</h4>
+-      <GateList gates={land.gates} />
+-      <h4>Diff</h4>
+-      <DiffLine land={land} />
+-      <h4>Spec changes</h4>
+-      <SpecChanges capabilities={land.capabilities} />
+-      <h4>Executor disclosures</h4>
+-      <Disclosures disclosures={land.disclosures} />
+-      {land.halt !== null ? (
+-        <MessageSection title="Halted" reason={land.halt.reason} message={land.halt.message} />
+-      ) : null}
+-      {land.lastSyncStop !== null ? (
+-        <MessageSection
+-          title="Sync stopped"
+-          reason={land.lastSyncStop.reason}
+-          message={land.lastSyncStop.message}
+-        />
+-      ) : null}
+-    </section>
++    <div className="osq-stack">
++      <p className="osq-text">{landHeadline(land)}</p>
++      <Part title="Gates at archive">
++        {gates.length === 0 ? <None text="None recorded" /> : null}
++        <ul className="osq-list">
++          {gates.map((gate, index) => (
++            <GateItem key={`${gate.kind}-${gate.task ?? index}-${gate.timestamp}`} gate={gate} />
++          ))}
++        </ul>
++      </Part>
++      <Part title="Diff">
++        <p className="osq-text">{diffLine(land) ?? 'Unavailable'}</p>
++      </Part>
++      <Part title="Spec changes">
++        <SpecChanges land={land} />
++      </Part>
++      <Part title="Executor disclosures">
++        {disclosures.length === 0 ? <None /> : null}
++        {disclosures.map((entry) => (
++          <Disclosure key={entry.task} entry={entry} />
++        ))}
++      </Part>
++      {halt === null ? null : <Stop title="Halted" {...halt} />}
++      {lastSyncStop === null ? null : (
++        <Stop title="Sync stopped" reason={lastSyncStop.reason} message={lastSyncStop.message} />
++      )}
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/NoticePanel.tsx b/packages/ui/src/change/NoticePanel.tsx
+index 3da6273b..50131724 100644
+--- a/packages/ui/src/change/NoticePanel.tsx
++++ b/packages/ui/src/change/NoticePanel.tsx
+@@ -1,4 +1,5 @@
+ import type { ReactElement } from 'react';
++import { More, OpenNotice, type Tone } from '../../../design/react/basics.js';
+ import type { ApprovalNotice, ApprovalNotices, NoticeSeverity } from '../contracts.js';
+ 
+ export interface NoticePanelProps {
+@@ -6,61 +7,56 @@ export interface NoticePanelProps {
+   readonly onOpen: (id: string) => void;
+ }
+ 
+-const SEVERITY_WORD: Record<NoticeSeverity, string> = {
+-  red: 'Red',
+-  amber: 'Amber',
+-  grey: 'Grey',
++const SEVERITY: Record<NoticeSeverity, { word: string; tone: Tone }> = {
++  red: { word: 'Red', tone: 'red' },
++  amber: { word: 'Amber', tone: 'amber' },
++  grey: { word: 'Grey', tone: 'neutral' },
+ };
+ 
+-function NoticeItem({
+-  notice,
++function NoticeList({
++  notices,
+   onOpen,
+ }: {
+-  readonly notice: ApprovalNotice;
++  readonly notices: readonly ApprovalNotice[];
+   readonly onOpen: (id: string) => void;
+ }): ReactElement {
+   return (
+-    <details
+-      className={`notice notice-${notice.severity}`}
+-      onToggle={(event) => {
+-        if (event.currentTarget.open) onOpen(notice.id);
+-      }}
+-    >
+-      <summary className="notice-summary">
+-        <span className="notice-severity">{SEVERITY_WORD[notice.severity]}</span>{' '}
+-        <span className="notice-label">{notice.label}</span>
+-      </summary>
+-      <p className="notice-detail">{notice.detail}</p>
+-    </details>
++    <div className="osq-stack tight">
++      {notices.map((notice) => (
++        <OpenNotice
++          key={notice.id}
++          {...SEVERITY[notice.severity]}
++          title={notice.label}
++          onOpen={() => onOpen(notice.id)}
++        >
++          {notice.detail}
++        </OpenNotice>
++      ))}
++    </div>
+   );
+ }
+ 
+ /**
+- * The `Notices` block that leads the change view: `Nothing unusual` when
+- * nothing red or amber fired, one openable item per shown notice, and one item
+- * holding the rest when there are more than `maxShown`.
++ * The approve notices: `Nothing unusual` when nothing red or amber fired, one
++ * openable notice each, and the rest behind one line when there are more than
++ * `maxShown`.
+  *
+- * @scenario web-inspection: Nothing unusual
+- * @scenario web-inspection: Folded notices
++ * @scenario web-inspection: Quiet notices
++ * @scenario web-inspection: More notices than fit
+  */
+ export function NoticePanel({ notices, onOpen }: NoticePanelProps): ReactElement {
+   const shown = notices.notices.slice(0, notices.maxShown);
+   const folded = notices.notices.slice(notices.maxShown);
+   return (
+-    <section className="notices" aria-labelledby="notices-title">
+-      <h3 id="notices-title">Notices</h3>
+-      {notices.unusual ? null : <p className="notices-none">Nothing unusual</p>}
+-      {shown.map((notice) => (
+-        <NoticeItem key={notice.id} notice={notice} onOpen={onOpen} />
+-      ))}
++    <>
++      <h3 className="osq-subheading">Notices</h3>
++      {notices.unusual ? null : <p className="osq-note">Nothing unusual</p>}
++      <NoticeList notices={shown} onOpen={onOpen} />
+       {folded.length > 0 ? (
+-        <details className="notices-folder">
+-          <summary className="notice-summary">{folded.length} more</summary>
+-          {folded.map((notice) => (
+-            <NoticeItem key={notice.id} notice={notice} onOpen={onOpen} />
+-          ))}
+-        </details>
++        <More label={`${folded.length} more`}>
++          <NoticeList notices={folded} onOpen={onOpen} />
++        </More>
+       ) : null}
+-    </section>
++    </>
+   );
+ }
+diff --git a/packages/ui/src/change/PageBlock.tsx b/packages/ui/src/change/PageBlock.tsx
+index db8de964..31bbbfb3 100644
+--- a/packages/ui/src/change/PageBlock.tsx
++++ b/packages/ui/src/change/PageBlock.tsx
+@@ -1,16 +1,21 @@
+ import type { ReactElement, ReactNode } from 'react';
+-import type { ApprovalNotices, WebChange } from '../contracts.js';
++import { More, Notice, Raw } from '../../../design/react/basics.js';
++import { Progress } from '../../../design/react/change.js';
++import type { ApprovalFlag, WebChange } from '../contracts.js';
+ import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
+ import { NoticePanel } from './NoticePanel.js';
++import { diffLine, landHeadline, landLine, landTone } from './land-model.js';
++import { extraFlags } from './notice-state.js';
+ import type { ChangePage } from './page-model.js';
+-import { haltFacts, landLine, landedLine, planningLine, progressLine } from './page-model.js';
++import { haltFacts, landedLine, planningLine, progressLine } from './page-model.js';
++import { taskStep } from './state-model.js';
++import { reasonWords } from './task-model.js';
+ 
+ export interface PageBlockProps {
+   readonly change: WebChange;
+   readonly page: ChangePage;
+-  readonly notices: ApprovalNotices | null;
+   readonly onOpenNotice: (id: string) => void;
+-  /** The Start planning affordance when the change's actions hold a plan. */
++  /** The Start planning button, when the change's actions hold a plan. */
+   readonly start?: HandoffStart | null;
+   /** `planRunLine(change)`: the last planner run's outcome, or null. */
+   readonly outcome?: string | null;
+@@ -20,151 +25,164 @@ export interface PageBlockProps {
+ 
+ /** The next step's detail with its first letter in capitals. */
+ function capitalize(text: string): string {
+-  if (text.length === 0) return text;
+   return text.charAt(0).toUpperCase() + text.slice(1);
+ }
+ 
+-/** One path per line, or nothing when the list is empty. */
+-function pathList(className: string, paths: readonly string[]): ReactElement | null {
++function Paths({
++  label,
++  paths,
++}: { readonly label: string; readonly paths: readonly string[] }): ReactElement | null {
+   if (paths.length === 0) return null;
+   return (
+-    <ul className={className}>
+-      {paths.map((entry) => (
+-        <li key={entry}>
+-          <code>{entry}</code>
+-        </li>
+-      ))}
+-    </ul>
++    <>
++      <p className="osq-note">{label}</p>
++      <Raw code>{paths.join('\n')}</Raw>
++    </>
+   );
+ }
+ 
+-function runningTask(change: WebChange): ReactElement | null {
++/** What the approval digest flags. All of it shows, since not every flag is also a notice. */
++function Flags({ flags }: { readonly flags: readonly ApprovalFlag[] }): ReactElement | null {
++  if (flags.length === 0) return null;
++  return (
++    <>
++      <h3 className="osq-subheading">Worth checking</h3>
++      <ul className="osq-list">
++        {flags.map((flag) => (
++          <li key={`${flag.id}:${flag.label}:${flag.excerpt}`}>
++            <b>{flag.label}</b> {flag.excerpt}
++          </li>
++        ))}
++      </ul>
++    </>
++  );
++}
++
++function Working({ change }: { readonly change: WebChange }): ReactElement {
+   const running = change.tasks.find((task) => task.state === 'running');
+-  if (running === undefined) return null;
+-  return <p className="page-task-title">{running.title}</p>;
++  const detail = change.nextStep?.state === 'blocked' ? change.nextStep.detail : null;
++  return (
++    <>
++      <b>{progressLine(change)}</b>
++      <Progress steps={change.tasks.map((task) => taskStep(task.state))} />
++      {detail === null ? null : <p className="osq-text">{capitalize(detail)}</p>}
++      {running === undefined ? null : <p className="osq-text">{running.title}</p>}
++      <p className="osq-note">Nothing for you to do. The inbox shows it when it needs you.</p>
++    </>
++  );
+ }
+ 
+-const NOTHING = 'Nothing for you to do. The inbox shows it when it needs you.';
++function Halt({ change }: { readonly change: WebChange }): ReactElement {
++  const facts = haltFacts(change);
++  const stopped = change.tasks.find((task) => task.state === 'dead' || task.state === 'regressed');
++  return (
++    <>
++      <Notice tone="red" title={facts.heading}>
++        {reasonWords(facts.reason)}
++      </Notice>
++      {stopped?.result ? (
++        <More label="What the agent reported">
++          <Raw>{stopped.result}</Raw>
++        </More>
++      ) : null}
++      <Paths label="Files it touched" paths={facts.touched} />
++    </>
++  );
++}
+ 
+-function blockContent({
+-  change,
+-  page,
+-  notices,
+-  onOpenNotice,
+-  start = null,
+-  outcome = null,
+-  now = Date.now(),
+-}: PageBlockProps): ReactNode {
++function blockContent(props: PageBlockProps): ReactNode {
++  const { change, page, onOpenNotice, start = null, outcome = null, now = Date.now() } = props;
+   switch (page.state) {
+-    case 'unplanned': {
+-      const handoff = change.planHandoff ?? null;
+-      return handoff === null ? null : (
+-        <HandoffBlock handoff={handoff} start={start} outcome={outcome} />
+-      );
+-    }
++    case 'unplanned':
++      return change.planHandoff ? (
++        <HandoffBlock handoff={change.planHandoff} start={start} outcome={outcome} />
++      ) : null;
+     case 'planning':
+       return (
+         <>
+-          <p className="page-planning">{planningLine(change, now)}</p>
+-          <p className="page-note">The plan comes back here when it lints clean.</p>
++          <b>{planningLine(change, now)}</b>
++          <p className="osq-note">The plan comes back here when it lints clean.</p>
+         </>
+       );
+     case 'ready-for-approval':
+-    case 'unknown':
+-      return notices === null ? null : <NoticePanel notices={notices} onOpen={onOpenNotice} />;
+-    case 'running':
+-      return (
+-        <>
+-          <p className="page-progress">{progressLine(change)}</p>
+-          {runningTask(change)}
+-          <p className="page-note">{NOTHING}</p>
+-        </>
+-      );
+-    case 'blocked': {
+-      const detail = change.nextStep?.detail ?? null;
+-      return (
+-        <>
+-          <p className="page-progress">{progressLine(change)}</p>
+-          {detail === null ? null : <p className="page-detail">{capitalize(detail)}</p>}
+-          {runningTask(change)}
+-          <p className="page-note">{NOTHING}</p>
+-        </>
+-      );
+-    }
+-    case 'dead': {
+-      const facts = haltFacts(change);
+-      return (
+-        <>
+-          <p className="page-halt">{facts.heading}</p>
+-          <p className="page-reason">Reason: {facts.reason}</p>
+-          {facts.touched.length === 0 ? null : (
+-            <>
+-              <p className="page-touched-label">Touched</p>
+-              {pathList('page-touched', facts.touched)}
+-            </>
+-          )}
+-        </>
+-      );
+-    }
+-    case 'revised': {
+-      const changed = change.autoSteer?.changed ?? [];
++    case 'unknown': {
++      const review = change.review;
++      if (!review) return null;
++      const flags = extraFlags(review);
++      if (!review.notices && flags.length === 0) return null;
+       return (
+         <>
+-          <p className="page-revised">Revised plan ready</p>
+-          <p className="page-note">The automatic planner changed the plan, and it lints clean.</p>
+-          {changed.length === 0 ? null : (
+-            <>
+-              <p className="page-changed-label">Changed</p>
+-              {pathList('page-changed', changed)}
+-            </>
+-          )}
++          {review.notices ? <NoticePanel notices={review.notices} onOpen={onOpenNotice} /> : null}
++          <Flags flags={flags} />
+         </>
+       );
+     }
+-    case 'archived': {
+-      const land = change.land ?? null;
+-      if (land === null) return null;
++    case 'running':
++    case 'blocked':
++      return <Working change={change} />;
++    case 'dead':
++      return <Halt change={change} />;
++    case 'revised':
+       return (
+         <>
+-          <p className="page-land">{landLine(land)}</p>
+-          {land.diff === null ? null : (
+-            <p className="page-diff">
+-              {land.diff.files} files changed, +{land.diff.added} -{land.diff.removed}
+-            </p>
+-          )}
++          <Notice tone="accent" title="Revised plan ready">
++            The automatic planner changed the plan, and it lints clean.
++          </Notice>
++          <Paths label="Changed" paths={change.autoSteer?.changed ?? []} />
+         </>
+       );
+-    }
++    case 'archived':
+     case 'landed':
+-      return (
+-        <>
+-          <p className="page-landed">Landed</p>
+-          <p className="page-landed-line">{landedLine(change)}</p>
+-        </>
+-      );
++      return <Landing change={change} landed={page.state === 'landed'} />;
+     case 'rejected': {
+       const reason = change.rejection?.reason ?? null;
+-      return (
+-        <p className="page-rejected">{reason === null ? 'Rejected' : `Rejected: ${reason}`}</p>
+-      );
++      return <b>{reason === null ? 'Rejected' : `Rejected: ${reason}`}</b>;
+     }
+     default:
+       return null;
+   }
+ }
+ 
++function Landing({
++  change,
++  landed,
++}: { readonly change: WebChange; readonly landed: boolean }): ReactElement | null {
++  const land = change.land ?? null;
++  const size = land === null ? null : diffLine(land);
++  if (land === null && !landed) return null;
++  return (
++    <>
++      {landed || land === null ? (
++        <Notice tone="green" title="Landed">
++          {landedLine(change)}
++        </Notice>
++      ) : (
++        <Notice tone={landTone(land)} title={landLine(land)}>
++          {landHeadline(land)}
++        </Notice>
++      )}
++      {size === null ? null : <p className="osq-note">{size}</p>}
++    </>
++  );
++}
++
+ /**
+- * The one top block of the change page, chosen by the model's state. It
+- * reuses the notice panel and the hand-off block and reads only its props.
++ * The one block under the title: what the change needs now, chosen by the
++ * model's state.
+  *
+- * @scenario web-inspection: Top block per state
+- * @scenario web-inspection: Page order
++ * @scenario web-inspection: Block for each state
++ * @scenario web-inspection: Flags before approving
+  * @scenario web-inspection: Planning top block
+  * @adr 013
+  * @adr 019
++ * @adr 036
+  */
+ export function PageBlock(props: PageBlockProps): ReactElement | null {
+   const content = blockContent(props);
+   if (content === null) return null;
+-  return <section className="page-block">{content}</section>;
++  return (
++    <section className="osq-card osq-stack tight" aria-label="What it needs now">
++      {content}
++    </section>
++  );
+ }
+diff --git a/packages/ui/src/change/PageFolds.tsx b/packages/ui/src/change/PageFolds.tsx
+index 5ad539a7..26851d90 100644
+--- a/packages/ui/src/change/PageFolds.tsx
++++ b/packages/ui/src/change/PageFolds.tsx
+@@ -1,74 +1,75 @@
+ import type { ReactElement } from 'react';
+-import type { ApprovalFlag, LandView, WebChange, WebReview } from '../contracts.js';
++import { More, Raw } from '../../../design/react/basics.js';
++import type { WebChange } from '../contracts.js';
+ import { BriefPanel } from './BriefPanel.js';
+ import { ChangeHeader } from './ChangeHeader.js';
+-import { DigestPanel } from './DigestPanel.js';
++import { DeltaReview } from './DeltaReview.js';
+ import { LandPanel } from './LandPanel.js';
+ import { ReviewPanel } from './ReviewPanel.js';
+-import { TaskTable } from './TaskTable.js';
++import { TaskRows } from './TaskRows.js';
++import type { ChangePageState } from './state-model.js';
++import type { TaskRetry } from './useChangeActions.js';
+ 
+ export interface PageFoldsProps {
+   readonly change: WebChange;
+-  readonly review: WebReview | null;
+-  readonly land: LandView | null;
+-  readonly digestFlags: readonly ApprovalFlag[];
++  readonly state: ChangePageState;
++  readonly retry?: TaskRetry | null;
++  /** Commands only a terminal can run. */
++  readonly manual?: readonly string[];
+ }
+ 
+-function doneCount(change: WebChange): number {
+-  return change.tasks.filter((task) => task.state === 'done').length;
+-}
+-
+-function Fold({
+-  title,
+-  children,
+-}: { readonly title: string; readonly children: ReactElement }): ReactElement {
+-  return (
+-    <details className="page-fold">
+-      <summary>{title}</summary>
+-      {children}
+-    </details>
+-  );
+-}
++/** The states where the tasks are what you came to see. */
++const TASKS_OPEN: readonly ChangePageState[] = ['running', 'blocked', 'dead', 'revised'];
+ 
+ /**
+- * The folded details of the change page, closed at first: the brief, the
+- * plan, the land view, the task table inside its own scroll container, the
+- * approval digest, and the header's change facts.
++ * The details of a change, one line each until you open them.
+  *
+- * @scenario web-inspection: Page order
++ * @scenario web-inspection: Page in order
++ * @scenario web-inspection: Plan in reading order
+  * @adr 013
++ * @adr 036
+  */
+-export function PageFolds({ change, review, land, digestFlags }: PageFoldsProps): ReactElement {
+-  const tasksCount = change.tasks.length;
+-  const tasksTitle = `Tasks · ${doneCount(change)} of ${tasksCount} done`;
++export function PageFolds(props: PageFoldsProps): ReactElement {
++  const { change, state, retry = null, manual = [] } = props;
++  const { tasks, review, land } = change;
++  const done = tasks.filter((task) => task.state === 'done').length;
++  const written = review?.deltas.reduce((sum, entry) => sum + entry.requirements.length, 0) ?? 0;
+   return (
+-    <>
+-      <Fold title="Brief">
++    <div>
++      <More label="Brief">
+         <BriefPanel brief={change.brief} goal={change.goal} />
+-      </Fold>
+-      {review === null ? null : (
+-        <Fold title="Plan">
+-          <ReviewPanel review={review} />
+-        </Fold>
+-      )}
+-      {land === null ? null : (
+-        <Fold title="Land">
++      </More>
++      {review ? (
++        <>
++          <More label="Plan">
++            <ReviewPanel review={review} />
++          </More>
++          <More label={`Spec changes · ${written}`}>
++            <DeltaReview deltas={review.deltas} />
++          </More>
++        </>
++      ) : null}
++      {land ? (
++        <More label="Landing">
+           <LandPanel land={land} />
+-        </Fold>
+-      )}
+-      <Fold title={tasksTitle}>
+-        <div className="table-scroll">
+-          <TaskTable tasks={change.tasks} />
+-        </div>
+-      </Fold>
+-      {review === null ? null : (
+-        <Fold title="Approval digest">
+-          <DigestPanel digestText={review.digestText} flags={digestFlags} />
+-        </Fold>
++        </More>
++      ) : null}
++      <More label={`Tasks · ${done} of ${tasks.length} done`} open={TASKS_OPEN.includes(state)}>
++        <TaskRows tasks={tasks} retry={retry} />
++      </More>
++      {review ? (
++        <More label="Approval digest">
++          <Raw code>{review.digestText}</Raw>
++        </More>
++      ) : null}
++      {manual.length === 0 ? null : (
++        <More label="To run in a terminal">
++          <Raw code>{manual.join('\n')}</Raw>
++        </More>
+       )}
+-      <Fold title="About this change">
++      <More label="About this change">
+         <ChangeHeader change={change} />
+-      </Fold>
+-    </>
++      </More>
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/Recertifications.tsx b/packages/ui/src/change/Recertifications.tsx
+index ca4254b6..6f2e3ce2 100644
+--- a/packages/ui/src/change/Recertifications.tsx
++++ b/packages/ui/src/change/Recertifications.tsx
+@@ -1,70 +1,35 @@
+ import type { ReactElement } from 'react';
+-import type { WebTask } from '../../../../src/core/web/web-data-types.js';
++import { Raw } from '../../../design/react/basics.js';
++import type { WebChange } from '../contracts.js';
+ import { UNAVAILABLE, formatExitCode, formatTimeout, formatTimestamp } from './format.js';
+ 
++type Recertification = WebChange['tasks'][number]['recertifications'][number];
++
+ export interface RecertificationsProps {
+-  readonly task: WebTask;
++  readonly rows: readonly Recertification[];
+ }
+ 
+-/** Typed human recertification rows in recorded order, or an explicit empty state. */
+-export function Recertifications({ task }: RecertificationsProps): ReactElement {
+-  const rows = task.recertifications;
++/** One entry per time a human passed the task again, in recorded order. */
++export function Recertifications({ rows }: RecertificationsProps): ReactElement {
++  if (rows.length === 0) return <p className="osq-note">No recertifications recorded.</p>;
+   return (
+-    <section
+-      className="task-recertifications"
+-      aria-label={`Recertifications for task ${task.taskNumber}`}
+-    >
+-      <h4>Recertifications</h4>
+-      {rows.length === 0 ? (
+-        <p className="evidence-empty">No recertifications recorded.</p>
+-      ) : (
+-        <table className="recertification-table">
+-          <caption>Human recertification history</caption>
+-          <thead>
+-            <tr>
+-              <th scope="col">Actor</th>
+-              <th scope="col">Outcome</th>
+-              <th scope="col">Time</th>
+-              <th scope="col">Verify</th>
+-              <th scope="col">Exit</th>
+-              <th scope="col">Timeout</th>
+-              <th scope="col">Differing paths and attribution</th>
+-            </tr>
+-          </thead>
+-          <tbody>
+-            {rows.map((row) => (
+-              <tr
+-                key={`${row.taskNumber}-${row.timestamp ?? 'unknown'}-${row.outcome ?? 'none'}-${row.verify ?? 'none'}`}
+-              >
+-                <td>{row.actor}</td>
+-                <td>{row.outcome ?? UNAVAILABLE}</td>
+-                <td>{formatTimestamp(row.timestamp)}</td>
+-                <td>
+-                  <code>{row.verify ?? UNAVAILABLE}</code>
+-                </td>
+-                <td>{formatExitCode(row.exitCode)}</td>
+-                <td>{formatTimeout(row.timedOut)}</td>
+-                <td>
+-                  <ul className="recertification-paths">
+-                    {row.differingPaths.map((differing) => (
+-                      <li key={differing}>
+-                        <code>{differing}</code>
+-                      </li>
+-                    ))}
+-                  </ul>
+-                  <ul className="recertification-attribution">
+-                    {row.attribution.map((item) => (
+-                      <li key={`${item.path}:${item.attribution}`}>
+-                        {item.path}: {item.attribution}
+-                      </li>
+-                    ))}
+-                  </ul>
+-                </td>
+-              </tr>
++    <ol className="osq-list">
++      {rows.map((row, index) => (
++        // biome-ignore lint/suspicious/noArrayIndexKey: recorded rows have no id and never move
++        <li key={index}>
++          {row.outcome ?? UNAVAILABLE} by {row.actor} · {formatTimestamp(row.timestamp)} · exit{' '}
++          {formatExitCode(row.exitCode)} · {formatTimeout(row.timedOut)}
++          <Raw code>{row.verify ?? UNAVAILABLE}</Raw>
++          <ul className="osq-list">
++            {row.differingPaths.map((path) => (
++              <li key={path}>
++                {path}:{' '}
++                {row.attribution.find((item) => item.path === path)?.attribution ?? UNAVAILABLE}
++              </li>
+             ))}
+-          </tbody>
+-        </table>
+-      )}
+-    </section>
++          </ul>
++        </li>
++      ))}
++    </ol>
+   );
+ }
+diff --git a/packages/ui/src/change/ReviewPanel.tsx b/packages/ui/src/change/ReviewPanel.tsx
+index 0c63a634..151fff7a 100644
+--- a/packages/ui/src/change/ReviewPanel.tsx
++++ b/packages/ui/src/change/ReviewPanel.tsx
+@@ -1,48 +1,30 @@
+ import type { ReactElement } from 'react';
++import { Raw } from '../../../design/react/basics.js';
+ import type { WebReview } from '../contracts.js';
+-import { DeltaReview } from './DeltaReview.js';
+ 
+-export interface ReviewPanelProps {
+-  readonly review: WebReview;
+-}
+-
+-interface ReviewSectionData {
+-  readonly title: string;
+-  readonly text: string;
+-}
+-
+-function sections(review: WebReview): readonly ReviewSectionData[] {
+-  return [
+-    { title: 'Goal', text: review.goal },
+-    { title: 'Non-goals', text: review.nonGoals },
+-    { title: 'Surface', text: review.surface },
+-    { title: 'Decisions', text: review.decisions },
+-    { title: 'Human steps', text: review.humanSteps },
+-    { title: 'Contract', text: review.contract },
+-  ];
+-}
+-
+-function ReviewSection({ title, text }: ReviewSectionData): ReactElement {
++function Part({ title, text }: { readonly title: string; readonly text: string }): ReactElement {
+   return (
+-    <section className="review-section">
+-      <h3>{title}</h3>
+-      {text.length > 0 ? (
+-        <pre className="review-text">{text}</pre>
+-      ) : (
+-        <p className="review-none">None</p>
+-      )}
++    <section>
++      <h3 className="osq-subheading">{title}</h3>
++      {text.length > 0 ? <Raw>{text}</Raw> : <p className="osq-note">None</p>}
+     </section>
+   );
+ }
+ 
+-/** The proposal's review sections followed by every delta requirement. */
+-export function ReviewPanel({ review }: ReviewPanelProps): ReactElement {
++/**
++ * The proposal's sections, as the planner wrote them.
++ *
++ * @scenario web-inspection: Plan in reading order
++ */
++export function ReviewPanel({ review }: { readonly review: WebReview }): ReactElement {
+   return (
+-    <div className="review">
+-      {sections(review).map((section) => (
+-        <ReviewSection key={section.title} title={section.title} text={section.text} />
+-      ))}
+-      <DeltaReview deltas={review.deltas} />
++    <div className="osq-stack">
++      <Part title="Goal" text={review.goal} />
++      <Part title="Non-goals" text={review.nonGoals} />
++      <Part title="Surface" text={review.surface} />
++      <Part title="Decisions" text={review.decisions} />
++      <Part title="Human steps" text={review.humanSteps} />
++      <Part title="Contract" text={review.contract} />
+     </div>
+   );
+ }
+diff --git a/packages/ui/src/change/TaskEvidence.tsx b/packages/ui/src/change/TaskEvidence.tsx
+index 998e4ee0..64045fa3 100644
+--- a/packages/ui/src/change/TaskEvidence.tsx
++++ b/packages/ui/src/change/TaskEvidence.tsx
+@@ -1,24 +1,27 @@
+-import type { ReactElement } from 'react';
+-import type { WebTask } from '../../../../src/core/web/web-data-types.js';
++import type { ReactElement, ReactNode } from 'react';
++import { More, Raw } from '../../../design/react/basics.js';
++import type { WebChange } from '../contracts.js';
+ import { Recertifications } from './Recertifications.js';
+-import { ResultDisclosure } from './ResultDisclosure.js';
+ 
+-export interface TaskEvidenceProps {
+-  readonly task: WebTask;
++function Part({
++  title,
++  children,
++}: { readonly title: string; readonly children: ReactNode }): ReactElement {
++  return (
++    <section>
++      <h4 className="osq-subheading">{title}</h4>
++      {children}
++    </section>
++  );
+ }
+ 
+ function List({
+   items,
+   empty,
+-  label,
+-}: {
+-  readonly items: readonly string[];
+-  readonly empty: string;
+-  readonly label: string;
+-}): ReactElement {
+-  if (items.length === 0) return <p className="evidence-empty">{empty}</p>;
++}: { readonly items: readonly string[]; readonly empty: string }): ReactElement {
++  if (items.length === 0) return <p className="osq-note">{empty}</p>;
+   return (
+-    <ul aria-label={label}>
++    <ul className="osq-list">
+       {items.map((item) => (
+         <li key={item}>{item}</li>
+       ))}
+@@ -27,57 +30,42 @@ function List({
+ }
+ 
+ /**
+- * Verbose per-task evidence in a nested native disclosure: declared scope,
+- * resolved scope files, acceptance lines, verify command, recertifications, and
+- * verbatim results all remain available without interpreting any of it.
++ * Everything osq recorded about one task, as it was written: its scope, its
++ * acceptance lines, its check, the times a human passed it again, and the
++ * agent's report.
++ *
++ * @scenario web-inspection: Folded result evidence
+  */
+-export function TaskEvidence({ task }: TaskEvidenceProps): ReactElement {
++export function TaskEvidence({
++  task,
++}: { readonly task: WebChange['tasks'][number] }): ReactElement {
++  const files = task.resolvedScope.map(
++    (entry) => `${entry.relativePath} — ${entry.absolutePath === null ? 'not present' : 'present'}`,
++  );
+   return (
+-    <details className="task-evidence">
+-      <summary>Task {task.taskNumber} evidence</summary>
+-      <section className="task-scope" aria-label={`Declared scope for task ${task.taskNumber}`}>
+-        <h4>Declared scope</h4>
+-        {task.declaredScope.length === 0 ? (
+-          <p className="evidence-empty">No declared scope.</p>
+-        ) : (
+-          <ul aria-label={`Declared scope entries for task ${task.taskNumber}`}>
+-            {task.declaredScope.map((entry) => (
+-              <li key={entry}>
+-                <code>{entry}</code>
+-              </li>
+-            ))}
+-          </ul>
+-        )}
+-      </section>
+-      <section className="task-resolved" aria-label={`Resolved scope for task ${task.taskNumber}`}>
+-        <h4>Resolved scope files</h4>
+-        {task.resolvedScope.length === 0 ? (
+-          <p className="evidence-empty">No resolved scope files.</p>
+-        ) : (
+-          <ul aria-label={`Resolved scope files for task ${task.taskNumber}`}>
+-            {task.resolvedScope.map((entry) => (
+-              <li key={entry.relativePath}>
+-                <code>{entry.relativePath}</code>
+-                {entry.absolutePath === null ? ' — not present' : ' — present'}
+-              </li>
+-            ))}
+-          </ul>
+-        )}
+-      </section>
+-      <section className="task-acceptance" aria-label={`Acceptance for task ${task.taskNumber}`}>
+-        <h4>Acceptance lines</h4>
+-        <List
+-          items={task.acceptance}
+-          empty="No acceptance lines."
+-          label={`Acceptance lines for task ${task.taskNumber}`}
+-        />
+-      </section>
+-      <section className="task-verify" aria-label={`Verify command for task ${task.taskNumber}`}>
+-        <h4>Verify command</h4>
+-        <pre>{task.verify}</pre>
+-      </section>
+-      <Recertifications task={task} />
+-      <ResultDisclosure result={task.result} />
+-    </details>
++    <div className="osq-stack">
++      <Part title="Acceptance lines">
++        <List items={task.acceptance} empty="No acceptance lines." />
++      </Part>
++      <Part title="Declared scope">
++        <List items={task.declaredScope} empty="No declared scope." />
++      </Part>
++      <Part title="Files in that scope">
++        <List items={files} empty="No files in that scope." />
++      </Part>
++      <Part title="Verify command">
++        <Raw code>{task.verify}</Raw>
++      </Part>
++      <Part title="Recertifications">
++        <Recertifications rows={task.recertifications} />
++      </Part>
++      {task.result ? (
++        <More label="The agent's report">
++          <Raw code>{task.result}</Raw>
++        </More>
++      ) : (
++        <p className="osq-note">No result recorded.</p>
++      )}
++    </div>
+   );
+ }
+diff --git a/packages/ui/src/change/format.ts b/packages/ui/src/change/format.ts
+index 21ecaaee..4dac4928 100644
+--- a/packages/ui/src/change/format.ts
++++ b/packages/ui/src/change/format.ts
+@@ -45,19 +45,8 @@ export function coverageText(coverage: WebCoverage): string {
+   return `${formatCount(coverage.reported)} of ${formatCount(coverage.total)}`;
+ }
+ 
+-/** A cost value with its exact coverage immediately beside it. */
+-export function costWithCoverage(value: number | null, coverage: WebCoverage): string {
+-  return `${formatCost(value, coverage)} (${coverageText(coverage)} attempts reported)`;
+-}
+-
+-/** The server-derived running start and elapsed seconds, never a client timer. */
+-export function runningDescription(task: {
+-  readonly state: string;
+-  readonly runningStart: string | null;
+-  readonly runningElapsedSeconds: number | null;
+-}): string | null {
+-  if (task.state !== 'running') return null;
+-  const started = formatTimestamp(task.runningStart);
+-  const elapsed = formatSeconds(task.runningElapsedSeconds);
+-  return `running since ${started}, ${elapsed} elapsed`;
++/** A number of seconds as `42s` or `12 min`, or the explicit unavailable label. */
++export function elapsedText(seconds: number | null): string {
++  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return UNAVAILABLE;
++  return seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)} min`;
+ }
+diff --git a/packages/ui/src/change/index.ts b/packages/ui/src/change/index.ts
+index 2ed35b2b..93ea6545 100644
+--- a/packages/ui/src/change/index.ts
++++ b/packages/ui/src/change/index.ts
+@@ -1,43 +1 @@
+ export { ChangeView, type ChangeViewProps } from './ChangeView.js';
+-export { ActionButtons, type ActionButtonsProps } from './ActionButtons.js';
+-export { ActionMenu, type ActionMenuProps } from './ActionMenu.js';
+-export { ActionResult, type ActionResultProps } from './ActionResult.js';
+-export {
+-  useChangeActions,
+-  type ChangeActionsState,
+-} from './useChangeActions.js';
+-export { TaskRetryContext, useTaskRetry, type TaskRetry } from './ActionRetry.js';
+-export {
+-  createActionClient,
+-  type ActionClient,
+-  type ActionFetch,
+-  type ActionFetchInit,
+-  type ActionFetchResponse,
+-  type WebActionInput,
+-} from './actions-client.js';
+-export { ChangeHeader, type ChangeHeaderProps } from './ChangeHeader.js';
+-export { BriefPanel, type BriefPanelProps } from './BriefPanel.js';
+-export { ApprovalFlags, type ApprovalFlagsProps } from './ApprovalFlags.js';
+-export { DeltaReview, type DeltaReviewProps } from './DeltaReview.js';
+-export { DigestPanel, type DigestPanelProps } from './DigestPanel.js';
+-export { ReviewPanel, type ReviewPanelProps } from './ReviewPanel.js';
+-export { LandPanel, type LandPanelProps } from './LandPanel.js';
+-export { NoticePanel, type NoticePanelProps } from './NoticePanel.js';
+-export { approveInput, unopenedRedLabels } from './notice-state.js';
+-export { TaskTable, type TaskTableProps } from './TaskTable.js';
+-export { TaskEvidence, type TaskEvidenceProps } from './TaskEvidence.js';
+-export { Recertifications, type RecertificationsProps } from './Recertifications.js';
+-export { ResultDisclosure, type ResultDisclosureProps } from './ResultDisclosure.js';
+-export {
+-  UNAVAILABLE,
+-  coverageText,
+-  costWithCoverage,
+-  formatCost,
+-  formatCount,
+-  formatExitCode,
+-  formatSeconds,
+-  formatTimeout,
+-  formatTimestamp,
+-  plannerLabel,
+-  runningDescription,
+-} from './format.js';
+diff --git a/packages/ui/src/change/notice-state.ts b/packages/ui/src/change/notice-state.ts
+index 34ea0f76..8d466e87 100644
+--- a/packages/ui/src/change/notice-state.ts
++++ b/packages/ui/src/change/notice-state.ts
+@@ -1,11 +1,11 @@
+-import type { ApprovalNotices } from '../contracts.js';
++import type { ApprovalFlag, ApprovalNotices, WebReview } from '../contracts.js';
+ import type { WebActionInput } from './actions-client.js';
+ 
+ /**
+  * The labels of red notices the view has not opened, in notice order. Empty
+  * exactly when every red notice has been opened or none is red.
+  *
+- * @scenario web-inspection: Red notice gates Approve
++ * @scenario web-inspection: Red notice holds Approve
+  */
+ export function unopenedRedLabels(notices: ApprovalNotices, opened: readonly string[]): string[] {
+   const open = new Set(opened);
+@@ -18,9 +18,19 @@ export function unopenedRedLabels(notices: ApprovalNotices, opened: readonly str
+  * The approve request body: the opened ids sorted when the view has notices to
+  * open, and nothing when it does not.
+  *
+- * @scenario web-inspection: Red notice gates Approve
++ * @scenario web-inspection: Red notice holds Approve
+  */
+ export function approveInput(opened: readonly string[] | undefined): WebActionInput {
+   if (opened === undefined) return { verb: 'approve' };
+   return { verb: 'approve', opened: [...opened].sort() };
+ }
++
++/**
++ * The digest's flags no notice already says.
++ *
++ * @scenario web-inspection: Flags before approving
++ */
++export function extraFlags(review: WebReview): ApprovalFlag[] {
++  const said = new Set<string>(review.notices?.notices.map((notice) => notice.id));
++  return review.digest.flags.filter((flag) => !said.has(flag.id));
++}
+diff --git a/packages/ui/src/change/page-model.ts b/packages/ui/src/change/page-model.ts
+index 67bc4345..b7676f75 100644
+--- a/packages/ui/src/change/page-model.ts
++++ b/packages/ui/src/change/page-model.ts
+@@ -1,6 +1,8 @@
+-import type { LandView, WebChange } from '../contracts.js';
++import type { WebChange } from '../contracts.js';
++import { elapsedText } from './format.js';
+ import { type ChangePageState, STATE_LABEL, changeState } from './state-model.js';
+ 
++export { landLine } from './land-model.js';
+ export type { ChangePageState } from './state-model.js';
+ 
+ /**
+@@ -112,12 +114,6 @@ export function changePage(change: WebChange): ChangePage {
+   }
+ }
+ 
+-function elapsedText(seconds: number | null): string {
+-  if (seconds === null) return 'unavailable';
+-  if (seconds < 60) return `${seconds}s`;
+-  return `${Math.floor(seconds / 60)} min`;
+-}
+-
+ /**
+  * The progress line of a change: its first running task, or its done count.
+  *
+@@ -199,30 +195,6 @@ export function haltFacts(change: WebChange): HaltFacts {
+   };
+ }
+ 
+-function gateName(gate: LandView['gates'][number]): string {
+-  if (gate.kind === 'task') return `Task ${gate.task ?? ''}`.trimEnd();
+-  if (gate.kind === 'verify') return 'Verify';
+-  if (gate.kind === 'check') return 'Check';
+-  return 'Validator';
+-}
+-
+-/**
+- * The first land line that applies to a land view: a halt, a sync stop, a
+- * failed gate, no gates, or every gate passed.
+- *
+- * @scenario web-inspection: Land line
+- * @adr 013
+- */
+-export function landLine(land: LandView): string {
+-  if (land.halt) return `Halted: ${land.halt.message}`;
+-  if (land.lastSyncStop) return `Sync stopped: ${land.lastSyncStop.message}`;
+-  const failed = land.gates.find((gate) => gate.outcome === 'failed');
+-  if (failed) return `${gateName(failed)} failed`;
+-  const g = land.gates.length;
+-  if (g === 0) return 'No gates recorded';
+-  return `All ${g} ${g === 1 ? 'gate' : 'gates'} passed`;
+-}
+-
+ /**
+  * The landed line: how many tasks and how many of them passed first try.
+  *
+diff --git a/packages/ui/src/change/review.css b/packages/ui/src/change/review.css
+index a4d430e5..0214ccbf 100644
+--- a/packages/ui/src/change/review.css
++++ b/packages/ui/src/change/review.css
+@@ -1,68 +1,6 @@
+-.review-section,
+-.review-deltas,
+-.review-digest {
+-  margin-top: 1.25rem;
+-}
+-
+-.review-text {
+-  margin: 0.35rem 0 0;
+-  padding: 0.5rem 0.75rem;
+-  background: var(--bg);
+-  border: 1px solid var(--line);
+-  border-radius: 0.35rem;
+-  white-space: pre-wrap;
+-  overflow-wrap: anywhere;
+-}
+-
+-.review-none {
+-  margin: 0.35rem 0 0;
+-  color: var(--muted);
+-}
+-
+-.delta-capability {
+-  margin-top: 0.75rem;
+-}
+-
+-.delta-list {
+-  list-style: none;
+-  margin: 0;
+-  padding: 0;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 1rem;
+-}
+-
+-.delta-heading {
+-  margin: 0 0 0.35rem;
+-}
+-
++/* The two sides of a requirement, one above the other when there is no room. */
+ .delta-pair {
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+-  gap: 0.75rem;
+-}
+-
+-.delta-column h5 {
+-  margin: 0;
+-  color: var(--muted);
+-  font-size: 0.8125rem;
+-  text-transform: uppercase;
+-}
+-
+-.approval-flags {
+-  list-style: none;
+-  margin: 0.5rem 0 0;
+-  padding: 0;
+-  display: flex;
+-  flex-direction: column;
+-  gap: 0.35rem;
+-  font-size: 0.8125rem;
+-}
+-
+-.approval-flag {
+-  color: var(--muted);
+-}
+-
+-.approval-flag strong {
+-  color: var(--fg);
++  gap: var(--s3);
+ }
+diff --git a/packages/ui/src/change/state-model.ts b/packages/ui/src/change/state-model.ts
+index 4da430ad..a3915f82 100644
+--- a/packages/ui/src/change/state-model.ts
++++ b/packages/ui/src/change/state-model.ts
+@@ -1,3 +1,4 @@
++import type { StepState } from '../../../design/react/change.js';
+ import type { WebChange } from '../contracts.js';
+ 
+ type NextStepState = NonNullable<WebChange['nextStep']>['state'];
+@@ -20,6 +21,34 @@ export const STATE_LABEL: Readonly<Record<ChangePageState, string>> = {
+   unknown: 'Change',
+ };
+ 
++/** The colour beside those words, the same everywhere too. */
++export const STATE_TONE: Readonly<
++  Record<ChangePageState, 'neutral' | 'blue' | 'green' | 'red' | 'accent'>
++> = {
++  unplanned: 'accent',
++  planning: 'blue',
++  'ready-for-approval': 'accent',
++  running: 'blue',
++  blocked: 'neutral',
++  dead: 'red',
++  revised: 'accent',
++  archived: 'green',
++  landed: 'neutral',
++  rejected: 'neutral',
++  unknown: 'neutral',
++};
++
++/** True while osq or a planner works on the change. */
++export function isLive(state: ChangePageState): boolean {
++  return state === 'running' || state === 'planning';
++}
++
++/** The step a task's state is drawn as, in a progress bar and in a task list. */
++export function taskStep(state: string): StepState {
++  if (state === 'done' || state === 'running') return state;
++  return state === 'dead' || state === 'regressed' ? 'failed' : 'waiting';
++}
++
+ /**
+  * The state a document shows a change in.
+  *
+diff --git a/packages/ui/src/change/useChangeActions.ts b/packages/ui/src/change/useChangeActions.ts
+index 39dce2af..08bb1951 100644
+--- a/packages/ui/src/change/useChangeActions.ts
++++ b/packages/ui/src/change/useChangeActions.ts
+@@ -1,20 +1,30 @@
+ import { useCallback, useEffect, useState } from 'react';
+ import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
+-import type { TaskRetry } from './ActionRetry.js';
+ import type { ActionClient, WebActionInput } from './actions-client.js';
+ import { approveInput } from './notice-state.js';
+ 
++/** The retry buttons of the task list, from the same loaded actions. */
++export interface TaskRetry {
++  /** The task numbers a human may retry, in action order. */
++  readonly targets: readonly string[];
++  /** True while one tap runs; every retry button is disabled. */
++  readonly pending: boolean;
++  readonly onRetry: (target: string) => void;
++}
++
+ /** Everything the change view needs from its loaded actions. */
+ export interface ChangeActionsState {
+   /** The loaded actions, or null before the first load and without a client. */
+   readonly document: WebActionsDocument | null;
+   readonly pending: boolean;
+   readonly result: WebActionResult | null;
++  /** Put the last answer away. */
++  readonly clearResult: () => void;
+   readonly reason: string;
+   readonly setReason: (reason: string) => void;
+   /** Run one action: post it, show the answer, then load the actions again. */
+   readonly run: (action: WebAction) => void;
+-  /** The task-table retry controls, derived from the same loaded document. */
++  /** The task list's retry controls, derived from the same loaded document. */
+   readonly retry: TaskRetry;
+ }
+ 
+@@ -65,10 +75,10 @@ function taskTargets(document: WebActionsDocument | null): string[] {
+  * again. A static export passes no client, so it loads nothing and every
+  * action affordance stays hidden.
+  *
+- * @scenario web-inspection: Approval buttons
++ * @scenario web-inspection: Buttons for each state
+  * @scenario web-inspection: Result after a tap
+  * @scenario web-inspection: Static export has no buttons
+- * @scenario web-inspection: Reject in the menu
++ * @scenario web-inspection: Menu entries
+  * @adr 013
+  * @adr 019
+  */
+@@ -129,5 +139,7 @@ export function useChangeActions(
+     onRetry: (target: string) => run({ verb: 'retry', command: '', target }),
+   };
+ 
+-  return { document, pending, result, reason, setReason, run, retry };
++  const clearResult = useCallback(() => setResult(null), []);
++
++  return { document, pending, result, clearResult, reason, setReason, run, retry };
+ }
+diff --git a/packages/ui/src/changes/list-model.ts b/packages/ui/src/changes/list-model.ts
+index 91a36576..a0be37b6 100644
+--- a/packages/ui/src/changes/list-model.ts
++++ b/packages/ui/src/changes/list-model.ts
+@@ -1,5 +1,12 @@
+-import type { ChangeSummary, StepState } from '../../../design/react/change.js';
+-import { type ChangePageState, STATE_LABEL, changeState } from '../change/state-model.js';
++import type { ChangeSummary } from '../../../design/react/change.js';
++import {
++  type ChangePageState,
++  STATE_LABEL,
++  STATE_TONE,
++  changeState,
++  isLive,
++  taskStep,
++} from '../change/state-model.js';
+ import type { WebGraph } from '../contracts.js';
+ import { formatCost } from '../format.js';
+ 
+@@ -9,33 +16,10 @@ import { formatCost } from '../format.js';
+  */
+ 
+ type WebChangeNode = WebGraph['changes'][number];
+-type TaskStatus = NonNullable<WebChangeNode['taskStates']>[number];
+ 
+ /** Which changes the list shows. */
+ export type ChangeFilter = 'open' | 'landed' | 'rejected' | 'all';
+ 
+-const TONE: Readonly<Record<ChangePageState, ChangeSummary['tone']>> = {
+-  unplanned: 'accent',
+-  planning: 'blue',
+-  'ready-for-approval': 'accent',
+-  running: 'blue',
+-  blocked: 'neutral',
+-  dead: 'red',
+-  revised: 'accent',
+-  archived: 'green',
+-  landed: 'neutral',
+-  rejected: 'neutral',
+-  unknown: 'neutral',
+-};
+-
+-const STEP: Readonly<Record<TaskStatus, StepState>> = {
+-  pending: 'waiting',
+-  running: 'running',
+-  done: 'done',
+-  dead: 'failed',
+-  regressed: 'failed',
+-};
+-
+ /** The graph sends no next step for an archived change that has landed. */
+ function nodeState(node: WebChangeNode): ChangePageState {
+   if (node.state === 'archived' && !node.nextStep) return 'landed';
+@@ -86,10 +70,10 @@ export function changeSummary(node: WebChangeNode): ChangeSummary {
+     number: node.id === null ? undefined : String(node.id),
+     title: node.title,
+     status: STATE_LABEL[state],
+-    tone: TONE[state],
+-    live: state === 'running' || state === 'planning',
++    tone: STATE_TONE[state],
++    live: isLive(state),
+     note: noteOf(node, open),
+-    steps: open ? (node.taskStates ?? []).map((status) => STEP[status]) : [],
++    steps: open ? (node.taskStates ?? []).map(taskStep) : [],
+   };
+ }
+ 
+diff --git a/packages/ui/src/look.css b/packages/ui/src/look.css
+index a469c09c..fc6f36f4 100644
+--- a/packages/ui/src/look.css
++++ b/packages/ui/src/look.css
+@@ -1,6 +1,6 @@
+ /* The landing page's buttons, pills and cards, on the shared tokens. */
+ 
+-/* Every button is the secondary one; the primary classes below fill it. */
++/* Every button is the secondary one; a main button comes from packages/design. */
+ button {
+   display: inline-flex;
+   align-items: center;
+@@ -24,19 +24,6 @@ button:disabled {
+   cursor: not-allowed;
+ }
+ 
+-.page-button,
+-.action-button {
+-  background: var(--accent);
+-  border-color: var(--accent);
+-  color: var(--surface);
+-}
+-
+-.page-button:hover:not(:disabled),
+-.action-button:hover:not(:disabled) {
+-  background: var(--accent-hover);
+-  border-color: var(--accent-hover);
+-}
+-
+ .status-badge {
+   display: inline-flex;
+   align-items: center;
+@@ -75,16 +62,7 @@ button:disabled {
+ }
+ 
+ /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+-:where(
+-    .home-group,
+-    .report-figure,
+-    .service-panel,
+-    .page-fold,
+-    .handoff,
+-    .notice,
+-    .action-result,
+-    .graph-capability
+-  ) {
++:where(.home-group, .report-figure, .service-panel, .graph-capability) {
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--surface);
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index f4ec6146..a1256db3 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -8,11 +8,7 @@ import { type DashboardSnapshot, createDashboardData } from './data.js';
+ import type { Route } from './router.js';
+ import { createHashRouter } from './router.js';
+ import { createServerStatusClient, resolveApiBase } from './server/index.js';
+-import './change/actions.css';
+ import './change/review.css';
+-import './change/notices.css';
+-import './change/land.css';
+-import './change/page.css';
+ import './docs/docs.css';
+ import './server/server.css';
+ import './styles.css';
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index 2e970030..bc20e752 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -5,6 +5,8 @@
+ @import "../../design/css/base.css";
+ @import "../../design/css/controls.css";
+ @import "../../design/css/show.css";
++@import "../../design/css/read.css";
++@import "../../design/css/shell.css";
+ 
+ :root {
+   color-scheme: light dark;
+@@ -158,10 +160,7 @@ thead th {
+   color: var(--muted);
+ }
+ 
+-.num,
+-.task-table td:nth-child(3),
+-.task-table td:nth-child(5),
+-.task-table td:nth-child(6) {
++.num {
+   text-align: right;
+   font-variant-numeric: tabular-nums;
+ }
+diff --git a/tests/ui-actions.test.tsx b/tests/ui-actions.test.tsx
+index 9786dd6a..03237c47 100644
+--- a/tests/ui-actions.test.tsx
++++ b/tests/ui-actions.test.tsx
+@@ -10,14 +10,7 @@ import {
+   type ActionFetchInit,
+   createActionClient,
+ } from '../packages/ui/src/change/actions-client.js';
+-import {
+-  ActionButtons,
+-  ActionMenu,
+-  ActionResult,
+-  ChangeView,
+-  TaskTable,
+-} from '../packages/ui/src/change/index.js';
+-import type { ChangePageMain } from '../packages/ui/src/change/page-model.js';
++import { ChangeView } from '../packages/ui/src/change/index.js';
+ import type {
+   WebAction,
+   WebActionResult,
+@@ -26,7 +19,6 @@ import type {
+ } from '../packages/ui/src/contracts.js';
+ import { createWebActionRunner } from '../src/cli/serve-actions.js';
+ import { loadConfig } from '../src/core/foundation/config.js';
+-import type { WebTask } from '../src/core/web/web-data-types.js';
+ import { startWebServer } from '../src/core/web/web-server.js';
+ import { createChange, createProject, restoreEnv } from './planning-observed-helpers.js';
+ 
+@@ -63,55 +55,6 @@ function okResult(overrides: Partial<WebActionResult> = {}): WebActionResult {
+   return { exitCode: 0, stdout: '', stderr: '', error: null, ...overrides };
+ }
+ 
+-interface ActionRenderProps {
+-  readonly document: WebActionsDocument;
+-  readonly main?: ChangePageMain;
+-  readonly pending?: boolean;
+-  readonly reason?: string;
+-}
+-
+-function renderActions(props: ActionRenderProps): string {
+-  return renderToStaticMarkup(
+-    createElement(
+-      'div',
+-      { className: 'page-buttons' },
+-      createElement(ActionButtons, {
+-        document: props.document,
+-        main: props.main ?? 'approve',
+-        pending: props.pending ?? false,
+-        onRun: () => {},
+-      }),
+-      createElement(ActionMenu, {
+-        document: props.document,
+-        pending: props.pending ?? false,
+-        reason: props.reason ?? '',
+-        onReasonChange: () => {},
+-        onRun: () => {},
+-      }),
+-    ),
+-  );
+-}
+-
+-function webTask(overrides: Partial<WebTask> & Pick<WebTask, 'taskNumber' | 'title'>): WebTask {
+-  return {
+-    declaredScope: [],
+-    resolvedScope: [],
+-    acceptance: [],
+-    verify: 'node verify.cjs',
+-    state: 'pending',
+-    attempts: 0,
+-    reason: null,
+-    runningStart: null,
+-    runningElapsedSeconds: null,
+-    duration: null,
+-    cost: null,
+-    costCoverage: { reported: 0, total: 0 },
+-    recertifications: [],
+-    result: null,
+-    ...overrides,
+-  };
+-}
+-
+ function webChange(overrides: Partial<WebChange> = {}): WebChange {
+   return {
+     id: 1,
+@@ -151,80 +94,6 @@ function recordingFetch(
+   return { calls, fetch };
+ }
+ 
+-describe('change actions rendering', () => {
+-  it('shows one button per action and each manual command as inert text', () => {
+-    const html = renderActions({ document: actionsDoc([APPROVE], [PLAN]) });
+-    assert.equal((html.match(/class="action-button"/g) ?? []).length, 1);
+-    assert.match(html, />Approve<\/button>/);
+-    assert.match(html, /<code>osq plan 001<\/code>/);
+-    assert.equal(html.includes('>Land<'), false);
+-    assert.equal(html.includes('>Reject<'), false);
+-    assert.equal(html.includes('>Retry'), false);
+-  });
+-
+-  it('disables the reject button until the reason is non-empty', () => {
+-    const reject: WebAction = {
+-      verb: 'reject',
+-      command: 'osq reject 001 --reason <text>',
+-      target: null,
+-    };
+-    const empty = renderActions({ document: actionsDoc([reject]), reason: '' });
+-    assert.match(empty, /<button[^>]*disabled[^>]*>Reject<\/button>/);
+-
+-    const filled = renderActions({ document: actionsDoc([reject]), reason: 'because' });
+-    assert.equal(/<button[^>]*disabled[^>]*>Reject<\/button>/.test(filled), false);
+-    assert.match(filled, /<input[^>]*value="because"/);
+-  });
+-
+-  it('labels a retry for its task number or for the whole change', () => {
+-    const html = renderToStaticMarkup(
+-      createElement(
+-        'div',
+-        null,
+-        createElement(ActionMenu, {
+-          document: actionsDoc([
+-            { verb: 'retry', command: 'osq retry 001 change', target: 'change' },
+-          ]),
+-          pending: false,
+-          reason: '',
+-          onReasonChange: () => {},
+-          onRun: () => {},
+-        }),
+-        createElement(TaskTable, {
+-          tasks: [
+-            webTask({ taskNumber: '1', title: 'First' }),
+-            webTask({ taskNumber: '2', title: 'Second' }),
+-          ],
+-          retry: { targets: ['2'], pending: false, onRetry: () => {} },
+-        }),
+-      ),
+-    );
+-    assert.match(html, />Retry task 2<\/button>/);
+-    assert.match(html, />Retry change<\/button>/);
+-  });
+-
+-  it('shows the exit code, captured output, error, and next step after a tap', () => {
+-    const result: WebActionResult = {
+-      exitCode: 1,
+-      stdout: 'approved output',
+-      stderr: 'warning text',
+-      error: { message: 'Error approving 001:', next: 'osq retry 001 2' },
+-    };
+-    const html = renderToStaticMarkup(createElement(ActionResult, { result }));
+-    assert.match(html, /Exit code 1/);
+-    assert.match(html, /<pre class="action-stdout">approved output<\/pre>/);
+-    assert.match(html, /<pre class="action-stderr">warning text<\/pre>/);
+-    assert.match(html, /Error approving 001:/);
+-    assert.match(html, /Next: osq retry 001 2/);
+-  });
+-
+-  it('renders the pending state and disables every button while a tap runs', () => {
+-    const html = renderActions({ document: actionsDoc([APPROVE], [PLAN]), pending: true });
+-    assert.match(html, /Running/);
+-    assert.match(html, /<button[^>]*disabled[^>]*>Approve<\/button>/);
+-  });
+-});
+-
+ describe('createActionClient', () => {
+   it('loads the encoded selector and gives null on 404', async () => {
+     const { calls, fetch } = recordingFetch([
+@@ -275,9 +144,7 @@ describe('createActionClient', () => {
+ describe('static export', () => {
+   it('renders no action buttons when the change view has no client', () => {
+     const html = renderToStaticMarkup(createElement(ChangeView, { change: webChange() }));
+-    assert.equal(html.includes('change-actions'), false);
+-    assert.equal(html.includes('action-button'), false);
+-    assert.equal(html.includes('Approve</button>'), false);
++    assert.equal(html.includes('<button'), false);
+ 
+     const client: ActionClient = {
+       load: async () => actionsDoc([APPROVE], [PLAN]),
+@@ -294,7 +161,10 @@ describe('static export', () => {
+     };
+     // A served dashboard threads the client through App to the change route;
+     // the panel loads on the client, so the static pass shows no buttons.
+-    assert.equal(renderToStaticMarkup(createElement(App, props)).includes('action-button'), false);
++    assert.equal(
++      renderToStaticMarkup(createElement(App, props)).includes('<button class="osq-btn primary'),
++      false,
++    );
+   });
+ });
+ 
+diff --git a/tests/ui-change.test.tsx b/tests/ui-change.test.tsx
+index dddf90f3..67478b16 100644
+--- a/tests/ui-change.test.tsx
++++ b/tests/ui-change.test.tsx
+@@ -7,9 +7,7 @@ import { createElement } from 'react';
+ import { renderToStaticMarkup } from 'react-dom/server';
+ import { App, type AppProps } from '../packages/ui/src/app.js';
+ import {
+-  ChangeView,
+   UNAVAILABLE,
+-  costWithCoverage,
+   coverageText,
+   formatCost,
+   formatCount,
+@@ -18,8 +16,8 @@ import {
+   formatTimeout,
+   formatTimestamp,
+   plannerLabel,
+-  runningDescription,
+-} from '../packages/ui/src/change/index.js';
++} from '../packages/ui/src/change/format.js';
++import { ChangeView } from '../packages/ui/src/change/index.js';
+ import {
+   type DashboardData,
+   type DashboardSnapshot,
+@@ -161,36 +159,8 @@ describe('change formatting', () => {
+     assert.equal(formatTimeout(false), 'no timeout');
+   });
+ 
+-  it('keeps cost coverage adjacent and uses the server reported-of-total counts', () => {
++  it('uses the server reported-of-total counts', () => {
+     assert.equal(coverageText({ reported: 1, total: 2 }), '1 of 2');
+-    assert.equal(
+-      costWithCoverage(0.5, { reported: 1, total: 2 }),
+-      '$0.50 (1 of 2 attempts reported)',
+-    );
+-    assert.equal(
+-      costWithCoverage(null, { reported: 0, total: 0 }),
+-      'not reported (0 of 0 attempts reported)',
+-    );
+-    assert.equal(
+-      costWithCoverage(0, { reported: 0, total: 1 }),
+-      'not reported (0 of 1 attempts reported)',
+-    );
+-  });
+-
+-  it('derives a running description only from server-supplied start and elapsed values', () => {
+-    const task = webTask({
+-      taskNumber: '2',
+-      title: 'Running',
+-      state: 'running',
+-      runningStart: '2026-06-01T00:00:00.000Z',
+-      runningElapsedSeconds: 42,
+-    });
+-    assert.equal(runningDescription(task), 'running since 2026-06-01T00:00:00.000Z, 42s elapsed');
+-    assert.equal(runningDescription(webTask({ taskNumber: '3', title: 'Idle' })), null);
+-    assert.equal(
+-      runningDescription(webTask({ taskNumber: '4', title: 'Bare', state: 'running' })),
+-      'running since unavailable, unavailable elapsed',
+-    );
+   });
+ });
+ 
+@@ -208,52 +178,10 @@ describe('change evidence view', () => {
+ 
+   it('labels a missing brief and renders the complete proposal goal', () => {
+     const html = renderChange(archived);
+-    assert.match(html, /<h3 id="change-brief-title">Brief<\/h3>/);
+-    assert.match(
+-      html,
+-      /<p class="brief-absent">No brief was recorded; the proposal goal follows\.<\/p>/,
+-    );
++    assert.match(html, /<summary>Brief</);
++    assert.match(html, /No brief was recorded; the proposal goal follows\./);
+     assert.match(html, /Archived Change goal text\./);
+-    assert.match(html, /<pre class="brief-goal">Archived Change goal text\.<\/pre>/);
+-  });
+-
+-  it('renders a semantic task table with exact provenance and unavailable labels', () => {
+-    const change = webChange({
+-      folderKey: '005-evidence',
+-      title: 'Evidence',
+-      tasks: [
+-        webTask({
+-          taskNumber: '1',
+-          title: 'Covered',
+-          state: 'done',
+-          attempts: 2,
+-          duration: 12,
+-          cost: 0.5,
+-          costCoverage: { reported: 1, total: 2 },
+-        }),
+-        webTask({
+-          taskNumber: '2',
+-          title: 'Blocked',
+-          state: 'dead',
+-          reason: 'verify_red',
+-          attempts: 1,
+-          cost: 0,
+-          costCoverage: { reported: 0, total: 1 },
+-        }),
+-      ],
+-    });
+-    const html = renderChange(change);
+-    assert.match(html, /<table class="task-table">/);
+-    assert.match(html, /<th scope="col">State<\/th>/);
+-    assert.match(
+-      html,
+-      /<th scope="row">1\. Covered<\/th><td class="task-state"><span class="status-badge status-verified">/,
+-    );
+-    assert.match(html, /<td>2<\/td><td>unavailable<\/td><td>12s<\/td>/);
+-    assert.match(html, /\$0\.50 \(1 of 2 attempts reported\)/);
+-    assert.match(html, /<td class="task-state"><span class="status-badge status-dead">/);
+-    assert.match(html, /verify_red/);
+-    assert.match(html, /not reported \(0 of 1 attempts reported\)/);
++    assert.match(html, /<pre class="osq-raw">Archived Change goal text\.<\/pre>/);
+   });
+ 
+   it('exposes declared scope, resolved scope, acceptance, and verify without collapsing them', () => {
+@@ -276,13 +204,13 @@ describe('change evidence view', () => {
+     });
+     const html = renderChange(change);
+     assert.match(html, /Declared scope/);
+-    assert.match(html, /<code>src\/b\.\*<\/code>/);
+-    assert.match(html, /Resolved scope files/);
+-    assert.match(html, /<code>src\/a\.ts<\/code> — present/);
+-    assert.match(html, /<code>src\/b\.ts<\/code> — not present/);
++    assert.match(html, /<li>src\/b\.\*<\/li>/);
++    assert.match(html, /Files in that scope/);
++    assert.match(html, /<li>src\/a\.ts — present<\/li>/);
++    assert.match(html, /<li>src\/b\.ts — not present<\/li>/);
+     assert.match(html, /first criterion/);
+     assert.match(html, /second criterion/);
+-    assert.match(html, /<pre>node verify\.cjs --strict<\/pre>/);
++    assert.match(html, /<pre class="osq-raw code">node verify\.cjs --strict<\/pre>/);
+     // The command is displayed as inert text, never executed or evaluated.
+     assert.equal(html.includes('function eval'), false);
+   });
+@@ -319,11 +247,10 @@ describe('change evidence view', () => {
+     });
+     const html = renderChange(change);
+     assert.match(html, /Location<\/dt><dd>archived<\/dd>/);
+-    assert.match(html, /<td>human<\/td>/);
+-    assert.match(html, /<td>passed<\/td>/);
++    assert.match(html, /<li>passed by human/);
+     assert.match(html, /2026-01-04T00:00:00\.000Z/);
+     assert.match(html, /src\/a\.ts \(modified\): ambiguous/);
+-    assert.match(html, /<td>requeued<\/td>/);
++    assert.match(html, /<li>requeued by human/);
+     assert.match(html, /src\/d\.ts \(deleted\): unknown/);
+     assert.match(html, /timed out/);
+     assert.match(html, /No recertifications recorded\./);
+@@ -345,16 +272,14 @@ describe('change evidence view', () => {
+     assert.equal(html.includes('<script>'), false);
+     assert.match(html, /line one\n&lt;script&gt;/);
+     assert.match(html, /&amp; done/);
+-    assert.equal(count(html, /<details class="result-disclosure" data-result="true">/), 1);
+-    assert.equal(/data-result="true"[^>]*\sopen/.test(html), false);
++    assert.equal(count(html, /<details class="osq-more"><summary>The agent&#x27;s report</), 1);
+     assert.equal(count(html, /No result recorded/), 2);
+-    assert.equal(count(html, /data-result="true"/), 1);
+   });
+ 
+   it('renders running start and elapsed seconds from the server-derived document', () => {
+     const html = renderChange(running);
+-    assert.match(html, /running since 2026-06-01T00:00:00\.000Z, 42s elapsed/);
+-    assert.match(html, /<td class="task-state"><span class="status-badge status-running">/);
++    assert.match(html, /Running · 42s/);
++    assert.match(html, /<li class="running">/);
+   });
+ 
+   it('renders rejected rejection evidence without treating it as active or landed', () => {
+@@ -392,15 +317,13 @@ describe('change evidence view', () => {
+     assert.match(html, /Still visible/);
+     assert.match(html, /No brief was recorded; the proposal goal follows\./);
+     assert.match(html, /Malformed goal\./);
+-    assert.match(html, /not reported \(0 of 2 attempts reported\)/);
+-    assert.match(html, /<td>unavailable<\/td>/);
+-    assert.match(html, /<td>human<\/td>/);
++    assert.match(html, /<li>unavailable by human · unavailable · exit unavailable · unavailable/);
+   });
+ 
+   it('renders an explicit task empty state for an evidence-free change', () => {
+     const html = renderChange(webChange({ folderKey: '011-empty', title: 'Empty' }));
+     assert.match(html, /No tasks are recorded for this change\./);
+-    assert.equal(html.includes('<table class="task-table">'), false);
++    assert.equal(html.includes('osq-tasks'), false);
+   });
+ 
+   it('is wired into the shared app shell in place of the change placeholder', () => {
+@@ -414,7 +337,7 @@ describe('change evidence view', () => {
+       onRefresh: () => {},
+     };
+     const html = renderToStaticMarkup(createElement(App, props));
+-    assert.match(html, /Task evidence/);
++    assert.match(html, /Tasks · /);
+     assert.match(html, /Folder key/);
+     assert.equal(html.includes('placeholder'), false);
+   });
+@@ -454,7 +377,7 @@ describe('change evidence view', () => {
+         assert.ok(html.length > 0, change.folderKey);
+       }
+       assert.match(renderChange(archivedRecertified), /Archived recertified/);
+-      assert.match(renderChange(archivedRecertified), /<td>human<\/td>/);
++      assert.match(renderChange(archivedRecertified), /<li>passed by human/);
+       assert.equal(used, false);
+     } finally {
+       globalThis.fetch = originalFetch;
+@@ -572,7 +495,7 @@ describe('change route invalidation', () => {
+ 
+     // The replaced document renders the new elapsed value with no client timer.
+     const html = renderChange(data.snapshot().change as WebChange);
+-    assert.match(html, /running since 2026-06-01T00:00:00\.000Z, 62s elapsed/);
++    assert.match(html, /Running · 1 min/);
+     assert.equal(html.includes('setInterval'), false);
+ 
+     data.close();
+diff --git a/tests/ui-land.test.tsx b/tests/ui-land.test.tsx
+index 2a879856..19fb202c 100644
+--- a/tests/ui-land.test.tsx
++++ b/tests/ui-land.test.tsx
+@@ -178,7 +178,7 @@ describe('land view sections', () => {
+ 
+   it('says None recorded without gates', () => {
+     const html = render(webChange({ land: landView() }));
+-    assert.match(html, /Gates at archive<\/h4><p class="review-none">None recorded<\/p>/);
++    assert.match(html, /Gates at archive<\/h3><p class="osq-note">None recorded<\/p>/);
+   });
+ 
+   it('renders the diff line or Unavailable', () => {
+@@ -187,7 +187,7 @@ describe('land view sections', () => {
+     );
+     assert.match(withDiff, /4 files changed, \+12 -3/);
+     const withoutDiff = render(webChange({ land: landView() }));
+-    assert.match(withoutDiff, /Diff<\/h4><p class="land-diff">Unavailable<\/p>/);
++    assert.match(withoutDiff, /Diff<\/h3><p class="osq-text">Unavailable<\/p>/);
+   });
+ 
+   it('renders each capability spec change and a rename as from to', () => {
+@@ -215,8 +215,8 @@ describe('land view sections', () => {
+ 
+   it('says None without spec changes or disclosures', () => {
+     const html = render(webChange({ land: landView() }));
+-    assert.match(html, /Spec changes<\/h4><p class="review-none">None<\/p>/);
+-    assert.match(html, /Executor disclosures<\/h4><p class="review-none">None<\/p>/);
++    assert.match(html, /Spec changes<\/h3><p class="osq-note">None<\/p>/);
++    assert.match(html, /Executor disclosures<\/h3><p class="osq-note">None<\/p>/);
+   });
+ 
+   it('renders disclosure text in a wrapping preformatted element', () => {
+@@ -229,8 +229,8 @@ describe('land view sections', () => {
+         }),
+       }),
+     );
+-    assert.match(html, /<pre class="review-text">Renamed the helper\.<\/pre>/);
+-    assert.match(html, /<pre class="review-text">Found a stale test\.<\/pre>/);
++    assert.match(html, /<pre class="osq-raw">Renamed the helper\.<\/pre>/);
++    assert.match(html, /<pre class="osq-raw">Found a stale test\.<\/pre>/);
+     assert.match(html, /Task 1/);
+   });
+ 
+@@ -247,10 +247,10 @@ describe('land view sections', () => {
+         }),
+       }),
+     );
+-    assert.match(html, /<h4>Halted<\/h4>/);
++    assert.match(html, />Halted<\/h3>/);
+     assert.match(html, /verify_red/);
+     assert.match(html, /verify failed/);
+-    assert.match(html, /<h4>Sync stopped<\/h4>/);
++    assert.match(html, />Sync stopped<\/h3>/);
+     assert.match(html, /sync_conflict/);
+     assert.match(html, /src\/a\.ts conflicts/);
+   });
+@@ -269,12 +269,12 @@ describe('land view placement', () => {
+       }),
+     );
+     const order = [
+-      '<h3 id="land-title">Land</h3>',
+-      '<h4>Gates at archive</h4>',
+-      '<h4>Diff</h4>',
+-      '<h4>Spec changes</h4>',
+-      '<h4>Executor disclosures</h4>',
+-      '<table class="task-table">',
++      '<summary>Landing<',
++      '>Gates at archive</h3>',
++      '>Diff</h3>',
++      '>Spec changes</h3>',
++      '>Executor disclosures</h3>',
++      'class="osq-tasks"',
+     ];
+     let previous = -1;
+     for (const marker of order) {
+@@ -289,7 +289,7 @@ describe('land view placement', () => {
+     const missing = render(change);
+     const nulled = render({ ...change, land: null });
+     assert.equal(missing, nulled);
+-    assert.equal(missing.includes('<h3 id="land-title">'), false);
++    assert.equal(missing.includes('<summary>Landing<'), false);
+   });
+ });
+ 
+@@ -301,7 +301,7 @@ describe('land view against a real document', () => {
+     const document = await getWebChange(root, '002-archived-change', DEFAULT_CONFIG);
+     assert.ok(document.land, 'an archived change should carry a land view');
+     const html = render(document);
+-    assert.match(html, /<h3 id="land-title">Land<\/h3>/);
++    assert.match(html, /<summary>Landing</);
+     assert.match(html, /Gates at archive/);
+   });
+ });
+diff --git a/tests/ui-notices.test.tsx b/tests/ui-notices.test.tsx
+index 6fd30038..2bca996a 100644
+--- a/tests/ui-notices.test.tsx
++++ b/tests/ui-notices.test.tsx
+@@ -2,31 +2,14 @@ import assert from 'node:assert/strict';
+ import fs from 'node:fs/promises';
+ import path from 'node:path';
+ import { afterEach, beforeEach, describe, it } from 'node:test';
+-import { fileURLToPath } from 'node:url';
+ import { createElement } from 'react';
+ import { renderToStaticMarkup } from 'react-dom/server';
+-import {
+-  ActionButtons,
+-  ChangeView,
+-  NoticePanel,
+-  approveInput,
+-  unopenedRedLabels,
+-} from '../packages/ui/src/change/index.js';
+-import type {
+-  ApprovalNotice,
+-  ApprovalNotices,
+-  WebAction,
+-  WebChange,
+-  WebReview,
+-} from '../packages/ui/src/contracts.js';
++import { ChangeView } from '../packages/ui/src/change/index.js';
+ import { DEFAULT_CONFIG } from '../src/core/foundation/config.js';
+ import { getWebChange } from '../src/core/web/web-data.js';
+ import { createChange, createProject, restoreEnv } from './planning-observed-helpers.js';
+ 
+-const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+ const OPENSPEC_ROOT = DEFAULT_CONFIG.paths.openspecRoot;
+-const NOTICES_CSS = path.join(ROOT, 'packages', 'ui', 'src', 'change', 'notices.css');
+-const APPROVE: WebAction = { verb: 'approve', command: 'osq approve 001', target: null };
+ const ENV_KEYS = ['CODEX_HOME', 'OSQ_CLAUDE_PROJECTS_DIR', 'CLAUDE_CONFIG_DIR', 'OPENCODE_PATH'];
+ 
+ const LIVING_ALPHA = [
+@@ -46,16 +29,6 @@ const DELTA_ALPHA = [
+   '### Requirement: Alpha three',
+ ].join('\n');
+ 
+-const SEVEN_IDS = [
+-  'rules_path',
+-  'removed_requirement',
+-  'adr_departure',
+-  'many_tasks',
+-  'large_scope',
+-  'package_json',
+-  'assumptions',
+-] as const;
+-
+ const roots: string[] = [];
+ 
+ beforeEach(() => {
+@@ -77,148 +50,6 @@ async function write(root: string, relative: string, content: string): Promise<v
+   await fs.writeFile(target, content, 'utf8');
+ }
+ 
+-function notice(overrides: Partial<ApprovalNotice> = {}): ApprovalNotice {
+-  const base: ApprovalNotice = {
+-    id: 'new_capability',
+-    severity: 'grey',
+-    label: 'new capability',
+-    detail: 'beta',
+-  };
+-  return { ...base, ...overrides };
+-}
+-
+-function notices(overrides: Partial<ApprovalNotices> = {}): ApprovalNotices {
+-  return { notices: [], maxShown: 5, unusual: false, ...overrides };
+-}
+-
+-function review(overrides: Partial<WebReview> = {}): WebReview {
+-  return {
+-    goal: 'The review goal.',
+-    nonGoals: 'The non-goals.',
+-    surface: 'The surface.',
+-    decisions: 'The decisions.',
+-    humanSteps: 'The human steps.',
+-    contract: '### Requirement: Contract',
+-    deltas: [],
+-    digest: {
+-      change: '001-notices-change',
+-      goal: 'Notices goal.',
+-      tasks: [],
+-      capabilities: [],
+-      decisions: [],
+-      humanSteps: '',
+-      beforeApproval: '',
+-      flags: [],
+-    },
+-    digestText: 'Approval digest body.',
+-    ...overrides,
+-  };
+-}
+-
+-function webChange(overrides: Partial<WebChange> = {}): WebChange {
+-  return {
+-    folderKey: '001-notices-change',
+-    id: 1,
+-    slug: '001-notices-change',
+-    title: 'Notices Change',
+-    state: 'active',
+-    location: 'active',
+-    planner: null,
+-    brief: null,
+-    goal: 'The proposal goal.',
+-    rejection: null,
+-    dependsOn: [],
+-    reads: [],
+-    writes: [],
+-    asOf: '2026-06-01T00:00:42.000Z',
+-    tasks: [],
+-    ...overrides,
+-  };
+-}
+-
+-function render(element: ReturnType<typeof createElement>): string {
+-  return renderToStaticMarkup(element);
+-}
+-
+-function renderActions(approveBlockedBy: readonly string[]): string {
+-  return render(
+-    createElement(ActionButtons, {
+-      document: { folderKey: '001-notices-change', token: 'tok', actions: [APPROVE], manual: [] },
+-      main: 'approve',
+-      pending: false,
+-      onRun: () => {},
+-      approveBlockedBy,
+-    }),
+-  );
+-}
+-
+-describe('notice block view', () => {
+-  it('leads the brief and reads Nothing unusual for a grey-only review', () => {
+-    const change = webChange({ review: review({ notices: notices({ notices: [notice()] }) }) });
+-    const html = render(createElement(ChangeView, { change }));
+-    const noticeIndex = html.indexOf('<h3 id="notices-title">Notices</h3>');
+-    const briefIndex = html.indexOf('<h3 id="change-brief-title">Brief</h3>');
+-    assert.ok(noticeIndex >= 0 && noticeIndex < briefIndex, 'the notices should lead the brief');
+-    assert.match(html, /<p class="notices-none">Nothing unusual<\/p>/);
+-    assert.match(html, /class="notice notice-grey"/);
+-    assert.match(html, />Grey<\/span> <span class="notice-label">new capability<\/span>/);
+-    assert.match(html, /<p class="notice-detail">beta<\/p>/);
+-  });
+-
+-  it('shows the first five notices and folds the rest into one 2 more item', () => {
+-    const seven = SEVEN_IDS.map((id, index) =>
+-      notice({ id, severity: 'grey', label: `notice ${index + 1}`, detail: `detail ${index + 1}` }),
+-    );
+-    const html = render(
+-      createElement(NoticePanel, { notices: notices({ notices: seven }), onOpen: () => {} }),
+-    );
+-    const folderIndex = html.indexOf('2 more</summary>');
+-    assert.ok(folderIndex >= 0, 'a folded item should summarise the rest');
+-    assert.ok(html.indexOf('notice 5') < folderIndex, 'the fifth notice should show');
+-    assert.ok(html.indexOf('notice 6') > folderIndex, 'the sixth notice should fold');
+-    assert.ok(html.indexOf('notice 7') > folderIndex, 'the seventh notice should fold');
+-    assert.equal((html.match(/class="notice notice-/g) ?? []).length, 7);
+-  });
+-
+-  it('disables Approve with the red notice labels and enables it without them', () => {
+-    const blocked = renderActions(['removes requirements', 'package.json in scope']);
+-    assert.match(blocked, /<button[^>]*disabled[^>]*>Approve<\/button>/);
+-    assert.match(
+-      blocked,
+-      /Open each red notice to approve: removes requirements, package\.json in scope/,
+-    );
+-    const enabled = renderActions([]);
+-    assert.equal(/<button[^>]*disabled[^>]*>Approve<\/button>/.test(enabled), false);
+-    assert.equal(enabled.includes('Open each red notice'), false);
+-  });
+-
+-  it('gates on the unopened red notices and posts the opened ids sorted', () => {
+-    const list = notices({
+-      notices: [
+-        notice({ id: 'removed_requirement', severity: 'red', label: 'removes requirements' }),
+-        notice({ id: 'adr_departure', severity: 'red', label: 'departs from an ADR' }),
+-        notice({ id: 'new_capability', severity: 'grey', label: 'new capability' }),
+-      ],
+-    });
+-    assert.deepEqual(unopenedRedLabels(list, []), ['removes requirements', 'departs from an ADR']);
+-    assert.deepEqual(unopenedRedLabels(list, ['removed_requirement']), ['departs from an ADR']);
+-    assert.deepEqual(
+-      unopenedRedLabels(list, ['removed_requirement', 'adr_departure', 'new_capability']),
+-      [],
+-    );
+-    assert.deepEqual(approveInput(undefined), { verb: 'approve' });
+-    assert.deepEqual(approveInput(['b', 'a']), { verb: 'approve', opened: ['a', 'b'] });
+-  });
+-
+-  it('styles each severity stripe and wraps notice text at phone width', async () => {
+-    const css = await fs.readFile(NOTICES_CSS, 'utf8');
+-    assert.match(css, /\.notice-red\s*\{[^}]*border-inline-start[^}]*var\(--status-dead\)/);
+-    assert.match(css, /\.notice-amber\s*\{[^}]*border-inline-start[^}]*var\(--status-regressed\)/);
+-    assert.match(css, /\.notice-grey\s*\{[^}]*border-inline-start[^}]*var\(--status-pending\)/);
+-    assert.match(css, /overflow-wrap:\s*anywhere/);
+-  });
+-});
+-
+ describe('notice block against a real document', () => {
+   it('renders the removes requirements notice for a change that removes a requirement', async () => {
+     const root = await createProject();
+@@ -236,8 +67,8 @@ describe('notice block against a real document', () => {
+     assert.ok(built, 'an unapproved active change should carry notices');
+     assert.ok(built.notices.some((entry) => entry.label === 'removes requirements'));
+ 
+-    const html = render(createElement(ChangeView, { change: document }));
++    const html = renderToStaticMarkup(createElement(ChangeView, { change: document }));
+     assert.match(html, /removes requirements/);
+-    assert.match(html, /<h3 id="notices-title">Notices<\/h3>/);
++    assert.match(html, />Notices<\/h3>/);
+   });
+ });
+diff --git a/tests/ui-review.test.tsx b/tests/ui-review.test.tsx
+index 8bdb98aa..39432030 100644
+--- a/tests/ui-review.test.tsx
++++ b/tests/ui-review.test.tsx
+@@ -5,19 +5,9 @@ import { afterEach, beforeEach, describe, it } from 'node:test';
+ import { fileURLToPath } from 'node:url';
+ import { createElement } from 'react';
+ import { renderToStaticMarkup } from 'react-dom/server';
+-import {
+-  ActionButtons,
+-  ApprovalFlags,
+-  ChangeView,
+-  DeltaReview,
+-} from '../packages/ui/src/change/index.js';
+-import type {
+-  ApprovalFlag,
+-  WebAction,
+-  WebChange,
+-  WebDeltaRequirement,
+-  WebReview,
+-} from '../packages/ui/src/contracts.js';
++import { DeltaReview } from '../packages/ui/src/change/DeltaReview.js';
++import { ChangeView } from '../packages/ui/src/change/index.js';
++import type { WebChange, WebDeltaRequirement, WebReview } from '../packages/ui/src/contracts.js';
+ import { DEFAULT_CONFIG } from '../src/core/foundation/config.js';
+ import type { ApprovalDigest } from '../src/core/spec/digest.js';
+ import { getWebChange } from '../src/core/web/web-data.js';
+@@ -27,9 +17,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+ const OPENSPEC_ROOT = DEFAULT_CONFIG.paths.openspecRoot;
+ const REVIEW_CSS = path.join(ROOT, 'packages', 'ui', 'src', 'change', 'review.css');
+ 
+-const APPROVE: WebAction = { verb: 'approve', command: 'osq approve 001', target: null };
+-const RETRY: WebAction = { verb: 'retry', command: 'osq retry 001 change', target: 'change' };
+-
+ const LIVING_ALPHA = [
+   '# alpha Specification',
+   '',
+@@ -102,15 +89,6 @@ async function write(root: string, relative: string, content: string): Promise<v
+   await fs.writeFile(target, content, 'utf8');
+ }
+ 
+-function approvalFlag(overrides: Partial<ApprovalFlag> = {}): ApprovalFlag {
+-  return {
+-    id: 'removed_requirement',
+-    label: 'removes 1 requirements from alpha',
+-    excerpt: 'Alpha three',
+-    ...overrides,
+-  };
+-}
+-
+ function digest(overrides: Partial<ApprovalDigest> = {}): ApprovalDigest {
+   return {
+     change: '001-review-change',
+@@ -177,52 +155,14 @@ function render(element: ReturnType<typeof createElement>): string {
+ }
+ 
+ describe('approve review view', () => {
+-  it('shows the review sections in order, then the tasks and the digest', () => {
+-    const html = render(createElement(ChangeView, { change: webChange({ review: review() }) }));
+-    const order = [
+-      '<h3>Goal</h3>',
+-      '<h3>Non-goals</h3>',
+-      '<h3>Surface</h3>',
+-      '<h3>Decisions</h3>',
+-      '<h3>Human steps</h3>',
+-      '<h3>Contract</h3>',
+-      '<h3>Deltas</h3>',
+-      '<p class="tasks-empty">No tasks are recorded for this change.</p>',
+-      '<h3>Approval digest</h3>',
+-    ];
+-    let previous = -1;
+-    for (const marker of order) {
+-      const index = html.indexOf(marker);
+-      assert.ok(index > previous, `${marker} should follow the previous section`);
+-      previous = index;
+-    }
+-    assert.match(html, /<pre class="review-text">The review goal\.<\/pre>/);
+-    assert.match(html, /<pre class="review-text">Approval digest body\.<\/pre>/);
+-  });
+-
+   it('says None for an empty review section', () => {
+     const html = render(
+       createElement(ChangeView, {
+         change: webChange({ review: review({ nonGoals: '', surface: '' }) }),
+       }),
+     );
+-    assert.match(html, /<h3>Non-goals<\/h3><p class="review-none">None<\/p>/);
+-    assert.match(html, /<h3>Surface<\/h3><p class="review-none">None<\/p>/);
+-  });
+-
+-  it('lists the digest flags when there is no action client', () => {
+-    const flag = approvalFlag({ excerpt: 'the removed name' });
+-    const html = render(
+-      createElement(ChangeView, {
+-        change: webChange({ review: review({ digest: digest({ flags: [flag] }) }) }),
+-      }),
+-    );
+-    const digestIndex = html.indexOf('<h3>Approval digest</h3>');
+-    const labelIndex = html.indexOf(flag.label);
+-    const excerptIndex = html.indexOf(flag.excerpt);
+-    assert.ok(labelIndex > digestIndex);
+-    assert.ok(excerptIndex > digestIndex);
+-    assert.match(html, /<strong>removes 1 requirements from alpha<\/strong>/);
++    assert.match(html, />Non-goals<\/h3><p class="osq-note">None<\/p>/);
++    assert.match(html, />Surface<\/h3><p class="osq-note">None<\/p>/);
+   });
+ 
+   it('shows New requirement, Removed, and Renamed from wording', () => {
+@@ -259,14 +199,11 @@ describe('approve review view', () => {
+     const missing = render(createElement(ChangeView, { change }));
+     const nulled = render(createElement(ChangeView, { change: { ...change, review: null } }));
+     assert.equal(missing, nulled);
+-    assert.equal(missing.includes('<h3>Non-goals</h3>'), false);
++    assert.equal(missing.includes('Non-goals'), false);
+   });
+ 
+-  it('styles the review text and the delta pair to wrap at phone width', async () => {
++  it('puts the two sides of a requirement above each other when there is no room', async () => {
+     const css = await fs.readFile(REVIEW_CSS, 'utf8');
+-    assert.match(css, /\.review-text\s*\{[^}]*white-space:\s*pre-wrap/);
+-    assert.match(css, /\.review-text\s*\{[^}]*overflow-wrap:\s*anywhere/);
+-    assert.match(css, /\.delta-pair\s*\{[^}]*display:\s*grid/);
+     assert.match(
+       css,
+       /\.delta-pair\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*18rem\),\s*1fr\)\)/,
+@@ -274,57 +211,6 @@ describe('approve review view', () => {
+   });
+ });
+ 
+-describe('approval flags', () => {
+-  it('renders nothing for an empty flag list', () => {
+-    assert.equal(render(createElement(ApprovalFlags, { flags: [] })), '');
+-  });
+-
+-  it('places each flag and excerpt inside the Approve button item', () => {
+-    const flag = approvalFlag({ excerpt: 'the removed name' });
+-    const html = render(
+-      createElement(ActionButtons, {
+-        document: { folderKey: '001-review-change', token: 'tok', actions: [APPROVE], manual: [] },
+-        main: 'approve',
+-        pending: false,
+-        onRun: () => {},
+-        flags: [flag],
+-      }),
+-    );
+-    assert.match(
+-      html,
+-      /<div class="action-item"><button[^>]*>Approve<\/button><ul class="approval-flags">/,
+-    );
+-    assert.match(
+-      html,
+-      /<li class="approval-flag"><strong>removes 1 requirements from alpha<\/strong>/,
+-    );
+-    assert.match(html, /the removed name/);
+-  });
+-
+-  it('places the flags before the buttons when there is no approve action', () => {
+-    const flag = approvalFlag();
+-    const html = render(
+-      createElement(
+-        'div',
+-        { className: 'page-buttons' },
+-        createElement(ActionButtons, {
+-          document: { folderKey: '001-review-change', token: 'tok', actions: [RETRY], manual: [] },
+-          main: 'approve',
+-          pending: false,
+-          onRun: () => {},
+-          flags: [flag],
+-        }),
+-        createElement('button', { type: 'button', className: 'page-button' }, 'Plan again'),
+-      ),
+-    );
+-    const flagsIndex = html.indexOf('<ul class="approval-flags">');
+-    const buttonsIndex = html.indexOf('Plan again');
+-    assert.ok(flagsIndex >= 0);
+-    assert.ok(flagsIndex < buttonsIndex);
+-    assert.equal(html.includes('action-button'), false);
+-  });
+-});
+-
+ describe('approve review against a real document', () => {
+   it('renders the living and proposed text and the removed requirement flag', async () => {
+     const root = await createProject();
+@@ -351,7 +237,10 @@ describe('approve review against a real document', () => {
+     const html = render(createElement(ChangeView, { change: document }));
+     assert.ok(html.includes(modified.living));
+     assert.ok(html.includes(modified.proposed));
+-    assert.ok(html.includes(removedFlag.label));
+-    assert.ok(html.includes(removedFlag.excerpt));
++    // The notice with the same id says it, so the flag is not said twice.
++    assert.match(html, /removes requirements/);
++    const extra = html.slice(html.indexOf('Worth checking'));
++    assert.match(extra, /verify without a test/);
++    assert.equal(extra.includes(`<b>${removedFlag.label}`), false);
+   });
+ });
+diff --git a/tests/ui-start-planning.test.tsx b/tests/ui-start-planning.test.tsx
+index 8b1bd8f6..1a705174 100644
+--- a/tests/ui-start-planning.test.tsx
++++ b/tests/ui-start-planning.test.tsx
+@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
+ import { describe, it } from 'node:test';
+ import { type ReactElement, createElement } from 'react';
+ import { renderToStaticMarkup } from 'react-dom/server';
+-import { ActionResult } from '../packages/ui/src/change/ActionResult.js';
+ import {
+   ChangeView,
+   PLANNING_REFRESH_MS,
++  PlanPanel,
+   planStart,
+ } from '../packages/ui/src/change/ChangeView.js';
+ import { HandoffBlock } from '../packages/ui/src/change/HandoffBlock.js';
++import { ActionResult } from '../packages/ui/src/change/PageActions.js';
+ import { PageBlock } from '../packages/ui/src/change/PageBlock.js';
+ import {
+   type ActionFetch,
+@@ -114,11 +115,9 @@ describe('Start planning button', () => {
+     const start = planStart(actionsDoc([PLAN]), false, (action) => calls.push(action));
+     assert.ok(start !== null, 'a plan action should yield a start');
+     const html = render(createElement(HandoffBlock, { handoff: HANDOFF, start }));
+-    assert.ok(
+-      html.startsWith(
+-        '<section class="handoff"><button type="button" class="page-button handoff-start">Start planning</button>',
+-      ),
+-      `the hand-off block should start with Start planning: ${html}`,
++    assert.match(
++      html,
++      /^<div[^>]*><div[^>]*><button[^>]*class="osq-btn primary"[^>]*>Start planning</,
+     );
+     assert.equal(/<button[^>]*disabled[^>]*>Start planning/.test(html), false);
+     assert.ok(
+@@ -158,14 +157,13 @@ describe('Start planning after Plan it', () => {
+       planHandoff: HANDOFF,
+       tasks: [webTask({ taskNumber: '1', title: 'One', state: 'dead', reason: 'blocked' })],
+     });
+-    assert.match(render(createElement(ChangeView, { change: halted })), />Plan it<\/button>/);
+-
+     const start = planStart(actionsDoc([PLAN]), false, NOOP);
+     assert.ok(start !== null, 'the loaded actions hold a plan action');
+-    const opened = render(createElement(HandoffBlock, { handoff: HANDOFF, start }));
+-    assert.match(
+-      opened,
+-      /^<section class="handoff"><button[^>]*class="page-button handoff-start"[^>]*>Start planning<\/button>/,
++    const panel = render(createElement(PlanPanel, { change: halted, start, onClose: NOOP }));
++    assert.match(panel, /^<dialog[^>]*aria-label="Plan this change"/);
++    assert.deepEqual(
++      [...panel.matchAll(/<button[^>]*>([^<]+)</g)].map((match) => match[1]),
++      ['Close', 'Start planning', 'Copy hand-off'],
+     );
+   });
+ });
+@@ -188,7 +186,6 @@ describe('No start without the action', () => {
+       createElement(PageBlock, {
+         change,
+         page: changePage(change),
+-        notices: null,
+         onOpenNotice: NOOP,
+         start: null,
+       }),
+@@ -206,19 +203,18 @@ describe('Last run outcome', () => {
+       detail: '- tasks/1.md: bad',
+     });
+     const html = render(createElement(ChangeView, { change }));
+-    const outcome =
+-      '<p class="handoff-outcome">The last planner run left the plan failing osq lint.</p>';
++    const outcome = 'The last planner run left the plan failing osq lint.';
+     const index = html.indexOf(outcome);
+     assert.ok(index >= 0, `the outcome line should render: ${html}`);
+     assert.ok(
+-      index < html.indexOf('<pre class="handoff-text">'),
++      index < html.indexOf('<pre class="osq-raw code">'),
+       'the outcome line should precede the paste text',
+     );
+   });
+ 
+   it('leaves the hand-off block unchanged without a plan run', () => {
+     const html = render(createElement(ChangeView, { change: unplanned() }));
+-    assert.equal(html.includes('handoff-outcome'), false);
++    assert.equal(html.includes('The last planner run'), false);
+   });
+ });
+ 
+@@ -243,7 +239,7 @@ describe('Planning top block', () => {
+       },
+     });
+     const html = render(createElement(ChangeView, { change }));
+-    assert.match(html, /<p class="page-planning">Planning on server · 12 min<\/p>/);
++    assert.match(html, /Planning on server · 12 min</);
+     assert.ok(html.includes('The plan comes back here when it lints clean.'));
+     assert.equal(html.includes('Copy hand-off'), false);
+     assert.equal(html.includes('Start planning'), false);
+diff --git a/tests/ui-status-theme.test.tsx b/tests/ui-status-theme.test.tsx
+index 9233e8b1..f77490b9 100644
+--- a/tests/ui-status-theme.test.tsx
++++ b/tests/ui-status-theme.test.tsx
+@@ -405,7 +405,7 @@ describe('dashboard theme files', () => {
+     assert.match(css, /\.graph-mark-connector\s*\{[^}]*stroke:\s*var\(--muted\)/);
+   });
+ 
+-  it('replaces graph and button literal colors with tokens', async () => {
++  it('replaces graph literal colors with tokens', async () => {
+     const mark = await fs.readFile(path.join(SRC_DIR, 'graph', 'ChangeMark.tsx'), 'utf8');
+     assert.ok(mark.includes("? 'var(--accent)' : 'var(--blue-fg)'"));
+     const canvas = await fs.readFile(path.join(SRC_DIR, 'graph', 'GraphCanvas.tsx'), 'utf8');
+@@ -419,10 +419,6 @@ describe('dashboard theme files', () => {
+     ]) {
+       assert.ok(canvas.includes(snippet), `GraphCanvas should contain ${snippet}`);
+     }
+-    const actions = await fs.readFile(path.join(SRC_DIR, 'change', 'actions.css'), 'utf8');
+-    assert.match(actions, /\.action-button\s*\{[^}]*color:\s*var\(--surface\)/);
+-    const page = await fs.readFile(path.join(SRC_DIR, 'change', 'page.css'), 'utf8');
+-    assert.match(page, /\.page-button\s*\{[^}]*color:\s*var\(--surface\)/);
+   });
+ 
+   it('ships the shared theme files and font licences', async () => {

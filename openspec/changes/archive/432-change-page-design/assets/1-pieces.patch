@@ -1,0 +1,477 @@
+diff --git a/packages/design/css/show.css b/packages/design/css/show.css
+index 5e68f697..4a9ed703 100644
+--- a/packages/design/css/show.css
++++ b/packages/design/css/show.css
+@@ -193,12 +193,16 @@ button.osq-item:hover b,
+   padding: 0;
+   list-style: none;
+ }
+-.osq-tasks li {
++.osq-tasks > li {
+   display: flex;
+   gap: 10px;
+   padding: 6px 0;
+ }
+-.osq-tasks i {
++.osq-tasks > li > div {
++  flex: 1;
++  overflow-wrap: anywhere;
++}
++.osq-tasks > li > i {
+   display: grid;
+   flex: none;
+   place-items: center;
+@@ -209,18 +213,18 @@ button.osq-item:hover b,
+   border-radius: 50%;
+   color: var(--surface);
+ }
+-.osq-tasks .done i {
++.osq-tasks > .done > i {
+   border-color: var(--green-fg);
+   background: var(--green-fg);
+ }
+-.osq-tasks .failed i {
++.osq-tasks > .failed > i {
+   border-color: var(--red-fg);
+   background: var(--red-fg);
+ }
+-.osq-tasks .running i {
++.osq-tasks > .running > i {
+   border-color: var(--blue-fg);
+ }
+-.osq-tasks .running i::before {
++.osq-tasks > .running > i::before {
+   content: "";
+   width: 8px;
+   height: 8px;
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index 2a87e527..a1ce136e 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -1,5 +1,6 @@
+ import { useState } from 'react';
+ import {
++  ActionBar,
+   AddSlot,
+   AgentCard,
+   Button,
+@@ -9,11 +10,14 @@ import {
+   Item,
+   LockedCheck,
+   More,
++  OpenNotice,
+   Panel,
+   PartBox,
++  Raw,
+   SaveBar,
+   ServicePicture,
+   SidePanel,
++  TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+ import { c, columns, links, team, touches } from './sample.js';
+@@ -52,6 +56,44 @@ export function Pieces() {
+           </More>
+         </Panel>
+       </Section>
++      <Section title="One change" note="What the page of a change is made of.">
++        <OpenNotice tone="red" word="Red" title="removes requirements">
++          web-inspection: Changes list
++        </OpenNotice>
++        <OpenNotice tone="amber" word="Amber" title="assumptions">
++          The list opens on Open.
++        </OpenNotice>
++        <OpenNotice word="Grey" title="new capability">
++          billing
++        </OpenNotice>
++        <Raw>{'Text as it was written,\nwith its own line breaks.'}</Raw>
++        <Raw code>pnpm verify</Raw>
++        <TaskList
++          tasks={[
++            { title: '1. Read the file', state: 'done', note: 'Done · 1 attempt · 4 min · $0.12' },
++            {
++              title: '2. Write the test',
++              state: 'failed',
++              note: 'Dead · 2 attempts · 9 min',
++              more: (
++                <More label="Task 2 details" open>
++                  <Raw code>pnpm verify</Raw>
++                </More>
++              ),
++            },
++            { title: '3. Update the page', state: 'waiting', note: 'Waiting' },
++          ]}
++        />
++        <ActionBar>
++          <p className="osq-note">Open each red notice to approve: removes requirements</p>
++          <div className="osq-row">
++            <Button kind="primary" disabled>
++              Approve 424
++            </Button>
++            <Button>Plan again</Button>
++          </div>
++        </ActionBar>
++      </Section>
+       <Section title="The picture of a service" note="Pick a change to light its path.">
+         <div className="osq-row">
+           {[c.land, c.build, c.check].map((x) => (
+diff --git a/packages/design/index.css b/packages/design/index.css
+index d758ace2..36134006 100644
+--- a/packages/design/index.css
++++ b/packages/design/index.css
+@@ -5,6 +5,7 @@
+ @import "./css/base.css";
+ @import "./css/controls.css";
+ @import "./css/show.css";
++@import "./css/read.css";
+ @import "./css/agent.css";
+ @import "./css/picture.css";
+ @import "./css/shell.css";
+diff --git a/packages/design/react/basics.tsx b/packages/design/react/basics.tsx
+index 46ac8dad..7413c888 100644
+--- a/packages/design/react/basics.tsx
++++ b/packages/design/react/basics.tsx
+@@ -89,6 +89,48 @@ export function Notice({
+   );
+ }
+ 
++/**
++ * A notice whose text opens under it. `word` says how much it matters, so the colour is not alone.
++ *
++ * @scenario web-inspection: Shared pieces drawn
++ * @adr 036
++ */
++export function OpenNotice({
++  tone = 'neutral',
++  word,
++  title,
++  onOpen,
++  children,
++}: { tone?: Tone; word: string; title: string; onOpen?: () => void; children: string }) {
++  const icon = toneIcon[tone];
++  return (
++    <details
++      className={cx('osq-notice opens', tone !== 'neutral' && tone)}
++      onToggle={(event) => {
++        if (event.currentTarget.open) onOpen?.();
++      }}
++    >
++      <summary>
++        {icon && <Icon name={icon} size="small" />}
++        <span>{word}</span>
++        <b>{title}</b>
++        <Icon name="down" size="small" />
++      </summary>
++      <Raw>{children}</Raw>
++    </details>
++  );
++}
++
++/**
++ * Text exactly as someone wrote it, line breaks and all. `code` is for commands, specs and output.
++ *
++ * @scenario web-inspection: Shared pieces drawn
++ * @adr 036
++ */
++export function Raw({ code, children }: { code?: boolean; children: string }) {
++  return <pre className={cx('osq-raw', code && 'code')}>{children}</pre>;
++}
++
+ export function Item({
+   title,
+   note,
+@@ -102,9 +144,14 @@ export function Item({
+   );
+ }
+ 
+-export function More({ label, children }: { label: string; children: ReactNode }) {
++/** A line that opens to more. `open` is how it starts. */
++export function More({
++  label,
++  open,
++  children,
++}: { label: string; open?: boolean; children: ReactNode }) {
+   return (
+-    <details className="osq-more">
++    <details className="osq-more" open={open}>
+       <summary>
+         {label}
+         <Icon name="down" size="small" />
+@@ -113,3 +160,13 @@ export function More({ label, children }: { label: string; children: ReactNode }
+     </details>
+   );
+ }
++
++/**
++ * What you can do on this page, always in reach at the bottom of the screen.
++ *
++ * @scenario web-inspection: Shared pieces drawn
++ * @adr 036
++ */
++export function ActionBar({ children }: { children: ReactNode }) {
++  return <div className="osq-actions">{children}</div>;
++}
+diff --git a/packages/design/react/change.tsx b/packages/design/react/change.tsx
+index 7445aaf5..95deb965 100644
+--- a/packages/design/react/change.tsx
++++ b/packages/design/react/change.tsx
+@@ -1,3 +1,4 @@
++import type { ReactNode } from 'react';
+ import { Icon, Mark, Pill, type Tone, cx } from './basics.js';
+ 
+ export type StepState = 'waiting' | 'running' | 'done' | 'failed';
+@@ -32,19 +33,36 @@ export function Progress({ steps }: { steps: readonly StepState[] }) {
+   );
+ }
+ 
+-export function TaskList({ tasks }: { tasks: readonly { title: string; state: StepState }[] }) {
++export interface TaskItem {
++  title: string;
++  state: StepState;
++  note?: string;
++  /** What belongs to the task: a button, or more to open. */
++  more?: ReactNode;
++}
++
++/**
++ * The tasks of a change, each with a step and what belongs to it.
++ *
++ * @scenario web-inspection: Shared pieces drawn
++ * @adr 036
++ */
++export function TaskList({ tasks }: { tasks: readonly TaskItem[] }) {
+   return (
+     <ul className="osq-tasks">
+-      {tasks.map((task) => (
+-        <li key={task.title} className={task.state}>
++      {tasks.map((task, index) => (
++        // biome-ignore lint/suspicious/noArrayIndexKey: two tasks can share a title
++        <li key={index} className={task.state}>
+           <i>
+             {task.state === 'done' && <Icon name="check" size="tiny" />}
+             {task.state === 'failed' && <Icon name="cross" size="tiny" />}
+           </i>
+-          <span>
++          <div>
+             {task.title}
+             <span className="osq-hidden">, {task.state}</span>
+-          </span>
++            {task.note && <p className="osq-note">{task.note}</p>}
++            {task.more}
++          </div>
+         </li>
+       ))}
+     </ul>
+diff --git a/tests/ui-look.test.tsx b/tests/ui-look.test.tsx
+index d154b24d..9042aa7a 100644
+--- a/tests/ui-look.test.tsx
++++ b/tests/ui-look.test.tsx
+@@ -9,9 +9,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+ const SRC_DIR = path.join(ROOT, 'packages', 'ui', 'src');
+ const STYLES_PATH = path.join(SRC_DIR, 'styles.css');
+ const LOOK_PATH = path.join(SRC_DIR, 'look.css');
+-const ACTIONS_PATH = path.join(SRC_DIR, 'change', 'actions.css');
+-const PAGE_PATH = path.join(SRC_DIR, 'change', 'page.css');
+-const NOTICES_PATH = path.join(SRC_DIR, 'change', 'notices.css');
+ const SERVER_PATH = path.join(SRC_DIR, 'server', 'server.css');
+ const MAIN_PATH = path.join(SRC_DIR, 'main.tsx');
+ 
+@@ -92,102 +89,34 @@ function hasSelector(rules: readonly Rule[], selector: string): boolean {
+   return rules.some((rule) => selectors(rule).includes(selector));
+ }
+ 
+-interface ButtonRules {
+-  readonly button: Declarations;
+-  readonly pageButton: Declarations;
+-  readonly actionButton: Declarations;
+-}
+-
+-async function readButtonRules(): Promise<ButtonRules> {
++async function readLook(): Promise<{ button: Declarations; card: Rule | undefined }> {
+   const rules = await readRules(LOOK_PATH);
+   return {
+     button: effective(rules, 'button'),
+-    pageButton: effective(rules, '.page-button'),
+-    actionButton: effective(rules, '.action-button'),
+-  };
+-}
+-
+-interface CardRules {
+-  readonly selector: string;
+-  readonly declarations: Declarations;
+-  readonly notice: Declarations;
+-  readonly stripes: readonly {
+-    readonly severity: string;
+-    readonly declarations: Declarations;
+-    readonly token: string;
+-  }[];
+-}
+-
+-async function readCardRules(): Promise<CardRules> {
+-  const look = stripComments(await fs.readFile(LOOK_PATH, 'utf8'));
+-  const match = /:where\([\s\S]*?\)\s*\{[\s\S]*?\}/.exec(look);
+-  const raw = match?.[0] ?? '';
+-  const open = raw.indexOf('{');
+-  const selector = open === -1 ? '' : raw.slice(0, open).trim();
+-  const body = open === -1 ? '' : raw.slice(open + 1, raw.lastIndexOf('}'));
+-  const notices = await readRules(NOTICES_PATH);
+-  const tokens: Record<string, string> = {
+-    red: 'var(--status-dead)',
+-    amber: 'var(--status-regressed)',
+-    grey: 'var(--status-pending)',
+-  };
+-  return {
+-    selector,
+-    declarations: parseDeclarations(body),
+-    notice: effective(notices, '.notice'),
+-    stripes: ['red', 'amber', 'grey'].map((severity) => ({
+-      severity,
+-      declarations: effective(notices, `.notice-${severity}`),
+-      token: tokens[severity],
+-    })),
++    card: rules.find((rule) => rule.selector.includes('.home-group,')),
+   };
+ }
+ 
+ scenario(
+   'web-inspection',
+-  'Main and other buttons',
+-  { covers: readButtonRules },
++  'Plain buttons and cards',
++  { covers: readLook },
+   async ({ run, then }) => {
+-    const result = await run();
+-    await then(
+-      '`.page-button` and `.action-button` have the accent background and surface text, and a plain `button` has the surface background and accent text',
+-      () => {
+-        assert.equal(result.button.background, 'var(--surface)');
+-        assert.equal(result.button.color, 'var(--accent)');
+-        assert.equal(result.button['min-height'], '44px');
+-        assert.equal(result.button['border-radius'], '6px');
+-        assert.match(result.button.font ?? '', /var\(--display\)/);
+-        for (const primary of [result.pageButton, result.actionButton]) {
+-          assert.equal(primary.background, 'var(--accent)');
+-          assert.equal(primary.color, 'var(--surface)');
+-        }
+-      },
+-    );
+-  },
+-);
+-
+-scenario(
+-  'web-inspection',
+-  'A card keeps its notice stripe',
+-  { covers: readCardRules },
+-  async ({ run, then }) => {
+-    const result = await run();
+-    await then(
+-      'the card rule has no specificity, so the stripe color in `notices.css` wins',
+-      () => {
+-        assert.ok(result.selector.startsWith(':where('), 'the card rule is inside :where()');
+-        assert.ok(result.selector.includes('.notice'), 'the card rule covers .notice');
+-        assert.equal(result.declarations.border, '1px solid var(--line)');
+-        assert.equal(result.declarations['border-radius'], '8px');
+-        assert.equal(result.declarations.background, 'var(--surface)');
+-        assert.equal(result.notice.border, undefined, '.notice declares no border');
+-        assert.equal(result.notice['border-radius'], undefined, '.notice declares no radius');
+-        for (const stripe of result.stripes) {
+-          const value = stripe.declarations['border-inline-start'] ?? '';
+-          assert.ok(value.includes(stripe.token), `${stripe.severity} uses ${stripe.token}`);
+-        }
+-      },
+-    );
++    const { button, card } = await run();
++    await then('a plain `button` has the surface background and accent text', () => {
++      assert.equal(button.background, 'var(--surface)');
++      assert.equal(button.color, 'var(--accent)');
++      assert.equal(button['min-height'], '44px');
++      assert.equal(button['border-radius'], '6px');
++      assert.match(button.font ?? '', /var\(--display\)/);
++    });
++    await then('the card rule has no specificity', () => {
++      assert.ok(card, 'look.css has a card rule');
++      assert.ok(card.selector.startsWith(':where('));
++      assert.equal(card.declarations.border, '1px solid var(--line)');
++      assert.equal(card.declarations['border-radius'], '8px');
++      assert.equal(card.declarations.background, 'var(--surface)');
++    });
+   },
+ );
+ 
+@@ -252,75 +181,12 @@ describe('dashboard look stylesheet', () => {
+     assert.match(active['text-decoration'] ?? '', /underline/);
+   });
+ 
+-  it('drops button and card declarations now supplied by look.css', async () => {
+-    const dropped = new Set([
+-      'background',
+-      'color',
+-      'border',
+-      'border-color',
+-      'border-radius',
+-      'padding',
+-      'cursor',
+-      'font',
+-      'font-family',
+-      'font-size',
+-      'font-weight',
+-    ]);
+-    const actions = await readRules(ACTIONS_PATH);
+-    for (const selector of ['.menu-button', '.action-retry', '.action-button']) {
+-      for (const rule of actions) {
+-        if (!selectors(rule).includes(selector)) continue;
+-        for (const property of Object.keys(rule.declarations)) {
+-          assert.equal(dropped.has(property), false, `${selector} still declares ${property}`);
+-        }
+-      }
+-      assert.equal(hasSelector(actions, `${selector}:disabled`), false, selector);
+-    }
+-    assert.equal(effective(actions, '.action-result').border, undefined);
+-    assert.equal(effective(actions, '.action-result')['border-radius'], undefined);
+-
+-    const page = await readRules(PAGE_PATH);
+-    for (const selector of ['.page-button', '.action-button']) {
+-      assert.equal(effective(page, selector)['min-height'], '44px', selector);
+-    }
+-    for (const rule of page) {
+-      for (const selector of ['.page-button', '.action-button']) {
+-        if (!selectors(rule).includes(selector)) continue;
+-        for (const property of Object.keys(rule.declarations)) {
+-          assert.equal(dropped.has(property), false, `${selector} still declares ${property}`);
+-        }
+-      }
+-    }
+-    assert.equal(hasSelector(page, '.page-button:disabled'), false);
+-    assert.equal(hasSelector(page, '.action-button:disabled'), false);
+-    for (const selector of ['.page-fold', '.handoff']) {
+-      assert.equal(effective(page, selector).border, undefined, selector);
+-      assert.equal(effective(page, selector)['border-radius'], undefined, selector);
+-    }
+-
+-    const notices = await readRules(NOTICES_PATH);
+-    assert.equal(effective(notices, '.notice').border, undefined);
+-    assert.equal(effective(notices, '.notice')['border-radius'], undefined);
+-    assert.match(
+-      effective(notices, '.notice-red')['border-inline-start'] ?? '',
+-      /var\(--status-dead\)/,
+-    );
+-
++  it('leaves the service panel card to look.css', async () => {
+     const server = await readRules(SERVER_PATH);
+     assert.equal(effective(server, '.service-panel').border, undefined);
+     assert.equal(effective(server, '.service-panel')['border-radius'], undefined);
+   });
+ 
+-  it('styles the page label like the landing page small label', async () => {
+-    const label = effective(await readRules(PAGE_PATH), '.page-label');
+-    assert.equal(label['font-family'], 'var(--display)');
+-    assert.equal(label['font-size'], '0.75rem');
+-    assert.equal(label['font-weight'], '600');
+-    assert.equal(label['letter-spacing'], '0.08em');
+-    assert.equal(label['text-transform'], 'uppercase');
+-    assert.equal(label.color, 'var(--muted)');
+-  });
+-
+   it('gives each status its soft background and text color', async () => {
+     const rules = await readRules(LOOK_PATH);
+     const statuses: readonly (readonly [string, string])[] = [

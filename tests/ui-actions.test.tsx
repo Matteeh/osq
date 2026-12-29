@@ -10,14 +10,7 @@ import {
   type ActionFetchInit,
   createActionClient,
 } from '../packages/ui/src/change/actions-client.js';
-import {
-  ActionButtons,
-  ActionMenu,
-  ActionResult,
-  ChangeView,
-  TaskTable,
-} from '../packages/ui/src/change/index.js';
-import type { ChangePageMain } from '../packages/ui/src/change/page-model.js';
+import { ChangeView } from '../packages/ui/src/change/index.js';
 import type {
   WebAction,
   WebActionResult,
@@ -26,7 +19,6 @@ import type {
 } from '../packages/ui/src/contracts.js';
 import { createWebActionRunner } from '../src/cli/serve-actions.js';
 import { loadConfig } from '../src/core/foundation/config.js';
-import type { WebTask } from '../src/core/web/web-data-types.js';
 import { startWebServer } from '../src/core/web/web-server.js';
 import { createChange, createProject, restoreEnv } from './planning-observed-helpers.js';
 
@@ -61,55 +53,6 @@ function actionsDoc(
 
 function okResult(overrides: Partial<WebActionResult> = {}): WebActionResult {
   return { exitCode: 0, stdout: '', stderr: '', error: null, ...overrides };
-}
-
-interface ActionRenderProps {
-  readonly document: WebActionsDocument;
-  readonly main?: ChangePageMain;
-  readonly pending?: boolean;
-  readonly reason?: string;
-}
-
-function renderActions(props: ActionRenderProps): string {
-  return renderToStaticMarkup(
-    createElement(
-      'div',
-      { className: 'page-buttons' },
-      createElement(ActionButtons, {
-        document: props.document,
-        main: props.main ?? 'approve',
-        pending: props.pending ?? false,
-        onRun: () => {},
-      }),
-      createElement(ActionMenu, {
-        document: props.document,
-        pending: props.pending ?? false,
-        reason: props.reason ?? '',
-        onReasonChange: () => {},
-        onRun: () => {},
-      }),
-    ),
-  );
-}
-
-function webTask(overrides: Partial<WebTask> & Pick<WebTask, 'taskNumber' | 'title'>): WebTask {
-  return {
-    declaredScope: [],
-    resolvedScope: [],
-    acceptance: [],
-    verify: 'node verify.cjs',
-    state: 'pending',
-    attempts: 0,
-    reason: null,
-    runningStart: null,
-    runningElapsedSeconds: null,
-    duration: null,
-    cost: null,
-    costCoverage: { reported: 0, total: 0 },
-    recertifications: [],
-    result: null,
-    ...overrides,
-  };
 }
 
 function webChange(overrides: Partial<WebChange> = {}): WebChange {
@@ -150,80 +93,6 @@ function recordingFetch(
   };
   return { calls, fetch };
 }
-
-describe('change actions rendering', () => {
-  it('shows one button per action and each manual command as inert text', () => {
-    const html = renderActions({ document: actionsDoc([APPROVE], [PLAN]) });
-    assert.equal((html.match(/class="action-button"/g) ?? []).length, 1);
-    assert.match(html, />Approve<\/button>/);
-    assert.match(html, /<code>osq plan 001<\/code>/);
-    assert.equal(html.includes('>Land<'), false);
-    assert.equal(html.includes('>Reject<'), false);
-    assert.equal(html.includes('>Retry'), false);
-  });
-
-  it('disables the reject button until the reason is non-empty', () => {
-    const reject: WebAction = {
-      verb: 'reject',
-      command: 'osq reject 001 --reason <text>',
-      target: null,
-    };
-    const empty = renderActions({ document: actionsDoc([reject]), reason: '' });
-    assert.match(empty, /<button[^>]*disabled[^>]*>Reject<\/button>/);
-
-    const filled = renderActions({ document: actionsDoc([reject]), reason: 'because' });
-    assert.equal(/<button[^>]*disabled[^>]*>Reject<\/button>/.test(filled), false);
-    assert.match(filled, /<input[^>]*value="because"/);
-  });
-
-  it('labels a retry for its task number or for the whole change', () => {
-    const html = renderToStaticMarkup(
-      createElement(
-        'div',
-        null,
-        createElement(ActionMenu, {
-          document: actionsDoc([
-            { verb: 'retry', command: 'osq retry 001 change', target: 'change' },
-          ]),
-          pending: false,
-          reason: '',
-          onReasonChange: () => {},
-          onRun: () => {},
-        }),
-        createElement(TaskTable, {
-          tasks: [
-            webTask({ taskNumber: '1', title: 'First' }),
-            webTask({ taskNumber: '2', title: 'Second' }),
-          ],
-          retry: { targets: ['2'], pending: false, onRetry: () => {} },
-        }),
-      ),
-    );
-    assert.match(html, />Retry task 2<\/button>/);
-    assert.match(html, />Retry change<\/button>/);
-  });
-
-  it('shows the exit code, captured output, error, and next step after a tap', () => {
-    const result: WebActionResult = {
-      exitCode: 1,
-      stdout: 'approved output',
-      stderr: 'warning text',
-      error: { message: 'Error approving 001:', next: 'osq retry 001 2' },
-    };
-    const html = renderToStaticMarkup(createElement(ActionResult, { result }));
-    assert.match(html, /Exit code 1/);
-    assert.match(html, /<pre class="action-stdout">approved output<\/pre>/);
-    assert.match(html, /<pre class="action-stderr">warning text<\/pre>/);
-    assert.match(html, /Error approving 001:/);
-    assert.match(html, /Next: osq retry 001 2/);
-  });
-
-  it('renders the pending state and disables every button while a tap runs', () => {
-    const html = renderActions({ document: actionsDoc([APPROVE], [PLAN]), pending: true });
-    assert.match(html, /Running/);
-    assert.match(html, /<button[^>]*disabled[^>]*>Approve<\/button>/);
-  });
-});
 
 describe('createActionClient', () => {
   it('loads the encoded selector and gives null on 404', async () => {
@@ -275,9 +144,7 @@ describe('createActionClient', () => {
 describe('static export', () => {
   it('renders no action buttons when the change view has no client', () => {
     const html = renderToStaticMarkup(createElement(ChangeView, { change: webChange() }));
-    assert.equal(html.includes('change-actions'), false);
-    assert.equal(html.includes('action-button'), false);
-    assert.equal(html.includes('Approve</button>'), false);
+    assert.equal(html.includes('<button'), false);
 
     const client: ActionClient = {
       load: async () => actionsDoc([APPROVE], [PLAN]),
@@ -294,7 +161,10 @@ describe('static export', () => {
     };
     // A served dashboard threads the client through App to the change route;
     // the panel loads on the client, so the static pass shows no buttons.
-    assert.equal(renderToStaticMarkup(createElement(App, props)).includes('action-button'), false);
+    assert.equal(
+      renderToStaticMarkup(createElement(App, props)).includes('<button class="osq-btn primary'),
+      false,
+    );
   });
 });
 

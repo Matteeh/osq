@@ -7,9 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { App, type AppProps } from '../packages/ui/src/app.js';
 import {
-  ChangeView,
   UNAVAILABLE,
-  costWithCoverage,
   coverageText,
   formatCost,
   formatCount,
@@ -18,8 +16,8 @@ import {
   formatTimeout,
   formatTimestamp,
   plannerLabel,
-  runningDescription,
-} from '../packages/ui/src/change/index.js';
+} from '../packages/ui/src/change/format.js';
+import { ChangeView } from '../packages/ui/src/change/index.js';
 import {
   type DashboardData,
   type DashboardSnapshot,
@@ -161,36 +159,8 @@ describe('change formatting', () => {
     assert.equal(formatTimeout(false), 'no timeout');
   });
 
-  it('keeps cost coverage adjacent and uses the server reported-of-total counts', () => {
+  it('uses the server reported-of-total counts', () => {
     assert.equal(coverageText({ reported: 1, total: 2 }), '1 of 2');
-    assert.equal(
-      costWithCoverage(0.5, { reported: 1, total: 2 }),
-      '$0.50 (1 of 2 attempts reported)',
-    );
-    assert.equal(
-      costWithCoverage(null, { reported: 0, total: 0 }),
-      'not reported (0 of 0 attempts reported)',
-    );
-    assert.equal(
-      costWithCoverage(0, { reported: 0, total: 1 }),
-      'not reported (0 of 1 attempts reported)',
-    );
-  });
-
-  it('derives a running description only from server-supplied start and elapsed values', () => {
-    const task = webTask({
-      taskNumber: '2',
-      title: 'Running',
-      state: 'running',
-      runningStart: '2026-06-01T00:00:00.000Z',
-      runningElapsedSeconds: 42,
-    });
-    assert.equal(runningDescription(task), 'running since 2026-06-01T00:00:00.000Z, 42s elapsed');
-    assert.equal(runningDescription(webTask({ taskNumber: '3', title: 'Idle' })), null);
-    assert.equal(
-      runningDescription(webTask({ taskNumber: '4', title: 'Bare', state: 'running' })),
-      'running since unavailable, unavailable elapsed',
-    );
   });
 });
 
@@ -208,52 +178,10 @@ describe('change evidence view', () => {
 
   it('labels a missing brief and renders the complete proposal goal', () => {
     const html = renderChange(archived);
-    assert.match(html, /<h3 id="change-brief-title">Brief<\/h3>/);
-    assert.match(
-      html,
-      /<p class="brief-absent">No brief was recorded; the proposal goal follows\.<\/p>/,
-    );
+    assert.match(html, /<summary>Brief</);
+    assert.match(html, /No brief was recorded; the proposal goal follows\./);
     assert.match(html, /Archived Change goal text\./);
-    assert.match(html, /<pre class="brief-goal">Archived Change goal text\.<\/pre>/);
-  });
-
-  it('renders a semantic task table with exact provenance and unavailable labels', () => {
-    const change = webChange({
-      folderKey: '005-evidence',
-      title: 'Evidence',
-      tasks: [
-        webTask({
-          taskNumber: '1',
-          title: 'Covered',
-          state: 'done',
-          attempts: 2,
-          duration: 12,
-          cost: 0.5,
-          costCoverage: { reported: 1, total: 2 },
-        }),
-        webTask({
-          taskNumber: '2',
-          title: 'Blocked',
-          state: 'dead',
-          reason: 'verify_red',
-          attempts: 1,
-          cost: 0,
-          costCoverage: { reported: 0, total: 1 },
-        }),
-      ],
-    });
-    const html = renderChange(change);
-    assert.match(html, /<table class="task-table">/);
-    assert.match(html, /<th scope="col">State<\/th>/);
-    assert.match(
-      html,
-      /<th scope="row">1\. Covered<\/th><td class="task-state"><span class="status-badge status-verified">/,
-    );
-    assert.match(html, /<td>2<\/td><td>unavailable<\/td><td>12s<\/td>/);
-    assert.match(html, /\$0\.50 \(1 of 2 attempts reported\)/);
-    assert.match(html, /<td class="task-state"><span class="status-badge status-dead">/);
-    assert.match(html, /verify_red/);
-    assert.match(html, /not reported \(0 of 1 attempts reported\)/);
+    assert.match(html, /<pre class="osq-raw">Archived Change goal text\.<\/pre>/);
   });
 
   it('exposes declared scope, resolved scope, acceptance, and verify without collapsing them', () => {
@@ -276,13 +204,13 @@ describe('change evidence view', () => {
     });
     const html = renderChange(change);
     assert.match(html, /Declared scope/);
-    assert.match(html, /<code>src\/b\.\*<\/code>/);
-    assert.match(html, /Resolved scope files/);
-    assert.match(html, /<code>src\/a\.ts<\/code> — present/);
-    assert.match(html, /<code>src\/b\.ts<\/code> — not present/);
+    assert.match(html, /<li>src\/b\.\*<\/li>/);
+    assert.match(html, /Files in that scope/);
+    assert.match(html, /<li>src\/a\.ts — present<\/li>/);
+    assert.match(html, /<li>src\/b\.ts — not present<\/li>/);
     assert.match(html, /first criterion/);
     assert.match(html, /second criterion/);
-    assert.match(html, /<pre>node verify\.cjs --strict<\/pre>/);
+    assert.match(html, /<pre class="osq-raw code">node verify\.cjs --strict<\/pre>/);
     // The command is displayed as inert text, never executed or evaluated.
     assert.equal(html.includes('function eval'), false);
   });
@@ -319,11 +247,10 @@ describe('change evidence view', () => {
     });
     const html = renderChange(change);
     assert.match(html, /Location<\/dt><dd>archived<\/dd>/);
-    assert.match(html, /<td>human<\/td>/);
-    assert.match(html, /<td>passed<\/td>/);
+    assert.match(html, /<li>passed by human/);
     assert.match(html, /2026-01-04T00:00:00\.000Z/);
     assert.match(html, /src\/a\.ts \(modified\): ambiguous/);
-    assert.match(html, /<td>requeued<\/td>/);
+    assert.match(html, /<li>requeued by human/);
     assert.match(html, /src\/d\.ts \(deleted\): unknown/);
     assert.match(html, /timed out/);
     assert.match(html, /No recertifications recorded\./);
@@ -345,16 +272,14 @@ describe('change evidence view', () => {
     assert.equal(html.includes('<script>'), false);
     assert.match(html, /line one\n&lt;script&gt;/);
     assert.match(html, /&amp; done/);
-    assert.equal(count(html, /<details class="result-disclosure" data-result="true">/), 1);
-    assert.equal(/data-result="true"[^>]*\sopen/.test(html), false);
+    assert.equal(count(html, /<details class="osq-more"><summary>The agent&#x27;s report</), 1);
     assert.equal(count(html, /No result recorded/), 2);
-    assert.equal(count(html, /data-result="true"/), 1);
   });
 
   it('renders running start and elapsed seconds from the server-derived document', () => {
     const html = renderChange(running);
-    assert.match(html, /running since 2026-06-01T00:00:00\.000Z, 42s elapsed/);
-    assert.match(html, /<td class="task-state"><span class="status-badge status-running">/);
+    assert.match(html, /Running · 42s/);
+    assert.match(html, /<li class="running">/);
   });
 
   it('renders rejected rejection evidence without treating it as active or landed', () => {
@@ -392,15 +317,13 @@ describe('change evidence view', () => {
     assert.match(html, /Still visible/);
     assert.match(html, /No brief was recorded; the proposal goal follows\./);
     assert.match(html, /Malformed goal\./);
-    assert.match(html, /not reported \(0 of 2 attempts reported\)/);
-    assert.match(html, /<td>unavailable<\/td>/);
-    assert.match(html, /<td>human<\/td>/);
+    assert.match(html, /<li>unavailable by human · unavailable · exit unavailable · unavailable/);
   });
 
   it('renders an explicit task empty state for an evidence-free change', () => {
     const html = renderChange(webChange({ folderKey: '011-empty', title: 'Empty' }));
     assert.match(html, /No tasks are recorded for this change\./);
-    assert.equal(html.includes('<table class="task-table">'), false);
+    assert.equal(html.includes('osq-tasks'), false);
   });
 
   it('is wired into the shared app shell in place of the change placeholder', () => {
@@ -414,7 +337,7 @@ describe('change evidence view', () => {
       onRefresh: () => {},
     };
     const html = renderToStaticMarkup(createElement(App, props));
-    assert.match(html, /Task evidence/);
+    assert.match(html, /Tasks · /);
     assert.match(html, /Folder key/);
     assert.equal(html.includes('placeholder'), false);
   });
@@ -454,7 +377,7 @@ describe('change evidence view', () => {
         assert.ok(html.length > 0, change.folderKey);
       }
       assert.match(renderChange(archivedRecertified), /Archived recertified/);
-      assert.match(renderChange(archivedRecertified), /<td>human<\/td>/);
+      assert.match(renderChange(archivedRecertified), /<li>passed by human/);
       assert.equal(used, false);
     } finally {
       globalThis.fetch = originalFetch;
@@ -572,7 +495,7 @@ describe('change route invalidation', () => {
 
     // The replaced document renders the new elapsed value with no client timer.
     const html = renderChange(data.snapshot().change as WebChange);
-    assert.match(html, /running since 2026-06-01T00:00:00\.000Z, 62s elapsed/);
+    assert.match(html, /Running · 1 min/);
     assert.equal(html.includes('setInterval'), false);
 
     data.close();

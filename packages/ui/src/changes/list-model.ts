@@ -1,5 +1,12 @@
-import type { ChangeSummary, StepState } from '../../../design/react/change.js';
-import { type ChangePageState, STATE_LABEL, changeState } from '../change/state-model.js';
+import type { ChangeSummary } from '../../../design/react/change.js';
+import {
+  type ChangePageState,
+  STATE_LABEL,
+  STATE_TONE,
+  changeState,
+  isLive,
+  taskStep,
+} from '../change/state-model.js';
 import type { WebGraph } from '../contracts.js';
 import { formatCost } from '../format.js';
 
@@ -9,32 +16,9 @@ import { formatCost } from '../format.js';
  */
 
 type WebChangeNode = WebGraph['changes'][number];
-type TaskStatus = NonNullable<WebChangeNode['taskStates']>[number];
 
 /** Which changes the list shows. */
 export type ChangeFilter = 'open' | 'landed' | 'rejected' | 'all';
-
-const TONE: Readonly<Record<ChangePageState, ChangeSummary['tone']>> = {
-  unplanned: 'accent',
-  planning: 'blue',
-  'ready-for-approval': 'accent',
-  running: 'blue',
-  blocked: 'neutral',
-  dead: 'red',
-  revised: 'accent',
-  archived: 'green',
-  landed: 'neutral',
-  rejected: 'neutral',
-  unknown: 'neutral',
-};
-
-const STEP: Readonly<Record<TaskStatus, StepState>> = {
-  pending: 'waiting',
-  running: 'running',
-  done: 'done',
-  dead: 'failed',
-  regressed: 'failed',
-};
 
 /** The graph sends no next step for an archived change that has landed. */
 function nodeState(node: WebChangeNode): ChangePageState {
@@ -86,10 +70,10 @@ export function changeSummary(node: WebChangeNode): ChangeSummary {
     number: node.id === null ? undefined : String(node.id),
     title: node.title,
     status: STATE_LABEL[state],
-    tone: TONE[state],
-    live: state === 'running' || state === 'planning',
+    tone: STATE_TONE[state],
+    live: isLive(state),
     note: noteOf(node, open),
-    steps: open ? (node.taskStates ?? []).map((status) => STEP[status]) : [],
+    steps: open ? (node.taskStates ?? []).map(taskStep) : [],
   };
 }
 

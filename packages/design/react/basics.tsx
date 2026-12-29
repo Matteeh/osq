@@ -89,6 +89,48 @@ export function Notice({
   );
 }
 
+/**
+ * A notice whose text opens under it. `word` says how much it matters, so the colour is not alone.
+ *
+ * @scenario web-inspection: Shared pieces drawn
+ * @adr 036
+ */
+export function OpenNotice({
+  tone = 'neutral',
+  word,
+  title,
+  onOpen,
+  children,
+}: { tone?: Tone; word: string; title: string; onOpen?: () => void; children: string }) {
+  const icon = toneIcon[tone];
+  return (
+    <details
+      className={cx('osq-notice opens', tone !== 'neutral' && tone)}
+      onToggle={(event) => {
+        if (event.currentTarget.open) onOpen?.();
+      }}
+    >
+      <summary>
+        {icon && <Icon name={icon} size="small" />}
+        <span>{word}</span>
+        <b>{title}</b>
+        <Icon name="down" size="small" />
+      </summary>
+      <Raw>{children}</Raw>
+    </details>
+  );
+}
+
+/**
+ * Text exactly as someone wrote it, line breaks and all. `code` is for commands, specs and output.
+ *
+ * @scenario web-inspection: Shared pieces drawn
+ * @adr 036
+ */
+export function Raw({ code, children }: { code?: boolean; children: string }) {
+  return <pre className={cx('osq-raw', code && 'code')}>{children}</pre>;
+}
+
 export function Item({
   title,
   note,
@@ -102,9 +144,14 @@ export function Item({
   );
 }
 
-export function More({ label, children }: { label: string; children: ReactNode }) {
+/** A line that opens to more. `open` is how it starts. */
+export function More({
+  label,
+  open,
+  children,
+}: { label: string; open?: boolean; children: ReactNode }) {
   return (
-    <details className="osq-more">
+    <details className="osq-more" open={open}>
       <summary>
         {label}
         <Icon name="down" size="small" />
@@ -112,4 +159,14 @@ export function More({ label, children }: { label: string; children: ReactNode }
       {children}
     </details>
   );
+}
+
+/**
+ * What you can do on this page, always in reach at the bottom of the screen.
+ *
+ * @scenario web-inspection: Shared pieces drawn
+ * @adr 036
+ */
+export function ActionBar({ children }: { children: ReactNode }) {
+  return <div className="osq-actions">{children}</div>;
 }

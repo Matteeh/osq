@@ -1,3 +1,4 @@
+import type { StepState } from '../../../design/react/change.js';
 import type { WebChange } from '../contracts.js';
 
 type NextStepState = NonNullable<WebChange['nextStep']>['state'];
@@ -19,6 +20,34 @@ export const STATE_LABEL: Readonly<Record<ChangePageState, string>> = {
   rejected: 'Rejected',
   unknown: 'Change',
 };
+
+/** The colour beside those words, the same everywhere too. */
+export const STATE_TONE: Readonly<
+  Record<ChangePageState, 'neutral' | 'blue' | 'green' | 'red' | 'accent'>
+> = {
+  unplanned: 'accent',
+  planning: 'blue',
+  'ready-for-approval': 'accent',
+  running: 'blue',
+  blocked: 'neutral',
+  dead: 'red',
+  revised: 'accent',
+  archived: 'green',
+  landed: 'neutral',
+  rejected: 'neutral',
+  unknown: 'neutral',
+};
+
+/** True while osq or a planner works on the change. */
+export function isLive(state: ChangePageState): boolean {
+  return state === 'running' || state === 'planning';
+}
+
+/** The step a task's state is drawn as, in a progress bar and in a task list. */
+export function taskStep(state: string): StepState {
+  if (state === 'done' || state === 'running') return state;
+  return state === 'dead' || state === 'regressed' ? 'failed' : 'waiting';
+}
 
 /**
  * The state a document shows a change in.
