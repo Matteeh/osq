@@ -6,6 +6,7 @@ mod active;
 mod change_lock;
 mod delivery;
 mod land;
+mod news;
 mod pass;
 mod pass_input;
 mod reap;
@@ -18,6 +19,7 @@ pub use change_lock::{
 };
 pub use delivery::{CommandRun, ReactionFailure, run_command};
 pub use land::{ArchivedChange, land_candidates};
+pub use news::{ChangeNews, NewsStop, NewsTiming};
 pub use pass::{
     Clock, LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
     SystemClock, wake_after,

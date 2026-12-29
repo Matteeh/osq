@@ -27,7 +27,7 @@ pub struct WakeError {
 
 impl WakeError {
     /// Builds an error from a folder and the `notify` error it raised.
-    fn at(path: &Path, error: &notify::Error) -> Self {
+    pub(crate) fn at(path: &Path, error: &notify::Error) -> Self {
         Self {
             path: path.to_path_buf(),
             message: error.to_string(),
@@ -230,17 +230,21 @@ impl Default for Wake {
 /// modify or a remove, and not every path it names is the loop's own
 /// bookkeeping.
 fn wakes(event: &Event) -> bool {
-    let changes = matches!(
-        event.kind,
+    wakes_kind(event.kind) && event.paths.iter().any(|path| !bookkeeping(path))
+}
+
+/// Whether an event's kind is a create, a modify or a remove.
+pub(crate) fn wakes_kind(kind: EventKind) -> bool {
+    matches!(
+        kind,
         EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
-    );
-    changes && event.paths.iter().any(|path| !bookkeeping(path))
+    )
 }
 
 /// Whether a path is one of the loop's own bookkeeping: a `delivery.lock`,
 /// anything under a `.run/delivered/` folder, or anything under a
 /// `.run/output/` folder a running task's harness writes.
-fn bookkeeping(path: &Path) -> bool {
+pub(crate) fn bookkeeping(path: &Path) -> bool {
     let lock = path.file_name().is_some_and(|name| name == "delivery.lock");
     lock || path
         .ancestors()
