@@ -35,6 +35,7 @@ enum Stream {
 fn limit(args: &[&str], timeouts: &Timeouts) -> Duration {
     match args.first().copied() {
         Some("commit" | "commit-tree" | "merge") => timeouts.git_commit,
+        Some("worktree") if args.get(1) == Some(&"remove") => timeouts.git_worktree_remove,
         _ => timeouts.git,
     }
 }

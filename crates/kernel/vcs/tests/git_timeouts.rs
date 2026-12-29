@@ -16,6 +16,7 @@ fn limits() -> Timeouts {
     Timeouts {
         git: Duration::from_millis(200),
         git_commit: Duration::from_millis(400),
+        git_worktree_remove: Duration::from_millis(600),
         ..Timeouts::default()
     }
 }
@@ -139,7 +140,7 @@ fn read_rows() -> [Row; 6] {
 }
 
 /// The write rows of "Commands that run out of time".
-fn write_rows() -> [Row; 7] {
+fn write_rows() -> [Row; 8] {
     [
         (
             "create_branch",
@@ -192,6 +193,13 @@ fn write_rows() -> [Row; 7] {
             "merge --ff-only side",
             Duration::from_millis(400),
             |vcs| vcs.fast_forward("side").map(|_| ()),
+        ),
+        (
+            "worktree_remove",
+            "worktree",
+            "worktree remove /w",
+            Duration::from_millis(600),
+            |vcs| vcs.worktree_remove("/w"),
         ),
     ]
 }

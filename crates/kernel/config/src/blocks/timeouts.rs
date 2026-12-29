@@ -18,6 +18,7 @@ const KEYS: &[&str] = &[
     "gitSeconds",
     "gitCommitSeconds",
     "gitRemoteSeconds",
+    "gitWorktreeRemoveSeconds",
     "changeLockWaitSeconds",
     "changeLockRetryMs",
     "taskStallSeconds",
@@ -40,6 +41,8 @@ const DEFAULT_GIT_SECONDS: u64 = 10;
 const DEFAULT_GIT_COMMIT_SECONDS: u64 = 120;
 /// TypeScript's `DEFAULT_GIT_REMOTE_SECONDS`, in seconds.
 const DEFAULT_GIT_REMOTE_SECONDS: u64 = 120;
+/// TypeScript's `DEFAULT_GIT_WORKTREE_REMOVE_SECONDS`, in seconds.
+const DEFAULT_GIT_WORKTREE_REMOVE_SECONDS: u64 = 1800;
 /// How long a command waits for a change lock another command holds, in
 /// seconds. It has no TypeScript counterpart.
 const DEFAULT_CHANGE_LOCK_WAIT_SECONDS: u64 = 30;
@@ -72,6 +75,8 @@ pub struct Timeouts {
     pub git_commit: Duration,
     /// How long a remote fetch or push may take.
     pub git_remote: Duration,
+    /// How long removing a worktree may take.
+    pub git_worktree_remove: Duration,
     /// How long a command waits for a change lock another command holds.
     pub change_lock_wait: Duration,
     /// How often a waiting command retries a change lock.
@@ -94,6 +99,7 @@ impl Default for Timeouts {
             git: Duration::from_secs(DEFAULT_GIT_SECONDS),
             git_commit: Duration::from_secs(DEFAULT_GIT_COMMIT_SECONDS),
             git_remote: Duration::from_secs(DEFAULT_GIT_REMOTE_SECONDS),
+            git_worktree_remove: Duration::from_secs(DEFAULT_GIT_WORKTREE_REMOVE_SECONDS),
             change_lock_wait: Duration::from_secs(DEFAULT_CHANGE_LOCK_WAIT_SECONDS),
             change_lock_retry: Duration::from_millis(DEFAULT_CHANGE_LOCK_RETRY_MILLIS),
             task_stall: Duration::from_secs(DEFAULT_TASK_STALL_SECONDS),
@@ -133,6 +139,11 @@ pub(crate) fn read_timeouts(table: &Table) -> Result<Timeouts, ConfigError> {
         git: seconds(table, "timeouts.gitSeconds", defaults.git)?,
         git_commit: seconds(table, "timeouts.gitCommitSeconds", defaults.git_commit)?,
         git_remote: seconds(table, "timeouts.gitRemoteSeconds", defaults.git_remote)?,
+        git_worktree_remove: seconds(
+            table,
+            "timeouts.gitWorktreeRemoveSeconds",
+            defaults.git_worktree_remove,
+        )?,
         change_lock_wait: seconds(
             table,
             "timeouts.changeLockWaitSeconds",

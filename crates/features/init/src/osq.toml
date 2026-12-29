@@ -12,6 +12,7 @@ maxConcurrency = 1
 # gitSeconds = 10
 # gitCommitSeconds = 120
 # gitRemoteSeconds = 120
+# gitWorktreeRemoveSeconds = 1800
 # taskStallSeconds = 900
 # outputPollMs = 200
 

@@ -40,8 +40,10 @@ the limits and returns the changed `GitVcs`, and `GitVcs::new` uses
 `GitVcs::new(root)` equals `GitVcs::new(root).with_timeouts(&Timeouts::default())`.
 The commands TypeScript runs through `runCommit` are bounded by
 `timeouts.git_commit`: `commit`, `commit-tree`, and every `merge`
-command, which `merge`, `merge_abort` and `fast_forward` run. Every other
-command is bounded by `timeouts.git`. A command still running when its
+command, which `merge`, `merge_abort` and `fast_forward` run. `worktree
+remove` is bounded by `timeouts.git_worktree_remove`, since a worktree may
+hold a build folder of many gigabytes. Every other command is bounded by
+`timeouts.git`. A command still running when its
 limit has passed SHALL be killed and waited for, so it leaves no process
 behind, and SHALL give `VcsError::TimedOut { command, limit }`, from a read
 and from a write alike. `command` is joined as for `Spawn`, and `limit` is
@@ -76,7 +78,7 @@ copied or written by a test, holding
 run as `GitVcs::new(<dir>).with_program(<script>).with_env("OSQ_FAKE_SLOW", <command>).with_timeouts(&limits)`,
 where `<script>` is that file's absolute path, `<dir>` is a folder under
 `CARGO_TARGET_TMPDIR` and `limits` is
-`Timeouts { git: Duration::from_millis(200), git_commit: Duration::from_millis(400), ..Timeouts::default() }`.
+`Timeouts { git: Duration::from_millis(200), git_commit: Duration::from_millis(400), git_worktree_remove: Duration::from_millis(600), ..Timeouts::default() }`.
 Its third argument is the git command's name, after `-c` and
 `core.quotepath=false`, so only the row's command sleeps and every other
 command exits 0 with no output at once. Writing an executable and then
@@ -134,6 +136,7 @@ the script is never written at test time.
 | `merge("side", false)` | `merge` | `<fake> -c core.quotepath=false merge --no-ff --no-commit side` | `400ms` |
 | `merge_abort()` | `merge` | `<fake> -c core.quotepath=false merge --abort` | `400ms` |
 | `fast_forward("side")` | `merge` | `<fake> -c core.quotepath=false merge --ff-only side` | `400ms` |
+| `worktree_remove("/w")` | `worktree` | `<fake> -c core.quotepath=false worktree remove /w` | `600ms` |
 
 #### Scenario: Commands that finish in time
 - **WHEN** a `GitVcs` on the fake git program, with `OSQ_FAKE_SLOW` set to `none`, runs `root()`, `create_branch("side", "main")` and `merge_abort()`

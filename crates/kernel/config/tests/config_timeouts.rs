@@ -19,6 +19,7 @@ fn timeout_defaults() {
         git: Duration::from_secs(10),
         git_commit: Duration::from_secs(120),
         git_remote: Duration::from_secs(120),
+        git_worktree_remove: Duration::from_mins(30),
         change_lock_wait: Duration::from_secs(30),
         change_lock_retry: Duration::from_millis(100),
         task_stall: Duration::from_mins(15),
@@ -45,6 +46,7 @@ fn every_timeout_set() {
         taskTimeoutSeconds = 2400\nverifyTimeoutSeconds = 900\n\
         harnessPreflightSeconds = 20\nharnessKillGracePeriodMs = 2500\n\
         gitSeconds = 15\ngitCommitSeconds = 180\ngitRemoteSeconds = 240\n\
+        gitWorktreeRemoveSeconds = 600\n\
         changeLockWaitSeconds = 45\nchangeLockRetryMs = 250\ntaskStallSeconds = 300\n\
         outputPollMs = 50";
     let config = parse_config(text).expect("the text is valid");
@@ -60,6 +62,7 @@ fn every_timeout_set() {
             git: Duration::from_secs(15),
             git_commit: Duration::from_secs(180),
             git_remote: Duration::from_secs(240),
+            git_worktree_remove: Duration::from_secs(600),
             change_lock_wait: Duration::from_secs(45),
             change_lock_retry: Duration::from_millis(250),
             task_stall: Duration::from_secs(300),
@@ -119,6 +122,10 @@ fn timeout_errors() {
             ConfigError::UnknownKey {
                 key: "timeouts.zzz".to_owned(),
             },
+        ),
+        (
+            "[timeouts]\ngitWorktreeRemoveSeconds = 0",
+            invalid("timeouts.gitWorktreeRemoveSeconds"),
         ),
         (
             "[timeouts]\nchangeLockWaitSeconds = 0",
