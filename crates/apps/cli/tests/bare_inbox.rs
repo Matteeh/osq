@@ -11,7 +11,7 @@ use osq_core::{Command, Feature, FeatureError, Invocation, Output};
 use osq_feature_inbox::InboxFeature;
 
 /// The path of the built binary under test.
-const BINARY: &str = env!("CARGO_BIN_EXE_osq-rs");
+const BINARY: &str = env!("CARGO_BIN_EXE_osq");
 
 /// A feature that lists `inbox` and echoes the invocation it is given.
 struct EchoFeature;

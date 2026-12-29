@@ -39,6 +39,7 @@ const TERMS: readonly string[] = [
   '[workspace.lints]',
   'cargo fmt --all',
   'sh scripts/verify-rust.sh',
+  'OSQ_CHANGE=openspec/changes/<id>-<slug>',
   'OSQ_DIFF',
   'missed mutant',
   'cargo mutants -p <package> -f <file>',
@@ -74,5 +75,32 @@ describe('cli-foundation: Rust guide sits outside the managed blocks', () => {
     assert.deepEqual(await checkProjectRules(repoRoot, DEFAULT_CONFIG), []);
     const stat = await fs.lstat(path.join(repoRoot, 'CLAUDE.md'));
     assert.equal(stat.isSymbolicLink(), true, 'CLAUDE.md must still be a symlink');
+  });
+});
+
+describe('cli-foundation: Guide names both programs', () => {
+  it('names the Rust program, osq-ts, and both install commands before Layout', () => {
+    const layout = agents.indexOf('## Layout');
+    assert.notEqual(layout, -1, 'AGENTS.md must hold a ## Layout heading');
+    const beforeLayout = agents.slice(0, layout);
+    for (const term of [
+      '`osq` on PATH here is the Rust program',
+      '`osq-ts`',
+      'sh scripts/install-osq.sh',
+      'sh scripts/install-osq.sh --back',
+    ]) {
+      assert.ok(beforeLayout.includes(term), `the text before ## Layout must contain ${term}`);
+    }
+  });
+
+  it('gives each language verify command between Verify and Rust crates', () => {
+    const verify = agents.indexOf('## Verify');
+    const rust = agents.indexOf('## Rust crates');
+    assert.notEqual(verify, -1, 'AGENTS.md must hold a ## Verify heading');
+    assert.notEqual(rust, -1, 'AGENTS.md must hold a ## Rust crates heading');
+    const section = agents.slice(verify, rust);
+    for (const term of ['sh scripts/verify-rust.sh', 'pnpm verify']) {
+      assert.ok(section.includes(term), `the Verify section must contain ${term}`);
+    }
   });
 });

@@ -39,6 +39,12 @@ const TABLE_KEYS = {
 /** The Rust-only format command osq's own repository sets beside biome. */
 const RUST_FORMAT_COMMAND = 'rustfmt --edition 2024 {files}';
 
+/** What osq's own repository appends to afterLand to install the landed build. */
+const AFTER_LAND_INSTALL = ' && sh scripts/install-osq.sh --update';
+
+/** The land mode osq's own repository uses. */
+const LAND_DEFAULT = 'manual';
+
 /** The settings the rust-config table gives to Rust, by their dotted path. */
 const GIVEN = new Set([
   'maxConcurrency',
@@ -166,7 +172,17 @@ function buildOsqToml(config: Block): string {
   }
 
   const vcs = blockOf(config, 'vcs');
-  if (vcs !== undefined) lines.push('[vcs]', ...tableLines(vcs, TABLE_KEYS.vcs), '');
+  if (vcs !== undefined) {
+    const vcsLines = TABLE_KEYS.vcs
+      .filter((key) => vcs[key] !== undefined)
+      .map((key) => {
+        const value = key === 'afterLand' ? `${vcs[key]}${AFTER_LAND_INSTALL}` : vcs[key];
+        return `${key} = ${tomlValue(value)}`;
+      });
+    lines.push('[vcs]', ...vcsLines, '');
+  }
+
+  lines.push('[land]', `default = ${tomlValue(LAND_DEFAULT)}`, '');
 
   const gates = blockOf(config, 'gates');
   const formatLines: string[] = [];

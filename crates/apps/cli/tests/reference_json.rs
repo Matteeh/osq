@@ -108,7 +108,7 @@ fn reference_json_from_the_features_data() {
     assert_eq!(extra.code, 0);
     assert_eq!(extra.stderr, "");
     assert!(
-        extra.stdout.starts_with("Usage: osq-rs <command> [args]\n"),
+        extra.stdout.starts_with("Usage: osq <command> [args]\n"),
         "a longer help list keeps the text help"
     );
 

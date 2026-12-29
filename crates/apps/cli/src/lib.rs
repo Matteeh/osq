@@ -26,7 +26,7 @@ use osq_feature_show::ShowFeature;
 use osq_feature_watch::WatchFeature;
 
 /// The first line of the top-level help.
-const TOP_USAGE: &str = "Usage: osq-rs <command> [args]";
+const TOP_USAGE: &str = "Usage: osq <command> [args]";
 
 /// The line under the usage line that tells a new user where to start.
 const TOP_HINT: &str = "Run osq with no command first: it shows what needs you.";
@@ -186,7 +186,7 @@ fn command_line(command: &Command) -> String {
 /// The help for one command.
 fn command_help(command: &Command) -> String {
     format!(
-        "Usage: osq-rs {}{}\n\n{}\n",
+        "Usage: osq {}{}\n\n{}\n",
         command.name,
         usage_suffix(&command.usage),
         command.summary

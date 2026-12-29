@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:a0af48ff5f40a617e0620f7a673182a88ac8bffb1e26082cacf2d1683a8e1ec3"
+build_stamp: "2cdd6193"
+project_commit: "41559ea8"
+exit_code: 0
+scope_files: {"AGENTS.md":"sha256:869398b1f2a7d6885c7d02880de1003ab2022366a6df1a97edd43d57d83837b2","tests/rust-agent-guide.test.ts":"sha256:1510b90e535b6aa5eb3958eaf7e6df685e0f72d35e296cf053c5d291d46f57c6"}
+---
+2026-12-29T10:01:14.413Z

@@ -20,7 +20,10 @@ staleLockSeconds = 4500
 enabled = true
 author = "osq <osq@noreply.invalid>"
 prepare = "pnpm install --frozen-lockfile"
-afterLand = "pnpm build"
+afterLand = "pnpm build && sh scripts/install-osq.sh --update"
+
+[land]
+default = "manual"
 
 [format]
 typescript = "pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched {files}"

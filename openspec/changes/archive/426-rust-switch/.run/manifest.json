@@ -1,0 +1,89 @@
+{
+  "hashes": {
+    "AGENTS.md": "sha256:b49f9f229dd720e97fa318ab40261735e3ae22cdec78b188ae6e4ae58999729b",
+    "PLANNER.md": "sha256:8ad19497f8b1dc07402924ca8288c990a01ce54dade4540ccda4febcb0e9b7ea",
+    "config": "sha256:d651b1f8fe5aec5617537e30fb2c4d8c6ead011c73ab1ec16617e0543abd06fd",
+    "rust-watch": "sha256:a98f872e3c2adbc88d96e544df271ebedf251063016f54636c9fae07401aaecd",
+    "rust-watch/osq.yml": "sha256:3b3041b96f4b26d7a73cf055a355854b1dc5ccedbbb851d5d01eb6ee173a8fce",
+    "rust-land": "sha256:98b116cd08c93b6fd1a018970c5771e81113395843c428cd2767510b25d52ddd",
+    "rust-land/osq.yml": "sha256:3b3041b96f4b26d7a73cf055a355854b1dc5ccedbbb851d5d01eb6ee173a8fce",
+    "cli-foundation": "sha256:d4a908f0821a96eff68658344a7cf5c5807b73a93641408a716d0ddcbb9f16b8",
+    "cli-foundation/osq.yml": "sha256:1b0b8ca1b05c237157315e0c8197b60ab4f0b256264e667ed98e71e33583de2b",
+    "rust-cli": "sha256:b8ef6a06d3d9fd70e53a085e640db8a25d00684626d3540cf202f6123b4a5ed2",
+    "rust-cli/osq.yml": "sha256:3b3041b96f4b26d7a73cf055a355854b1dc5ccedbbb851d5d01eb6ee173a8fce",
+    "rust-config": "sha256:8fdb917c98277c5a5f9b1a9c9f7b518c4db2a7a3141b79738a5104729953d259",
+    "rust-config/osq.yml": "sha256:3b3041b96f4b26d7a73cf055a355854b1dc5ccedbbb851d5d01eb6ee173a8fce"
+  },
+  "osqVersion": "0.3.0",
+  "harness": "opencode",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "planner": null,
+  "effort": null,
+  "createdAt": "2026-12-28T21:47:37.626Z",
+  "planningSessions": 0,
+  "createdAtSource": "created",
+  "approvedAt": "2026-12-29T09:15:40.705Z",
+  "approvalFlags": {
+    "ids": [
+      "sensitive_path",
+      "verify_without_test"
+    ],
+    "mode": "shown"
+  },
+  "notices": {
+    "items": [
+      {
+        "id": "rules_path",
+        "severity": "red",
+        "folded": false
+      },
+      {
+        "id": "assumptions",
+        "severity": "amber",
+        "folded": false
+      },
+      {
+        "id": "tests_modify",
+        "severity": "grey",
+        "folded": false
+      },
+      {
+        "id": "plan_revised",
+        "severity": "grey",
+        "folded": false
+      }
+    ],
+    "opened": null
+  },
+  "decisions": {
+    "001": "sha256:18c59321f4720079ac24a1ef3bbbb05104a9b90e937e51c88491240675fb9493",
+    "003": "sha256:cacef39eea8412531cec5008ba35bdc30d74dc535a261222fb5d3e6541767a0b",
+    "004": "sha256:c18e829f99fe2d2a5f62203091034b98ef816c7847fed6aad017eef129391fb1",
+    "005": "sha256:f6df675055be6f5dc534e324d077095bd0086fd059cb41b619c74c87ed6824e2",
+    "006": "sha256:a55c26adebdaaa019c5d997a7e7a01cf08d50e95e38cc1e7fdbf868f0875e06f",
+    "007": "sha256:d2fba8a64b17280b889e9946db28a762a89b61f2bde5d6df2c7f9f7f1e92fc14",
+    "010": "sha256:8cac05a0e4293ffe03a45f94e066de28b5532d88112c7b5bbc7957d9170438bf",
+    "012": "sha256:3f07a91207ad5ee8df0cbb5ec3b9eba48a30855a86e74b33b049355e5e65781d",
+    "014": "sha256:ab56982584a83e7d442f1f2fde3f7e7ec9e8f3d64fb7f63023ed1995220c8a1b",
+    "015": "sha256:ab4cd86f5188fbe454b09290b68fb35e6b885fb51dfb11d8d1ec27a903cb6765",
+    "016": "sha256:435b33b9417b2112cc981604bcf830fffbc418fffba1bcc1f2bb2e528f2575dc",
+    "017": "sha256:0585ef11f18f35b3411503083a204c4b51670a65c0ae9dbdc71e4e82785e742a",
+    "018": "sha256:8266cae323ea058bd259e11bcc0ce2501b6785042dc6c61d33346a4f2306b5dd",
+    "019": "sha256:10cd27115c6de698434e6c092bba4cbc9fecfb7977a820fa292faf2b4c104711",
+    "021": "sha256:8b137bf59cf7427ef6653b30990c2a03d8c3c4937e8c3298ec674b4b6cc6ee23",
+    "022": "sha256:0c959fffd9fb7a0e6483b5bb0eac63cd7d321634755e0a8dee86cc403256dce1",
+    "023": "sha256:34a72c624e3fa0f50180b69a20f0ffa9f20049c49a97cb38a24b90e98d69b23c",
+    "024": "sha256:4278b5fc9cdc6825874b3c8391ef92576d35b04c7c350d3869506d865d0ab02d",
+    "025": "sha256:6fa66cf8ee594b20ce3774112565de4dd1ab275c414d1d035f847c49afab22ea",
+    "026": "sha256:5886f2a3bfb90e1437c46cc80ba91676ff201fdb6c5a909d63cf72123a4a8616",
+    "027": "sha256:a0473b0467c4f4667673b426355ebbeefb22ae978553244efd5d42e946864df7",
+    "028": "sha256:c24bea554b25693262a40e5e59b41a2a2b9b85db8044796abb4ac47d74eb80f5",
+    "029": "sha256:98703ae4847b3bfe9aec593d3968898ca0abbe5d2e3a064f013814680a976066",
+    "030": "sha256:e325852b23a6f2ed85a3a0f2190afa4e1ba96f618d4c1b98a01dbd2c611149f6",
+    "031": "sha256:ee1968f81afc76c2d5d55bbbe3bdb774d06199382af825889c0550bed9f1a643",
+    "032": "sha256:1a105232699977972365e68bbf17598f57d6a5d0f62831ced8735341235c2277",
+    "033": "sha256:a8b2d62d2b58a842e7031dd573eac812ff66b4661739dca8cc43607208fb6cd0",
+    "034": "sha256:9e1199e0eb49859d422fe206eb8110effcbab81f675c65a4cfbaa8bf9de2bca5",
+    "035": "sha256:606e6741097d4ffed3f831a18168dd2fed4dbc4ef0260cbe678c6eb4ff2dd025"
+  }
+}

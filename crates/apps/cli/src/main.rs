@@ -35,7 +35,7 @@ fn arguments() -> Result<Vec<String>, String> {
         .map(|argument| {
             argument.into_string().map_err(|value| {
                 format!(
-                    "osq-rs: argument is not valid UTF-8: {}",
+                    "osq: argument is not valid UTF-8: {}",
                     value.to_string_lossy()
                 )
             })
@@ -45,6 +45,5 @@ fn arguments() -> Result<Vec<String>, String> {
 
 /// The process's current directory, as the project root.
 fn root() -> Result<PathBuf, String> {
-    env::current_dir()
-        .map_err(|error| format!("osq-rs: cannot read the current directory: {error}"))
+    env::current_dir().map_err(|error| format!("osq: cannot read the current directory: {error}"))
 }

@@ -35,5 +35,5 @@ serde_json.workspace = true
 osq-kernel-storage.workspace = true
 
 [[bin]]
-name = "osq-rs"
+name = "osq"
 path = "src/main.rs"

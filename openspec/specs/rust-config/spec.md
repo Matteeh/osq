@@ -839,7 +839,7 @@ osq's own repository SHALL hold `osq.toml` at its root, written by hand as
 ADR 025 says, so Rust osq runs here with the settings TypeScript osq reads
 from `osq.config.ts`. The file SHALL hold every setting of `osq.config.ts`
 that rust-config reads, with the same value, under the key the table gives,
-and no other key:
+and no other key but the two below the table:
 
 | `osq.config.ts` | `osq.toml` |
 |---|---|
@@ -847,7 +847,8 @@ and no other key:
 | `harness` | `harness` under `[executor]` |
 | `validator.harness`, `validator.model` | the same keys under `[validator]` |
 | each key of `timeouts` | the same key under `[timeouts]` |
-| `vcs.enabled`, `vcs.author`, `vcs.prepare`, `vcs.afterLand` | the same keys under `[vcs]` |
+| `vcs.enabled`, `vcs.author`, `vcs.prepare` | the same keys under `[vcs]` |
+| `vcs.afterLand` | `afterLand` under `[vcs]`, followed by ` && sh scripts/install-osq.sh --update` |
 | `pi.provider`, `pi.model`, `pi.thinking` | the same keys under `[pi]` |
 | `opencode.bin`, `opencode.agent`, `opencode.variant` | the same keys under `[opencode]` |
 | `opencode.model` | `model` under `[executor]`, right after `harness`, only while `harness` is `opencode` |
@@ -856,10 +857,14 @@ and no other key:
 | each entry of `bannedWords` | one `[[bannedWords]]` table with `word` and `paths` |
 | `gates.formatCommand` | `typescript` under `[format]` |
 
-The `[format]` table, written right after `[vcs]`, SHALL also hold `rust`
-set to `rustfmt --edition 2024 {files}`, a Rust-only setting with no
+The `[format]` table, written after `[vcs]` and `[land]`, SHALL also hold
+`rust` set to `rustfmt --edition 2024 {files}`, a Rust-only setting with no
 `osq.config.ts` counterpart, since TypeScript's one `gates.formatCommand`
-formats every file and biome leaves `crates/` alone.
+formats every file and biome leaves `crates/` alone. The `[land]` table,
+written between `[vcs]` and `[format]`, SHALL hold only `default = "manual"`,
+so a human lands each change of this repository. The longer `afterLand`
+installs the landed build as the program that runs, which a running watcher
+then restarts on.
 
 Each setting of `osq.config.ts` that rust-config cannot read SHALL be one
 `## - <setting>` line at the end of the file, under a note that says so:
@@ -868,13 +873,13 @@ the `OSQ_HARNESS` environment variable that overrides `harness`,
 `capabilities.requireGroups`, `notices.rulePaths`, `queue.maxPlanningSessions` and
 `queue.maxPlanningCost`.
 
-`tests/osq-own-toml.test.ts` SHALL keep the two files equal until the
-switch. It reads the default export of `osq.config.ts` with `OSQ_HARNESS`
-unset, builds the whole text of `osq.toml` from it, and fails when the
-committed file differs by a byte. It SHALL also fail when `osq.config.ts`
-holds a setting that is neither in the table nor in the list, naming the
-setting by its dotted path, so a new setting is either given to Rust or
-listed. The value of a listed setting is not compared.
+`tests/osq-own-toml.test.ts` SHALL keep the two files equal while both
+programs are in the repository. It reads the default export of `osq.config.ts`
+with `OSQ_HARNESS` unset, builds the whole text of `osq.toml` from it, and
+fails when the committed file differs by a byte. It SHALL also fail when
+`osq.config.ts` holds a setting that is neither in the table nor in the list,
+naming the setting by its dotted path, so a new setting is either given to
+Rust or listed. The value of a listed setting is not compared.
 
 #### Scenario: Own config files agree
 - **WHEN** the test builds the text of `osq.toml` from the default export of `osq.config.ts`, read with `OSQ_HARNESS` unset

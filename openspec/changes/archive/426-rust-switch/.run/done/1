@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:b2bda5b71a8c134e412cd98e71c0c2ef5cd119599723d248d5f9f04c4067f647"
+build_stamp: "2cdd6193"
+project_commit: "682f452d"
+exit_code: 0
+scope_files: {"crates/apps/cli/Cargo.toml":"sha256:7c3bd36082be19da09fc719b6a5f2ef8a35a500e3971f8f6c1d6752e0c0c0e76","crates/apps/cli/src/lib.rs":"sha256:7c15eb203ddf8244d701e815722034509d9a8fec83f4297328b07b4391038e4f","crates/apps/cli/src/main.rs":"sha256:238b228b137cce4cb04a30bbc0d33dc6d51d215d10bda8a9236ab0a105d95e89","crates/apps/cli/tests/bare_inbox.rs":"sha256:0030cd8b6bf3a56ea53a7263046cace88f98f5b2acc66b337706e4df520b6c3b","crates/apps/cli/tests/binary.rs":"sha256:746a168e8a4d84f1d7d8d44bc205465fa592cfb9a7a773877dbc5044c5dba641","crates/apps/cli/tests/dispatch.rs":"sha256:9b4d682332351012ad54cdb95def3465e7ea0d57c16488096ccdc32e7bc358a8","crates/apps/cli/tests/reference_json.rs":"sha256:8624826982189a14796334bec8c33e47ce469a2c5b434f727e3ee937592d3f4d"}
+---
+2026-12-29T09:26:14.290Z

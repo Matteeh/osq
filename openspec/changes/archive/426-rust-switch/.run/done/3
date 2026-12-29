@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:ac5dcd7ebeb87cf0159c4288b49d04a77cd0ea2243886b635b0ba8764272322c"
+build_stamp: "2cdd6193"
+project_commit: "aaab3d11"
+exit_code: 0
+scope_files: {"osq.toml":"sha256:e4e8ecea838bfacafa70205fefdcda8eb0b65872c2e0edd744da925e736bb7c5","tests/osq-own-toml.test.ts":"sha256:e2511fb7d539f8e1668cf55f39853f57c0b94b834817b756f30626d5d728f240"}
+---
+2026-12-29T09:56:00.078Z

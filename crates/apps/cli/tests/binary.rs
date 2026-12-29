@@ -1,4 +1,4 @@
-//! Proves the built `osq-rs` binary's streams, output and exit codes.
+//! Proves the built `osq` binary's streams, output and exit codes.
 
 use std::ffi::OsString;
 use std::fs;
@@ -11,7 +11,7 @@ use osq_feature_plan::PlanFeature;
 use osq_feature_report::ReportFeature;
 
 /// The path of the built binary under test.
-const BINARY: &str = env!("CARGO_BIN_EXE_osq-rs");
+const BINARY: &str = env!("CARGO_BIN_EXE_osq");
 
 /// The fixture project the binary runs against.
 fn fixture() -> PathBuf {
@@ -142,7 +142,7 @@ fn argument_that_is_not_utf8() {
     assert!(stdout(&output).is_empty(), "no stdout");
     assert_eq!(stderr(&output).lines().count(), 1, "one stderr line");
     assert!(
-        stderr(&output).starts_with("osq-rs: argument is not valid UTF-8: "),
+        stderr(&output).starts_with("osq: argument is not valid UTF-8: "),
         "{}",
         stderr(&output)
     );
@@ -169,7 +169,7 @@ fn current_directory_that_cannot_be_read() {
     assert!(stdout(&output).is_empty(), "no stdout");
     assert_eq!(stderr(&output).lines().count(), 1, "one stderr line");
     assert!(
-        stderr(&output).starts_with("osq-rs: cannot read the current directory: "),
+        stderr(&output).starts_with("osq: cannot read the current directory: "),
         "{}",
         stderr(&output)
     );

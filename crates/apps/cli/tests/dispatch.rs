@@ -9,13 +9,13 @@ use osq_cli::{CliResult, features, run_cli};
 use osq_core::{Command, Feature, FeatureError, Invocation, Output};
 
 /// The top-level help the two test features give.
-const TOP_HELP: &str = "Usage: osq-rs <command> [args]\n\nRun osq with no command first: it shows what needs you.\n\nCommands:\n  one <id>  does one\n  two  does two\n";
+const TOP_HELP: &str = "Usage: osq <command> [args]\n\nRun osq with no command first: it shows what needs you.\n\nCommands:\n  one <id>  does one\n  two  does two\n";
 
 /// The help for the `one` test command.
-const ONE_HELP: &str = "Usage: osq-rs one <id>\n\ndoes one\n";
+const ONE_HELP: &str = "Usage: osq one <id>\n\ndoes one\n";
 
 /// The help for the `two` test command.
-const TWO_HELP: &str = "Usage: osq-rs two\n\ndoes two\n";
+const TWO_HELP: &str = "Usage: osq two\n\ndoes two\n";
 
 /// A small feature that lists its commands and returns fixed text.
 struct TestFeature {
@@ -209,10 +209,7 @@ fn help_lists_every_registered_command() {
     assert_eq!(help.stderr, "");
     assert_eq!(help.code, 0);
     let lines: Vec<&str> = help.stdout.lines().collect();
-    assert_eq!(
-        lines.first().copied(),
-        Some("Usage: osq-rs <command> [args]")
-    );
+    assert_eq!(lines.first().copied(), Some("Usage: osq <command> [args]"));
     assert_eq!(lines.get(1).copied(), Some(""));
     assert_eq!(
         lines.get(2).copied(),
