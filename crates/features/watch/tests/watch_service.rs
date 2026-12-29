@@ -245,7 +245,9 @@ fn service_start() {
         format!("{prefix}{pid}). Log: {}\n", case.log().display())
     );
     let started = case.root.join("fake-supervisor-started");
-    wait_for("the fake supervisor records its start", || started.exists());
+    wait_for("the fake supervisor records its start", || {
+        fs::read_to_string(&started).is_ok_and(|text| text.ends_with('\n'))
+    });
     let line = fs::read_to_string(&started).expect("the fake supervisor's record reads");
     let mut fields = line.trim_end().splitn(3, '\t');
     let recorded = fields.next().expect("the record names a pid");

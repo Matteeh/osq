@@ -391,7 +391,7 @@ It writes no record: the supervisor writes its own when it starts.
 
 #### Scenario: Service start
 - **WHEN** a test runs `watch` with `--background`, with a scratch home, the crate's fake supervisor as the program and a scratch project
-- **THEN** it gives `osq watch is running in the background (pid <pid>). Log: <state>/watch.log\n`, and within 3 seconds the fake supervisor has recorded that pid, the arguments `watch --supervisor` and the project root as its folder, `watch.log` holds its line `supervisor says hello`, and field 5 of `/proc/<pid>/stat`, its process group, is that pid
+- **THEN** it gives `osq watch is running in the background (pid <pid>). Log: <state>/watch.log\n`, and within 3 seconds the fake supervisor has recorded, in one complete line, that pid, the arguments `watch --supervisor` and the project root as its folder, `watch.log` holds its line `supervisor says hello`, and field 5 of `/proc/<pid>/stat`, its process group, is that pid
 
 #### Scenario: Service start refused
 - **WHEN** a test runs `watch` with `--background` on a scratch project whose watch state folder holds the row's record naming the test process's own pid, or with a program path that does not exist

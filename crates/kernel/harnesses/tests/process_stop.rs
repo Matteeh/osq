@@ -16,6 +16,9 @@ const EXIT_LIMIT: Duration = Duration::from_secs(1);
 /// The pause between two checks that a program exited.
 const EXIT_POLL: Duration = Duration::from_millis(10);
 
+/// The longest a program may take to become ready.
+const READY_LIMIT: Duration = Duration::from_secs(10);
+
 /// One row of the "Stopping a recorded group" table.
 struct Row {
     /// The row's name.
@@ -32,13 +35,13 @@ struct Row {
 const ROWS: &[Row] = &[
     Row {
         name: "term-ends",
-        script: "i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done",
+        script: ": > ready; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done",
         grace: Duration::from_secs(2),
         result: GroupStop::Ended,
     },
     Row {
         name: "ignored-term-is-killed",
-        script: "trap '' TERM; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done",
+        script: "trap '' TERM; : > ready; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done",
         grace: Duration::from_millis(300),
         result: GroupStop::Killed,
     },
@@ -96,6 +99,18 @@ fn record_for(child: &Child) -> ProcessRecord {
     }
 }
 
+/// Waits until a program creates its ready file.
+fn wait_ready(path: &Path) {
+    let started = Instant::now();
+    while !path.exists() {
+        assert!(
+            started.elapsed() < READY_LIMIT,
+            "the program was not ready after {READY_LIMIT:?}"
+        );
+        sleep(EXIT_POLL);
+    }
+}
+
 /// Waits at most one second for a child to exit and reaps it.
 fn wait_exit(child: &mut Child) {
     let started = Instant::now();
@@ -121,6 +136,7 @@ fn stopping_a_recorded_group() {
     for row in ROWS {
         let folder = temporary_folder(row.name);
         let mut child = spawn_group(row.script, &folder);
+        wait_ready(&folder.join("ready"));
         let record = record_for(&child);
         let result = stop_process_group(Path::new("/proc"), &record, row.grace);
         assert_eq!(row.result, result, "row {}", row.name);
@@ -132,9 +148,9 @@ fn stopping_a_recorded_group() {
 #[test]
 fn a_group_that_ends_within_the_grace_is_not_killed() {
     let folder = temporary_folder("slow-term");
-    let script =
-        "trap 'sleep 0.2; exit 0' TERM; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done";
+    let script = "trap 'sleep 0.2; exit 0' TERM; : > ready; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done";
     let mut child = spawn_group(script, &folder);
+    wait_ready(&folder.join("ready"));
     let record = record_for(&child);
     let result = stop_process_group(Path::new("/proc"), &record, Duration::from_secs(2));
     assert_eq!(GroupStop::Ended, result);

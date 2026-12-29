@@ -748,13 +748,13 @@ group a record names, as the runner stops a group on a timeout:
 The function signals nothing but the record's group.
 
 #### Scenario: Stopping a recorded group
-- **WHEN** a test starts the row's program in its own process group, builds its `ProcessRecord` with its pid as pid and pgid and its start ticks from `/proc/<pid>/stat`, and calls `stop_process_group` with `/proc` and the row's grace
+- **WHEN** a test starts the row's program in its own process group, waits until the program has written `ready`, builds its `ProcessRecord` with its pid as pid and pgid and its start ticks from `/proc/<pid>/stat`, and calls `stop_process_group` with `/proc` and the row's grace
 - **THEN** it gives the row's result, and the program has exited within one second after the call returns:
 
 | Program | Grace | Result |
 |---|---|---|
-| `/bin/sh -c 'i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done'` | 2 seconds | `GroupStop::Ended` |
-| `/bin/sh -c 'trap "" TERM; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done'` | 300 milliseconds | `GroupStop::Killed` |
+| `/bin/sh -c ': > ready; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done'` | 2 seconds | `GroupStop::Ended` |
+| `/bin/sh -c 'trap "" TERM; : > ready; i=0; while [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done'` | 300 milliseconds | `GroupStop::Killed` |
 
 #### Scenario: A gone record is not signalled
 - **WHEN** a test starts `/bin/sh -c 'exit 0'`, waits for it, and calls `stop_process_group` with `/proc`, a record of its pid with no start ticks, and 2 seconds
