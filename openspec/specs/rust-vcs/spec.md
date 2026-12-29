@@ -853,13 +853,12 @@ process behind. A command that ends within its limit is not signalled.
 ### Requirement: Trial merge
 The `Vcs` trait SHALL offer `commit_of(rev) -> Result<Option<String>,
 VcsError>` and `trial_merge(ours, theirs) -> Result<Vec<String>, VcsError>`,
-and `GitVcs` SHALL implement both as TypeScript's version-control "Vcs trial
-merge" does, writing to no branch, ref, index or worktree. `commit_of` SHALL
-run `git rev-parse --verify --quiet <rev>^{commit}` and give the trimmed
-commit, or `None` on a non-zero exit or an empty answer. `trial_merge` SHALL
-give the paths that merging `theirs` into `ours` would leave conflicted,
-sorted and each listed once, and an empty list when it merges cleanly or the
-two share no commit.
+and `GitVcs` SHALL implement both, writing to no branch, ref, index or
+worktree. `commit_of` SHALL run `git rev-parse --verify --quiet
+<rev>^{commit}` and give the trimmed commit, or `None` on a non-zero exit or
+an empty answer. `trial_merge` SHALL give the paths that merging `theirs`
+into `ours` would leave conflicted, sorted and each listed once, and an empty
+list when it merges cleanly or the two share no commit.
 
 `trial_merge_form(version_text) -> TrialMergeForm` SHALL give `WriteTree`
 when the trimmed text starts `git version <major>.<minor>` with a version of
@@ -873,10 +872,13 @@ for every later call:
 - `Older`: every base `git merge-base --all <ours> <theirs>` prints, one a
   line, or an empty list when there is none, then `git merge-tree <base>
   <ours> <theirs>` for each base in that order. A path counts as conflicted
-  for a base when its section holds a line starting `+<<<<<<< .our`, or when
-  the section's header starts `removed in`. The answer is the paths that
-  count for every base, because two sides that share more than one base, such
-  as two landed changes, conflict for one base on lines another base explains.
+  for a base when its section holds a line starting `+<<<<<<< .our`. In a
+  section whose header starts `removed in`, one side removed the file, and
+  the path counts only when the other side changed it: when the mode or the
+  object id on the section's `base` line differs from the one on its `our` or
+  `their` line. The answer is the paths that count for every base, because
+  two sides that share more than one base, such as two landed changes,
+  conflict for one base on lines another base explains.
 
 Any other exit code SHALL give an error holding git's output, as the other
 reads do.
@@ -890,7 +892,21 @@ reads do.
 | `side` changes the last line of `a.txt`, `main` changes its first line | none |
 | `main` and `side` both change the second line of `a.txt` and both add `added.txt` with different contents | `a.txt`, `added.txt` |
 | `side` removes `keep.txt`, `main` changes it | `keep.txt` |
+| `side` removes `keep.txt`, `main` changes only `a.txt` | none |
+| `main` removes `keep.txt`, `side` changes only `a.txt` | none |
 | `side` is an orphan branch with its own `b.txt` | none |
+
+#### Scenario: Removed files in the older form
+- **WHEN** a `GitVcs` whose program is the committed fake `tests/fixtures/trial-git.sh`, answering `git version 2.34.1`, one base and an older `merge-tree` output of one section with the row's header, the line `  base   100644 de98 a.txt` and the row's second line, runs `trial_merge("osq/001-a", "main")`
+- **THEN** it gives the row's paths:
+
+| Header | Second line | Paths |
+|---|---|---|
+| `removed in remote` | `  our    100644 de98 a.txt` | none |
+| `removed in local` | `  their  100644 de98 a.txt` | none |
+| `removed in remote` | `  our    100644 a1b0 a.txt` | `a.txt` |
+| `removed in local` | `  their  100644 2983 a.txt` | `a.txt` |
+| `removed in remote` | `  our    100755 de98 a.txt` | `a.txt` |
 
 #### Scenario: Form by git version
 - **WHEN** `trial_merge_form` reads each row's version text

@@ -158,8 +158,20 @@ fn take_field(text: &str) -> Option<(&str, &str)> {
     Some(text.split_at(end))
 }
 
-/// A metadata line's path, such as the `a.txt` in `  our 100644 <sha> a.txt`.
-fn metadata_path(line: &str) -> Option<String> {
+/// A metadata line's role, mode, object id and path.
+struct Metadata<'a> {
+    /// Which revision the line names: `base`, `our`, `their` or `result`.
+    role: &'a str,
+    /// The file mode.
+    mode: &'a str,
+    /// The object id.
+    oid: &'a str,
+    /// The path.
+    path: &'a str,
+}
+
+/// A metadata line such as `  our 100644 <sha> a.txt`.
+fn metadata(line: &str) -> Option<Metadata<'_>> {
     if !line.starts_with(char::is_whitespace) {
         return None;
     }
@@ -171,28 +183,59 @@ fn metadata_path(line: &str) -> Option<String> {
     if !mode.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
-    let (_, rest) = take_field(rest)?;
+    let (oid, rest) = take_field(rest)?;
     let path = rest.trim_start();
     if path.is_empty() {
-        None
-    } else {
-        Some(path.to_owned())
+        return None;
     }
+    Some(Metadata {
+        role,
+        mode,
+        oid,
+        path,
+    })
+}
+
+/// Whether the side that kept a file changed it from the base in a
+/// `removed in` section.
+fn removed_kept_side_changed(section: &Section) -> bool {
+    let mut base: Option<Metadata<'_>> = None;
+    let mut kept: Option<Metadata<'_>> = None;
+    for line in &section.lines {
+        let Some(found) = metadata(line) else {
+            continue;
+        };
+        if found.role == "base" {
+            base = Some(found);
+        } else if found.role == "our" || found.role == "their" {
+            kept = Some(found);
+        }
+    }
+    base.zip(kept)
+        .is_some_and(|(base, kept)| base.mode != kept.mode || base.oid != kept.oid)
 }
 
 /// The paths the older form marks conflicted, in either conflict form.
 fn older_conflicted_paths(output: &str) -> Vec<String> {
     let mut paths = Vec::new();
     for section in sections(output) {
-        let conflicted = section.header.starts_with("removed in")
-            || section
+        let conflicted = if section.header.starts_with("removed in") {
+            removed_kept_side_changed(&section)
+        } else {
+            section
                 .lines
                 .iter()
-                .any(|line| line.starts_with("+<<<<<<< .our"));
+                .any(|line| line.starts_with("+<<<<<<< .our"))
+        };
         if !conflicted {
             continue;
         }
-        paths.extend(section.lines.iter().filter_map(|line| metadata_path(line)));
+        paths.extend(
+            section
+                .lines
+                .iter()
+                .filter_map(|line| metadata(line).map(|found| found.path.to_owned())),
+        );
     }
     unique_sorted(paths)
 }

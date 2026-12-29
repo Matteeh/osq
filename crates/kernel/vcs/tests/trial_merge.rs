@@ -117,6 +117,34 @@ fn removal_repository(scratch: &Scratch) -> PathBuf {
     root
 }
 
+/// The unchanged removal row: `side` removes `keep.txt` while `main` changes
+/// only `a.txt`.
+fn removal_changed_other_repository(scratch: &Scratch) -> PathBuf {
+    let root = repository(scratch, &[("a.txt", "a\n"), ("keep.txt", "keep\n")]);
+    let _ = scratch.git(&root, &["branch", "side"]);
+    scratch.write("repo/a.txt", "main\n");
+    commit(scratch, &root, "main");
+    let _ = scratch.git(&root, &["checkout", "side"]);
+    fs::remove_file(root.join("keep.txt")).expect("remove the test file");
+    commit(scratch, &root, "side");
+    let _ = scratch.git(&root, &["checkout", "main"]);
+    root
+}
+
+/// The unchanged removal row the other way: `main` removes `keep.txt` while
+/// `side` changes only `a.txt`.
+fn removal_changed_ours_repository(scratch: &Scratch) -> PathBuf {
+    let root = repository(scratch, &[("a.txt", "a\n"), ("keep.txt", "keep\n")]);
+    let _ = scratch.git(&root, &["branch", "side"]);
+    fs::remove_file(root.join("keep.txt")).expect("remove the test file");
+    commit(scratch, &root, "main");
+    let _ = scratch.git(&root, &["checkout", "side"]);
+    scratch.write("repo/a.txt", "side\n");
+    commit(scratch, &root, "side");
+    let _ = scratch.git(&root, &["checkout", "main"]);
+    root
+}
+
 /// The orphan row: `side` has no commit in common with `main`.
 fn orphan_repository(scratch: &Scratch) -> PathBuf {
     let root = repository(scratch, &[("a.txt", "base\n")]);
@@ -140,6 +168,16 @@ fn trial_merges_leave_the_repository_alone() {
         conflict_repository,
     );
     leaves_repository_alone("trial_merge_removal", &["keep.txt"], removal_repository);
+    leaves_repository_alone(
+        "trial_merge_removal_changed_other",
+        &[],
+        removal_changed_other_repository,
+    );
+    leaves_repository_alone(
+        "trial_merge_removal_changed_ours",
+        &[],
+        removal_changed_ours_repository,
+    );
     leaves_repository_alone("trial_merge_orphan", &[], orphan_repository);
 }
 
@@ -270,6 +308,49 @@ fn older_form_through_a_fake_git() {
             "merge-tree base osq/001-a main".to_owned(),
         ]
     );
+}
+
+/// Proves every row of "Removed files in the older form".
+///
+/// Covers: rust-vcs/removed-files-in-the-older-form
+#[test]
+fn removed_files_in_the_older_form() {
+    let rows = [
+        ("removed in remote", "  our    100644 de98 a.txt", &[][..]),
+        ("removed in local", "  their  100644 de98 a.txt", &[][..]),
+        (
+            "removed in remote",
+            "  our    100644 a1b0 a.txt",
+            &["a.txt"][..],
+        ),
+        (
+            "removed in local",
+            "  their  100644 2983 a.txt",
+            &["a.txt"][..],
+        ),
+        (
+            "removed in remote",
+            "  our    100755 de98 a.txt",
+            &["a.txt"][..],
+        ),
+    ];
+    for (index, (header, second, expected)) in rows.into_iter().enumerate() {
+        let scratch = Scratch::new(&format!("trial_merge_removed_{index}"));
+        let (vcs, _, dir) = fake_git(&scratch, "removed");
+        fs::write(dir.join("version"), "git version 2.34.1\n").unwrap();
+        fs::write(dir.join("base"), "base\n").unwrap();
+        fs::write(
+            dir.join("older-output"),
+            format!("{header}\n  base   100644 de98 a.txt\n{second}\n"),
+        )
+        .unwrap();
+        let expected: Vec<String> = expected.iter().map(|path| (*path).to_owned()).collect();
+        assert_eq!(
+            vcs.trial_merge("osq/001-a", "main").unwrap(),
+            expected,
+            "{header} / {second}"
+        );
+    }
 }
 
 /// The two-base repository of "Trial merge with two bases": `main` and `side`
