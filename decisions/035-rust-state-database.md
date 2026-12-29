@@ -4,6 +4,7 @@ applies_to: [group:rust]
 rule: osq's state lives in one database per project behind the storage kernel. Code, specs and decisions stay in git, and plan files are working copies.
 checks:
   - tests/rust-adrs.test.ts
+  - crates/kernel/linter/tests/state_names_corpus.rs
 ---
 # 035. osq's state in a database
 
@@ -235,12 +236,15 @@ ADR 014 holds in full: every command keeps working locally, with no server.
 `tests/rust-adrs.test.ts` proves ADR 035 is accepted for group `rust`, names its
 checks and is linked from the index once.
 
-Not enforced yet, each with the work that will enforce it. None of it is queued
-except the first. Each adds its tests to this ADR's `checks`:
+`crates/kernel/linter/tests/state_names_corpus.rs` proves that the number of
+files that reach state around storage never grows.
+
+Not enforced yet, each with the work that will enforce it. None of it is
+queued. Each adds its tests to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| State is reached only through storage | `rust-storage-door`, a linter gate with a count that only falls |
+| State is reached only through storage | the follow-ups of `rust-storage-door`, one per feature, until the linter's list holds only the linter |
 | An export is complete | `rust-state-export`, which exports and reads back this repository's archive |
 | Files and database behave the same | `rust-state-database`, storage's tests run on both |
 | State equals a fold over the events, and an event and its state are written together | `rust-state-database`, a property test and a test that stops between the two |

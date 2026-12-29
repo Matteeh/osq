@@ -1,0 +1,8 @@
+# A fixture workspace for the state-name gates. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    # The storage kernel owns osq's state files, so its own files may name them.
+    "crates/kernel/storage",
+    "crates/other",
+]

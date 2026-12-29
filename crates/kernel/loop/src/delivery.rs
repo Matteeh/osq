@@ -6,7 +6,6 @@
 //! under one lock per change, as ADR 030 says.
 
 mod changes;
-mod cursor;
 mod event_file;
 mod failure;
 mod lock;

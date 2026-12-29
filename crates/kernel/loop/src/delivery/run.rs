@@ -5,10 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::{EventKind, Feature, FeatureError, Invocation, Output, Reaction, parse_event_line};
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor};
 
 use super::changes::delivered_changes;
-use super::cursor::{self, Cursor};
 use super::event_file::{self, EventFile};
 use super::failure::ReactionFailure;
 use super::lock::{self, DeliveryLock};
@@ -100,20 +99,27 @@ fn deliver_change(
     features: &[(&dyn Feature, Vec<EventKind>)],
     run: &mut CommandRun,
 ) {
+    let state = ChangeState::at(&change.path);
     for &(feature, ref kinds) in features {
-        let mut offsets = match cursor::read(&change.path, &change.folder, feature.name()) {
-            Ok(offsets) => offsets,
-            Err(failure) => {
-                run.failures.push(failure);
+        let mut cursor = match state.read_cursor(feature.name()) {
+            Ok(cursor) => cursor,
+            Err(error) => {
+                run.failures.push(ReactionFailure::new(
+                    feature.name(),
+                    "",
+                    &change.folder,
+                    error.to_string(),
+                ));
                 continue;
             }
         };
         let mut delivery = FeatureDelivery {
             root,
             change,
+            state: &state,
             feature,
             kinds,
-            offsets: &mut offsets,
+            cursor: &mut cursor,
         };
         if delivery.files(run) {
             return;
@@ -137,12 +143,14 @@ struct FeatureDelivery<'a> {
     root: &'a Path,
     /// The change being delivered.
     change: &'a ChangeEntry,
+    /// The change's state, for its cursor file.
+    state: &'a ChangeState,
     /// The feature that reacts.
     feature: &'a dyn Feature,
     /// The event kinds the feature lists.
     kinds: &'a [EventKind],
-    /// The feature's offsets for this change.
-    offsets: &'a mut Cursor,
+    /// The feature's place in this change's event files.
+    cursor: &'a mut DeliveryCursor,
 }
 
 impl FeatureDelivery<'_> {
@@ -172,7 +180,7 @@ impl FeatureDelivery<'_> {
                 return Step::Continue;
             }
         };
-        let offset = self.offsets.get(name).copied().unwrap_or(0);
+        let offset = self.cursor.position(name);
         match file.size().cmp(&offset) {
             Ordering::Equal => return Step::Continue,
             Ordering::Less => {
@@ -261,8 +269,8 @@ impl FeatureDelivery<'_> {
     ///
     /// Implements: rust-loop/delivery-cursor
     fn write_offset(&mut self, name: &str, offset: u64, run: &mut CommandRun) -> bool {
-        self.offsets.insert(name.to_owned(), offset);
-        match cursor::write(&self.change.path, self.feature.name(), self.offsets) {
+        self.cursor.move_to(name, offset);
+        match self.state.write_cursor(self.feature.name(), self.cursor) {
             Ok(()) => true,
             Err(error) => {
                 self.failure(

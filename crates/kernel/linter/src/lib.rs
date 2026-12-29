@@ -11,6 +11,7 @@ pub mod gates;
 pub mod graph;
 pub mod scan;
 pub mod skips;
+pub mod state_names;
 pub mod tags;
 pub mod workspace;
 
@@ -26,5 +27,10 @@ pub use gates::{
 pub use graph::{GraphError, build_link_graph};
 pub use scan::{NodeSpawn, ScanError, node_spawns};
 pub use skips::{MutantSkip, mutant_skips};
+pub use state_names::{
+    ACCEPTED_STATE_NAMES, StateName, StateNameGrowth, state_name_growth, state_names,
+};
 pub use tags::{CodeItem, CodeTags, Tag, TagKind, code_tags};
-pub use workspace::{workspace_append_calls, workspace_mutant_skips, workspace_node_spawns};
+pub use workspace::{
+    workspace_append_calls, workspace_mutant_skips, workspace_node_spawns, workspace_state_names,
+};

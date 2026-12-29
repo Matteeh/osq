@@ -5,6 +5,7 @@
 pub mod model;
 pub mod read;
 pub mod scope;
+pub mod state;
 pub mod write;
 
 pub use model::{
@@ -38,4 +39,5 @@ pub use scope::{
     differing_scope_paths, read_done_scope, refresh_done_marker, task_scope_hash,
     write_done_marker,
 };
+pub use state::{ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventStream, Marker};
 pub use write::{append_line, write_durable};

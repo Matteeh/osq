@@ -1,0 +1,51 @@
+//! Appending an event line to a change's event stream.
+
+use std::fs;
+use std::io;
+
+use osq_core::{Envelope, event_line};
+
+use super::ChangeState;
+use crate::write::append_line;
+
+/// One event stream of a change.
+///
+/// Implements: rust-storage/event-append
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EventStream<'a> {
+    /// The change's own stream, `change.jsonl`.
+    Change,
+    /// One task's stream, `<task>.jsonl`.
+    Task(&'a str),
+    /// The planner's stream, `planner.jsonl`.
+    Planner,
+}
+
+impl EventStream<'_> {
+    /// The file name of this stream under `.run/events/`.
+    ///
+    /// Implements: rust-storage/event-append
+    fn file_name(self) -> String {
+        match self {
+            Self::Change => String::from("change.jsonl"),
+            Self::Task(task) => format!("{task}.jsonl"),
+            Self::Planner => String::from("planner.jsonl"),
+        }
+    }
+}
+
+impl ChangeState {
+    /// Appends `event`'s line to `stream`'s file under `.run/events/`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of creating the events folder or of appending the
+    /// line.
+    ///
+    /// Implements: rust-storage/event-append
+    pub fn append_event(&self, stream: EventStream<'_>, event: &Envelope) -> io::Result<()> {
+        let folder = self.folder().join(".run").join("events");
+        fs::create_dir_all(&folder)?;
+        append_line(&folder.join(stream.file_name()), &event_line(event))
+    }
+}

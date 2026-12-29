@@ -8,10 +8,10 @@ mod refusal;
 mod take;
 
 use std::fmt;
-use std::fs::File;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use osq_kernel_config::Timeouts;
+use osq_kernel_storage::ChangeLockFile;
 
 pub use take::take_change_lock;
 
@@ -131,14 +131,14 @@ pub enum LockOutcome {
 #[derive(Debug)]
 pub struct ChangeLock {
     /// The open lock file; dropping it releases the lock.
-    _file: File,
+    _file: ChangeLockFile,
 }
 
 impl ChangeLock {
     /// Keeps the open lock file alive for as long as the lock is held.
     ///
     /// Implements: rust-loop/change-lock
-    pub(crate) fn new(file: File) -> Self {
+    pub(crate) fn new(file: ChangeLockFile) -> Self {
         Self { _file: file }
     }
 }

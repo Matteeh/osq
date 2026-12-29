@@ -4,6 +4,7 @@ applies_to: [group:rust]
 rule: The Rust server is one program in three layers. HTTP and MCP only translate, features hold the logic, and only kernel crates reach files, git and databases.
 checks:
   - tests/rust-adrs.test.ts
+  - crates/kernel/linter/tests/state_names_corpus.rs
 ---
 # 034. Rust server
 
@@ -273,6 +274,8 @@ over several machines waits for it.
   its checks and is linked from the index once.
 - `crates/kernel/linter/tests/async_runtime_corpus.rs`, a check of ADR 032,
   already proves that no crate below the server reaches `tokio`.
+- `crates/kernel/linter/tests/state_names_corpus.rs` proves that no crate names
+  `.run` or an event file in more files than the linter's list accepts.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
@@ -281,7 +284,6 @@ to this ADR's `checks`:
 | --- | --- |
 | The server depends on no feature crate, only the CLI depends on the server, and `axum` and `rmcp` appear only in the server | `rust-server-core`, a linter gate on `Cargo.lock` and the manifests |
 | `http/` and `mcp/` name no kernel crate, and `dispatch/` names no HTTP or MCP type | `rust-server-core`, the same gate on the source |
-| The number of source files outside storage that name `.run` or an event file only falls | `rust-storage-door`, a linter gate with the count of today |
 | Only the storage kernel depends on `rusqlite` | `rust-server-core`, with the report feature's `osq query` moved behind storage first |
 | History documents come from a read model that is updated and not rebuilt, and an updated one equals a rebuilt one | `rust-read-model-updates`, a property test over sequences of changes |
 | Host, origin and token guard every path; one tap at a time | `rust-server-core` and `rust-server-actions` |

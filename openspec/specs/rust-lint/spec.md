@@ -720,15 +720,17 @@ whose `outcome` is `planned`, while the change's rust-storage
 
 1. check the change as `osq lint <id>` checks it, the findings of "Lint
    findings", "Lint errors" and every other per-change lint requirement;
-2. write `.run/plan-run.md` through rust-storage `write_plan_run` with the
+2. write `.run/plan-run.md` with the
    outcome `ready` when no finding is an error and `lint_red` otherwise,
    the event's `changed`, `at` the reaction's time, no `pid`, the text of
    `change_folder_seal` for the folder as `hash`, and for `lint_red` the
    detail of one line `- <message>` per error finding, in the order lint
    reports them;
 3. append a `plan_linted` event to the change folder's
-   `.run/events/change.jsonl` through rust-storage `append_line`, with the
-   same outcome and the error messages as `errors`.
+   `.run/events/change.jsonl`, with the same outcome and the error messages
+   as `errors`.
+
+Steps 2 and 3 SHALL be one call of rust-storage "Marker with event".
 
 It SHALL do nothing for another event kind, another `outcome`, or a record
 that is missing or not `running`, so a second delivery of the same event

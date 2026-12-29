@@ -174,12 +174,12 @@ const ROWS: readonly RustAdrRow[] = [
   {
     number: '034',
     file: '034-rust-server.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: ['tests/rust-adrs.test.ts', 'crates/kernel/linter/tests/state_names_corpus.rs'],
   },
   {
     number: '035',
     file: '035-rust-state-database.md',
-    checks: ['tests/rust-adrs.test.ts'],
+    checks: ['tests/rust-adrs.test.ts', 'crates/kernel/linter/tests/state_names_corpus.rs'],
   },
 ];
 

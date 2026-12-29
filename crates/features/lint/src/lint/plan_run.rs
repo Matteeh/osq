@@ -3,15 +3,12 @@
 //! The record's `at` and the event's timestamp come from this module's clock,
 //! which the tests include directly so the fixed UTC form is proven.
 
-use std::fs;
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use osq_core::FeatureError;
-use osq_core::event::{
-    AutoSteerOutcome, Envelope, Event, PlanLintOutcome, PlanLintedData, event_line,
-};
-use osq_kernel_storage::{PlanRunRecord, append_line, change_folder_seal, write_plan_run};
+use osq_core::event::{AutoSteerOutcome, Envelope, Event, PlanLintOutcome, PlanLintedData};
+use osq_kernel_storage::{ChangeState, EventStream, Marker, PlanRunRecord, change_folder_seal};
 
 /// The command name the reaction's failures are reported under.
 const LINT: &str = "lint";
@@ -46,8 +43,16 @@ pub(crate) fn finish(
         hash: Some(seal.as_str().to_owned()),
         detail: detail(errors),
     };
-    write_plan_run(change, &record).map_err(|error| failed(error.to_string()))?;
-    append_linted(change, outcome, errors, now_ms)
+    let envelope = Envelope {
+        timestamp: format_utc(now_ms),
+        event: Event::PlanLinted(PlanLintedData {
+            outcome,
+            errors: errors.to_vec(),
+        }),
+    };
+    ChangeState::at(change)
+        .write_marker(Marker::PlanRun(&record), EventStream::Change, &envelope)
+        .map_err(|error| failed(error.to_string()))
 }
 
 /// The auto-steer outcome a lint outcome leaves in the record.
@@ -74,29 +79,6 @@ fn detail(errors: &[String]) -> Option<String> {
             .collect::<Vec<_>>()
             .join("\n"),
     )
-}
-
-/// Appends one `plan_linted` event to the change folder's change stream.
-///
-/// Implements: rust-lint/plan-run-lint-reaction
-fn append_linted(
-    change: &Path,
-    outcome: PlanLintOutcome,
-    errors: &[String],
-    now_ms: i64,
-) -> Result<(), FeatureError> {
-    let path = change.join(".run").join("events").join("change.jsonl");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| failed(error.to_string()))?;
-    }
-    let envelope = Envelope {
-        timestamp: format_utc(now_ms),
-        event: Event::PlanLinted(PlanLintedData {
-            outcome,
-            errors: errors.to_vec(),
-        }),
-    };
-    append_line(&path, &event_line(&envelope)).map_err(|error| failed(error.to_string()))
 }
 
 /// Builds the failed error for a record or event that cannot be written.

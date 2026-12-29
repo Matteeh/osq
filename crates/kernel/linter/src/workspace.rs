@@ -3,6 +3,7 @@
 use crate::appends::{AppendCall, append_calls};
 use crate::scan::{NodeSpawn, ScanError, node_spawns};
 use crate::skips::{MutantSkip, mutant_skips};
+use crate::state_names::{StateName, state_names};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,7 +13,7 @@ const MANIFEST: &str = "Cargo.toml";
 const WORKSPACE_TABLE: &str = "[workspace]";
 /// The key naming the workspace's members.
 const MEMBERS_KEY: &str = "members";
-/// The storage kernel's source folder, whose files may append.
+/// The storage kernel's source folder, whose files may append and name state.
 const STORAGE_SRC: &str = "crates/kernel/storage/src/";
 
 /// Returns every Node spawn in the runtime code of the workspace at `root`.
@@ -52,6 +53,22 @@ pub fn workspace_append_calls(root: &Path) -> Result<Vec<AppendCall>, ScanError>
     Ok(calls
         .into_iter()
         .filter(|call| !call.file.starts_with(STORAGE_SRC))
+        .collect())
+}
+
+/// Returns every state name in the workspace at `root` outside the storage kernel.
+///
+/// # Errors
+///
+/// Returns `ScanError::Manifest` for an unusable members array, and
+/// `ScanError::Read` or `ScanError::Parse` for a file it cannot scan.
+///
+/// Implements: rust-linter/workspace-state-names
+pub fn workspace_state_names(root: &Path) -> Result<Vec<StateName>, ScanError> {
+    let names = scan_workspace(root, state_names)?;
+    Ok(names
+        .into_iter()
+        .filter(|name| !name.file.starts_with(STORAGE_SRC))
         .collect())
 }
 

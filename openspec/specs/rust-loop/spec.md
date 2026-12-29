@@ -178,12 +178,11 @@ folder again.
 | `Err` of `FeatureError::failed("mover", "no")` | one, for the feature `mover`, the event `rejected` and the change `001-a`, with the error's display |
 
 ### Requirement: Delivery cursor
-A feature's cursor for a change SHALL be the file
+A feature's cursor for a change SHALL be read and written through
+rust-storage "Delivery cursors", which keeps it in the file
 `.run/delivered/<feature name>` in the change folder: one JSON object
-mapping each event file's name to its byte offset, keys in sorted order,
-written compact and followed by `\n` through rust-storage `write_durable`,
-creating `.run/delivered/` when it is missing. A missing cursor file is an
-empty object. A cursor file that is not such an object SHALL give a failure
+mapping each event file's name to its byte offset. A missing cursor file is
+an empty object. A cursor file that is not such an object SHALL give a failure
 `cursor <path relative to the change folder> is not valid` and deliver
 nothing to that feature for that change.
 

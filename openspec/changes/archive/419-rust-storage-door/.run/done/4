@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:c7b49a296b742b417fbc35c9b3ced76ef8e5eff070f75b22526db4619e976746"
+build_stamp: "2cdd6193"
+project_commit: "fcd2c25a"
+exit_code: 0
+scope_files: {"crates/kernel/linter/src/lib.rs":"sha256:fb5b2c23cd4f1fdc4d34ad105f63e717a3442cfc5f2781b4d16cb3b1dcd307f6","crates/kernel/linter/src/state_names.rs":"sha256:c732536ed262e750db7265a394db173fe44099bb3fae81c4e923e4f2a2ba26b5","crates/kernel/linter/src/workspace.rs":"sha256:7ae11dd4d467935c108332bf6efbd4a5f2160aa5067ae5470d08b318a44447fb","crates/kernel/linter/tests/fixtures/state-names/Cargo.toml":"sha256:c00284cbb84d005aecbc599c4267f53ae927334c05efd48714807d64def54639","crates/kernel/linter/tests/fixtures/state-names/crates/kernel/storage/Cargo.toml":"sha256:57b50239576da94bd914942b95308a1b68ba4eb30b2443a2491dd8d42aa1ea1c","crates/kernel/linter/tests/fixtures/state-names/crates/kernel/storage/src/lib.rs":"sha256:9946e753d26a93eecd69d9c12c8cab793f0f07769cd0f7f5eb33b91b83bcb278","crates/kernel/linter/tests/fixtures/state-names/crates/other/Cargo.toml":"sha256:a23c20c66fdb12b014df9cfcc4a523c8ad08f37b60cae5661bb8549e382e91d8","crates/kernel/linter/tests/fixtures/state-names/crates/other/src/deep/marker.rs":"sha256:b8ac55e35e5f9b795ac7634882f52beb59a8176087e8d5dbe3a8e6a5ed311dc5","crates/kernel/linter/tests/fixtures/state-names/crates/other/src/lib.rs":"sha256:23824dc1417b7ca81bd0cf88b4f14c355bb7db9f53984f1ef36b41575dbbd132","crates/kernel/linter/tests/fixtures/state-names/crates/other/tests/state.rs":"sha256:fb1628e6714ce2922b484853ea349906348efaef41e56f2866f5e824fd9a7544","crates/kernel/linter/tests/state_names.rs":"sha256:c7463223b5d4996861e69a45e6b7479cf9aeceea34156eb6cd171b3f01b61593","crates/kernel/linter/tests/state_names_corpus.rs":"sha256:00dfafa2f84712b150e6119353511b6b1c6e6e54013b7e5aea63d5dcedc709d8"}
+---
+2026-12-29T10:24:09.453Z

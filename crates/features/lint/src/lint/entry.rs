@@ -4,12 +4,12 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-use osq_core::scope_covers_path;
+use osq_core::{DependencyState, scope_covers_path};
 use osq_kernel_config::Config;
 use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{js_trim, parse_task_file};
-use osq_kernel_storage::{ChangeEntry, list_changes};
-use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
+use osq_kernel_storage::{ChangeEntry, ChangeState, Location, list_changes};
+use osq_kernel_vcs::{GitVcs, Vcs, read_dependency_state};
 
 use super::finding::{Finding, Severity};
 use super::tasks::{regular_file, task_order};
@@ -20,10 +20,6 @@ const OPENSPEC: &str = "openspec";
 const CHANGES: &str = "changes";
 /// The tasks folder below a change folder.
 const TASKS: &str = "tasks";
-/// The archive folder below the changes folder.
-const ARCHIVE: &str = "archive";
-/// The approval marker a change folder holds once a human approved it.
-const APPROVED: &str = ".run/approved";
 /// The directory name the tree's default branch has when configuration is silent.
 const FALLBACK_BRANCH: &str = "main";
 /// The tree name used when git is off.
@@ -266,8 +262,21 @@ fn provided_by_change(
     folder: &str,
     entry: &str,
 ) -> bool {
-    for change in list_changes(root) {
-        if change.folder == folder || !approved(root, config, tree, &change) {
+    let listing = list_changes(root);
+    let approved_folders: Vec<String> = if tree.vcs.is_some() {
+        Vec::new()
+    } else {
+        listing
+            .iter()
+            .filter(|change| {
+                matches!(change.location, Location::Active | Location::Archived)
+                    && ChangeState::at(&change.path).is_approved()
+            })
+            .map(|change| change.folder.clone())
+            .collect()
+    };
+    for change in &listing {
+        if change.folder == folder || !approved(root, config, tree, &approved_folders, change) {
             continue;
         }
         if change_tasks_cover(&change.path, entry) {
@@ -278,65 +287,21 @@ fn provided_by_change(
 }
 
 /// True when a change is approved or archived as `readDependencyState` reads it.
-fn approved(root: &Path, config: &Config, tree: &Tree, change: &ChangeEntry) -> bool {
-    match (&tree.vcs, &tree.branch) {
-        (Some(vcs), Some(branch)) => branch_approved(root, config, vcs, branch, change),
-        _ => checkout_approved(root, &change.folder),
-    }
-}
-
-/// True when a change's `osq/` branch, or its stacked or checkout copy, is
-/// approved, and false once the change has landed.
-fn branch_approved(
+fn approved(
     root: &Path,
     config: &Config,
-    vcs: &GitVcs,
-    default: &str,
+    tree: &Tree,
+    approved_folders: &[String],
     change: &ChangeEntry,
 ) -> bool {
-    let changes = format!("{OPENSPEC}/{CHANGES}/{}", change.folder);
-    let archive = format!("{OPENSPEC}/{CHANGES}/{ARCHIVE}/{}", change.folder);
-    if vcs.path_exists(default, &archive).unwrap_or(false) {
-        return false;
+    if let Some(vcs) = &tree.vcs {
+        let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+        return matches!(
+            read_dependency_state(vcs, &config.vcs, root, &home, &change.folder),
+            Ok(DependencyState::Approved(_) | DependencyState::Archived(_))
+        );
     }
-    let branch = format!("osq/{}", change.folder);
-    if branch_exists(vcs, &branch) {
-        return vcs
-            .path_exists(&branch, &format!("{archive}/{APPROVED}"))
-            .unwrap_or(false)
-            || vcs
-                .path_exists(&branch, &format!("{changes}/{APPROVED}"))
-                .unwrap_or(false);
-    }
-    if stacked_approved(root, config, &change.folder) {
-        return true;
-    }
-    checkout_approved(root, &change.folder)
-}
-
-/// True when a change's branch exists by exact name.
-fn branch_exists(vcs: &GitVcs, branch: &str) -> bool {
-    vcs.list_branches(branch)
-        .is_ok_and(|branches| branches.iter().any(|found| found == branch))
-}
-
-/// True when the stacked copy of a change holds its approval marker.
-fn stacked_approved(root: &Path, config: &Config, folder: &str) -> bool {
-    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
-    stacked_root(&config.vcs, root, &home)
-        .join(folder)
-        .join(OPENSPEC)
-        .join(CHANGES)
-        .join(folder)
-        .join(APPROVED)
-        .exists()
-}
-
-/// True when a change's active or archived checkout folder is approved.
-fn checkout_approved(root: &Path, folder: &str) -> bool {
-    let changes = root.join(OPENSPEC).join(CHANGES);
-    changes.join(folder).join(APPROVED).exists()
-        || changes.join(ARCHIVE).join(folder).join(APPROVED).exists()
+    approved_folders.contains(&change.folder)
 }
 
 /// True when any task file of a change covers the entry with its scope.
