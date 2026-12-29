@@ -1,0 +1,10 @@
+---
+scope_resolver: 2
+scope_hash: sha256:1cb125e4a974653eb79465870044e73d8e2137f1240f7e76dfb7cefd885b5dda
+exit_code: 0
+scope_files:
+  crates/features/inbox/src/inbox.rs: sha256:0f1d0a4bb4d79b20e080bd5dcb1e5caf601b12e40e4d88d2bc56baf48e9ce3b0
+  crates/features/inbox/src/lib.rs: sha256:d46326e41ee31ea9269279582b1797b9c8e8e0165f1d5d1865b37adec2fbd639
+  crates/features/inbox/tests/inbox_operation.rs: sha256:b4c1749d86325dbd6985c4cba801cb6d7f6007118ce3db7afa6221f9fd8b90e4
+---
+2026-12-29T13:09:16.867Z

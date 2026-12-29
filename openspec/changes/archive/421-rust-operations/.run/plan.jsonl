@@ -1,0 +1,2 @@
+{"type":"plan_ready","timestamp":"2026-12-28T21:07:52.435Z","data":{"hash":"sha256:bccd2fc91b8fe8b6dc31d533a5fefc87fab8177dceea1576613e9a84931369df","notices":[{"id":"assumptions","severity":"amber","folded":false}]}}
+{"type":"plan_ready","timestamp":"2026-12-28T23:17:54.102Z","data":{"hash":"sha256:fbf59f07290f615723f3d52e4ec4d828efb73b836a048328d86526782a36839d","notices":[{"id":"assumptions","severity":"amber","folded":false},{"id":"plan_revised","severity":"grey","folded":false}]}}

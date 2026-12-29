@@ -17,7 +17,7 @@ pub use active::{ActiveChange, ActiveSchedule, ActiveState, LoopError, active_sc
 pub use change_lock::{
     ChangeLock, ChangeLockError, HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock,
 };
-pub use delivery::{CommandRun, ReactionFailure, run_command};
+pub use delivery::{CommandRun, OperationRun, ReactionFailure, run_command, run_operation};
 pub use land::{ArchivedChange, land_candidates};
 pub use news::{ChangeNews, NewsStop, NewsTiming};
 pub use pass::{

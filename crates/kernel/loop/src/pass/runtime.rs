@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use osq_core::{LandCandidate, Output, StackCut, land_next};
+use osq_core::{LandCandidate, StackCut, land_next};
 use osq_kernel_config::{Config, autopilot_blocker, load_config};
 use osq_kernel_storage::timestamp_ms;
 use osq_kernel_vcs::{GitVcs, project_git_root, read_stack_cut, stacked_root};
@@ -22,7 +22,7 @@ use super::report::{LaneMode, LaneOutcome, LaneReport, LoopSetup, PassReport, Pa
 use super::worktrees::reported;
 use crate::active::ActiveState;
 use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock};
-use crate::delivery::{CommandRun, ReactionFailure, deliver};
+use crate::delivery::{DeliveryReport, deliver};
 use crate::land::{ArchivedChange, land_candidates};
 use crate::pass_input::{Holds, PassChanges, PassError, find_conflicts, pass_changes, read_holds};
 use crate::worktrees::rebuild_worktrees;
@@ -130,7 +130,7 @@ impl Loop {
         self.start_autopilot(&config, &holds)?;
 
         steps.push(PassStep::Deliver);
-        let (failures, warnings) = self.deliver();
+        let delivery = self.deliver();
         let pause_deadline = holds
             .pause
             .as_ref()
@@ -154,8 +154,8 @@ impl Loop {
             reaped: reap.reaped,
             stopped: reap.stopped,
             worktrees,
-            failures,
-            warnings,
+            failures: delivery.failures,
+            warnings: delivery.warnings,
             poll: config.watch.poll,
             deadline_ms,
             runs,
@@ -429,15 +429,9 @@ impl Loop {
     }
 
     /// Delivers the root's new events with a fresh registry.
-    fn deliver(&self) -> (Vec<ReactionFailure>, Vec<String>) {
+    fn deliver(&self) -> DeliveryReport {
         let features = (self.registry)();
-        let mut run = CommandRun {
-            result: Ok(Output::text("")),
-            failures: Vec::new(),
-            warnings: Vec::new(),
-        };
-        deliver(&features, &self.root, &mut run);
-        (run.failures, run.warnings)
+        deliver(&features, &self.root)
     }
 
     /// Takes every report sent since the last pass and ends its lane.

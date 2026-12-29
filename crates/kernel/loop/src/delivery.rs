@@ -9,8 +9,10 @@ mod changes;
 mod event_file;
 mod failure;
 mod lock;
+mod operation;
 mod run;
 
 pub use failure::ReactionFailure;
-pub(crate) use run::deliver;
+pub use operation::{OperationRun, run_operation};
 pub use run::{CommandRun, run_command};
+pub(crate) use run::{DeliveryReport, deliver};

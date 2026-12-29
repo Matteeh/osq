@@ -4,6 +4,7 @@
 
 mod cursor;
 mod groups;
+mod inbox;
 mod json;
 mod needs;
 mod read;
@@ -13,10 +14,9 @@ mod text;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
-use osq_kernel_storage::{
-    read_after_land_failure, read_autopilot_stop, read_queue_approval, read_queue_entries,
-    read_queue_titles,
+use osq_core::{
+    Access, Call, Command, CommandGroup, Feature, FeatureError, Invocation, Operation, Output,
+    Reply,
 };
 
 /// The inbox command: lists what needs a human.
@@ -75,6 +75,18 @@ impl InboxFeature {
             ..self
         }
     }
+
+    /// The clock for one run: the fixed time or the system clock read once.
+    fn clock(&self) -> i64 {
+        self.now_ms.unwrap_or_else(system_now_ms)
+    }
+
+    /// The home folder for one run: the fixed one or `HOME` read once.
+    fn home_folder(&self) -> Option<PathBuf> {
+        self.home
+            .clone()
+            .or_else(|| std::env::var_os("HOME").map(PathBuf::from))
+    }
 }
 
 impl Feature for InboxFeature {
@@ -98,6 +110,44 @@ impl Feature for InboxFeature {
             .in_group(CommandGroup::Everyday)
             .with_option("--json", "print the dispatch queue and every card as JSON"),
         ]
+    }
+
+    /// The single `inbox` operation.
+    ///
+    /// Implements: rust-inbox/inbox-operation
+    fn operations(&self) -> Vec<Operation> {
+        vec![
+            Operation::new("inbox", "What needs you, what runs, and what landed")
+                .with_access(Access::Read)
+                .at_path("inbox"),
+        ]
+    }
+
+    /// Answers the `inbox` operation with what `inbox --json` prints.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::unknown_operation`] for another operation and
+    /// [`FeatureError::failed`] when the config, git or a change folder cannot
+    /// be read.
+    ///
+    /// Implements: rust-inbox/inbox-operation
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        if call.operation != "inbox" {
+            return Err(FeatureError::unknown_operation(call.operation.as_str()));
+        }
+        let now_ms = self.clock();
+        let home = self.home_folder();
+        let inbox = inbox::read(
+            &call.root,
+            now_ms,
+            home.as_deref(),
+            self.proc_root.as_deref(),
+        )?;
+        let text = json::inbox(&inbox.needs_you, &inbox.running, &inbox.landed);
+        let document: serde_json::Value = serde_json::from_str(&text)
+            .map_err(|error| FeatureError::failed("inbox", error.to_string()))?;
+        Ok(Reply::json(document))
     }
 
     /// Prints the three inbox groups of the project root and every tree.
@@ -132,55 +182,21 @@ impl Feature for InboxFeature {
             return Err(FeatureError::unknown_command(invocation.command.as_str()));
         }
         let json = json_requested(&invocation.args)?;
-        let now_ms = self.now_ms.unwrap_or_else(system_now_ms);
-        let home = self
-            .home
-            .clone()
-            .or_else(|| std::env::var_os("HOME").map(PathBuf::from));
-        let changes = read::changes(&invocation.root)?;
-        let last_look = home
-            .as_deref()
-            .and_then(|home| cursor::read(&invocation.root, home));
-        let after_land = home
-            .as_deref()
-            .and_then(|home| read_after_land_failure(&invocation.root, home));
-        let stop = read_autopilot_stop(&invocation.root);
-        let queue = read_queue_titles(&invocation.root);
-        let mut items = needs::needs_you(&changes.all, &changes.autopilot);
-        items.extend(needs::archived(&changes.archived));
-        if let Some(failure) = after_land.as_ref() {
-            items.push(needs::after_land(&changes.root, failure));
-        }
-        if let Some(item) = groups::validator::item(&changes.all) {
-            items.push(item);
-        }
-        if let Some(stop) = stop.as_ref() {
-            items.push(needs::autopilot_stopped(&changes.all, &queue, stop));
-        }
-        if let Some(approval) = read_queue_approval(&invocation.root).as_ref() {
-            let entries = read_queue_entries(&invocation.root);
-            items.extend(needs::queue_items(&entries, Some(approval)));
-        }
-        items.extend(needs::circles(&changes.all, &changes.circles));
-        let mut needs_you = needs::sort(items);
-        if let Some(item) = strays::item(
+        let now_ms = self.clock();
+        let home = self.home_folder();
+        let inbox = inbox::read(
             &invocation.root,
-            &changes.config,
-            &changes.paths,
+            now_ms,
             home.as_deref(),
             self.proc_root.as_deref(),
-        ) {
-            needs_you.push(item);
-        }
-        let running = groups::running::items(&changes.all, &changes.pauses, now_ms);
-        let landed = groups::landed::items(&changes.root, last_look);
+        )?;
         if let Some(home) = home.as_deref() {
             cursor::write(&invocation.root, home, now_ms)
                 .map_err(|error| FeatureError::failed("inbox", error.to_string()))?;
         }
         Ok(Output::text(format!(
             "{}\n",
-            render(json, &needs_you, &running, &landed)
+            render(json, &inbox.needs_you, &inbox.running, &inbox.landed)
         )))
     }
 }

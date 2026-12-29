@@ -1,0 +1,46 @@
+{
+  "hashes": {
+    "AGENTS.md": null,
+    "PLANNER.md": null,
+    "config": null,
+    "rust-storage": null,
+    "rust-storage/osq.yml": null,
+    "rust-core": null,
+    "rust-core/osq.yml": null,
+    "rust-inbox": null,
+    "rust-inbox/osq.yml": null,
+    "rust-loop": null,
+    "rust-loop/osq.yml": null
+  },
+  "osqVersion": "0.3.0",
+  "harness": "opencode",
+  "model": "opencode-go/deepseek-v4.1-flash",
+  "planner": null,
+  "effort": null,
+  "createdAt": "2026-12-28T21:06:08.257Z",
+  "planningSessions": 0,
+  "createdAtSource": "created",
+  "approvedAt": "2026-12-29T09:03:39.268Z",
+  "approvalFlags": {
+    "ids": [
+      "verify_without_test"
+    ],
+    "mode": "shown"
+  },
+  "notices": {
+    "items": [
+      {
+        "id": "assumptions",
+        "severity": "amber",
+        "folded": false
+      },
+      {
+        "id": "plan_revised",
+        "severity": "grey",
+        "folded": false
+      }
+    ],
+    "opened": null
+  },
+  "decisions": {}
+}

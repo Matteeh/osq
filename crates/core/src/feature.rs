@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::command::{CommandArgument, CommandGroup, CommandOption};
 use crate::event::{Envelope, EventKind};
+use crate::operation::{Access, Call, Operation, Reply};
 
 /// One feature: its name, its commands and how it runs one.
 ///
@@ -46,6 +47,16 @@ pub trait Feature {
         Vec::new()
     }
 
+    /// The operations the feature offers, empty by default.
+    ///
+    /// Implements: rust-core/feature-operations
+    // Only docs.rs sets `docsrs`, so the default skip needs no crate in any build.
+    // equivalent mutant: cargo-mutants' replacement also returns no operations, so the two are equivalent.
+    #[cfg_attr(docsrs, mutants::skip)]
+    fn operations(&self) -> Vec<Operation> {
+        Vec::new()
+    }
+
     /// Handles one event, returning nothing by default.
     ///
     /// # Errors
@@ -56,6 +67,21 @@ pub trait Feature {
     fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
         let _ = reaction;
         Ok(Output::text(""))
+    }
+
+    /// Answers one call of an operation the feature offers.
+    ///
+    /// The default answers with [`FeatureError::unknown_operation`] naming the
+    /// call's operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when the feature does not offer the operation
+    /// or cannot answer the call.
+    ///
+    /// Implements: rust-core/feature-operations
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        Err(FeatureError::unknown_operation(call.operation.as_str()))
     }
 }
 
@@ -81,15 +107,18 @@ pub struct Command {
     pub arguments: Vec<CommandArgument>,
     /// The options the command takes, in call order.
     pub options: Vec<CommandOption>,
+    /// Who may use the command through a server.
+    pub access: Access,
 }
 
 impl Command {
     /// Builds a command from its name, summary and usage.
     ///
-    /// The command starts in [`CommandGroup::Other`] with no arguments and no
-    /// options.
+    /// The command starts in [`CommandGroup::Other`] with no arguments, no
+    /// options and [`Access::Local`].
     ///
     /// Implements: rust-core/feature-constructors
+    /// Implements: rust-core/access
     #[must_use]
     pub fn new(
         name: impl Into<String>,
@@ -103,7 +132,17 @@ impl Command {
             group: CommandGroup::Other,
             arguments: Vec::new(),
             options: Vec::new(),
+            access: Access::default(),
         }
+    }
+
+    /// Sets the command's access level.
+    ///
+    /// Implements: rust-core/access
+    #[must_use]
+    pub fn with_access(mut self, access: Access) -> Self {
+        self.access = access;
+        self
     }
 
     /// Sets the command's help group.
@@ -288,6 +327,15 @@ pub enum FeatureError {
         /// The lines the command printed on stderr before it failed.
         stderr: Vec<String>,
     },
+    /// The feature does not offer the operation.
+    #[non_exhaustive]
+    UnknownOperation(String),
+    /// The call asks for what does not exist.
+    #[non_exhaustive]
+    NotFound(String),
+    /// The call cannot be answered as things stand.
+    #[non_exhaustive]
+    Conflict(String),
 }
 
 impl FeatureError {
@@ -320,6 +368,30 @@ impl FeatureError {
             message: message.into(),
             stderr: Vec::new(),
         }
+    }
+
+    /// Builds an error for an operation the feature does not offer.
+    ///
+    /// Implements: rust-core/operation-errors
+    #[must_use]
+    pub fn unknown_operation(name: impl Into<String>) -> Self {
+        Self::UnknownOperation(name.into())
+    }
+
+    /// Builds an error for a call that asks for what does not exist.
+    ///
+    /// Implements: rust-core/operation-errors
+    #[must_use]
+    pub fn not_found(message: impl Into<String>) -> Self {
+        Self::NotFound(message.into())
+    }
+
+    /// Builds an error for a call that cannot be answered as things stand.
+    ///
+    /// Implements: rust-core/operation-errors
+    #[must_use]
+    pub fn conflict(message: impl Into<String>) -> Self {
+        Self::Conflict(message.into())
     }
 
     /// Sets the lines a failed command printed on stderr.
@@ -367,6 +439,8 @@ impl fmt::Display for FeatureError {
             Self::Failed {
                 command, message, ..
             } => write!(formatter, "{command} failed: {message}"),
+            Self::UnknownOperation(name) => write!(formatter, "unknown operation: {name}"),
+            Self::NotFound(message) | Self::Conflict(message) => write!(formatter, "{message}"),
         }
     }
 }

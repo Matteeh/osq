@@ -25,6 +25,15 @@ pub struct CommandRun {
     pub warnings: Vec<String>,
 }
 
+/// Delivery's failures and warnings, in the order they happened.
+#[derive(Default)]
+pub(crate) struct DeliveryReport {
+    /// Delivery failures, in the order they happened.
+    pub(crate) failures: Vec<ReactionFailure>,
+    /// Delivery warnings, in the order they happened.
+    pub(crate) warnings: Vec<String>,
+}
+
 /// Runs one command through its feature, then delivers new events.
 ///
 /// Implements: rust-loop/command-entry-point
@@ -37,13 +46,12 @@ pub fn run_command(features: &[Box<dyn Feature>], invocation: &Invocation) -> Co
         Some(feature) => feature.run(invocation),
         None => Err(FeatureError::unknown_command(invocation.command.clone())),
     };
-    let mut command_run = CommandRun {
+    let report = deliver(features, &invocation.root);
+    CommandRun {
         result,
-        failures: Vec::new(),
-        warnings: Vec::new(),
-    };
-    deliver(features, &invocation.root, &mut command_run);
-    command_run
+        failures: report.failures,
+        warnings: report.warnings,
+    }
 }
 
 /// Whether a feature lists a command name.
@@ -59,7 +67,8 @@ fn lists(feature: &dyn Feature, name: &str) -> bool {
 /// Delivers the root's active changes when any feature reacts.
 ///
 /// Implements: rust-loop/event-delivery
-pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path, run: &mut CommandRun) {
+pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path) -> DeliveryReport {
+    let mut report = DeliveryReport::default();
     let reacting: Vec<(&dyn Feature, Vec<EventKind>)> = features
         .iter()
         .filter_map(|feature| {
@@ -72,22 +81,23 @@ pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path, run: &mut Comm
         })
         .collect();
     if reacting.is_empty() {
-        return;
+        return report;
     }
     let changes = match delivered_changes(root) {
         Ok(changes) => changes,
         Err(failure) => {
-            run.failures.push(failure);
-            return;
+            report.failures.push(failure);
+            return report;
         }
     };
     for change in changes {
         match lock::take(&change.path, &change.folder) {
-            DeliveryLock::Held(_guard) => deliver_change(root, &change, &reacting, run),
+            DeliveryLock::Held(_guard) => deliver_change(root, &change, &reacting, &mut report),
             DeliveryLock::Skipped => {}
-            DeliveryLock::Failed(failure) => run.failures.push(failure),
+            DeliveryLock::Failed(failure) => report.failures.push(failure),
         }
     }
+    report
 }
 
 /// Delivers one change to each reacting feature, under its held lock.
@@ -97,14 +107,14 @@ fn deliver_change(
     root: &Path,
     change: &ChangeEntry,
     features: &[(&dyn Feature, Vec<EventKind>)],
-    run: &mut CommandRun,
+    report: &mut DeliveryReport,
 ) {
     let state = ChangeState::at(&change.path);
     for &(feature, ref kinds) in features {
         let mut cursor = match state.read_cursor(feature.name()) {
             Ok(cursor) => cursor,
             Err(error) => {
-                run.failures.push(ReactionFailure::new(
+                report.failures.push(ReactionFailure::new(
                     feature.name(),
                     "",
                     &change.folder,
@@ -121,7 +131,7 @@ fn deliver_change(
             kinds,
             cursor: &mut cursor,
         };
-        if delivery.files(run) {
+        if delivery.files(report) {
             return;
         }
     }
@@ -158,9 +168,9 @@ impl FeatureDelivery<'_> {
     /// whole change after a reaction moved its folder away.
     ///
     /// Implements: rust-loop/event-delivery
-    fn files(&mut self, run: &mut CommandRun) -> bool {
+    fn files(&mut self, report: &mut DeliveryReport) -> bool {
         for (name, path) in event_files(&self.change.path) {
-            match self.file(&name, &path, run) {
+            match self.file(&name, &path, report) {
                 Step::Continue => {}
                 Step::StopFeature => break,
                 Step::StopChange => return true,
@@ -172,11 +182,14 @@ impl FeatureDelivery<'_> {
     /// Delivers one event file, returning how delivery goes on.
     ///
     /// Implements: rust-loop/event-delivery
-    fn file(&mut self, name: &str, path: &Path, run: &mut CommandRun) -> Step {
+    fn file(&mut self, name: &str, path: &Path, report: &mut DeliveryReport) -> Step {
         let mut file = match EventFile::open(path) {
             Ok(file) => file,
             Err(error) => {
-                self.failure(run, format!("event file {name} could not be read: {error}"));
+                self.failure(
+                    report,
+                    format!("event file {name} could not be read: {error}"),
+                );
                 return Step::Continue;
             }
         };
@@ -184,29 +197,41 @@ impl FeatureDelivery<'_> {
         match file.size().cmp(&offset) {
             Ordering::Equal => return Step::Continue,
             Ordering::Less => {
-                self.failure(run, format!("event file {name} is shorter than its cursor"));
+                self.failure(
+                    report,
+                    format!("event file {name} is shorter than its cursor"),
+                );
                 return Step::Continue;
             }
             Ordering::Greater => {}
         }
         if !file.starts_line(offset).unwrap_or(false) {
-            self.failure(run, format!("cursor of {name} is not at a line start"));
+            self.failure(report, format!("cursor of {name} is not at a line start"));
             return Step::Continue;
         }
         let bytes = match file.read_from(offset) {
             Ok(bytes) => bytes,
             Err(error) => {
-                self.failure(run, format!("event file {name} could not be read: {error}"));
+                self.failure(
+                    report,
+                    format!("event file {name} could not be read: {error}"),
+                );
                 return Step::Continue;
             }
         };
-        self.lines(name, offset, &bytes, run)
+        self.lines(name, offset, &bytes, report)
     }
 
     /// Delivers the complete lines read from one event file.
     ///
     /// Implements: rust-loop/event-delivery
-    fn lines(&mut self, name: &str, offset: u64, bytes: &[u8], run: &mut CommandRun) -> Step {
+    fn lines(
+        &mut self,
+        name: &str,
+        offset: u64,
+        bytes: &[u8],
+        report: &mut DeliveryReport,
+    ) -> Step {
         let mut position = offset;
         let mut moved = false;
         for line in event_file::lines(event_file::complete(bytes)) {
@@ -215,7 +240,7 @@ impl FeatureDelivery<'_> {
             let envelope = match parse_event_line(&text) {
                 Ok(envelope) => envelope,
                 Err(error) => {
-                    run.warnings.push(format!(
+                    report.warnings.push(format!(
                         "{} passed over byte {position} of {name} in {}: {error}",
                         self.feature.name(),
                         self.change.folder
@@ -240,12 +265,12 @@ impl FeatureDelivery<'_> {
                 }
                 position = end;
                 moved = true;
-                if !self.write_offset(name, position, run) {
+                if !self.write_offset(name, position, report) {
                     return Step::StopFeature;
                 }
                 continue;
             };
-            run.failures.push(ReactionFailure::new(
+            report.failures.push(ReactionFailure::new(
                 self.feature.name(),
                 kind.name(),
                 &self.change.folder,
@@ -255,12 +280,12 @@ impl FeatureDelivery<'_> {
                 return Step::StopChange;
             }
             if moved {
-                self.write_offset(name, position, run);
+                self.write_offset(name, position, report);
             }
             return Step::StopFeature;
         }
         if moved {
-            self.write_offset(name, position, run);
+            self.write_offset(name, position, report);
         }
         Step::Continue
     }
@@ -268,13 +293,13 @@ impl FeatureDelivery<'_> {
     /// Writes one moved offset, reporting a write that fails.
     ///
     /// Implements: rust-loop/delivery-cursor
-    fn write_offset(&mut self, name: &str, offset: u64, run: &mut CommandRun) -> bool {
+    fn write_offset(&mut self, name: &str, offset: u64, report: &mut DeliveryReport) -> bool {
         self.cursor.move_to(name, offset);
         match self.state.write_cursor(self.feature.name(), self.cursor) {
             Ok(()) => true,
             Err(error) => {
                 self.failure(
-                    run,
+                    report,
                     format!("cursor of {name} could not be written: {error}"),
                 );
                 false
@@ -285,8 +310,8 @@ impl FeatureDelivery<'_> {
     /// Reports one failure with no event for this feature and change.
     ///
     /// Implements: rust-loop/reaction-failures
-    fn failure(&self, run: &mut CommandRun, message: String) {
-        run.failures.push(ReactionFailure::new(
+    fn failure(&self, report: &mut DeliveryReport, message: String) {
+        report.failures.push(ReactionFailure::new(
             self.feature.name(),
             "",
             &self.change.folder,
