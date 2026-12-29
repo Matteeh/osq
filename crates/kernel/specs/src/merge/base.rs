@@ -90,7 +90,7 @@ pub(crate) fn build_spec_skeleton(capability: &str, purpose: &str) -> String {
     } else {
         purpose.to_string()
     };
-    format!("# {capability} Specification\n\n## Purpose\n{body}\n\n## Requirements\n")
+    format!("# {capability} Specification\n\n## Purpose\n\n{body}\n\n## Requirements\n")
 }
 
 /// Collects verbatim requirement blocks from an already-sliced section body.

@@ -5,6 +5,7 @@ pub(crate) mod delta;
 pub(crate) mod delta_entries;
 pub(crate) mod delta_scan;
 pub(crate) mod delta_targets;
+pub(crate) mod delta_text;
 pub(crate) mod finding;
 pub(crate) mod living;
 pub(crate) mod merged;

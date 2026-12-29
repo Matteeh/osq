@@ -1,5 +1,5 @@
 //! Corpus test: the Rust validator and the `OpenSpec` CLI agree on every living
-//! spec, archived change and validate fixture, except the five differences of
+//! spec, archived change and validate fixture, except the four differences of
 //! rust-specs "Validate differences".
 //!
 //! It runs the `OpenSpec` CLI over this repository's live specs and archive, so
@@ -13,8 +13,8 @@ use openspec_parity_support::items::validate_comparisons;
 use openspec_parity_support::report::{KnownDifference, assert_parity};
 use openspec_parity_support::trees::repository_root;
 
-/// The five differences rust-specs "Validate differences" lists.
-const KNOWN_DIFFERENCES: [KnownDifference; 5] = [
+/// The four differences rust-specs "Validate differences" lists.
+const KNOWN_DIFFERENCES: [KnownDifference; 4] = [
     KnownDifference {
         label: "fixtures/validate/living/valid.md",
         rust_passes: true,
@@ -33,12 +33,6 @@ const KNOWN_DIFFERENCES: [KnownDifference; 5] = [
         rust_passes: false,
         openspec_passes: true,
         why: "ADR 026 makes every delta section well formed",
-    },
-    KnownDifference {
-        label: "fixtures/validate/delta/unknown-delta-section.md",
-        rust_passes: false,
-        openspec_passes: true,
-        why: "ADR 026 allows only the four delta sections",
     },
     KnownDifference {
         label: "fixtures/validate/targets/changes/unknown",

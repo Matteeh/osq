@@ -98,6 +98,11 @@ const CODES: &[(&FindingCode, &str, &str)] = &[
         "change-without-delta",
         "Add a delta spec at `specs/<capability>/spec.md`.",
     ),
+    (
+        &FindingCode::TextOutsideRequirement,
+        "text-outside-requirement",
+        "Move the text into a requirement or the proposal, or delete it.",
+    ),
 ];
 
 /// The living validation fixtures folder.

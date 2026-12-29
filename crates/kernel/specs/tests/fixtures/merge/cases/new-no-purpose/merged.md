@@ -1,6 +1,7 @@
 # cap Specification
 
 ## Purpose
+
 TBD - created by archiving change cap. Update Purpose after archive.
 
 ## Requirements

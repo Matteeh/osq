@@ -527,6 +527,7 @@ on one line in the order of the table below.
 | `conflicting-delta` | Name the requirement in one operation only; after a rename, MODIFIED uses the new name. |
 | `unknown-requirement` | Name a requirement the living spec has, or add a new one under ADDED. |
 | `change-without-delta` | Add a delta spec at `specs/<capability>/spec.md`. |
+| `text-outside-requirement` | Move the text into a requirement or the proposal, or delete it. |
 
 ### Requirement: Requirement validation
 Each requirement of a living spec's Requirements section, and each ADDED or
@@ -646,7 +647,13 @@ code fences:
   MODIFIED, a RENAMED FROM and REMOVED, or a RENAMED TO and ADDED, at the
   later entry, with that name;
 - the findings of "Requirement validation" for each ADDED and MODIFIED
-  requirement.
+  requirement;
+- `text-outside-requirement` for text that archiving leaves out, at its first
+  line and once per place: a line that is not blank above the first `##`
+  heading, a title line starting `# ` aside, or between an ADDED or MODIFIED
+  heading and its first requirement header. A comment, a code fence and any
+  other heading count as text. The place ends at the first requirement
+  header, and text in any other section is no finding.
 
 #### Scenario: Delta spec findings
 - **WHEN** each delta spec fixture below, under `crates/kernel/specs/tests/fixtures/validate/delta/`, is validated
@@ -664,6 +671,23 @@ code fences:
 | `duplicate-requirement.md` | `duplicate-requirement` at line 14 for `Twice` |
 | `requirement-outside-section.md` | `requirement-outside-section` at line 6 for `Stray` |
 | `requirement-without-scenario.md` | `requirement-without-scenario` at line 5 for `Bare` |
+| `text-outside-requirement.md` | `text-outside-requirement` at line 3 and at line 7 |
+
+#### Scenario: Text that archiving drops
+- **WHEN** each delta text below is validated, `<A>` being the block `### Requirement: A\nThe system SHALL a.\n\n#### Scenario: S\n- **WHEN** a\n- **THEN** b\n`
+- **THEN** its only findings are `text-outside-requirement` at the lines given:
+
+| Text | Lines |
+|---|---|
+| `# Title\n\n## ADDED Requirements\n\n<A>` | none |
+| `# Title\nLost.\nMore.\n\n## ADDED Requirements\n<A>` | 2 |
+| `## added requirements\nLost.\n<A>` | 2 |
+| `## MODIFIED Requirements\n<!-- Lost. -->\n<A>` | 2 |
+| `## ADDED Requirements\n### Notes\n<A>` | 2 |
+| ``## ADDED Requirements\n```\n# Lost\n```\n<A>`` | 2 |
+| ``` ```\n# Lost\n```\n## ADDED Requirements\n<A> ``` | 1 |
+| ``## Purpose\nKept.\n\n## REMOVED Requirements\nWhy.\n- `### Requirement: B`\n\n## ADDED Requirements\n<A>`` | none |
+| ``## ADDED Requirements\n<A>\nStill the block.\n\n## RENAMED Requirements\nWhy.\n- FROM: `### Requirement: B`\n- TO: `### Requirement: C`\n`` | none |
 
 ### Requirement: Delta targets
 `check_delta_targets(file, text, living)` SHALL return an
@@ -715,10 +739,11 @@ without one; the others numbered up to 216 each have at least one.
 ### Requirement: Delta merge
 `merge_delta(base, capability, delta)` SHALL return the living spec text
 that TypeScript's `mergeDelta` returns for the same base text, capability
-and parsed delta, byte for byte, or the `MergeError` of "Merge refusals".
+and parsed delta, byte for byte apart from the blank line after a new
+spec's `## Purpose`, or the `MergeError` of "Merge refusals".
 With no base, or a base that is only whitespace, it merges into
-`# <capability> Specification`, a `## Purpose` line followed directly by
-the delta's purpose or by `TBD - created by archiving change <capability>.
+`# <capability> Specification`, a `## Purpose` line, a blank line as
+`openspec archive` writes since 2.1.1, the delta's purpose or `TBD - created by archiving change <capability>.
 Update Purpose after archive.`, and an empty `## Requirements` section.
 It splits the base at its first `## Requirements` heading outside code
 fences into the text before it, the heading line, the text before the
@@ -837,7 +862,7 @@ naming its path, and the first delta that cannot be applied is
 |---|---|
 | `clean` | `alpha` with a text |
 | `emptied` | `beta` with none |
-| `fresh` | `gamma` with a text starting `# gamma Specification\n\n## Purpose\nGamma for the merged validation fixture.\n` |
+| `fresh` | `gamma` with a text starting `# gamma Specification\n\n## Purpose\n\nGamma for the merged validation fixture.\n` |
 | `refused` | a merge error naming `specs/alpha/spec.md` under the change, with `ModifiedMissing` for `alpha` and `Missing` |
 
 #### Scenario: Change merge edges
@@ -881,11 +906,13 @@ there is one.
 ### Requirement: Archive parity cases
 The specs kernel's merge SHALL give, for each case of
 `tests/fixtures/openspec-diff/`, the result TypeScript osq's archive
-gives, compared with frozen copies under
+gives, apart from the blank line after a new spec's `## Purpose`, compared
+with frozen copies under
 `crates/kernel/specs/tests/fixtures/merge/openspec-diff/`. Each copy holds
 the case's `case.json`, its `specs/` when it has one, the delta specs of
 its changes under `changes/<change>/specs/`, and either `expected/`, the
-living specs TypeScript's `applyOpenSpecDeltas` wrote, or `error.txt`,
+living specs TypeScript's `applyOpenSpecDeltas` wrote, with that blank line
+added in `new-capability` and `second-change`, or `error.txt`,
 the message of the `DeltaMergeError` it threw. The tests never run
 `node`, `openspec` or `osq`.
 
@@ -919,25 +946,26 @@ has applied its deltas for its change-level verify. Lines of the events
 file that are not JSON objects are ignored. Every capability that has a
 folder under `openspec/specs/` or a delta in a replayed change is
 checked: one whose replay ends with none has no living `spec.md`, and
-every other one's living `spec.md` equals its replay byte for byte. The
-living specs of `cli-foundation`, `metrics-and-reporting`,
-`spec-lint-and-approve`, `status-inspection`, `watcher-and-harness` and
-`web-inspection` predate the merge's Purpose rule and keep one blank line
-after `## Purpose`; each of them equals its replay only once the first
-`## Purpose\n\n` is read as `## Purpose\n`, and differs before.
+every other one's living `spec.md` equals its replay byte for byte, once
+the first `## Purpose\n\n` of each is read as `## Purpose\n`. A living spec
+keeps the bytes it was created with, and only a merge that follows OpenSpec
+2.1.1 or newer writes that blank line.
 
 #### Scenario: Living specs replay
 - **WHEN** the archive and the changes being archived in this repository are replayed
-- **THEN** every checked capability matches its living spec, and the six capabilities named above are exactly those that need the Purpose blank line removed
+- **THEN** every checked capability matches its living spec apart from the blank line after `## Purpose`
 
 ### Requirement: OpenSpec validate parity
 The specs kernel's validation SHALL give the same pass or fail as
 `openspec validate --strict --json --no-interactive` on every item below,
 except the fixed differences of "Validate differences". The OpenSpec CLI is
-the one `OSQ_OPENSPEC_BIN` names, or `node_modules/.bin/openspec` under the
-repository root when that variable is unset or empty, run with
+the one `OSQ_OPENSPEC_BIN` names, or
+`packages/openspec-parity/node_modules/.bin/openspec` under the repository
+root when that variable is unset or empty, run with
 `OPENSPEC_TELEMETRY=0` in a temporary project. An item passes in OpenSpec
-when the command exits 0. A missing CLI fails the test, naming the path.
+when its report is valid, or when every error and warning in it says
+`Requirement text is very long (>500 characters)`, the one rule osq does not
+follow (ADR 026). A missing CLI fails the test, naming the path.
 
 - Each living spec under `openspec/specs/`: OpenSpec validates a copy of
   the folder with `--specs`, one item per capability, and the Rust side
@@ -979,7 +1007,6 @@ counterparts.
 | `fixtures/validate/living/valid.md` | pass | fail | OpenSpec warns that a Purpose under 50 characters is too brief, which ADR 026 does not port |
 | `fixtures/validate/delta/empty-delta-section.md` | fail | pass | ADR 026 makes every delta section well formed |
 | `fixtures/validate/delta/invalid-rename.md` | fail | pass | ADR 026 makes every delta section well formed |
-| `fixtures/validate/delta/unknown-delta-section.md` | fail | pass | ADR 026 allows only the four delta sections |
 | `fixtures/validate/targets/changes/unknown` | fail | pass | OpenSpec checks targets only at archive, and ADR 026 checks them at validate |
 
 ### Requirement: OpenSpec archive parity

@@ -12,13 +12,13 @@ pub struct OpenSpecCli {
 
 impl OpenSpecCli {
     /// Finds the CLI: `OSQ_OPENSPEC_BIN` when set and not empty, else
-    /// `node_modules/.bin/openspec` under `root`.
+    /// `packages/openspec-parity/node_modules/.bin/openspec` under `root`.
     #[must_use]
     pub fn locate(root: &Path) -> Self {
         let from_env = std::env::var_os("OSQ_OPENSPEC_BIN");
         let path = match from_env {
             Some(value) if !value.is_empty() => PathBuf::from(value),
-            _ => root.join("node_modules/.bin/openspec"),
+            _ => root.join("packages/openspec-parity/node_modules/.bin/openspec"),
         };
         Self { path }
     }

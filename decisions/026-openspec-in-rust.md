@@ -27,6 +27,9 @@ OpenSpec validator, and ADR 005, OpenSpec validator peer range. Those two stay
 accepted for the TypeScript code, which still calls the Node CLI, and are
 marked superseded by this ADR in the change that deletes the TypeScript code.
 
+Amended on 2026-12-29 for OpenSpec 2.x: the amendment after the decision says
+what osq follows and where it differs on purpose.
+
 ## Context
 
 TypeScript osq calls the Node OpenSpec CLI at runtime for one thing only:
@@ -101,6 +104,25 @@ never a runtime or install dependency.
 The version pin check in `osq doctor`, the peer range and its warning in lint
 and approve, the telemetry and interactive flags, and the install hint naming
 `pnpm add -D @fission-ai/openspec@1.13.1`.
+
+## Amendment: OpenSpec 2.x (2026-12-29)
+
+The parity checks compare osq with OpenSpec 2.4.2, pinned in
+`packages/openspec-parity`, which nothing else uses. TypeScript osq keeps its
+own pin of 1.13.1 until it is deleted.
+
+- **Followed.** A living spec that a merge creates has a blank line after
+  `## Purpose`, as `openspec archive` writes since 2.1.1. Existing specs keep
+  their bytes.
+- **Followed, as a blocking rule.** A delta spec with text that archiving
+  leaves out is refused, because that text would be lost without notice.
+  OpenSpec warns about it since 1.14.2.
+- **Not followed.** OpenSpec warns since 1.14.1 when a requirement's text is
+  over 500 characters, and fails under `--strict`. osq has no such limit. On
+  2026-12-23, 772 of osq's 1,319 requirements were longer, with a median of
+  596 characters. An osq requirement holds the exact rules an executor builds
+  from, and splitting one by length would scatter them. The parity check takes
+  an item that fails on this rule alone as passed, and forgives no other.
 
 ## Enforcement
 

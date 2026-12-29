@@ -17,19 +17,6 @@ fn repository_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// The capabilities that predate the merge's Purpose rule and keep one blank
-/// line after `## Purpose`.
-fn purpose_blank_line_capabilities() -> [&'static str; 6] {
-    [
-        "cli-foundation",
-        "metrics-and-reporting",
-        "spec-lint-and-approve",
-        "status-inspection",
-        "watcher-and-harness",
-        "web-inspection",
-    ]
-}
-
 /// The last `archived` timestamp of one change folder, when it recorded one.
 fn last_archived_timestamp(change: &Path) -> Option<String> {
     let text = std::fs::read_to_string(change.join(".run/events/change.jsonl")).ok()?;
@@ -151,6 +138,11 @@ fn first_difference(left: &str, right: &str) -> Option<(usize, String, String)> 
     None
 }
 
+/// Reads a spec text with its first Purpose blank line removed.
+fn without_purpose_blank_line(text: &str) -> String {
+    text.replacen("## Purpose\n\n", "## Purpose\n", 1)
+}
+
 /// The failure line for one capability, when the living spec and the replay
 /// disagree under the Purpose rule.
 fn compare_capability(root: &Path, scratch: &Path, capability: &str) -> Option<String> {
@@ -158,7 +150,6 @@ fn compare_capability(root: &Path, scratch: &Path, capability: &str) -> Option<S
     let living = std::fs::read_to_string(&living_path).ok();
     let replayed_path = scratch.join(capability).join("spec.md");
     let replayed = std::fs::read_to_string(&replayed_path).ok();
-    let six = purpose_blank_line_capabilities().contains(&capability);
 
     match (living, replayed) {
         (None, None) => None,
@@ -169,17 +160,9 @@ fn compare_capability(root: &Path, scratch: &Path, capability: &str) -> Option<S
             "{capability}: replay produced a spec but the living folder is absent"
         )),
         (Some(living), Some(replayed)) => {
-            if six && living == replayed {
-                return Some(format!(
-                    "{capability}: living spec matches without removing the Purpose blank line"
-                ));
-            }
-            let expected = if six {
-                living.replacen("## Purpose\n\n", "## Purpose\n", 1)
-            } else {
-                living.clone()
-            };
-            first_difference(&expected, &replayed).map(|(line, expected, actual)| {
+            let expected = without_purpose_blank_line(&living);
+            let actual = without_purpose_blank_line(&replayed);
+            first_difference(&expected, &actual).map(|(line, expected, actual)| {
                 format!("{capability}: first difference at line {line}\n- {expected}\n+ {actual}")
             })
         }
@@ -200,12 +183,6 @@ fn archive_replays_living_specs() {
 
     let capabilities = replay_capabilities(&root, &folders);
     assert!(!capabilities.is_empty(), "no capability to replay");
-    for name in purpose_blank_line_capabilities() {
-        assert!(
-            capabilities.iter().any(|capability| capability == name),
-            "the {name} capability is missing from the replay"
-        );
-    }
 
     let mut failures: Vec<String> = Vec::new();
     for capability in &capabilities {

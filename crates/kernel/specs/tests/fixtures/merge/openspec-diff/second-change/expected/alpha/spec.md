@@ -1,6 +1,7 @@
 # alpha Specification
 
 ## Purpose
+
 Provides the alpha capability for the second-change fixture.
 
 ## Requirements

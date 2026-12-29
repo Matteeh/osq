@@ -2,6 +2,7 @@
 
 use super::delta_entries::{conflict_findings, duplicate_findings, entries, operation_kind};
 use super::delta_scan::{DeltaOutline, scan_delta};
+use super::delta_text::text_outside_findings;
 use super::finding::{FindingCode, SpecFinding};
 use super::requirement::requirement_findings;
 use super::sort_findings;
@@ -20,6 +21,7 @@ pub fn validate_delta(file: &str, text: &str) -> Vec<SpecFinding> {
     rename_findings(file, &scan, &mut findings);
     requirement_rule_findings(file, &scan, &mut findings);
     conflict_findings(file, &named, &mut findings);
+    text_outside_findings(file, text, &mut findings);
     sort_findings(&mut findings);
     findings
 }

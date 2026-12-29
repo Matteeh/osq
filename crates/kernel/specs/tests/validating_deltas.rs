@@ -80,6 +80,13 @@ fn delta_spec_findings() {
             "requirement-without-scenario.md",
             &[(FindingCode::RequirementWithoutScenario, 5, Some("Bare"))],
         ),
+        (
+            "text-outside-requirement.md",
+            &[
+                (FindingCode::TextOutsideRequirement, 3, None),
+                (FindingCode::TextOutsideRequirement, 7, None),
+            ],
+        ),
     ];
     for (name, expected) in rows {
         assert_findings(&validate_fixture(name), expected);

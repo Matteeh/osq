@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'packages/design'
+  - 'packages/openspec-parity'
   - 'packages/ui'
 allowBuilds:
   '@biomejs/biome': true

@@ -62,6 +62,9 @@ pub enum FindingCode {
     /// A change holds no delta spec.
     #[serde(rename = "change-without-delta")]
     ChangeWithoutDelta,
+    /// A delta spec holds text outside a requirement that archiving leaves out.
+    #[serde(rename = "text-outside-requirement")]
+    TextOutsideRequirement,
 }
 
 impl FindingCode {
@@ -89,6 +92,7 @@ impl FindingCode {
             Self::ConflictingDelta => "conflicting-delta",
             Self::UnknownRequirement => "unknown-requirement",
             Self::ChangeWithoutDelta => "change-without-delta",
+            Self::TextOutsideRequirement => "text-outside-requirement",
         }
     }
 
@@ -145,6 +149,9 @@ impl FindingCode {
                 "Name a requirement the living spec has, or add a new one under ADDED."
             }
             Self::ChangeWithoutDelta => "Add a delta spec at `specs/<capability>/spec.md`.",
+            Self::TextOutsideRequirement => {
+                "Move the text into a requirement or the proposal, or delete it."
+            }
         }
     }
 }

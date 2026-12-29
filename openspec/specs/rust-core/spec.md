@@ -10,7 +10,7 @@ workspace.
 ## Requirements
 
 ### Requirement: Code ownership
-<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts -->
+<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts, packages/openspec-parity/**, tests/openspec-parity-pin.test.ts -->
 The rust-core capability SHALL own the `osq-core` crate, the Rust decisions
 test, and the Rust workspace's tooling files and their tests.
 
@@ -45,6 +45,10 @@ test, and the Rust workspace's tooling files and their tests.
 #### Scenario: Nextest check test ownership
 - **WHEN** file ownership is resolved for `tests/rust-verify-nextest.test.ts`
 - **THEN** system maps it to rust-core
+
+#### Scenario: Parity pin ownership
+- **WHEN** file ownership is resolved for `packages/openspec-parity/package.json` and `tests/openspec-parity-pin.test.ts`
+- **THEN** system maps each to rust-core
 
 ### Requirement: Core does no IO
 The `osq-core` crate SHALL depend only on `serde`, `serde_json` and `sha2` at
@@ -1578,7 +1582,7 @@ doctests and before the mutation check. The step SHALL run only when
 `OSQ_DIFF` names a diff file holding a `diff --git` line whose `a/` or `b/`
 path starts with `crates/kernel/specs/`. It SHALL then check that the
 pinned OpenSpec, `OSQ_OPENSPEC_BIN` when set and not empty, else
-`node_modules/.bin/openspec`, is an executable file, and SHALL run
+`packages/openspec-parity/node_modules/.bin/openspec`, is an executable file, and SHALL run
 `cargo clippy -p osq-kernel-specs --features parity --all-targets --locked -- -D
 warnings`, then `cargo test -p osq-kernel-specs --features parity --test
 openspec_validate_parity_corpus --test openspec_archive_parity_corpus --locked --
@@ -1963,3 +1967,14 @@ three stop git from making an identity up from the machine's name.
 #### Scenario: Verify script hides the machine's git identity
 - **WHEN** the corpus test in `crates/core/tests/verify_git_identity_corpus.rs` runs `sh scripts/verify-rust.sh` from the repository root with a stub `cargo` first on `PATH`, `OSQ_DIFF` naming a diff that touches only `crates/core/src/lib.rs`, a `HOME` whose `.gitconfig` sets `user.name` and `user.email`, and `EMAIL`, `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`, `GIT_COMMITTER_NAME` and `GIT_COMMITTER_EMAIL` all set; the stub answers the pinned cargo version and a new enough nextest version without recording them, and for every other call records its first argument and whether `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` succeed when run in `/`
 - **THEN** the script exits 0, and the recorded calls are `fmt`, `clippy`, `doc`, `nextest`, `test` and `mutants` in that order, with both `git var` commands failing in every one
+
+### Requirement: OpenSpec parity pin
+The OpenSpec version the Rust parity tests compare with SHALL be pinned in the
+private workspace package `packages/openspec-parity`, whose only dependency
+is the development dependency `@fission-ai/openspec` at the exact version
+`2.4.2`. Nothing else SHALL use that package. The root `package.json` keeps
+the version TypeScript osq runs, so each of the two reads its own.
+
+#### Scenario: Two pinned versions
+- **WHEN** both manifests, `pnpm-workspace.yaml` and `pnpm-lock.yaml` are read
+- **THEN** `packages/openspec-parity/package.json` is private with `@fission-ai/openspec` `2.4.2` as its only dependency of any kind, the workspace lists `packages/openspec-parity`, the lock file's importer for it resolves `2.4.2`, and the root manifest's `@fission-ai/openspec` is `1.13.1`

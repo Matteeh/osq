@@ -83,7 +83,7 @@ fn change_merges() {
     let text = fresh[0].text.as_deref().expect("gamma keeps a text");
     assert!(
         text.starts_with(
-            "# gamma Specification\n\n## Purpose\nGamma for the merged validation fixture.\n"
+            "# gamma Specification\n\n## Purpose\n\nGamma for the merged validation fixture.\n"
         ),
         "fresh text starts with the skeleton: {text:?}"
     );

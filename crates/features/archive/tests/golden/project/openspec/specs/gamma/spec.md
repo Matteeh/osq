@@ -1,6 +1,7 @@
 # gamma Specification
 
 ## Purpose
+
 TBD - created by archiving change gamma. Update Purpose after archive.
 
 ## Requirements

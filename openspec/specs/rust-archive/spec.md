@@ -268,8 +268,9 @@ whose text does not change, or that does not exist, is not written. So
 ### Requirement: Archive parity
 The files `archive` leaves under `<root>` SHALL be the files TypeScript's
 `archiveSpecFolder` in `src/watcher/archiver.ts` leaves for the same
-project, byte for byte, apart from the `archived` event, whose time and key
-order differ, and the verify records "Archive verify" writes.
+project, byte for byte, apart from the blank line after `## Purpose` in a
+living spec the archive creates (rust-specs "Delta merge"), the `archived`
+event, whose time and key order differ, and the verify records "Archive verify" writes.
 
 #### Scenario: Golden archive
 - **WHEN** a test runs `archive` with the argument `007` on a fresh scratch copy of `tests/fixtures/project`, which holds `verify.cjs` holding `process.exit(0);` and a newline

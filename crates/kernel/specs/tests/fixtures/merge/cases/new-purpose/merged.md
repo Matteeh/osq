@@ -1,6 +1,7 @@
 # cap Specification
 
 ## Purpose
+
 New things.
 
 ## Requirements

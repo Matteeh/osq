@@ -63,7 +63,7 @@ cargo test --workspace --doc --locked
 if [ -z "${OSQ_DIFF:-}" ]; then
     echo "OpenSpec parity not run: OSQ_DIFF is not set"
 elif grep -Eq '^diff --git (a/crates/kernel/specs/|[^ ]+ b/crates/kernel/specs/)' "$OSQ_DIFF"; then
-    openspec_bin=${OSQ_OPENSPEC_BIN:-node_modules/.bin/openspec}
+    openspec_bin=${OSQ_OPENSPEC_BIN:-packages/openspec-parity/node_modules/.bin/openspec}
     if [ ! -f "$openspec_bin" ] || [ ! -x "$openspec_bin" ]; then
         echo "OpenSpec parity needs the pinned OpenSpec at $openspec_bin; run pnpm install" >&2
         exit 1

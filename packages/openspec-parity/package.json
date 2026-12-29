@@ -1,0 +1,9 @@
+{
+  "name": "@osq/openspec-parity",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Pins the OpenSpec the Rust parity tests compare with (ADR 026).",
+  "devDependencies": {
+    "@fission-ai/openspec": "2.4.2"
+  }
+}

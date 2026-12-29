@@ -38,19 +38,36 @@ pub(super) fn item_outcome(items: &[Value], id: &str) -> Outcome {
     outcome_of(item)
 }
 
+/// The one rule osq does not follow (ADR 026), which `OpenSpec` reports as an
+/// error or warning.
+const LONG_REQUIREMENT: &str = "Requirement text is very long (>500 characters)";
+
 /// The outcome of one `--json` item value.
 pub(super) fn outcome_of(item: &Value) -> Outcome {
     if item.get("valid").and_then(Value::as_bool) == Some(true) {
         return Outcome::Pass;
     }
-    Outcome::Fail(issue_messages(item))
+    let entries = issue_entries(item);
+    if !entries.is_empty()
+        && entries
+            .iter()
+            .all(|(_, message)| message.contains(LONG_REQUIREMENT))
+    {
+        return Outcome::Pass;
+    }
+    Outcome::Fail(
+        entries
+            .into_iter()
+            .map(|(level, message)| format!("{level} {message}"))
+            .collect(),
+    )
 }
 
-/// The item's ERROR and WARNING messages, in order.
-fn issue_messages(item: &Value) -> Vec<String> {
-    let mut messages = Vec::new();
+/// The item's ERROR and WARNING levels and messages, in order.
+fn issue_entries(item: &Value) -> Vec<(&str, &str)> {
+    let mut entries = Vec::new();
     let Some(issues) = item.get("issues").and_then(Value::as_array) else {
-        return messages;
+        return entries;
     };
     for issue in issues {
         let level = issue
@@ -59,10 +76,10 @@ fn issue_messages(item: &Value) -> Vec<String> {
             .unwrap_or("ERROR");
         if level == "ERROR" || level == "WARNING" {
             let message = issue.get("message").and_then(Value::as_str).unwrap_or("");
-            messages.push(format!("{level} {message}"));
+            entries.push((level, message));
         }
     }
-    messages
+    entries
 }
 
 /// The Rust findings of one living spec.
