@@ -1,0 +1,11 @@
+# A fixture workspace whose server depends on a feature. Nothing builds it.
+[workspace]
+resolver = "3"
+members = [
+    "crates/core",
+    "crates/kernel/loop",
+    "crates/features/run",
+    "crates/apps/server",
+    "crates/apps/cli",
+    "crates/apps/desk",
+]

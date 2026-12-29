@@ -24,6 +24,7 @@ use osq_feature_retry::RetryFeature;
 use osq_feature_run::RunFeature;
 use osq_feature_show::ShowFeature;
 use osq_feature_watch::WatchFeature;
+use osq_server::ServeFeature;
 
 /// The first line of the top-level help.
 const TOP_USAGE: &str = "Usage: osq <command> [args]";
@@ -64,6 +65,7 @@ pub fn features() -> Vec<Box<dyn Feature>> {
         Box::new(ManualFeature::new()),
         Box::new(InitFeature::new()),
         Box::new(WatchFeature::new(features)),
+        Box::new(ServeFeature::new(features)),
         Box::new(CapabilityFeature::new()),
     ]
 }

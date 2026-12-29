@@ -2,6 +2,7 @@
 
 use crate::appends::{AppendCall, append_calls};
 use crate::scan::{NodeSpawn, ScanError, node_spawns};
+use crate::server_layers::{ForeignName, server_layer_names};
 use crate::skips::{MutantSkip, mutant_skips};
 use crate::state_names::{StateName, state_names};
 use std::fs;
@@ -70,6 +71,18 @@ pub fn workspace_state_names(root: &Path) -> Result<Vec<StateName>, ScanError> {
         .into_iter()
         .filter(|name| !name.file.starts_with(STORAGE_SRC))
         .collect())
+}
+
+/// Returns every name a server file's layer may not use, in file order.
+///
+/// # Errors
+///
+/// Returns `ScanError::Manifest` for an unusable members array, and
+/// `ScanError::Read` or `ScanError::Parse` for a file it cannot scan.
+///
+/// Implements: rust-linter/workspace-server-layers
+pub fn workspace_server_layers(root: &Path) -> Result<Vec<ForeignName>, ScanError> {
+    scan_workspace(root, server_layer_names)
 }
 
 /// Returns what `scan` finds in every member's `src/` folder, in file order.

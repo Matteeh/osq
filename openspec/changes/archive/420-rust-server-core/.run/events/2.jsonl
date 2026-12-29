@@ -1,0 +1,110 @@
+{"data":{"command":"cargo test -p osq-server --test dispatch","exitCode":101,"expected":"red","log":".run/logs/2-1.log","mismatch":false,"output":"error: package ID specification `osq-server` did not match any packages\n","phase":"pre_spawn","task":"2"},"timestamp":"2026-12-29T13:33:17.087Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.0.0","timeoutSeconds":3600},"timestamp":"2026-12-29T13:33:17.170Z","type":"started"}
+{"data":{"summary":"decisions/034-rust-server.md","tool":"read"},"timestamp":"2026-12-29T13:40:22.740Z","type":"tool"}
+{"data":{"summary":"openspec/changes/420-rust-server-core/tasks/2.md","tool":"read"},"timestamp":"2026-12-29T13:40:22.752Z","type":"tool"}
+{"data":{"summary":"openspec/changes/420-rust-server-core/proposal.md","tool":"read"},"timestamp":"2026-12-29T13:40:22.758Z","type":"tool"}
+{"data":{"summary":"openspec/changes/420-rust-server-core/specs/rust-server/spec.md","tool":"read"},"timestamp":"2026-12-29T13:40:22.765Z","type":"tool"}
+{"data":{"cachedTokens":768,"candidateTokens":170,"cost":0.002789454,"promptTokens":17841,"reasoningTokens":15,"totalTokens":18011},"timestamp":"2026-12-29T13:40:22.771Z","type":"tokens"}
+{"data":{"summary":"Cargo.toml","tool":"read"},"timestamp":"2026-12-29T13:40:22.777Z","type":"tool"}
+{"data":{"summary":"crates/apps/cli/Cargo.toml","tool":"read"},"timestamp":"2026-12-29T13:40:22.783Z","type":"tool"}
+{"data":{"summary":"crates/core/src/operation.rs","tool":"read"},"timestamp":"2026-12-29T13:40:22.789Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/pass/report.rs","tool":"read"},"timestamp":"2026-12-29T13:40:22.795Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/delivery/operation.rs","tool":"read"},"timestamp":"2026-12-29T13:40:22.802Z","type":"tool"}
+{"data":{"cachedTokens":18432,"candidateTokens":189,"cost":0.0021210959999999994,"promptTokens":12968,"reasoningTokens":12,"totalTokens":13157},"timestamp":"2026-12-29T13:40:22.808Z","type":"tokens"}
+{"data":{"summary":"ls crates/apps; ls crates/apps/server 2>/dev/null || echo \"n","tool":"shell"},"timestamp":"2026-12-29T13:40:22.814Z","type":"tool"}
+{"data":{"summary":"find crates/features -maxdepth 2 -name Cargo.toml | head; se","tool":"shell"},"timestamp":"2026-12-29T13:40:22.820Z","type":"tool"}
+{"data":{"summary":"cat openspec/changes/420-rust-server-core/tasks/1.md; echo =","tool":"shell"},"timestamp":"2026-12-29T13:40:22.826Z","type":"tool"}
+{"data":{"summary":"sed -n '1,220p' crates/core/src/feature.rs 2>/dev/null || gr","tool":"shell"},"timestamp":"2026-12-29T13:40:22.832Z","type":"tool"}
+{"data":{"cachedTokens":31232,"candidateTokens":315,"cost":0.001164096,"promptTokens":5672,"reasoningTokens":51,"totalTokens":5987},"timestamp":"2026-12-29T13:40:22.839Z","type":"tokens"}
+{"data":{"summary":"cat openspec/changes/420-rust-server-core/.run/results/1.md;","tool":"shell"},"timestamp":"2026-12-29T13:40:22.845Z","type":"tool"}
+{"data":{"summary":"sed -n '1,200p' crates/features/watch/src/feature.rs; echo =","tool":"shell"},"timestamp":"2026-12-29T13:40:22.851Z","type":"tool"}
+{"data":{"summary":"grep -rn \"FeatureError\" crates/core/src/error.rs crates/core","tool":"shell"},"timestamp":"2026-12-29T13:40:22.857Z","type":"tool"}
+{"data":{"summary":"grep -rn \"pub use\" crates/kernel/loop/src/lib.rs; grep -rn \"","tool":"shell"},"timestamp":"2026-12-29T13:40:22.888Z","type":"tool"}
+{"data":{"cachedTokens":36864,"candidateTokens":312,"cost":0.000921642,"promptTokens":4031,"reasoningTokens":32,"totalTokens":4343},"timestamp":"2026-12-29T13:40:22.933Z","type":"tokens"}
+{"data":{"summary":"sed -n '280,460p' crates/core/src/feature.rs; echo ====; sed","tool":"shell"},"timestamp":"2026-12-29T13:40:22.985Z","type":"tool"}
+{"data":{"summary":"ls crates/features/watch/tests; sed -n '1,140p' crates/featu","tool":"shell"},"timestamp":"2026-12-29T13:40:23.028Z","type":"tool"}
+{"data":{"summary":"ls crates/kernel/loop/tests; sed -n '1,160p' crates/kernel/l","tool":"shell"},"timestamp":"2026-12-29T13:40:23.079Z","type":"tool"}
+{"data":{"summary":"sed -n '1,120p' crates/kernel/config/src/blocks/serve.rs","tool":"shell"},"timestamp":"2026-12-29T13:40:23.141Z","type":"tool"}
+{"data":{"cachedTokens":40704,"candidateTokens":259,"cost":0.0009112619999999998,"promptTokens":3973,"reasoningTokens":63,"totalTokens":4232},"timestamp":"2026-12-29T13:40:23.154Z","type":"tokens"}
+{"data":{"summary":"for f in openspec/changes/420-rust-server-core/tasks/{4,5,6}","tool":"shell"},"timestamp":"2026-12-29T13:40:23.167Z","type":"tool"}
+{"data":{"summary":"sed -n '1,160p' crates/apps/cli/src/lib.rs","tool":"shell"},"timestamp":"2026-12-29T13:40:23.179Z","type":"tool"}
+{"data":{"summary":"grep -rn \"scenario\" crates -l | head; cat openspec/changes/4","tool":"shell"},"timestamp":"2026-12-29T13:40:23.191Z","type":"tool"}
+{"data":{"summary":"grep -rn \"osq_server\\|osq-server\\|axum\\|tokio\" crates script","tool":"shell"},"timestamp":"2026-12-29T13:40:23.204Z","type":"tool"}
+{"data":{"cachedTokens":44544,"candidateTokens":260,"cost":0.001274232,"promptTokens":5888,"reasoningTokens":169,"totalTokens":6148},"timestamp":"2026-12-29T13:40:23.210Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"Project::at\\|ps_name\\|projectName\\|project_name\\|/","tool":"shell"},"timestamp":"2026-12-29T13:40:23.216Z","type":"tool"}
+{"data":{"summary":"grep -rn \"Request\\|DispatchError\\|UnknownProject\\|UnknownOpe","tool":"shell"},"timestamp":"2026-12-29T13:40:23.222Z","type":"tool"}
+{"data":{"summary":"ls crates/core/tests; ls crates/kernel/config/tests | head; ","tool":"shell"},"timestamp":"2026-12-29T13:40:23.228Z","type":"tool"}
+{"data":{"summary":"sed -n '1,200p' crates/kernel/loop/src/pass/mod.rs 2>/dev/nu","tool":"shell"},"timestamp":"2026-12-29T13:40:23.234Z","type":"tool"}
+{"data":{"cachedTokens":50176,"candidateTokens":318,"cost":0.004213578,"promptTokens":23239,"reasoningTokens":644,"totalTokens":23557},"timestamp":"2026-12-29T13:40:23.240Z","type":"tokens"}
+{"data":{"summary":"cat specs/rust-core/spec.md 2>/dev/null | head -5; grep -n \"","tool":"shell"},"timestamp":"2026-12-29T13:40:23.246Z","type":"tool"}
+{"data":{"summary":"ls crates/apps/server 2>/dev/null || true; grep -rn \"osq-ser","tool":"shell"},"timestamp":"2026-12-29T13:40:23.252Z","type":"tool"}
+{"data":{"summary":"grep -rn \"project\" src/core/web/web-server.ts | head -40; se","tool":"shell"},"timestamp":"2026-12-29T13:40:23.258Z","type":"tool"}
+{"data":{"summary":"grep -rn \"projectName\\|project.*slug\\|replace(.*\\[^a-zA-Z\\|r","tool":"shell"},"timestamp":"2026-12-29T13:40:23.264Z","type":"tool"}
+{"data":{"cachedTokens":73216,"candidateTokens":331,"cost":0.003170148,"promptTokens":18254,"reasoningTokens":23,"totalTokens":18585},"timestamp":"2026-12-29T13:40:23.270Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"WebSite\\|site = {\\|project:\" src/core/web src/cli/","tool":"shell"},"timestamp":"2026-12-29T13:40:23.276Z","type":"tool"}
+{"data":{"summary":"grep -rn \"projectName\\|basename\\|project:\" src/cli/server-wo","tool":"shell"},"timestamp":"2026-12-29T13:40:23.282Z","type":"tool"}
+{"data":{"summary":"sed -n '1,120p' openspec/changes/420-rust-server-core/specs/","tool":"shell"},"timestamp":"2026-12-29T13:40:23.288Z","type":"tool"}
+{"data":{"cachedTokens":91392,"candidateTokens":189,"cost":0.0006308759999999999,"promptTokens":1550,"reasoningTokens":18,"totalTokens":1739},"timestamp":"2026-12-29T13:40:23.294Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,160p' crates/kernel/linter/src/async_runtimes.rs; ","tool":"shell"},"timestamp":"2026-12-29T13:40:23.300Z","type":"tool"}
+{"data":{"summary":"sed -n '1,160p' crates/kernel/linter/src/crate_layers.rs","tool":"shell"},"timestamp":"2026-12-29T13:40:23.306Z","type":"tool"}
+{"data":{"summary":"sed -n '1,160p' scripts/verify-rust.sh","tool":"shell"},"timestamp":"2026-12-29T13:40:23.312Z","type":"tool"}
+{"data":{"summary":"cat crates/apps/cli/tests/dispatch.rs | head -100","tool":"shell"},"timestamp":"2026-12-29T13:40:23.318Z","type":"tool"}
+{"data":{"cachedTokens":92928,"candidateTokens":249,"cost":0.003411384,"promptTokens":3768,"reasoningTokens":4030,"totalTokens":4017},"timestamp":"2026-12-29T13:40:23.324Z","type":"tokens"}
+{"data":{"summary":"cat scripts/mutants-rust.sh; echo ====; cat .cargo/mutants.t","tool":"shell"},"timestamp":"2026-12-29T13:40:23.331Z","type":"tool"}
+{"data":{"summary":"sed -n '1,220p' crates/core/tests/feature.rs","tool":"shell"},"timestamp":"2026-12-29T13:40:23.337Z","type":"tool"}
+{"data":{"summary":"grep -rn \"Covers: .*access\\|Covers:\" crates/core/tests/opera","tool":"shell"},"timestamp":"2026-12-29T13:40:23.343Z","type":"tool"}
+{"data":{"cachedTokens":96512,"candidateTokens":197,"cost":0.004405536,"promptTokens":10160,"reasoningTokens":4123,"totalTokens":10357},"timestamp":"2026-12-29T13:40:23.349Z","type":"tokens"}
+{"data":{"summary":"grep -n '^name = \"\\(axum\\|tokio\\|hyper\\|tower\\|rmcp\\)\"' Carg","tool":"shell"},"timestamp":"2026-12-29T13:40:23.355Z","type":"tool"}
+{"data":{"summary":"grep -rn \"rust-server\" crates/kernel/linter/src crates/kerne","tool":"shell"},"timestamp":"2026-12-29T13:40:23.361Z","type":"tool"}
+{"data":{"summary":"ls crates/apps/cli/tests; grep -rn \"offers\" crates openspec/","tool":"shell"},"timestamp":"2026-12-29T13:40:23.367Z","type":"tool"}
+{"data":{"cachedTokens":106496,"candidateTokens":228,"cost":0.006670338,"promptTokens":8291,"reasoningTokens":8284,"totalTokens":8519},"timestamp":"2026-12-29T13:40:23.373Z","type":"tokens"}
+{"data":{"summary":"grep -n \"^\\[features\\]\" -A60 ~/.cargo/registry/src/*/axum-0.","tool":"shell"},"timestamp":"2026-12-29T13:40:23.380Z","type":"tool"}
+{"data":{"cachedTokens":114688,"candidateTokens":117,"cost":0.004616364,"promptTokens":27338,"reasoningTokens":169,"totalTokens":27455},"timestamp":"2026-12-29T13:40:23.386Z","type":"tokens"}
+{"data":{"summary":"Cargo.toml","tool":"edit"},"timestamp":"2026-12-29T13:40:23.392Z","type":"tool"}
+{"data":{"path":"Cargo.toml"},"timestamp":"2026-12-29T13:40:23.398Z","type":"file_changed"}
+{"data":{"summary":"Cargo.toml","tool":"edit"},"timestamp":"2026-12-29T13:40:23.404Z","type":"tool"}
+{"data":{"path":"Cargo.toml"},"timestamp":"2026-12-29T13:40:23.410Z","type":"file_changed"}
+{"data":{"cachedTokens":141824,"candidateTokens":329,"cost":0.000930372,"promptTokens":1678,"reasoningTokens":93,"totalTokens":2007},"timestamp":"2026-12-29T13:40:23.416Z","type":"tokens"}
+{"data":{"summary":"crates/apps/server/Cargo.toml","tool":"write"},"timestamp":"2026-12-29T13:40:23.422Z","type":"tool"}
+{"data":{"path":"crates/apps/server/Cargo.toml"},"timestamp":"2026-12-29T13:40:23.429Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/server/src/lib.rs","tool":"write"},"timestamp":"2026-12-29T13:40:23.435Z","type":"tool"}
+{"data":{"path":"crates/apps/server/src/lib.rs"},"timestamp":"2026-12-29T13:40:23.441Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/server/src/dispatch/project.rs","tool":"write"},"timestamp":"2026-12-29T13:40:23.447Z","type":"tool"}
+{"data":{"path":"crates/apps/server/src/dispatch/project.rs"},"timestamp":"2026-12-29T13:40:23.453Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"write"},"timestamp":"2026-12-29T13:40:23.459Z","type":"tool"}
+{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-29T13:40:23.465Z","type":"file_changed"}
+{"data":{"cachedTokens":143360,"candidateTokens":2014,"cost":0.0017316299999999998,"promptTokens":601,"reasoningTokens":5,"totalTokens":2615},"timestamp":"2026-12-29T13:40:23.471Z","type":"tokens"}
+{"data":{"summary":"crates/apps/server/tests/offers/mod.rs","tool":"write"},"timestamp":"2026-12-29T13:40:23.477Z","type":"tool"}
+{"data":{"path":"crates/apps/server/tests/offers/mod.rs"},"timestamp":"2026-12-29T13:40:23.483Z","type":"file_changed"}
+{"data":{"cachedTokens":143872,"candidateTokens":1101,"cost":0.001584966,"promptTokens":2197,"reasoningTokens":272,"totalTokens":3298},"timestamp":"2026-12-29T13:40:23.490Z","type":"tokens"}
+{"data":{"summary":"crates/apps/server/tests/dispatch.rs","tool":"write"},"timestamp":"2026-12-29T13:40:23.496Z","type":"tool"}
+{"data":{"path":"crates/apps/server/tests/dispatch.rs"},"timestamp":"2026-12-29T13:40:23.502Z","type":"file_changed"}
+{"data":{"cachedTokens":145920,"candidateTokens":2127,"cost":0.00255351,"promptTokens":1549,"reasoningTokens":1012,"totalTokens":3676},"timestamp":"2026-12-29T13:40:23.508Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo test -p osq-server --test dispatch","tool":"shell"},"timestamp":"2026-12-29T13:40:23.514Z","type":"tool"}
+{"data":{"cachedTokens":147456,"candidateTokens":71,"cost":0.001020318,"promptTokens":3177,"reasoningTokens":98,"totalTokens":3248},"timestamp":"2026-12-29T13:40:23.520Z","type":"tokens"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/420-rust-server-core sh scripts/","tool":"shell"},"timestamp":"2026-12-29T13:40:23.526Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":77,"cost":0.022956,"promptTokens":152304,"reasoningTokens":107,"totalTokens":152381},"timestamp":"2026-12-29T13:40:23.532Z","type":"tokens"}
+{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-29T13:40:23.538Z","type":"tool"}
+{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-29T13:40:23.545Z","type":"file_changed"}
+{"data":{"cachedTokens":150528,"candidateTokens":230,"cost":0.0013587839999999998,"promptTokens":4232,"reasoningTokens":224,"totalTokens":4462},"timestamp":"2026-12-29T13:40:23.551Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && OSQ_CHANGE=openspec/changes/420-rust-serv","tool":"shell"},"timestamp":"2026-12-29T13:40:23.557Z","type":"tool"}
+{"data":{"cachedTokens":154624,"candidateTokens":83,"cost":0.0006093720000000001,"promptTokens":614,"reasoningTokens":6,"totalTokens":697},"timestamp":"2026-12-29T13:40:23.563Z","type":"tokens"}
+{"data":{"summary":"command -v cargo-mutants || true","tool":"shell"},"timestamp":"2026-12-29T13:40:23.569Z","type":"tool"}
+{"data":{"cachedTokens":155136,"candidateTokens":46,"cost":0.003316158,"promptTokens":18021,"reasoningTokens":200,"totalTokens":18067},"timestamp":"2026-12-29T13:40:23.575Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-server --list 2>/dev/null | head -100","tool":"shell"},"timestamp":"2026-12-29T13:40:23.581Z","type":"tool"}
+{"data":{"cachedTokens":173056,"candidateTokens":74,"cost":0.000688368,"promptTokens":372,"reasoningTokens":115,"totalTokens":446},"timestamp":"2026-12-29T13:40:23.587Z","type":"tokens"}
+{"data":{"summary":"output=$(mktemp -d); cargo mutants -p osq-server --jobs 4 --","tool":"shell"},"timestamp":"2026-12-29T13:40:23.594Z","type":"tool"}
+{"data":{"cachedTokens":173312,"candidateTokens":92,"cost":0.001077036,"promptTokens":734,"reasoningTokens":653,"totalTokens":826},"timestamp":"2026-12-29T13:40:23.602Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/420-rust-server-core/.run/results/2.md","tool":"write"},"timestamp":"2026-12-29T13:40:23.609Z","type":"tool"}
+{"data":{"path":"openspec/changes/420-rust-server-core/.run/results/2.md"},"timestamp":"2026-12-29T13:40:23.615Z","type":"file_changed"}
+{"data":{"cachedTokens":173824,"candidateTokens":308,"cost":0.0013023719999999998,"promptTokens":1030,"reasoningTokens":736,"totalTokens":1338},"timestamp":"2026-12-29T13:40:23.621Z","type":"tokens"}
+{"data":{"text":"Task complete. Implemented the `osq-server` crate and dispatch door, added the shared offers test feature and five dispatch scenario tests, and verified with:\n\n- `cargo test -p osq-server --test dispatch`\n- `OSQ_CHANGE=openspec/changes/420-rust-server-core sh scripts/verify-rust.sh`\n- `cargo mutants -p osq-server` (11 caught, 4 unviable)\n\nResult written to `openspec/changes/420-rust-server-core/.run/results/2.md`."},"timestamp":"2026-12-29T13:40:23.627Z","type":"text"}
+{"data":{"cachedTokens":180623,"candidateTokens":127,"cost":0.001484118999999992,"promptTokens":1085,"reasoningTokens":0,"totalTokens":1212},"timestamp":"2026-12-29T13:40:23.634Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-29T13:40:23.640Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/apps/server/src/dispatch.rs' 'crates/apps/server/src/dispatch/project.rs' 'crates/apps/server/src/lib.rs' 'crates/apps/server/tests/dispatch.rs' 'crates/apps/server/tests/offers/mod.rs'","duration":0,"exitCode":0,"files":["crates/apps/server/src/dispatch.rs","crates/apps/server/src/dispatch/project.rs","crates/apps/server/src/lib.rs","crates/apps/server/tests/dispatch.rs","crates/apps/server/tests/offers/mod.rs"],"timedOut":false},"timestamp":"2026-12-29T13:40:24.662Z","type":"format_ran"}
+{"data":{"added":[{"file":"Cargo.toml","name":"axum"},{"file":"Cargo.toml","name":"osq-server"},{"file":"Cargo.toml","name":"tokio"},{"file":"crates/apps/server/Cargo.toml","name":"axum"},{"file":"crates/apps/server/Cargo.toml","name":"osq-core"},{"file":"crates/apps/server/Cargo.toml","name":"osq-kernel-config"},{"file":"crates/apps/server/Cargo.toml","name":"osq-kernel-loop"},{"file":"crates/apps/server/Cargo.toml","name":"serde_json"},{"file":"crates/apps/server/Cargo.toml","name":"tokio"}]},"timestamp":"2026-12-29T13:40:24.677Z","type":"dependencies_added"}
+{"data":{"command":"cargo test -p osq-server --test dispatch","exitCode":0,"log":".run/logs/2-2.log","output":"   Compiling osq-server v0.0.0 (crates/apps/server)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-ff77c569908e0f6d)\n\nrunning 5 tests\ntest access_by_caller ... ok\ntest project_names ... ok\ntest refusal_text ... ok\ntest the_door_lists_projects_and_operations ... ok\ntest requests_through_the_door ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n","task":"2"},"timestamp":"2026-12-29T13:40:25.415Z","type":"verify_ran"}
+{"data":{"task":"2"},"timestamp":"2026-12-29T13:41:08.611Z","type":"done"}
+{"data":{"command":"cargo test -p osq-server --test dispatch","exitCode":0,"log":".run/logs/2-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-ff77c569908e0f6d)\n\nrunning 5 tests\ntest access_by_caller ... ok\ntest project_names ... ok\ntest refusal_text ... ok\ntest the_door_lists_projects_and_operations ... ok\ntest requests_through_the_door ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n","task":"2"},"timestamp":"2026-12-29T13:50:26.820Z","type":"verify_ran"}
+{"data":{"attribution":[{"attribution":"3","path":"crates/apps/server/src/lib.rs (modified)"}],"automatic":true,"command":"cargo test -p osq-server --test dispatch","currentHash":"sha256:af27b91752d1328fda03b983f65022612e31316470b3cbcae8587f49567ab5fc","differingPaths":["crates/apps/server/src/lib.rs (modified)"],"exitCode":0,"outcome":"passed","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.09s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-ff77c569908e0f6d)\n\nrunning 5 tests\ntest access_by_caller ... ok\ntest project_names ... ok\ntest refusal_text ... ok\ntest the_door_lists_projects_and_operations ... ok\ntest requests_through_the_door ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n","recordedHash":"sha256:f42a5c10425ac9e8c9988f12f374d0518500170fb5d4f74773694e0112512ffb","task":"2","timedOut":false},"timestamp":"2026-12-29T13:50:26.841Z","type":"recertification"}
+{"data":{"command":"cargo test -p osq-server --test dispatch","duration":0.06,"exitCode":0,"log":".run/logs/2-4.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-ff77c569908e0f6d)\n\nrunning 5 tests\ntest access_by_caller ... ok\ntest project_names ... ok\ntest refusal_text ... ok\ntest the_door_lists_projects_and_operations ... ok\ntest requests_through_the_door ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"},"timestamp":"2026-12-29T14:06:51.338Z","type":"verify_ran"}

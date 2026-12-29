@@ -1,0 +1,6 @@
+[package]
+name = "osq-cli"
+version = "0.0.0"
+
+[lints]
+workspace = true

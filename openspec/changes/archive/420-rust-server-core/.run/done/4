@@ -1,0 +1,22 @@
+---
+scope_resolver: 2
+scope_hash: sha256:941b7bba10794e12944a2560e317339f1d9db7a8f5c99f486ab404fb163d52fd
+exit_code: 0
+scope_files:
+  crates/kernel/linter/src/crate_layers.rs: sha256:546ec4b9f7fbe9ffef008faa4eadd3b794e05039e50638221d951f19a40a5fdd
+  crates/kernel/linter/src/lib.rs: sha256:5e410911c188c1f9715f489c2f44b50bdf14c50846dcc0d252d4cdcee2449271
+  crates/kernel/linter/src/server_layers.rs: sha256:a83fa981a9ad363a39fc7f0512cc5546b508c60e534e51a9a6291847745dc49d
+  crates/kernel/linter/src/workspace.rs: sha256:60c0e534f5b602583aec5bb0343daae09736e464da1641f1de7655ce86ef5921
+  crates/kernel/linter/tests/crate_layers_server.rs: sha256:262da639f66e6bc46ed61504d3ae14eea3f33fc03e6d1987ad9e6e0244ffc2b3
+  crates/kernel/linter/tests/fixtures/crate-layers/server/Cargo.lock: sha256:c9491a6a9b2c36cde19efa7e16bf4d703e2a5c27f9595bc1de77004a34eeeeee
+  crates/kernel/linter/tests/fixtures/crate-layers/server/Cargo.toml: sha256:0805247437ddc553c20c1a879c91f556c3fcc3defe53382ada128b7a833e4500
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/apps/cli/Cargo.toml: sha256:a22679ac1cfe51b5b3355366910fc518eff69fdd452a9fe28d5d3ca914dd14aa
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/apps/desk/Cargo.toml: sha256:b418a6916b2bc55808067c5622a0fbc7dac24a61aaab8f60c12f4ef93e316d3a
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/apps/server/Cargo.toml: sha256:37158f94b31a3becb5a34255db83305900e0ccb05db45cbed05c539a52089e1d
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/core/Cargo.toml: sha256:7c2633b57bfd3d08334b5d5a58b2c9a194c3f8a7f90a44537aacfa6e92480891
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/features/run/Cargo.toml: sha256:870072cb6546961641376130489cc442749d6824dc6ced6eb3655d24ab96d2e9
+  crates/kernel/linter/tests/fixtures/crate-layers/server/crates/kernel/loop/Cargo.toml: sha256:50e86913ac81ccdb33222c63f0de40eaa2a0876e74d545aff2570626fc67fbe7
+  crates/kernel/linter/tests/server_layers.rs: sha256:d463951f1aa47d0f9ff9b54be590a13787bcb7e854ee1d669113e4a8865d6549
+  crates/kernel/linter/tests/server_layers_corpus.rs: sha256:3c4ef1ca03e853d6614f86a2c042a6f46e02c3c10024bea3cb94342deb716eff
+---
+2026-12-29T13:58:05.118Z

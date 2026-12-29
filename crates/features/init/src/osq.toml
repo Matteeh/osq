@@ -132,3 +132,10 @@ harness = "pi"
 ## [retry] fromDeadPatch lets a retry of a task that died only on its scope or test gate start from that attempt's saved patch, without the paths that broke the gate.
 # [retry]
 # fromDeadPatch = false
+
+## [serve] is the server osq serve starts: its loopback port, the host names it answers to besides loopback, such as "box.example.ts.net", and how many calls run at once.
+# [serve]
+# port = 4173
+# allowedHosts = []
+# maxCalls = 8
+

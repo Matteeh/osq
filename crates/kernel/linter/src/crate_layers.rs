@@ -16,6 +16,10 @@ const WORKSPACE_KEY: &str = "workspace";
 const LINTS_WORKSPACE_KEY: &str = "lints.workspace";
 /// The value that inherits the workspace's lints.
 const INHERIT: &str = "true";
+/// The server member's path, whose dependencies ADR 034 section 1 limits.
+const SERVER_MEMBER: &str = "crates/apps/server";
+/// The CLI member's path, which may depend on the server.
+const CLI_MEMBER: &str = "crates/apps/cli";
 
 /// One layer of ADR 022, ranked from lowest to highest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -208,7 +212,7 @@ fn dependency_findings(
                 .iter()
                 .find(|candidate| candidate.package == *package)?;
             let package_layer = dependency.layer?;
-            if breaks_layer(layer, package_layer) {
+            if breaks_layer(member, layer, dependency, package_layer) {
                 Some(CrateFinding {
                     member: member.package.clone(),
                     problem: CrateProblem::Dependency {
@@ -224,9 +228,20 @@ fn dependency_findings(
         .collect()
 }
 
-/// Whether a member of `layer` may not depend on a member of `dependency`.
-fn breaks_layer(layer: CrateLayer, dependency: CrateLayer) -> bool {
-    dependency >= layer && !(layer == CrateLayer::Kernel && dependency == CrateLayer::Kernel)
+/// Whether a member may not depend on another member, given both their layers.
+fn breaks_layer(
+    member: &Member,
+    layer: CrateLayer,
+    dependency: &Member,
+    package_layer: CrateLayer,
+) -> bool {
+    if member.path == SERVER_MEMBER {
+        return package_layer >= CrateLayer::Feature;
+    }
+    if member.path == CLI_MEMBER && dependency.path == SERVER_MEMBER {
+        return false;
+    }
+    package_layer >= layer && !(layer == CrateLayer::Kernel && package_layer == CrateLayer::Kernel)
 }
 
 /// Whether a member manifest inherits the workspace lints.

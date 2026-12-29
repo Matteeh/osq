@@ -17,19 +17,20 @@ with that script's test.
 
 ### Requirement: Feature registry
 `features()` in `osq-cli` SHALL return one `Box<dyn Feature>` for every
-feature crate that implements `Feature`, in this order: `PlanFeature`,
+feature crate that implements `Feature`, and one for the server crate, in
+this order: `PlanFeature`,
 `ApproveFeature`, `RunFeature`, `ArchiveFeature`, `LandFeature`,
 `InboxFeature`, `ReportFeature`, `ShowFeature`, `LintFeature`,
 `DoctorFeature`, `RetryFeature`, `ManualFeature`, `InitFeature`,
-`WatchFeature` and `CapabilityFeature`, each built with `new()` where its crate offers one, and
-`WatchFeature` with `WatchFeature::new(features)`, so the loop it runs
-builds its lanes' features from this same registry. The registry is the one
+`WatchFeature`, `ServeFeature` and `CapabilityFeature`, each built with `new()` where its crate offers one, and
+`WatchFeature` and `ServeFeature` with `new(features)`, so the loop's
+lanes and the server's calls build their features from this same registry. The registry is the one
 list of features; help and dispatch read only it; a crate with no `Feature`
 is not in it.
 
 #### Scenario: Registered features
 - **WHEN** a test reads `features()`
-- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch` and `capability`, in that order
+- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch`, `serve` and `capability`, in that order
 
 #### Scenario: Run through the registry
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -42,6 +43,8 @@ is not in it.
 | `init`, `--force` | `usage of init: expected [--refresh-schema]\n` |
 | `watch`, `--once` | `usage of watch: expected [--background \| --stop]\n` |
 | `watch` | `watch failed: no openspec folder in <root>; run osq init first\n` |
+| `serve`, `--open` | `usage of serve: expected [--port <port>]\n` |
+| `serve` | `serve failed: no openspec folder in <root>; run osq init first\n` |
 | `capability`, `move` | `usage of capability: expected rename <old> <new> --change <id> \| split <old> --map <file> --change <id>\n` |
 
 ### Requirement: Command line result
@@ -293,6 +296,7 @@ the command gives no `Usage` error.
 | `manual` | Everyday | `<comment>`, `[paths...]` | none |
 | `init` | Setup and running | none | `--refresh-schema` |
 | `watch` | Setup and running | none | `--background`, `--stop` |
+| `serve` | Setup and running | none | `--port <port>` |
 | `capability` | Plumbing | `<old>`, `<new>` | `--change <id>`, `--map <file>` |
 
 #### Scenario: Every listed option is accepted
@@ -318,6 +322,7 @@ the command gives no `Usage` error.
 | `init`, `--refresh-schema` |
 | `watch`, `--background` |
 | `watch`, `--stop` |
+| `serve`, `--port`, `0` |
 | `capability`, `rename`, `a`, `b`, `--change`, `1` |
 | `capability`, `split`, `a`, `--map`, `m.yml`, `--change`, `1` |
 
@@ -405,3 +410,21 @@ before any program is replaced or removed.
 #### Scenario: Install refuses
 - **WHEN** the script runs with `--nope`, or with no argument, `--back` or `--update` when `cargo` exits 101
 - **THEN** `--nope` exits 2 with the usage line and installs nothing, and each of the others exits 101 and leaves the installed programs as they were
+
+### Requirement: Served operations
+`osq serve` SHALL answer with the operations of the features in `features()`
+and with no other list, so a feature that offers one is served without a
+change to the server. An operation's name SHALL be used once in the
+registry, and each operation that has a path SHALL be one a visitor may use.
+
+#### Scenario: Operations of the registry
+- **WHEN** a test reads the operations of `features()`
+- **THEN** they are exactly these, no name twice:
+
+| Operation | Access | Path |
+|---|---|---|
+| `inbox` | `Read` | `inbox` |
+
+#### Scenario: The served inbox
+- **WHEN** the built binary runs `serve --port 0` in a project folder named `box` whose change `001-first` waits for approval, with a home of its own, and a client reads the address it prints and gets `/p/box/api/inbox`
+- **THEN** the answer is 200 with the document that the binary's `--json` prints right after in the same folder and home, and the change `001` is in its `needsYou`

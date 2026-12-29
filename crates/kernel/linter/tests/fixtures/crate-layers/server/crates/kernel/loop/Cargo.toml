@@ -1,0 +1,6 @@
+[package]
+name = "osq-kernel-loop"
+version = "0.0.0"
+
+[lints]
+workspace = true

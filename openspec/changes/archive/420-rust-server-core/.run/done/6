@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: sha256:cb72ea94e4da8e432d3a237281aaa60bcc3254a34c00febad3c151268999ec62
+exit_code: 0
+scope_files:
+  decisions/034-rust-server.md: sha256:f06583c1e89a34c4dab3e6fe47767cd09329fb48fc75495bbf81aa8c5ceaca82
+  tests/rust-adrs.test.ts: sha256:fae02ac734eb52145c36f694a17dc138a430d99b6f3d8f101410d5b9a1403dac
+---
+2026-12-29T14:06:46.080Z

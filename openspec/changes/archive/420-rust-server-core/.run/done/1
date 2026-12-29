@@ -1,0 +1,15 @@
+---
+scope_resolver: 2
+scope_hash: sha256:1670883fa00c0fe565d76951134d96b5cdc990c17fa451dabfaaef2098d20422
+exit_code: 0
+scope_files:
+  crates/features/init/src/osq.toml: sha256:a12e51d6b9d81b3d460c9a0cda85a6ecb0d9e8216055b1f6933bcb32d9ac7728
+  crates/features/init/tests/config_template_serve.rs: sha256:07b98a2bafb005daf021fa2a508c7341e972b7bdde455d97a29ba706df6987bd
+  crates/kernel/config/src/blocks/mod.rs: sha256:e2986106b92d201d928d43f0f24159d96f4ff7d28f0853c282b0cd43c0d14d0e
+  crates/kernel/config/src/blocks/serve.rs: sha256:bd48aa5fa0c880c5b5fdc3334f100c95e2fdc927c2a36c9afd52848e92b2fe0c
+  crates/kernel/config/src/config.rs: sha256:91d44087b2399e6951dae28ab62b55f19749dadf1499b90d8b91217da74e6a23
+  crates/kernel/config/src/config/lists.rs: sha256:f6e69a8e082552f029861df642bc3c4761c5929c99e273d7bb547530a0b4f5cc
+  crates/kernel/config/src/lib.rs: sha256:3cab6a72eb4713aa127573208d06437092d24d7dc324c291a99b76c111e85615
+  crates/kernel/config/tests/config_serve.rs: sha256:03c960a7adbecaad17a8552e6e421181063608f40f1cdf5d0d2c816b5559c86e
+---
+2026-12-29T13:24:09.287Z

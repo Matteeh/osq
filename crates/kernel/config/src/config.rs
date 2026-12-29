@@ -6,7 +6,7 @@ use std::path::Path;
 
 use crate::blocks::{
     self, AgyConfig, AutopilotConfig, BannedWord, ClaudeConfig, CodexConfig, FormatConfig, Gates,
-    LandConfig, Limits, OpencodeConfig, PiConfig, Planning, RetryConfig, Timeouts,
+    LandConfig, Limits, OpencodeConfig, PiConfig, Planning, RetryConfig, ServeConfig, Timeouts,
     TraceabilityConfig, VcsConfig, WatchConfig,
 };
 use crate::error::ConfigError;
@@ -45,6 +45,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "autopilot",
     "format",
     "retry",
+    "serve",
 ];
 
 /// The settings `osq.toml` holds.
@@ -95,6 +96,8 @@ pub struct Config {
     pub format: FormatConfig,
     /// The retry settings.
     pub retry: RetryConfig,
+    /// The server settings.
+    pub serve: ServeConfig,
 }
 
 impl Default for Config {
@@ -123,6 +126,7 @@ impl Default for Config {
             autopilot: AutopilotConfig::default(),
             format: FormatConfig::default(),
             retry: RetryConfig::default(),
+            serve: ServeConfig::default(),
         }
     }
 }
@@ -187,6 +191,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         autopilot: lists.autopilot,
         format: lists.format,
         retry: lists.retry,
+        serve: lists.serve,
     })
 }
 

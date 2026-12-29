@@ -1,0 +1,17 @@
+---
+scope_resolver: 2
+scope_hash: sha256:af27b91752d1328fda03b983f65022612e31316470b3cbcae8587f49567ab5fc
+exit_code: 0
+scope_files:
+  Cargo.toml: sha256:dd75c9c497ed851e89eb7ed63fd7eb6c7f8c0da4c1173890c6cdfbca1e1b7aa4
+  crates/apps/server/Cargo.toml: sha256:c011dedac8437f710e972b21518c3d3b24dafa90fa2079790d6fcfb155da7319
+  crates/apps/server/src/dispatch.rs: sha256:782f0ea5f8360a6f8e5ce842501ae4203cfa0301c0a526a5a2551dab8fb1ad05
+  crates/apps/server/src/dispatch/project.rs: sha256:c42df37da4dd2ec0b11051711fa947b987e825025528768433bce9ae316390c9
+  crates/apps/server/src/lib.rs: sha256:cfc28149643bf693e087630561b337bd4407ee90b0a817da40f3c89d09c7bf13
+  crates/apps/server/tests/dispatch.rs: sha256:7415afbfd4aea07097e734e828e01e7789b6293bd2faac6d7e40bb07339983de
+  crates/apps/server/tests/offers/mod.rs: sha256:a23a7e3c3768499b424665740996e83156bed6daca2529fef72e4d49d7347d1f
+original_scope_hash: sha256:f42a5c10425ac9e8c9988f12f374d0518500170fb5d4f74773694e0112512ffb
+recertified_at: 2026-12-29T13:50:26.827Z
+recertification_count: 1
+---
+2026-12-29T13:41:08.515Z

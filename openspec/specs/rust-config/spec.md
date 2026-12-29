@@ -35,15 +35,13 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
 `limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
-`watch`, `autopilot`, `format` and `retry` into
+`watch`, `autopilot`, `format`, `retry` and `serve` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
 `gates`, `planning`, `banned_words`, `traceability`, `land`, `watch`,
-`autopilot`, `format` and `retry`,
-as the
-requirements of each key
-say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
+`autopilot`, `format`, `retry` and `serve`,
+as the requirements of each key say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
 `Config::default()` SHALL equal `parse_config("")`.
 
@@ -1052,3 +1050,48 @@ patch".
 | `[retry]\nfromDeadPatch = "yes"` | `WrongType { key: "retry.fromDeadPatch", expected: "a boolean" }` |
 | `[retry]\nfromPatch = true` | `UnknownKey { key: "retry.fromPatch" }` |
 | `retry = true` | `WrongType { key: "retry", expected: "a table" }` |
+
+### Requirement: Serve settings
+`parse_config` SHALL read the `[serve]` table into `Config.serve`, a
+`ServeConfig` exported from the crate root and deriving `Debug`, `Clone`,
+`PartialEq` and `Eq`. Its keys are read in the table's order:
+
+| Key | Field | Default | Value |
+|---|---|---|---|
+| `port` | `port: u16` | 4173 | an integer from 0 through 65535; 0 asks the system for a free port |
+| `allowedHosts` | `allowed_hosts: Vec<String>` | none | host names besides loopback, each `name` or `name:port` |
+| `maxCalls` | `max_calls: u64` | 8 | how many calls run at once, a positive integer |
+
+`port` and `allowedHosts` have TypeScript's names, defaults and rules.
+`maxCalls` is Rust's own, since each call takes a thread there. A port out
+of range SHALL be `InvalidValue` with the reason `must be an integer from 0
+through 65535`. A host that is empty or holds whitespace or `/` SHALL be
+`InvalidValue` with the key `serve.allowedHosts` and the reason `must hold
+only host names, each name or name:port`, and a value that is not an array
+of strings SHALL be `WrongType` with `an array of strings`. The table's
+other errors are those every table gives. There is no key for the address
+to bind, because the server binds only loopback.
+
+#### Scenario: Serve keys
+- **WHEN** `parse_config` reads each text below
+- **THEN** it returns the result in the table, a row naming only what differs from the defaults:
+
+| Text | Result |
+|---|---|
+| empty | `port` 4173, no `allowed_hosts`, `max_calls` 8 |
+| `[serve]` | the defaults |
+| `[serve]\nport = 0` | `port` 0 |
+| `[serve]\nport = 65535` | `port` 65535 |
+| `[serve]\nport = 65536` | `InvalidValue { key: "serve.port", reason: "must be an integer from 0 through 65535" }` |
+| `[serve]\nport = -1` | the same error |
+| `[serve]\nport = "80"` | `WrongType { key: "serve.port", expected: "an integer" }` |
+| `[serve]\nallowedHosts = ["box.example.ts.net", "box:8443"]` | `allowed_hosts` holds both, in order |
+| `[serve]\nallowedHosts = [""]` | `InvalidValue { key: "serve.allowedHosts", reason: "must hold only host names, each name or name:port" }` |
+| `[serve]\nallowedHosts = ["a b"]` | the same error |
+| `[serve]\nallowedHosts = ["https://box"]` | the same error |
+| `[serve]\nallowedHosts = [1]` | `WrongType { key: "serve.allowedHosts", expected: "an array of strings" }` |
+| `[serve]\nallowedHosts = "box"` | the same error |
+| `[serve]\nmaxCalls = 2` | `max_calls` 2 |
+| `[serve]\nmaxCalls = 0` | `InvalidValue { key: "serve.maxCalls", reason: "must be a positive integer" }` |
+| `[serve]\nhost = "0.0.0.0"` | `UnknownKey { key: "serve.host" }` |
+| `serve = true` | `WrongType { key: "serve", expected: "a table" }` |

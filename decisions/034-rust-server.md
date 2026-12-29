@@ -5,6 +5,13 @@ rule: The Rust server is one program in three layers. HTTP and MCP only translat
 checks:
   - tests/rust-adrs.test.ts
   - crates/kernel/linter/tests/state_names_corpus.rs
+  - crates/core/tests/operations.rs
+  - crates/kernel/loop/tests/operation_entry.rs
+  - crates/kernel/linter/tests/crate_layers_server.rs
+  - crates/kernel/linter/tests/server_layers.rs
+  - crates/kernel/linter/tests/server_layers_corpus.rs
+  - crates/apps/server/tests/dispatch.rs
+  - crates/apps/server/tests/http.rs
 ---
 # 034. Rust server
 
@@ -276,18 +283,20 @@ over several machines waits for it.
   already proves that no crate below the server reaches `tokio`.
 - `crates/kernel/linter/tests/state_names_corpus.rs` proves that no crate names
   `.run` or an event file in more files than the linter's list accepts.
+- `crates/kernel/linter/tests/crate_layers_server.rs` and `server_layers_corpus.rs` there prove that the server depends on no feature crate, that only the CLI depends on the server, and that `axum`, `hyper`, `rmcp`, `tokio` and `tower` are used only in it.
+- `crates/kernel/linter/tests/server_layers.rs` and `server_layers_corpus.rs` prove that `http/` and `mcp/` name no kernel crate and `dispatch/` no transport.
+- `crates/core/tests/operations.rs` and `crates/apps/server/tests/dispatch.rs` prove that access defaults to `Local` and that dispatch refuses what a caller may not use. `crates/kernel/loop/tests/operation_entry.rs` proves that only an operation that may write delivers events.
+- `crates/apps/server/tests/http.rs` proves that the host guard comes before every path.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| The server depends on no feature crate, only the CLI depends on the server, and `axum` and `rmcp` appear only in the server | `rust-server-core`, a linter gate on `Cargo.lock` and the manifests |
-| `http/` and `mcp/` name no kernel crate, and `dispatch/` names no HTTP or MCP type | `rust-server-core`, the same gate on the source |
-| Only the storage kernel depends on `rusqlite` | `rust-server-core`, with the report feature's `osq query` moved behind storage first |
+| Only the storage kernel depends on `rusqlite` | `rust-query-in-storage`, after `osq query` moves behind storage |
 | History documents come from a read model that is updated and not rebuilt, and an updated one equals a rebuilt one | `rust-read-model-updates`, a property test over sequences of changes |
-| Host, origin and token guard every path; one tap at a time | `rust-server-core` and `rust-server-actions` |
-| Access defaults to `Local`, and MCP cannot reach `Human` or `Local` | `rust-server-core` and `rust-mcp`, a test over the whole registry |
+| Origin and token guard every write; one tap at a time | `rust-server-actions` |
+| MCP cannot reach `Human` or `Local` | `rust-mcp`, a test over the whole registry |
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
 | A file change reaches a connected browser | `rust-server-events` |
 | A tap and a forwarded command run `run_command` | `rust-server-actions` |
