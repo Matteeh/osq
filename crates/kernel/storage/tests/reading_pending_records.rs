@@ -5,8 +5,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_storage::{
-    AfterLandFailure, AutopilotStop, PauseRecord, read_after_land_failure, read_autopilot_stop,
-    read_usage_pause, watch_state_dir,
+    AfterLandFailure, AutopilotStop, PauseRecord, archive_tried, read_after_land_failure,
+    read_autopilot_stop, read_usage_pause, watch_state_dir,
 };
 
 /// A fresh temporary folder for one row, with nothing left at its name.
@@ -357,4 +357,21 @@ fn no_after_land_file() {
     fs::create_dir_all(&project).unwrap();
     let home = temp_folder("no_after_land_home");
     assert_eq!(read_after_land_failure(&project, &home), None);
+}
+
+/// Proves every row of "Failed archive records".
+///
+/// Covers: rust-storage/failed-archive-records
+#[test]
+fn failed_archive_records() {
+    let rows: [(&str, &str, bool); 3] = [
+        ("approved", ".run/approved", false),
+        ("tried", ".run/archive-tried", true),
+        ("directory", ".run/archive-tried/x", false),
+    ];
+    for (name, file, expected) in rows {
+        let folder = temp_folder(&format!("archive_tried_{name}"));
+        write(&folder.join(file), "earlier\n");
+        assert_eq!(archive_tried(&folder), expected, "row {name}");
+    }
 }

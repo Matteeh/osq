@@ -52,6 +52,7 @@
 //! Implements: rust-storage/recorded-osq-pids
 //! Implements: rust-storage/plan-run-record
 //! Implements: rust-storage/stack-circles
+//! Implements: rust-storage/failed-archive-record
 
 mod autopilot;
 mod change_files;
@@ -98,8 +99,8 @@ pub use lookup::{ChangeLookupError, changes_named, find_change};
 pub use manual::{ManualEdit, read_manual_edits};
 pub use now::{NowFacts, NowTask, read_now_facts};
 pub use pending::{
-    AfterLandFailure, AutopilotStop, PauseRecord, read_after_land_failure, read_autopilot_stop,
-    read_usage_pause, watch_state_dir,
+    AfterLandFailure, AutopilotStop, PauseRecord, archive_tried, read_after_land_failure,
+    read_autopilot_stop, read_usage_pause, watch_state_dir,
 };
 pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
 pub use planning_models::planning_token_models;

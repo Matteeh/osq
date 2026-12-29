@@ -2,14 +2,13 @@
 
 mod pass_support;
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use osq_core::{Command, Feature, FeatureError, Invocation, Output};
 use osq_kernel_loop::{LaneMode, LaneOutcome, Loop, LoopSetup, PassReport, Registry};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{append_line, timestamp_ms};
 use pass_support::{approved, change_with_tasks, dead, done, pause, scratch};
 
 /// The file a test lane writes each task it runs to.
@@ -43,12 +42,7 @@ fn record(root: &Path, task: &str) {
     let path = root.join(RUNS);
     fs::create_dir_all(path.parent().expect("the record has a folder"))
         .expect("the record folder is created");
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .expect("the run record is opened");
-    writeln!(file, "{task}").expect("the task is recorded");
+    append_line(&path, task).expect("the task is recorded");
 }
 
 /// The tasks the root's record holds, in order.

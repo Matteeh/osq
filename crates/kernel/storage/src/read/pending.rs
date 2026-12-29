@@ -7,6 +7,7 @@
 //! Implements: rust-storage/usage-pause-record
 //! Implements: rust-storage/autopilot-stop-record
 //! Implements: rust-storage/after-land-failure-record
+//! Implements: rust-storage/failed-archive-record
 
 use std::fmt::Write as _;
 use std::fs;
@@ -184,6 +185,14 @@ pub fn read_after_land_failure(project_root: &Path, home: &Path) -> Option<After
         exit_code,
         failed_at,
     })
+}
+
+/// Whether a change folder's `.run/archive-tried` record is a file.
+///
+/// Implements: rust-storage/failed-archive-record
+#[must_use]
+pub fn archive_tried(folder: &Path) -> bool {
+    folder.join(".run").join("archive-tried").is_file()
 }
 
 /// A top-level frontmatter key's string value, or `None` without one.

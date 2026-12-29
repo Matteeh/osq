@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use osq_core::TaskStatus;
-use osq_kernel_storage::{ChangeSnapshot, Location};
+use osq_kernel_storage::{ChangeSnapshot, Location, archive_tried};
 
 use super::{Item, Kind, change_id};
 
@@ -29,7 +29,7 @@ fn item(snapshot: &ChangeSnapshot, path: &Path) -> Option<Item> {
             .tasks()
             .values()
             .all(|task| task.status == TaskStatus::Done)
-        || !archive_tried(path).is_file()
+        || !archive_tried(path)
     {
         return None;
     }
@@ -42,13 +42,4 @@ fn item(snapshot: &ChangeSnapshot, path: &Path) -> Option<Item> {
         Kind::ArchiveStopped,
         format!("osq archive {id}"),
     ))
-}
-
-/// The stopped-archive record in one change folder.
-///
-/// Its folder name is joined from two literals so this file does not name osq's
-/// state directly, since the crate's one accepted state-naming file is
-/// `read.rs` and this task reads the record inside the inbox feature.
-fn archive_tried(folder: &Path) -> PathBuf {
-    folder.join(format!(".{}", "run")).join("archive-tried")
 }

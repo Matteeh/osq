@@ -823,8 +823,11 @@ source's tokens at any depth, so literals inside macros count, and leaves
 comments, doc comments and attributes out.
 
 A literal names osq's state when one of its words is `.run`, `.jsonl`,
-`change.jsonl`, `plan.jsonl`, `planner.jsonl` or `validator.jsonl`. A word is a
-run of ASCII letters, digits, `.`, `_` and `-`. A source that is not Rust
+`change.jsonl`, `plan.jsonl`, `planner.jsonl` or `validator.jsonl`, or the name
+of a file only osq's state has: `archive-specs.json`, `archive-tried`,
+`autopilot-stop.md`, `delivery.lock`, `paused.md`, `plan-run.json` or
+`stacked-on`. So code that builds the folder's name from pieces is still found by
+the file it reads. A word is a run of ASCII letters, digits, `.`, `_` and `-`. A source that is not Rust
 tokens SHALL be a `ScanError::Parse` naming the file.
 
 #### Scenario: State names in source
@@ -846,6 +849,9 @@ tokens SHALL be a `ScanError::Parse` naming the file.
 | `#![doc = ".run"]\n#[path = ".run/a.rs"]\nmod a;\n` | none |
 | `const A: [&str; 1] = [".run"];\n` | 1 |
 | `fn f() { vec![".run"]; }\n` | 1 |
+| `fn f() { p.join(format!(".{}", "run")).join("archive-tried"); }\n` | 1 |
+| `fn f() {\n    g("archive-specs.json", "autopilot-stop.md");\n    g("delivery.lock", "paused.md");\n    g("plan-run.json", "stacked-on");\n}\n` | 2, 2, 3, 3, 4, 4 |
+| `fn f() { g("archive-stopped", "paused"); }\n` | none |
 
 #### Scenario: State names in broken source
 - **WHEN** `state_names` scans `fn f() {\n    "open\n` as `a.rs`

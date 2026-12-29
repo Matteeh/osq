@@ -4,6 +4,7 @@ mod support;
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
 
@@ -93,6 +94,60 @@ fn patch_leaves_the_tree_as_it_was() {
     assert_diff_headers(&patch, &["a.txt", "b.txt", "c.txt", "d.txt"]);
     assert_lines(&patch, &["+two", "-gone", "+new", "+loose"]);
     assert_eq!(status(&scratch, &root), before);
+}
+
+/// Gives the file `path` the modification time `time`.
+fn set_modified(path: &Path, time: SystemTime) {
+    let file = fs::File::options()
+        .write(true)
+        .open(path)
+        .expect("open the test file");
+    file.set_modified(time)
+        .expect("set the test file's modification time");
+}
+
+/// Proves "Patch of a change as old as the index".
+///
+/// Covers: rust-vcs/patch-of-a-change-as-old-as-the-index
+#[test]
+fn patch_of_a_change_as_old_as_the_index() {
+    let scratch = Scratch::new("patch_change_as_old_as_index");
+    let root = repository(&scratch, "repo");
+    let _ = scratch.git(&root, &["config", "core.trustctime", "false"]);
+    scratch.write("repo/a.txt", "one\n");
+    first_commit(&scratch, "base", &root);
+    let time = UNIX_EPOCH + Duration::from_secs(1_000_000_000);
+    set_modified(&root.join("a.txt"), time);
+    let _ = scratch.git(&root, &["add", "a.txt"]);
+    let index = scratch.git(&root, &["rev-parse", "--git-path", "index"]);
+    let index = root.join(index.trim());
+    set_modified(&index, time);
+    scratch.write("repo/a.txt", "two\n");
+    set_modified(&root.join("a.txt"), time);
+    let vcs = scratch.vcs(&root);
+
+    let patch = vcs.patch(None).unwrap();
+
+    assert_lines(&patch, &["-one", "+two"]);
+}
+
+/// Proves "Patch leaves a tracked ignored file alone".
+///
+/// Covers: rust-vcs/patch-leaves-a-tracked-ignored-file-alone
+#[test]
+fn patch_leaves_a_tracked_ignored_file_alone() {
+    let scratch = Scratch::new("patch_tracked_ignored_file");
+    let root = repository(&scratch, "repo");
+    scratch.write("repo/a.txt", "one\n");
+    scratch.write("repo/kept.log", "kept\n");
+    first_commit(&scratch, "base", &root);
+    scratch.write("repo/.gitignore", "*.log\n");
+    let vcs = scratch.vcs(&root);
+
+    let patch = vcs.patch(None).unwrap();
+
+    assert_diff_headers(&patch, &[".gitignore"]);
+    assert!(!patch.contains("kept.log"), "{patch:?} holds kept.log");
 }
 
 /// Proves "Patch against a base".

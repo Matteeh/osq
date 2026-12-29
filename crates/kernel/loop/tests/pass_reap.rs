@@ -3,8 +3,7 @@
 
 mod pass_support;
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
@@ -16,7 +15,7 @@ use osq_core::{
     parse_event_line,
 };
 use osq_kernel_loop::{Loop, LoopSetup, PassReport, ReapedLock, StoppedGroup};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{append_line, timestamp_ms};
 use pass_support::{approved, change_with_tasks, pause, scratch, write_file};
 
 /// The fixed time every pass runs at.
@@ -77,12 +76,7 @@ impl Feature for ReapFeature {
         let path = reaction.root.join(".run").join("reap-reactions");
         fs::create_dir_all(path.parent().expect("the record has a folder"))
             .expect("the record folder is created");
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .expect("the reaction record is opened");
-        writeln!(file, "{folder}").expect("the reaction is recorded");
+        append_line(&path, &folder).expect("the reaction is recorded");
         Ok(Output::text(""))
     }
 }

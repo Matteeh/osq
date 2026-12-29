@@ -13,7 +13,7 @@ use osq_core::{LandMode, StackCircle, TaskStatus};
 use osq_kernel_specs::{
     LandField, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
 };
-use osq_kernel_storage::{Location, parse_result_sections};
+use osq_kernel_storage::{Location, archive_tried, parse_result_sections};
 use yaml_rust2::Yaml;
 
 use crate::facts::{Facts, LandFacts};
@@ -574,7 +574,7 @@ fn archive_state(
         && approved
         && !tasks.is_empty()
         && tasks.iter().all(|task| task.status == TaskStatus::Done)
-        && folder.join(".run").join("archive-tried").is_file()
+        && archive_tried(folder)
     {
         return ArchiveState::Stopped;
     }

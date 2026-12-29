@@ -27,6 +27,13 @@ const STATE_WORDS: &[&str] = &[
     "plan.jsonl",
     "planner.jsonl",
     "validator.jsonl",
+    "archive-specs.json",
+    "archive-tried",
+    "autopilot-stop.md",
+    "delivery.lock",
+    "paused.md",
+    "plan-run.json",
+    "stacked-on",
 ];
 
 /// Returns every string literal in `source` that names osq's state, in source order.

@@ -123,7 +123,15 @@ fn patch_through(vcs: &GitVcs, base: Option<&str>, folder: &Path) -> Result<Stri
         .root
         .join(index_output.as_deref().unwrap_or_default().trim());
     let index = folder.join("index");
+    let modified = fs::metadata(&real_index)
+        .and_then(|metadata| metadata.modified())
+        .ok();
     let _ = fs::copy(&real_index, &index);
+    if let Some(modified) = modified
+        && let Ok(file) = fs::File::options().write(true).open(&index)
+    {
+        let _ = file.set_modified(modified);
+    }
     let index_text = index.to_string_lossy();
     let env = [("GIT_INDEX_FILE", index_text.as_ref())];
     vcs.write(&["add", "-A"], &env, None)?;

@@ -72,6 +72,24 @@ const SOURCE_ROWS: &[SourceRow] = &[
         source: "fn f() { vec![\".run\"]; }\n",
         lines: &[1],
     },
+    SourceRow {
+        source: "fn f() { p.join(format!(\".{}\", \"run\")).join(\"archive-tried\"); }\n",
+        lines: &[1],
+    },
+    SourceRow {
+        source: concat!(
+            "fn f() {\n",
+            "    g(\"archive-specs.json\", \"autopilot-stop.md\");\n",
+            "    g(\"delivery.lock\", \"paused.md\");\n",
+            "    g(\"plan-run.json\", \"stacked-on\");\n",
+            "}\n",
+        ),
+        lines: &[2, 2, 3, 3, 4, 4],
+    },
+    SourceRow {
+        source: "fn f() { g(\"archive-stopped\", \"paused\"); }\n",
+        lines: &[],
+    },
 ];
 
 /// The expected names of one row, all in `a.rs`.

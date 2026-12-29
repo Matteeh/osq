@@ -1,0 +1,14 @@
+---
+scope_resolver: 2
+scope_hash: sha256:73bcb13ccdbf24ef5f356c9ffc42ae0e1998d4d13323064b492a0a72976a06b2
+exit_code: 0
+scope_files:
+  crates/kernel/loop/tests/pass_adoption.rs: sha256:44dc034208870954a9cbd5dd81e1034b194128ab821cd353ff7d1dc67d1e68d7
+  crates/kernel/loop/tests/pass_autopilot.rs: sha256:ce3c779a9bf4ae355ef6b297abfb8a0c0cebb17bcb156845e9bdb2ab45c7e23c
+  crates/kernel/loop/tests/pass_land.rs: sha256:937bf031e3086464a48fa1f0854e95c4900a059dfcbd2f207c60498aa32fcb00
+  crates/kernel/loop/tests/pass_lanes.rs: sha256:edbd152a1f512de2430b22148dfd7d1806085d8be43b3bb7f1abd977a87e5d01
+  crates/kernel/loop/tests/pass_reap.rs: sha256:668cb274ee687b6205273570dec9871e2f1bbd7be606cc18c89d313b21d8bf9b
+  crates/kernel/loop/tests/pass_stacked.rs: sha256:57df39caa3b6da9b1bb9748788e3da4908bc8c6107147591c3c4b54ca9a3fe5d
+  crates/kernel/loop/tests/pass_steps.rs: sha256:7a861585847bf9538d4f4a4ae1ee45fdd89b8a82e1e212712a7d9ff8b563d954
+---
+2026-12-29T21:22:59.761Z

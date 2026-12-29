@@ -3,7 +3,6 @@
 mod pass_support;
 
 use std::fs::{self, File, OpenOptions};
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -13,7 +12,7 @@ use osq_core::{
     parse_event_line,
 };
 use osq_kernel_loop::{LaneOutcome, Loop, LoopSetup, PassReport, PassStep, Registry};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{append_line, timestamp_ms};
 use pass_support::{
     approved, change_with_tasks, dead, done, pause, read_change_events as events_of, scratch,
     write_file,
@@ -114,12 +113,7 @@ impl Feature for RejectFeature {
         let path = reaction.root.join(".run").join("reactions");
         fs::create_dir_all(path.parent().expect("the record has a folder"))
             .expect("the record folder is created");
-        let mut file = OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .expect("the reaction record is opened");
-        writeln!(file, "{folder}").expect("the reaction is recorded");
+        append_line(&path, &folder).expect("the reaction is recorded");
         Ok(Output::text(""))
     }
 }

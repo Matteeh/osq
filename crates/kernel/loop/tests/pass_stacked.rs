@@ -4,13 +4,12 @@
 mod pass_support;
 
 use std::fs;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use osq_core::{Command, Feature, FeatureError, Invocation, Output};
 use osq_kernel_loop::{LaneOutcome, Loop, LoopSetup, PassReport, Registry};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{append_line, timestamp_ms};
 use pass_support::{copy_tree, git, repository, scratch, write_file};
 
 /// The file the test `approve` feature records each call in.
@@ -38,12 +37,7 @@ fn record(root: &Path, args: &[String]) {
     let path = root.join(CALLS);
     fs::create_dir_all(path.parent().expect("the record has a folder"))
         .expect("the record folder is created");
-    let mut file = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .expect("the record is opened");
-    writeln!(file, "{}", args.join(" ")).expect("the call is recorded");
+    append_line(&path, &args.join(" ")).expect("the call is recorded");
 }
 
 /// The calls the root's record holds, in order.

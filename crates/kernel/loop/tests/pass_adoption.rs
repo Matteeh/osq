@@ -3,8 +3,7 @@
 
 mod pass_support;
 
-use std::fs::{self, OpenOptions};
-use std::io::Write as _;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
@@ -12,7 +11,7 @@ use std::time::Duration;
 use osq_core::event::DeadReason;
 use osq_core::{Command as FeatureCommand, Feature, FeatureError, Invocation, Output};
 use osq_kernel_loop::{LaneMode, Loop, LoopSetup, ReapedLock};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{append_line, timestamp_ms};
 use pass_support::{approved, change_with_tasks, done, scratch, write_file};
 
 /// The fixed time every test's pass runs at.
@@ -43,12 +42,7 @@ fn record(root: &Path, id: &str, task: &str) {
     let path = root.join(RUNS);
     fs::create_dir_all(path.parent().expect("the record has a folder"))
         .expect("the record folder is created");
-    let mut file = OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .expect("the run record is opened");
-    writeln!(file, "{id} {task}").expect("the run is recorded");
+    append_line(&path, &format!("{id} {task}")).expect("the run is recorded");
 }
 
 /// The `run` invocations the root's record holds, in order.
