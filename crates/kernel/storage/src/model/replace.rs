@@ -25,16 +25,18 @@ CREATE TABLE validator_findings (id, change, run, finding, capability, requireme
 CREATE TABLE link_findings (id, change, severity, file, message, label);\
 CREATE TABLE disclosures (change, task, section, text);\
 CREATE TABLE manual_edits (kept_at, record, comment, paths, capabilities);\
-CREATE TABLE task_outcomes (change, task, capability, scope_globs, scope_files, verify_kind, tests_modify, verify_starts, shares_scope, position, attempts, first_attempt, dead_reason, files_touched);";
+CREATE TABLE task_outcomes (change, task, capability, scope_globs, scope_files, verify_kind, tests_modify, verify_starts, shares_scope, position, attempts, first_attempt, dead_reason, files_touched);\
+CREATE TABLE model_basis (basis);\
+CREATE TABLE model_changes (folder, location, stamp);";
 
 /// Rebuilds the database at `db_path` from one transaction in a rebuild file.
 ///
 /// Any file left at the rebuild path, `db_path` with `.rebuild` appended to its
-/// file name, is removed first. The tables are then created in a new database
-/// there, `fill` runs on one transaction of one connection, and the committed
-/// rebuild file is renamed over `db_path`. A failed step removes the rebuild
-/// file and returns its error, so the previous database stays whole, or no
-/// file exists when there was none.
+/// file name, is removed first. A new database is opened there, the tables are
+/// created in the same transaction that runs `fill`, and the committed rebuild
+/// file is renamed over `db_path`. A failed step removes the rebuild file and
+/// returns its error, so the previous database stays whole, or no file exists
+/// when there was none.
 ///
 /// # Errors
 ///
@@ -63,8 +65,8 @@ where
 {
     remove_stale_rebuild(rebuild_path)?;
     let mut connection = Connection::open(rebuild_path)?;
-    connection.execute_batch(CREATE_TABLES)?;
     let transaction = connection.transaction()?;
+    transaction.execute_batch(CREATE_TABLES)?;
     fill(&transaction)?;
     transaction.commit()?;
     drop(connection);

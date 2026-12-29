@@ -130,7 +130,7 @@ fn spec_tables_fixture_rows() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(tables, 16, "table count");
+    assert_eq!(tables, 18, "table count");
     for table in &TABLES {
         assert_table(&connection, table);
     }

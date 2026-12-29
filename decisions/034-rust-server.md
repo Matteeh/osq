@@ -13,6 +13,7 @@ checks:
   - crates/apps/server/tests/dispatch.rs
   - crates/apps/server/tests/http.rs
   - crates/kernel/linter/tests/rusqlite_users_corpus.rs
+  - crates/kernel/storage/tests/read_model_update_props.rs
 ---
 # 034. Rust server
 
@@ -152,11 +153,11 @@ not yet: 92 of their source files name `.run` or an event file themselves, and
 and lets it only fall, and features move behind storage one at a time.
 
 **Until the move**, work in progress is read from its files on every request,
-and history comes from the SQLite read model (ADR 022). Each history query
-rebuilds that model today, which takes 1.3 to 2.3 seconds for 399 archived
-changes. The server rebuilds it once at start and then updates the rows of the
-changes the watcher names, in one transaction. After the move the same tables
-are filled as events are appended.
+and history comes from the SQLite read model (ADR 022). Storage keeps that
+model up to date at each query: it compares the size and time of every change's
+files with the last build and reads only the changes that differ. For 411
+archived changes that takes about 0.1 seconds, and a full build 1.1. After the
+move the same tables are filled as events are appended.
 
 **The server's own data** about people and devices, such as sessions and phones
 to notify, never was a file. It goes into a database in the server's folder
@@ -289,13 +290,13 @@ over several machines waits for it.
 - `crates/core/tests/operations.rs` and `crates/apps/server/tests/dispatch.rs` prove that access defaults to `Local` and that dispatch refuses what a caller may not use. `crates/kernel/loop/tests/operation_entry.rs` proves that only an operation that may write delivers events.
 - `crates/apps/server/tests/http.rs` proves that the host guard comes before every path.
 - `crates/kernel/linter/tests/rusqlite_users_corpus.rs` proves that only the storage kernel depends on `rusqlite`.
+- `crates/kernel/storage/tests/read_model_update_props.rs` proves that an updated read model equals a new one.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| History documents come from a read model that is updated and not rebuilt, and an updated one equals a rebuilt one | `rust-read-model-updates`, a property test over sequences of changes |
 | Origin and token guard every write; one tap at a time | `rust-server-actions` |
 | MCP cannot reach `Human` or `Local` | `rust-mcp`, a test over the whole registry |
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
