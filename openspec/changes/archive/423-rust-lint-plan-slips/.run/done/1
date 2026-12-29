@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: "sha256:bed46cf74d0b15d35317afcbcc419720e4b8883bdeba4ba36760a55189bf089e"
+build_stamp: "dbb81a28"
+project_commit: "d05a401d"
+exit_code: 0
+scope_files: {"crates/features/lint/Cargo.toml":"sha256:c35ac5bb482c48d8982384261394d03d28aea408820a7f75c8cb259e750b56e7","crates/features/lint/src/lint/tasks.rs":"sha256:92a4fd9169121e88b4ebb03bd4c9071bc9b6a8512527420125623270fe8c678d","crates/features/lint/src/lint/tasks/checks.rs":"sha256:56b58d61dc6e07d6575ce8f5434397b722664aea770d541b94721c549b350c5a","crates/features/lint/src/lint/tasks/named.rs":"sha256:30e8774189fb3642b77dd1bc262b26dc8f9f64738c90143dcf20970cd229322f","crates/features/lint/src/lint/tasks/starts.rs":"sha256:ae9fd13b6cbc53ebdcb5a3d57e9681b840bd69b7704d597af716ebfe0464a866","crates/features/lint/src/lint/tasks/warnings.rs":"sha256:260d6a015b45f23c79c5c2fe636783b1b77b3e732bd1c6d8cd86c67f1c69b973","crates/features/lint/tests/lint_plan_slips.rs":"sha256:4439b3b943cc029302de9c12ff0ea56f22deedd27b382ede2d3c5f753b7044a2"}
+---
+2026-12-29T00:18:29.048Z

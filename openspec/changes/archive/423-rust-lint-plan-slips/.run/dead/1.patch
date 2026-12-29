@@ -1,0 +1,1023 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 91a804236..438c4532a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -535,6 +535,7 @@ dependencies = [
+  "osq-kernel-storage",
+  "osq-kernel-vcs",
+  "serde_json",
++ "toml",
+  "yaml-rust2",
+ ]
+ 
+diff --git a/crates/features/lint/Cargo.toml b/crates/features/lint/Cargo.toml
+index 3c4b2ccc1..6f8e11e47 100644
+--- a/crates/features/lint/Cargo.toml
++++ b/crates/features/lint/Cargo.toml
+@@ -18,6 +18,7 @@ osq-kernel-linter.workspace = true
+ osq-kernel-storage.workspace = true
+ osq-kernel-vcs.workspace = true
+ serde_json.workspace = true
++toml.workspace = true
+ yaml-rust2.workspace = true
+ 
+ [dev-dependencies]
+diff --git a/crates/features/lint/src/lint/tasks.rs b/crates/features/lint/src/lint/tasks.rs
+index 145b1b53a..6db57fdbf 100644
+--- a/crates/features/lint/src/lint/tasks.rs
++++ b/crates/features/lint/src/lint/tasks.rs
+@@ -5,6 +5,7 @@
+ 
+ mod checks;
+ mod named;
++mod starts;
+ mod warnings;
+ 
+ use std::cmp::Ordering;
+@@ -72,6 +73,16 @@ pub(super) struct Input<'a> {
+ pub(super) struct GatedPaths {
+     /// The folder and crate test folders, each relative to the root.
+     folders: Vec<String>,
++    /// The crate manifests among the project paths, in project path order.
++    pub(super) manifests: Vec<CrateManifest>,
++}
++
++/// One crate manifest among the project paths.
++pub(super) struct CrateManifest {
++    /// The folder holding the manifest, relative to the root.
++    pub(super) folder: String,
++    /// The package name the manifest declares, if any.
++    pub(super) package: Option<String>,
+ }
+ 
+ impl GatedPaths {
+@@ -80,6 +91,7 @@ impl GatedPaths {
+     /// Implements: rust-lint/lint-task-rules
+     pub(super) fn read(root: &Path) -> Self {
+         let mut folders = vec!["tests".to_owned()];
++        let mut manifests = Vec::new();
+         for path in project_paths(root) {
+             if last_part(&path) != CARGO_MANIFEST {
+                 continue;
+@@ -88,10 +100,14 @@ impl GatedPaths {
+             for test in CRATE_TEST_FOLDERS {
+                 folders.push(join_folder(folder, test));
+             }
++            manifests.push(CrateManifest {
++                folder: folder.to_owned(),
++                package: package_name(root, &path),
++            });
+         }
+         folders.sort();
+         folders.dedup();
+-        Self { folders }
++        Self { folders, manifests }
+     }
+ 
+     /// True when the gate governs a path.
+@@ -104,6 +120,19 @@ impl GatedPaths {
+     }
+ }
+ 
++/// The package name a Cargo manifest declares, or none when it cannot be read
++/// or declares none.
++fn package_name(root: &Path, path: &str) -> Option<String> {
++    let text = fs::read_to_string(root.join(path)).ok()?;
++    let manifest: toml::Table = text.parse().ok()?;
++    manifest
++        .get("package")
++        .and_then(toml::Value::as_table)
++        .and_then(|package| package.get("name"))
++        .and_then(toml::Value::as_str)
++        .map(str::to_owned)
++}
++
+ /// The task rule findings for one change, in TypeScript's order.
+ ///
+ /// Implements: rust-lint/lint-task-rules
+@@ -125,7 +154,7 @@ pub(crate) fn findings(root: &Path, change: &Path, folder: &str, config: &Config
+         let Some(content) = read_utf8(&tasks_folder.join(&name)) else {
+             continue;
+         };
+-        let outcome = checks::findings(&input, &name, &file, &content);
++        let outcome = checks::findings(&input, folder, &name, &file, &content);
+         findings.extend(outcome.findings);
+         if let Some(task) = outcome.task {
+             tasks.push(task);
+@@ -134,6 +163,7 @@ pub(crate) fn findings(root: &Path, change: &Path, folder: &str, config: &Config
+     findings.extend(warnings::findings(
+         root,
+         &tasks,
++        &gated,
+         config.banned_words.is_empty(),
+     ));
+     findings
+diff --git a/crates/features/lint/src/lint/tasks/checks.rs b/crates/features/lint/src/lint/tasks/checks.rs
+index e6fc3fb05..78fb170ac 100644
+--- a/crates/features/lint/src/lint/tasks/checks.rs
++++ b/crates/features/lint/src/lint/tasks/checks.rs
+@@ -9,7 +9,7 @@ use yaml_rust2::yaml::{Hash, Yaml};
+ 
+ use super::super::finding::{Finding, Severity};
+ use super::super::verify;
+-use super::{Input, TaskData, regular_file};
++use super::{CHANGES, Input, OPENSPEC, TaskData, regular_file};
+ 
+ /// The findings one task file gives, and its data when its frontmatter parses.
+ pub(super) struct Outcome {
+@@ -20,7 +20,13 @@ pub(super) struct Outcome {
+ }
+ 
+ /// Every per-task finding for one task file.
+-pub(super) fn findings(input: &Input, name: &str, path: &str, content: &str) -> Outcome {
++pub(super) fn findings(
++    input: &Input,
++    folder: &str,
++    name: &str,
++    path: &str,
++    content: &str,
++) -> Outcome {
+     let mut findings = Vec::new();
+     let frontmatter = parse_frontmatter(content);
+     if let Err(syntax) = &frontmatter {
+@@ -67,6 +73,7 @@ pub(super) fn findings(input: &Input, name: &str, path: &str, content: &str) ->
+     let analysis = add_verify(&mut findings, input, name, path, &file.verify);
+     add_limits(&mut findings, input, name, path, &file);
+     add_braces(&mut findings, name, path, &file.scope, &file.entry);
++    add_own_folder(&mut findings, input.root, folder, name, path, &file.scope);
+     Outcome {
+         findings,
+         task: Some(TaskData {
+@@ -302,6 +309,34 @@ fn add_braces(
+     }
+ }
+ 
++/// Adds one error per scope entry whose resolved paths reach the change's own
++/// folder.
++fn add_own_folder(
++    findings: &mut Vec<Finding>,
++    root: &Path,
++    folder: &str,
++    name: &str,
++    path: &str,
++    scope: &[String],
++) {
++    let prefix = format!("{OPENSPEC}/{CHANGES}/{folder}/");
++    for raw in scope {
++        let entry = js_trim(raw);
++        if scope_files(root, std::slice::from_ref(raw))
++            .iter()
++            .any(|resolved| resolved.starts_with(&prefix))
++        {
++            findings.push(error(
++                path,
++                format!(
++                    "Task in {name} scope entry \"{entry}\" covers the change's own folder, which \
++                     no task may edit; list the files a task reads there under entry"
++                ),
++            ));
++        }
++    }
++}
++
+ /// True when a text holds `{...}` with at least one comma and no other brace.
+ fn holds_brace_group(text: &str) -> bool {
+     for (start, _) in text.match_indices('{') {
+diff --git a/crates/features/lint/src/lint/tasks/named.rs b/crates/features/lint/src/lint/tasks/named.rs
+index f0afca58e..c6f00039b 100644
+--- a/crates/features/lint/src/lint/tasks/named.rs
++++ b/crates/features/lint/src/lint/tasks/named.rs
+@@ -68,7 +68,7 @@ fn normalize(value: &str) -> String {
+ }
+ 
+ /// Splits a command at whitespace outside quotes, dropping the quote characters.
+-fn tokenize(command: &str) -> Vec<String> {
++pub(super) fn tokenize(command: &str) -> Vec<String> {
+     let mut tokens = Vec::new();
+     let mut current = String::new();
+     let mut quote: Option<char> = None;
+diff --git a/crates/features/lint/src/lint/tasks/starts.rs b/crates/features/lint/src/lint/tasks/starts.rs
+new file mode 100644
+index 000000000..ff00b67fd
+--- /dev/null
++++ b/crates/features/lint/src/lint/tasks/starts.rs
+@@ -0,0 +1,84 @@
++//! Finding the tests a task's verify command names.
++
++use std::path::Path;
++
++use super::{GatedPaths, join_folder, named, regular_file};
++
++/// The `cargo` binary token.
++const CARGO: &str = "cargo";
++/// The `cargo test` subcommand token.
++const CARGO_TEST: &str = "test";
++/// The cargo test selection flag.
++const TEST_FLAG: &str = "--test";
++/// The short cargo package selection flag.
++const SHORT_PACKAGE_FLAG: &str = "-p";
++/// The long cargo package selection flag.
++const LONG_PACKAGE_FLAG: &str = "--package";
++
++/// The existing test files a verify command names, or none when it names no
++/// test or names something still to be made.
++pub(super) fn tests(root: &Path, verify: &str, gated: &GatedPaths) -> Option<Vec<String>> {
++    if !named::missing(root, verify).is_empty() {
++        return None;
++    }
++    let mut tests = named_tests(root, verify, gated);
++    tests.extend(cargo_tests(root, verify, gated)?);
++    (!tests.is_empty()).then_some(tests)
++}
++
++/// The named paths that exist, are gated test paths and do not start with `./`.
++fn named_tests(root: &Path, verify: &str, gated: &GatedPaths) -> Vec<String> {
++    named::list(verify)
++        .into_iter()
++        .filter(|path| !path.starts_with("./"))
++        .filter(|path| gated.covers(path) && regular_file(root, path))
++        .collect()
++}
++
++/// The crate test files a `cargo test` verify command names, or none when one
++/// of its `--test` names finds no file.
++fn cargo_tests(root: &Path, verify: &str, gated: &GatedPaths) -> Option<Vec<String>> {
++    let tokens = named::tokenize(verify);
++    if tokens.first().map(String::as_str) != Some(CARGO)
++        || tokens.get(1).map(String::as_str) != Some(CARGO_TEST)
++    {
++        return Some(Vec::new());
++    }
++    let packages = following(&tokens, &[SHORT_PACKAGE_FLAG, LONG_PACKAGE_FLAG]);
++    let mut tests = Vec::new();
++    for name in following(&tokens, &[TEST_FLAG]) {
++        tests.push(find_cargo_test(root, gated, &name, &packages)?);
++    }
++    Some(tests)
++}
++
++/// The tokens directly after any flag in `flags`, in command order.
++fn following(tokens: &[String], flags: &[&str]) -> Vec<String> {
++    tokens
++        .windows(2)
++        .filter(|pair| flags.contains(&pair[0].as_str()))
++        .map(|pair| pair[1].clone())
++        .collect()
++}
++
++/// The first crate test file `tests/<name>.rs` among the permitted manifests.
++fn find_cargo_test(
++    root: &Path,
++    gated: &GatedPaths,
++    name: &str,
++    packages: &[String],
++) -> Option<String> {
++    let relative = format!("tests/{name}.rs");
++    gated
++        .manifests
++        .iter()
++        .filter(|manifest| {
++            packages.is_empty()
++                || manifest
++                    .package
++                    .as_ref()
++                    .is_some_and(|package| packages.contains(package))
++        })
++        .map(|manifest| join_folder(&manifest.folder, &relative))
++        .find(|path| regular_file(root, path))
++}
+diff --git a/crates/features/lint/src/lint/tasks/warnings.rs b/crates/features/lint/src/lint/tasks/warnings.rs
+index 98558a578..fde980981 100644
+--- a/crates/features/lint/src/lint/tasks/warnings.rs
++++ b/crates/features/lint/src/lint/tasks/warnings.rs
+@@ -8,10 +8,15 @@ use osq_kernel_specs::VerifyStarts;
+ 
+ use super::super::finding::{Finding, Severity};
+ use super::super::verify;
+-use super::{TaskData, named, task_order};
++use super::{GatedPaths, TaskData, named, starts, task_order};
+ 
+ /// Every cross-task warning for one change, in TypeScript's order.
+-pub(super) fn findings(root: &Path, tasks: &[TaskData], overlap: bool) -> Vec<Finding> {
++pub(super) fn findings(
++    root: &Path,
++    tasks: &[TaskData],
++    gated: &GatedPaths,
++    overlap: bool,
++) -> Vec<Finding> {
+     let mut ordered: Vec<&TaskData> = tasks.iter().collect();
+     ordered.sort_by(|left, right| task_order(&left.name, &right.name));
+     let mut findings = Vec::new();
+@@ -21,6 +26,7 @@ pub(super) fn findings(root: &Path, tasks: &[TaskData], overlap: bool) -> Vec<Fi
+     }
+     add_unresolved(root, &mut findings, &ordered);
+     add_verify_starts(root, &mut findings, &ordered);
++    add_red_verifies(root, gated, &mut findings, &ordered);
+     findings
+ }
+ 
+@@ -129,6 +135,34 @@ fn add_verify_starts(root: &Path, findings: &mut Vec<Finding>, tasks: &[&TaskDat
+     }
+ }
+ 
++/// Adds one warning per red task whose verify names tests that all exist.
++fn add_red_verifies(
++    root: &Path,
++    gated: &GatedPaths,
++    findings: &mut Vec<Finding>,
++    tasks: &[&TaskData],
++) {
++    let mut earlier: Vec<Vec<String>> = Vec::new();
++    for task in tasks {
++        if task.verify_starts == VerifyStarts::Red
++            && let Some(tests) = starts::tests(root, &task.verify, gated)
++            && !tests.iter().any(|test| named::covered_by(test, &earlier))
++        {
++            findings.push(warning(
++                &task.path,
++                format!(
++                    "Task in {} has verify_starts: red, but every test its verify names already \
++                     exists ({}) and no earlier task changes one; use verify_starts: green when \
++                     they pass today",
++                    task.name,
++                    tests.join(", ")
++                ),
++            ));
++        }
++        earlier.push(task.scope.clone());
++    }
++}
++
+ /// The word a `verify_starts` value writes.
+ fn start_name(start: VerifyStarts) -> &'static str {
+     match start {
+diff --git a/crates/features/lint/tests/lint_plan_slips.rs b/crates/features/lint/tests/lint_plan_slips.rs
+new file mode 100644
+index 000000000..96912443b
+--- /dev/null
++++ b/crates/features/lint/tests/lint_plan_slips.rs
+@@ -0,0 +1,458 @@
++//! Proves lint catches scope entries over the change's own folder and red
++//! verifies that already name only standing tests.
++
++mod copy;
++mod support;
++
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++use osq_core::FeatureError;
++
++use support::write;
++
++/// The task file every row writes.
++const TASK: &str = "openspec/changes/001-clean/tasks/1.md";
++/// The second task file the later-task rows write.
++const TASK_TWO: &str = "openspec/changes/001-clean/tasks/2.md";
++
++/// One row of the own-folder scope table.
++struct ScopeRow {
++    /// The scratch folder's name for this row.
++    name: &'static str,
++    /// The task's scope entries.
++    entries: &'static [&'static str],
++    /// The entries the row expects lint to name in error order.
++    named: &'static [&'static str],
++}
++
++/// Every row of "Scope in its own change folder", in the table's order.
++fn scope_rows() -> Vec<ScopeRow> {
++    vec![
++        ScopeRow {
++            name: "delta_spec",
++            entries: &["openspec/changes/001-clean/specs/delta/spec.md"],
++            named: &["openspec/changes/001-clean/specs/delta/spec.md"],
++        },
++        ScopeRow {
++            name: "missing_dot_slash",
++            entries: &["./openspec/changes/001-clean/new.json"],
++            named: &["./openspec/changes/001-clean/new.json"],
++        },
++        ScopeRow {
++            name: "folder",
++            entries: &["openspec/changes/001-clean/"],
++            named: &["openspec/changes/001-clean/"],
++        },
++        ScopeRow {
++            name: "unmatched_glob",
++            entries: &["openspec/changes/001-clean/golden/**"],
++            named: &["openspec/changes/001-clean/golden/**"],
++        },
++        ScopeRow {
++            name: "openspec_glob",
++            entries: &["openspec/**/proposal.md"],
++            named: &["openspec/**/proposal.md"],
++        },
++        ScopeRow {
++            name: "mixed",
++            entries: &[
++                "openspec/changes/001-clean/a",
++                "crates/delta/src/lib.rs",
++                "openspec/changes/001-clean/b",
++            ],
++            named: &[
++                "openspec/changes/001-clean/a",
++                "openspec/changes/001-clean/b",
++            ],
++        },
++        ScopeRow {
++            name: "other_change",
++            entries: &["openspec/changes/002-bad-delta/proposal.md"],
++            named: &[],
++        },
++        ScopeRow {
++            name: "similar_prefix",
++            entries: &["openspec/changes/001-clean-up/x.md"],
++            named: &[],
++        },
++    ]
++}
++
++/// One row of the red verify table.
++struct RedRow {
++    /// The scratch folder's name for this row.
++    name: &'static str,
++    /// The task's verify command.
++    verify: &'static str,
++    /// The task's declared `verify_starts`, or none when absent.
++    verify_starts: Option<&'static str>,
++    /// The warning's paths, or none when the row gives no warning.
++    paths: Option<&'static str>,
++}
++
++/// Every row of "Red verify that starts green", in the table's order.
++fn red_rows() -> Vec<RedRow> {
++    let mut rows = red_rows_warned();
++    rows.extend(red_rows_quiet());
++    rows
++}
++
++/// The red-verify rows that expect a warning with paths.
++fn red_rows_warned() -> Vec<RedRow> {
++    vec![
++        RedRow {
++            name: "short_package_red",
++            verify: "cargo test -p delta --test old",
++            verify_starts: Some("red"),
++            paths: Some("crates/delta/tests/old.rs"),
++        },
++        RedRow {
++            name: "long_package_default",
++            verify: "cargo test --package delta --test old",
++            verify_starts: None,
++            paths: Some("crates/delta/tests/old.rs"),
++        },
++        RedRow {
++            name: "two_packages_two_tests",
++            verify: "cargo test -p delta -p other-name --test old --test shared",
++            verify_starts: None,
++            paths: Some("crates/delta/tests/old.rs, crates/other/tests/shared.rs"),
++        },
++        RedRow {
++            name: "unfiltered_shared",
++            verify: "cargo test --test shared",
++            verify_starts: None,
++            paths: Some("crates/other/tests/shared.rs"),
++        },
++        RedRow {
++            name: "node_test",
++            verify: "node --test tests/old.test.ts",
++            verify_starts: None,
++            paths: Some("tests/old.test.ts"),
++        },
++        RedRow {
++            name: "node_import_and_test",
++            verify: "node --import ./tests/setup.ts --test tests/old.test.ts",
++            verify_starts: None,
++            paths: Some("tests/old.test.ts"),
++        },
++    ]
++}
++
++/// The red-verify rows that expect no such warning.
++fn red_rows_quiet() -> Vec<RedRow> {
++    vec![
++        RedRow {
++            name: "green",
++            verify: "cargo test -p delta --test old",
++            verify_starts: Some("green"),
++            paths: None,
++        },
++        RedRow {
++            name: "any",
++            verify: "cargo test -p delta --test old",
++            verify_starts: Some("any"),
++            paths: None,
++        },
++        RedRow {
++            name: "missing_cargo_test",
++            verify: "cargo test -p delta --test old --test new",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "wrong_package",
++            verify: "cargo test -p delta --test shared",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "unknown_package",
++            verify: "cargo test -p gone --test old",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "no_test_flag",
++            verify: "cargo test -p delta",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "clippy",
++            verify: "cargo clippy -p delta --test old",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "non_test_source",
++            verify: "sh crates/delta/src/lib.rs",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "directory_only",
++            verify: "node --test tests/",
++            verify_starts: None,
++            paths: None,
++        },
++        RedRow {
++            name: "cargo_alone",
++            verify: "cargo",
++            verify_starts: None,
++            paths: None,
++        },
++    ]
++}
++
++/// Proves every row of "Scope in its own change folder".
++///
++/// Covers: rust-lint/scope-in-its-own-change-folder
++#[test]
++fn scope_in_own_change_folder() {
++    for row in scope_rows() {
++        let root = copy::fixture(&format!("lint_plan_slips/scope/{}", row.name));
++        write(&root, TASK, scope_task(row.entries));
++        let result = support::run(&root, "1");
++        if row.named.is_empty() {
++            let output = result.unwrap_or_else(|error| {
++                panic!("{}: expected valid output, got {error:?}", row.name);
++            });
++            assert_eq!(output.text, "001-clean: valid\n", "{}", row.name);
++            continue;
++        }
++        let FeatureError::Failed {
++            command, message, ..
++        } = result.expect_err("the own-folder scope is an error")
++        else {
++            panic!("{}: expected a failed error", row.name);
++        };
++        assert_eq!(command, "lint", "{}", row.name);
++        assert_eq!(message, scope_message(row.named), "{}", row.name);
++    }
++}
++
++/// Proves every row of "Red verify that starts green".
++///
++/// Covers: rust-lint/red-verify-that-starts-green
++#[test]
++fn red_verify_that_starts_green() {
++    for row in red_rows() {
++        let root = red_repo(&format!("lint_plan_slips/red/{}", row.name));
++        write(
++            &root,
++            TASK,
++            red_task(
++                row.verify,
++                row.verify_starts,
++                "crates/delta/src/lib.rs",
++                false,
++            ),
++        );
++        let result = support::run(&root, "1");
++        let Some(paths) = row.paths else {
++            let text = result_text(result);
++            assert!(
++                !text.contains("has verify_starts: red"),
++                "{}: unexpected red-verify warning in {text:?}",
++                row.name
++            );
++            continue;
++        };
++        let output = result.unwrap_or_else(|error| {
++            panic!("{}: expected warning output, got {error:?}", row.name);
++        });
++        assert_eq!(output.text, red_message("1.md", paths), "{}", row.name);
++    }
++}
++
++/// Proves "Red verify after another task".
++///
++/// Covers: rust-lint/red-verify-after-another-task
++#[test]
++fn red_verify_after_another_task() {
++    let root = red_repo("lint_plan_slips/after/uncovered");
++    write(
++        &root,
++        TASK,
++        red_task("cargo test -p delta", None, "crates/delta/src/lib.rs", true),
++    );
++    write(
++        &root,
++        TASK_TWO,
++        red_task(
++            "cargo test -p delta --test old --test two",
++            None,
++            "crates/delta/Cargo.toml",
++            false,
++        ),
++    );
++    let text = result_text(support::run(&root, "1"));
++    let warning = format!(
++        "001-clean: warning {TASK_TWO}: {}",
++        red_warning(
++            "2.md",
++            "crates/delta/tests/old.rs, crates/delta/tests/two.rs"
++        )
++    );
++    assert!(
++        text.contains(&warning),
++        "uncovered: missing warning in {text:?}"
++    );
++
++    let root = red_repo("lint_plan_slips/after/covered");
++    write(
++        &root,
++        TASK,
++        red_task(
++            "cargo test -p delta",
++            None,
++            "crates/delta/tests/two.rs",
++            true,
++        ),
++    );
++    write(
++        &root,
++        TASK_TWO,
++        red_task(
++            "cargo test -p delta --test old --test two",
++            None,
++            "crates/delta/Cargo.toml",
++            false,
++        ),
++    );
++    let text = result_text(support::run(&root, "1"));
++    assert!(
++        !text.contains("Task in 2.md has verify_starts: red"),
++        "covered: unexpected warning in {text:?}"
++    );
++
++    let root = red_repo("lint_plan_slips/after/alone");
++    write(
++        &root,
++        TASK,
++        red_task(
++            "node --test tests/old.test.ts tests/new.test.ts",
++            None,
++            "tests/new.test.ts",
++            false,
++        ),
++    );
++    let output = support::run(&root, "1").expect("the missing test suppresses the warning");
++    assert_eq!(output.text, "001-clean: valid\n");
++}
++
++/// A task file with the row's scope entries.
++fn scope_task(entries: &[&str]) -> String {
++    let mut text = String::from("---\ntitle: T\nverify: cargo test -p delta\nscope:\n");
++    for entry in entries {
++        text.push_str("  - ");
++        text.push_str(entry);
++        text.push('\n');
++    }
++    text.push_str("---\n- [ ] a\n");
++    text
++}
++
++/// The error message the own-folder scope rows expect.
++fn scope_message(named: &[&str]) -> String {
++    let count = named.len();
++    let word = if count == 1 { "finding" } else { "findings" };
++    let mut lines = vec![format!("001-clean: {count} {word}")];
++    for entry in named {
++        lines.push(format!(
++            "001-clean: error {TASK}: Task in 1.md scope entry \"{entry}\" covers the change's \
++             own folder, which no task may edit; list the files a task reads there under entry"
++        ));
++    }
++    lines.join("\n")
++}
++
++/// A task file with the row's verify, start, scope and tests modifier.
++fn red_task(
++    verify: &str,
++    verify_starts: Option<&str>,
++    scope_entry: &str,
++    tests_modify: bool,
++) -> String {
++    let mut text = format!("---\ntitle: T\nverify: {verify}\n");
++    if let Some(start) = verify_starts {
++        text.push_str("verify_starts: ");
++        text.push_str(start);
++        text.push('\n');
++    }
++    if tests_modify {
++        text.push_str("tests.modify: true\n");
++    }
++    text.push_str("scope:\n  - ");
++    text.push_str(scope_entry);
++    text.push_str("\n---\n- [ ] a\n");
++    text
++}
++
++/// A fresh scratch git repository with the fixture and the standing tests.
++fn red_repo(name: &str) -> PathBuf {
++    let root = copy::fixture(name);
++    write(&root, "crates/delta/tests/old.rs", "");
++    write(&root, "crates/delta/tests/two.rs", "");
++    write(&root, "crates/other/tests/shared.rs", "");
++    write(&root, "tests/old.test.ts", "");
++    write(&root, "tests/setup.ts", "");
++    write(
++        &root,
++        "crates/other/Cargo.toml",
++        "[package]\nname = \"other-name\"\nversion = \"0.1.0\"\nedition = \"2024\"\n",
++    );
++    git(&root, &["init"]);
++    git(&root, &["add", "."]);
++    root
++}
++
++/// Runs git in the scratch repository with isolated settings.
++fn git(root: &Path, args: &[&str]) {
++    let mut command = Command::new("git");
++    command.args(args).current_dir(root);
++    command
++        .env("GIT_CONFIG_GLOBAL", "/dev/null")
++        .env("GIT_CONFIG_NOSYSTEM", "1")
++        .env(
++            "GIT_CEILING_DIRECTORIES",
++            root.to_string_lossy().into_owned(),
++        )
++        .env("GIT_CONFIG_COUNT", "1")
++        .env("GIT_CONFIG_KEY_0", "maintenance.auto")
++        .env("GIT_CONFIG_VALUE_0", "false");
++    let output = command.output().expect("git starts");
++    assert!(
++        output.status.success(),
++        "git {} failed: {}",
++        args.join(" "),
++        String::from_utf8_lossy(&output.stderr)
++    );
++}
++
++/// The full warning line and valid line a red-verify row with tests expects.
++fn red_message(name: &str, paths: &str) -> String {
++    format!(
++        "001-clean: warning {TASK}: {}\n001-clean: valid\n",
++        red_warning(name, paths)
++    )
++}
++
++/// The red-verify warning sentence for one task and paths.
++fn red_warning(name: &str, paths: &str) -> String {
++    format!(
++        "Task in {name} has verify_starts: red, but every test its verify names already exists \
++         ({paths}) and no earlier task changes one; use verify_starts: green when they pass today"
++    )
++}
++
++/// The output text or failure message of a lint run.
++fn result_text(result: Result<osq_core::Output, FeatureError>) -> String {
++    match result {
++        Ok(output) => output.text,
++        Err(FeatureError::Failed { message, .. }) => message,
++        Err(other) => panic!("unexpected error {other:?}"),
++    }
++}
+diff --git a/openspec/changes/423-rust-lint-plan-slips/.run/dead/1.md b/openspec/changes/423-rust-lint-plan-slips/.run/dead/1.md
+new file mode 100644
+index 000000000..fbcaa2a8e
+--- /dev/null
++++ b/openspec/changes/423-rust-lint-plan-slips/.run/dead/1.md
+@@ -0,0 +1,48 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 100
++fingerprint: sha256:3fa3220581bd62d591ef5f2bc6c1034e4566559b8465691a1c55bfa7ca1e1b87
++---
++Change-level verification failed after task verification passed.
++        FAIL [   0.815s] (1700/1724) osq-kernel-vcs::patch_apply patch_that_does_not_fit
++  stdout ───
++
++    running 1 test
++    test patch_that_does_not_fit ... FAILED
++
++    failures:
++
++    failures:
++        patch_that_does_not_fit
++
++    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.80s
++
++  stderr ───
++
++    thread 'patch_that_does_not_fit' (1455077) panicked at crates/kernel/vcs/tests/patch_apply.rs:93:10:
++    the patch must not fit the tree: ()
++    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++  Cancelling due to test failure: 15 tests still running
++        PASS [   0.315s] (1701/1724) osq-kernel-vcs::state_reads directory_outside_any_repository
++        PASS [   0.782s] (1702/1724) osq-kernel-vcs::setup_reads setup_reads_of_a_repository
++        PASS [   0.533s] (1703/1724) osq-kernel-vcs::state_reads unborn_repository
++        PASS [   2.190s] (1704/1724) osq-kernel-vcs::patch_and_discard discard_in_an_osq_worktree
++        PASS [   0.673s] (1705/1724) osq-kernel-vcs::tree_record tree_record_path_and_lines
++        PASS [   1.798s] (1706/1724) osq-kernel-vcs::patch_apply patch_applied_with_a_path_left_out
++        PASS [   3.951s] (1707/1724) osq-kernel-vcs::dependency_state dependency_states
++        PASS [   3.791s] (1708/1724) osq-kernel-vcs::git_no_identity committer_of_a_commit
++        PASS [   1.533s] (1709/1724) osq-kernel-vcs::state_reads state_of_the_read_repository
++        PASS [  22.033s] (1710/1724) osq-kernel-storage::archive_corpus golden_rows
++        PASS [   4.465s] (1711/1724) osq-kernel-vcs::git_timeouts commands_that_run_out_of_time
++        PASS [  28.498s] (1712/1724) osq-kernel-storage::files_corpus golden_disclosure_rows
++        PASS [  31.268s] (1713/1724) osq-kernel-specs::replay_corpus archive_replays_living_specs
++        PASS [  31.531s] (1714/1724) osq-kernel-storage::history_corpus golden_event_table_rows
++        PASS [  24.802s] (1715/1724) osq-kernel-storage::specs_corpus golden_spec_table_rows
++────────────
++     Summary [ 120.458s] 1715/1724 tests run: 1714 passed, 1 failed, 0 skipped
++        FAIL [   0.815s] (1700/1724) osq-kernel-vcs::patch_apply patch_that_does_not_fit
++warning: 9/1724 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
++error: test run failed
++Full output: .run/logs/change-1.log
+diff --git a/openspec/changes/423-rust-lint-plan-slips/.run/events/1.jsonl b/openspec/changes/423-rust-lint-plan-slips/.run/events/1.jsonl
+new file mode 100644
+index 000000000..774c61ba0
+--- /dev/null
++++ b/openspec/changes/423-rust-lint-plan-slips/.run/events/1.jsonl
+@@ -0,0 +1,119 @@
++{"type":"verify_ran","timestamp":"2026-12-28T23:37:53.730Z","data":{"command":"cargo test -p osq-feature-lint --test lint_plan_slips","exitCode":101,"duration":0.72,"log":".run/logs/1-1.log","output":"error: no test target named `lint_plan_slips` in `osq-feature-lint` package\nhelp: available test targets:\n    feature\n    lint_arguments\n    lint_banned_words\n    lint_change_ids\n    lint_check_errors\n    lint_config_error\n    lint_entry_git\n    lint_entry_paths\n    lint_finds_no_change\n    lint_fixture_changes\n    lint_json\n    lint_land_mode\n    lint_nested_root\n    lint_no_tasks\n    lint_plan_reaction\n    lint_proposal_rules\n    lint_proposal_verify\n    lint_repository\n    lint_several_changes\n    lint_task_rules\n    lint_verify_commands\n","phase":"pre_spawn","expected":"red","mismatch":false}}
++{"type":"measures","timestamp":"2026-12-28T23:38:00.243Z","data":{"phase":"start","scopeResolver":2,"scopeFiles":5,"scopeLines":905,"repoFiles":16378,"repoLines":1288774,"importFanIn":0,"proposalWords":512,"taskWords":337,"deltaRequirements":2,"deltaScenarios":3,"dependencies":{"crates/features/lint/Cargo.toml":["osq-core","osq-kernel-config","osq-kernel-linter","osq-kernel-loop","osq-kernel-specs","osq-kernel-storage","osq-kernel-vcs","serde_json","yaml-rust2"]}}}
++{"type":"started","timestamp":"2026-12-28T23:38:00.370Z","data":{"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.3.0","attempt":1,"projectCommit":"9f10ae28","pid":4141097,"timeoutSeconds":3600,"version":"0.3.0","commit":"dbb81a28"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.019Z","data":{"tool":"read","summary":"crates/features/lint/Cargo.toml"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.024Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/tasks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.027Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/tasks/checks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.031Z","data":{"tool":"read","summary":"crates/features/lint/tests/lint_entry_git.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.035Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/tasks/warnings.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:06.040Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/tasks/named.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:06.126Z","data":{"promptTokens":78532,"candidateTokens":245,"totalTokens":78777,"cachedTokens":0,"reasoningTokens":138,"cost":0.012009599999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:38:09.040Z","data":{"tool":"read","summary":"crates/features/lint/tests/support.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:09.042Z","data":{"tool":"read","summary":"crates/features/lint/tests/copy.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:09.065Z","data":{"tool":"shell","summary":"{\"command\":\"find crates/features/lint -maxdepth 4 -type f | "}}
++{"type":"tool","timestamp":"2026-12-28T23:38:09.068Z","data":{"tool":"shell","summary":"{\"command\":\"find openspec/changes/423-rust-lint-plan-slips -"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:09.156Z","data":{"promptTokens":14941,"candidateTokens":177,"totalTokens":15118,"cachedTokens":78848,"reasoningTokens":117,"cost":0.002654094}}
++{"type":"tool","timestamp":"2026-12-28T23:38:11.228Z","data":{"tool":"read","summary":"crates/features/lint/tests/lint_task_rules.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:11.229Z","data":{"tool":"read","summary":"crates/features/lint/tests/copy/mod.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:11.230Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/verify.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:11.231Z","data":{"tool":"read","summary":"crates/features/lint/tests/support/mod.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:11.317Z","data":{"promptTokens":1296,"candidateTokens":180,"totalTokens":1476,"cachedTokens":93952,"reasoningTokens":60,"cost":0.000620256}}
++{"type":"tool","timestamp":"2026-12-28T23:38:13.252Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"Cargo.toml\\\" crates/features/lint/tes"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:13.254Z","data":{"tool":"shell","summary":"{\"command\":\"find crates/features/lint/tests/fixtures/lint-pr"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:13.275Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"pub fn scope_files\\\\|fn scope_files\\\""}}
++{"type":"tool","timestamp":"2026-12-28T23:38:13.573Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"toml\\\" --include=Cargo.toml . | head "}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:13.657Z","data":{"promptTokens":9855,"candidateTokens":203,"totalTokens":10058,"cachedTokens":95232,"reasoningTokens":47,"cost":0.001913946}}
++{"type":"tool","timestamp":"2026-12-28T23:38:15.935Z","data":{"tool":"read","summary":"crates/features/lint/tests/fixtures/lint-project/Cargo.toml"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:15.936Z","data":{"tool":"read","summary":"crates/features/lint/src/lint.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:15.937Z","data":{"tool":"read","summary":"crates/kernel/specs/src/owners/scope.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:15.939Z","data":{"tool":"read","summary":"crates/features/lint/tests/fixtures/lint-project/crates/delta/Cargo.toml"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:15.940Z","data":{"tool":"read","summary":"crates/features/lint/tests/fixtures/lint-project/openspec/changes/001-clean/tasks/1.md"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:16.021Z","data":{"promptTokens":1006,"candidateTokens":249,"totalTokens":1255,"cachedTokens":105216,"reasoningTokens":18,"cost":0.000626748}}
++{"type":"tool","timestamp":"2026-12-28T23:38:18.062Z","data":{"tool":"read","summary":"crates/features/lint/src/lint.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:18.063Z","data":{"tool":"read","summary":"crates/features/lint/src/lint/entry.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:18.064Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"toml::\\\" crates/features/run crates/k"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:18.066Z","data":{"tool":"shell","summary":"{\"command\":\"ls openspec/changes/423-rust-lint-plan-slips/.ru"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:18.146Z","data":{"promptTokens":3971,"candidateTokens":204,"totalTokens":4175,"cachedTokens":106240,"reasoningTokens":16,"cost":0.0010463699999999998}}
++{"type":"tool","timestamp":"2026-12-28T23:38:45.701Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"fn line_endings\\\" -A80 crates/kernel/"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:45.705Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"fn line_endings\\\\|fn project_git_root"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:45.707Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"fn parse_task_file\\\\|struct TaskFile\\"}}
++{"type":"tool","timestamp":"2026-12-28T23:38:45.710Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"pub enum VerifyStarts\\\" -A30 crates/k"}}
++{"type":"tokens","timestamp":"2026-12-28T23:38:45.948Z","data":{"promptTokens":7313,"candidateTokens":210,"totalTokens":7523,"cachedTokens":110336,"reasoningTokens":5852,"cost":0.005065157999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:39:01.818Z","data":{"tool":"read","summary":"Cargo.toml"}}
++{"type":"tool","timestamp":"2026-12-28T23:39:01.829Z","data":{"tool":"shell","summary":"{\"command\":\"cat scripts/verify-rust.sh\"}"}}
++{"type":"tool","timestamp":"2026-12-28T23:39:01.834Z","data":{"tool":"shell","summary":"{\"command\":\"cat crates/features/lint/tests/fixtures/lint-pro"}}
++{"type":"tokens","timestamp":"2026-12-28T23:39:02.130Z","data":{"promptTokens":7830,"candidateTokens":153,"totalTokens":7983,"cachedTokens":123648,"reasoningTokens":3146,"cost":0.0035248439999999996}}
++{"type":"tool","timestamp":"2026-12-28T23:39:04.455Z","data":{"tool":"shell","summary":"{\"command\":\"grep -n 'name = \\\"osq-feature-lint\\\"' -A25 Cargo"}}
++{"type":"tool","timestamp":"2026-12-28T23:39:04.464Z","data":{"tool":"shell","summary":"{\"command\":\"grep -n 'name = \\\"toml\\\"' -A5 Cargo.lock | head\""}}
++{"type":"tool","timestamp":"2026-12-28T23:39:04.468Z","data":{"tool":"shell","summary":"{\"command\":\"grep -n 'name = \\\"osq-feature-run\\\"' -A30 Cargo."}}
++{"type":"tokens","timestamp":"2026-12-28T23:39:04.848Z","data":{"promptTokens":3105,"candidateTokens":151,"totalTokens":3256,"cachedTokens":134656,"reasoningTokens":67,"cost":0.001000518}}
++{"type":"tool","timestamp":"2026-12-28T23:39:18.816Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"as_str\\\\|as_table\\\" crates/kernel/con"}}
++{"type":"tool","timestamp":"2026-12-28T23:39:18.847Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"toml::Table\\\\|text.parse\\\" crates/ker"}}
++{"type":"tokens","timestamp":"2026-12-28T23:39:19.330Z","data":{"promptTokens":834,"candidateTokens":121,"totalTokens":955,"cachedTokens":137728,"reasoningTokens":2181,"cost":0.001919484}}
++{"type":"tool","timestamp":"2026-12-28T23:39:21.379Z","data":{"tool":"read","summary":"crates/features/run/src/feature/manifests.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:39:21.925Z","data":{"promptTokens":317,"candidateTokens":65,"totalTokens":382,"cachedTokens":140800,"reasoningTokens":9,"cost":0.00051435}}
++{"type":"tool","timestamp":"2026-12-28T23:39:27.458Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"verify_starts: red, but every test\\\\|"}}
++{"type":"tool","timestamp":"2026-12-28T23:39:27.465Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"verify_starts.*red\\\" src crates/featu"}}
++{"type":"tokens","timestamp":"2026-12-28T23:39:27.603Z","data":{"promptTokens":1528,"candidateTokens":128,"totalTokens":1656,"cachedTokens":141056,"reasoningTokens":658,"cost":0.001123968}}
++{"type":"text","timestamp":"2026-12-28T23:40:35.799Z","data":{"text":"Now I'll implement the GatedPaths manifest tracking and own-folder scope check."}}
++{"type":"tool","timestamp":"2026-12-28T23:40:35.941Z","data":{"tool":"edit","summary":"crates/features/lint/Cargo.toml"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:35.953Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:35.958Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/named.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:35.970Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:35.982Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:40:36.263Z","data":{"promptTokens":1161,"candidateTokens":1673,"totalTokens":2834,"cachedTokens":142336,"reasoningTokens":13452,"cost":0.009676157999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:40:40.697Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/checks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:40.796Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/checks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:40.924Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/checks.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:40.970Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/checks.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:40:41.629Z","data":{"promptTokens":282,"candidateTokens":767,"totalTokens":1049,"cachedTokens":158464,"reasoningTokens":51,"cost":0.001008492}}
++{"type":"tool","timestamp":"2026-12-28T23:40:49.819Z","data":{"tool":"write","summary":"crates/features/lint/src/lint/tasks/starts.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:49.914Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/warnings.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:40:50.043Z","data":{"tool":"edit","summary":"crates/features/lint/src/lint/tasks/warnings.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:40:51.287Z","data":{"promptTokens":183,"candidateTokens":1638,"totalTokens":1821,"cachedTokens":159488,"reasoningTokens":199,"cost":0.0016081140000000001}}
++{"type":"tool","timestamp":"2026-12-28T23:41:16.798Z","data":{"tool":"write","summary":"crates/features/lint/tests/lint_plan_slips.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:16.921Z","data":{"promptTokens":309,"candidateTokens":3624,"totalTokens":3933,"cachedTokens":161280,"reasoningTokens":2831,"cost":0.0044031899999999995}}
++{"type":"tool","timestamp":"2026-12-28T23:41:30.805Z","data":{"tool":"shell","summary":"{\"command\":\"cargo test -p osq-feature-lint --test lint_plan_"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:30.898Z","data":{"promptTokens":139,"candidateTokens":73,"totalTokens":212,"cachedTokens":167936,"reasoningTokens":33,"cost":0.000588258}}
++{"type":"tool","timestamp":"2026-12-28T23:41:33.500Z","data":{"tool":"edit","summary":"crates/features/lint/tests/lint_plan_slips.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:33.589Z","data":{"promptTokens":1853,"candidateTokens":125,"totalTokens":1978,"cachedTokens":167936,"reasoningTokens":133,"cost":0.000936558}}
++{"type":"tool","timestamp":"2026-12-28T23:41:35.579Z","data":{"tool":"shell","summary":"{\"command\":\"cargo test -p osq-feature-lint --test lint_plan_"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:35.659Z","data":{"promptTokens":350,"candidateTokens":73,"totalTokens":423,"cachedTokens":169728,"reasoningTokens":5,"cost":0.0006084840000000001}}
++{"type":"tool","timestamp":"2026-12-28T23:41:38.188Z","data":{"tool":"shell","summary":"{\"command\":\"grep -n 'name = \\\"osq-feature-lint\\\"' -A16 Cargo"}}
++{"type":"tool","timestamp":"2026-12-28T23:41:39.725Z","data":{"tool":"shell","summary":"{\"command\":\"cargo fmt --all\",\"timeout\":120000}"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:40.017Z","data":{"promptTokens":360,"candidateTokens":107,"totalTokens":467,"cachedTokens":169984,"reasoningTokens":127,"cost":0.000704352}}
++{"type":"tool","timestamp":"2026-12-28T23:41:55.563Z","data":{"tool":"shell","summary":"{\"command\":\"cargo test -p osq-feature-lint --locked\",\"timeou"}}
++{"type":"tokens","timestamp":"2026-12-28T23:41:55.664Z","data":{"promptTokens":240,"candidateTokens":67,"totalTokens":307,"cachedTokens":170496,"reasoningTokens":24,"cost":0.000602088}}
++{"type":"tool","timestamp":"2026-12-28T23:42:04.421Z","data":{"tool":"shell","summary":"{\"command\":\"cargo clippy -p osq-feature-lint --all-targets -"}}
++{"type":"tokens","timestamp":"2026-12-28T23:42:04.507Z","data":{"promptTokens":2230,"candidateTokens":77,"totalTokens":2307,"cachedTokens":170752,"reasoningTokens":56,"cost":0.000926556}}
++{"type":"tool","timestamp":"2026-12-28T23:42:12.312Z","data":{"tool":"edit","summary":"crates/features/lint/tests/lint_plan_slips.rs"}}
++{"type":"tool","timestamp":"2026-12-28T23:42:12.414Z","data":{"tool":"edit","summary":"crates/features/lint/tests/lint_plan_slips.rs"}}
++{"type":"tokens","timestamp":"2026-12-28T23:42:12.807Z","data":{"promptTokens":1727,"candidateTokens":1947,"totalTokens":3674,"cachedTokens":173056,"reasoningTokens":159,"cost":0.002041818}}
++{"type":"tool","timestamp":"2026-12-28T23:42:17.050Z","data":{"tool":"shell","summary":"{\"command\":\"cargo fmt --all && cargo clippy -p osq-feature-l"}}
++{"type":"tokens","timestamp":"2026-12-28T23:42:17.400Z","data":{"promptTokens":308,"candidateTokens":82,"totalTokens":390,"cachedTokens":176640,"reasoningTokens":9,"cost":0.0006307199999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:44:21.831Z","data":{"tool":"shell","summary":"{\"command\":\"OSQ_CHANGE=openspec/changes/423-rust-lint-plan-s"}}
++{"type":"tokens","timestamp":"2026-12-28T23:44:27.946Z","data":{"promptTokens":221,"candidateTokens":79,"totalTokens":300,"cachedTokens":176896,"reasoningTokens":173,"cost":0.000715038}}
++{"type":"tool","timestamp":"2026-12-28T23:44:36.778Z","data":{"tool":"shell","summary":"{\"command\":\"cat scripts/mutants-rust.sh\"}"}}
++{"type":"tokens","timestamp":"2026-12-28T23:44:37.195Z","data":{"promptTokens":18058,"candidateTokens":44,"totalTokens":18102,"cachedTokens":177152,"reasoningTokens":1311,"cost":0.004053156}}
++{"type":"tool","timestamp":"2026-12-28T23:44:39.737Z","data":{"tool":"shell","summary":"{\"command\":\"cargo mutants --version\",\"timeout\":30000}"}}
++{"type":"tokens","timestamp":"2026-12-28T23:44:39.957Z","data":{"promptTokens":494,"candidateTokens":59,"totalTokens":553,"cachedTokens":196352,"reasoningTokens":139,"cost":0.000781956}}
++{"type":"tool","timestamp":"2026-12-28T23:48:20.999Z","data":{"tool":"shell","summary":"{\"command\":\"out=$(mktemp -d) && cargo mutants -p osq-feature"}}
++{"type":"tokens","timestamp":"2026-12-28T23:48:21.571Z","data":{"promptTokens":203,"candidateTokens":116,"totalTokens":319,"cachedTokens":196864,"reasoningTokens":189,"cost":0.0008040419999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:48:25.644Z","data":{"tool":"shell","summary":"{\"command\":\"cargo mutants --help | grep -E \\\"line|diff|file|"}}
++{"type":"tokens","timestamp":"2026-12-28T23:48:26.160Z","data":{"promptTokens":314,"candidateTokens":78,"totalTokens":392,"cachedTokens":197120,"reasoningTokens":103,"cost":0.0007470599999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:50:29.875Z","data":{"tool":"shell","summary":"{\"command\":\"out=$(mktemp -d) && cargo mutants -p osq-feature"}}
++{"type":"tokens","timestamp":"2026-12-28T23:50:30.266Z","data":{"promptTokens":888,"candidateTokens":116,"totalTokens":1004,"cachedTokens":197376,"reasoningTokens":928,"cost":0.001351728}}
++{"type":"tool","timestamp":"2026-12-28T23:50:50.580Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"fn list_field\\\" -A40 crates/kernel/sp"}}
++{"type":"tokens","timestamp":"2026-12-28T23:50:50.944Z","data":{"promptTokens":208,"candidateTokens":57,"totalTokens":265,"cachedTokens":199168,"reasoningTokens":3528,"cost":0.0027797039999999996}}
++{"type":"tool","timestamp":"2026-12-28T23:50:53.229Z","data":{"tool":"shell","summary":"{\"command\":\"grep -rn \\\"fn item_text\\\" -A25 crates/kernel/spe"}}
++{"type":"tokens","timestamp":"2026-12-28T23:50:53.541Z","data":{"promptTokens":1223,"candidateTokens":60,"totalTokens":1283,"cachedTokens":202752,"reasoningTokens":11,"cost":0.0008343059999999999}}
++{"type":"tool","timestamp":"2026-12-28T23:51:00.540Z","data":{"tool":"write","summary":"openspec/changes/423-rust-lint-plan-slips/.run/results/1.md"}}
++{"type":"tokens","timestamp":"2026-12-28T23:51:01.021Z","data":{"promptTokens":342,"candidateTokens":437,"totalTokens":779,"cachedTokens":204032,"reasoningTokens":778,"cost":0.001392396}}
++{"type":"text","timestamp":"2026-12-28T23:51:04.468Z","data":{"text":"Implemented the Rust lint plan-slip checks:\n\n- Added own-change-folder scope errors in `tasks/checks.rs`.\n- Added `tasks/starts.rs` to find standing tests named by `verify` commands and cargo `--test` arguments.\n- Extended `GatedPaths` to keep crate manifest folders and package names, using the workspace `toml` dependency.\n- Added the red-verify warning as the final cross-task warning in `tasks/warnings.rs`.\n- Added `tests/lint_plan_slips.rs` covering all rows of all three scenarios.\n- Ran `cargo fmt --all`, the task verify, and `OSQ_CHANGE=openspec/changes/423-rust-lint-plan-slips sh scripts/verify-rust.sh`; all passed.\n\nResult written to `openspec/changes/423-rust-lint-plan-slips/.run/results/1.md`."}}
++{"type":"tokens","timestamp":"2026-12-28T23:51:07.133Z","data":{"promptTokens":315,"candidateTokens":201,"totalTokens":516,"cachedTokens":268652,"reasoningTokens":37,"cost":0.008721935999999986}}
++{"type":"exited","timestamp":"2026-12-28T23:51:07.134Z","data":{"exitCode":0,"pid":4141097,"timedOut":false,"elapsedSeconds":785.2}}
++{"type":"dependencies_added","timestamp":"2026-12-28T23:51:10.869Z","data":{"added":[{"file":"crates/features/lint/Cargo.toml","name":"toml"}]}}
++{"type":"format_ran","timestamp":"2026-12-28T23:51:14.603Z","data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'crates/features/lint/Cargo.toml' 'crates/features/lint/src/lint/tasks.rs' 'crates/features/lint/src/lint/tasks/checks.rs' 'crates/features/lint/src/lint/tasks/named.rs' 'crates/features/lint/src/lint/tasks/starts.rs' 'crates/features/lint/src/lint/tasks/warnings.rs' 'crates/features/lint/tests/lint_plan_slips.rs'","files":["crates/features/lint/Cargo.toml","crates/features/lint/src/lint/tasks.rs","crates/features/lint/src/lint/tasks/checks.rs","crates/features/lint/src/lint/tasks/named.rs","crates/features/lint/src/lint/tasks/starts.rs","crates/features/lint/src/lint/tasks/warnings.rs","crates/features/lint/tests/lint_plan_slips.rs"],"exitCode":0,"duration":3.63,"timedOut":false,"output":"Checked 0 files in 197µs. No fixes applied.\n"}}
++{"type":"verify_ran","timestamp":"2026-12-28T23:52:04.001Z","data":{"command":"cargo test -p osq-feature-lint --test lint_plan_slips","exitCode":0,"duration":7.8,"log":".run/logs/1-2.log","output":"   Compiling osq-feature-lint v0.0.0 (crates/features/lint)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.52s\n     Running tests/lint_plan_slips.rs (target/debug/deps/lint_plan_slips-bc91f31ef0ba5614)\n\nrunning 3 tests\ntest red_verify_after_another_task ... ok\ntest scope_in_own_change_folder ... ok\ntest red_verify_that_starts_green ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.82s\n\n"}}
++{"type":"measures","timestamp":"2026-12-28T23:54:24.946Z","data":{"phase":"end","scopeResolver":2,"scopeFiles":5,"scopeLines":905,"repoFiles":16378,"repoLines":1288774,"importFanIn":0,"proposalWords":512,"taskWords":337,"deltaRequirements":2,"deltaScenarios":3,"dependencies":{"crates/features/lint/Cargo.toml":["osq-core","osq-kernel-config","osq-kernel-linter","osq-kernel-loop","osq-kernel-specs","osq-kernel-storage","osq-kernel-vcs","serde_json","yaml-rust2"]},"changedFiles":7,"changedLines":644,"scopeHashes":{"crates/features/lint/Cargo.toml":{"before":"sha256:e756fbbb35417d7bd301604fa8419fed399c6b9291f0393efce67775500f69d6","after":"sha256:c35ac5bb482c48d8982384261394d03d28aea408820a7f75c8cb259e750b56e7"},"crates/features/lint/src/lint/tasks.rs":{"before":"sha256:e8652d681ec87e7e7f9199e5a2dca66fbd0ae7fd8f16bf947bdab10360bb1ab2","after":"sha256:1f80e8e37ef75aef21fa02a6d2cfeff4a93661b53b6ceca6e97c7f3cfc7ae9ef"},"crates/features/lint/src/lint/tasks/checks.rs":{"before":"sha256:68fe5dbaf8b3eaa5694017daab7f45f0d4ee3d446c5cb56673d7c8e4729d28e4","after":"sha256:91faac06fc8e55ef5da59eb0fe4e57d0f1522c2169b489f240c054be71f0c8dd"},"crates/features/lint/src/lint/tasks/named.rs":{"before":"sha256:36501ca8e83fa302049dd15476507b23d1018f6cfa9caa24ec6ac9d2449fe6cd","after":"sha256:30e8774189fb3642b77dd1bc262b26dc8f9f64738c90143dcf20970cd229322f"},"crates/features/lint/src/lint/tasks/starts.rs":{"before":null,"after":"sha256:29f90de2af442bcf4f6e2312408cafeac5e46f38f63a736e0b6b00cc263fda18"},"crates/features/lint/src/lint/tasks/warnings.rs":{"before":"sha256:20cfbb4a0de28739b3ab8cf1350d023675d2248c240eb284f6257a00f9b365b7","after":"sha256:0f79c9eac59a64dc9c86fda942aae1361aa64394c0ae04e5046618196fa563d6"},"crates/features/lint/tests/lint_plan_slips.rs":{"before":null,"after":"sha256:424a7438ee14937c69733ec9d948e778bf66e8533f80d01697fe68e88817e088"}}}}
++{"type":"dead","timestamp":"2026-12-28T23:54:24.951Z","data":{"task":"1","reason":"change_verify_red"}}
+diff --git a/openspec/changes/423-rust-lint-plan-slips/.run/events/change.jsonl b/openspec/changes/423-rust-lint-plan-slips/.run/events/change.jsonl
+new file mode 100644
+index 000000000..1ac3ed4ed
+--- /dev/null
++++ b/openspec/changes/423-rust-lint-plan-slips/.run/events/change.jsonl
+@@ -0,0 +1,2 @@
++{"type":"baseline_ran","timestamp":"2026-12-28T23:37:53.009Z","data":{"outcome":"passed","command":"pnpm verify","commit":"9f10ae28170503d2b9b0dc342468afe2418f21d0","treeDigest":"sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","exitCode":0,"durationSeconds":420.75}}
++{"type":"verify_ran","timestamp":"2026-12-28T23:54:24.939Z","data":{"command":"sh scripts/verify-rust.sh","exitCode":100,"duration":140.92,"log":".run/logs/change-1.log","output":"        FAIL [   0.815s] (1700/1724) osq-kernel-vcs::patch_apply patch_that_does_not_fit\n  stdout ───\n\n    running 1 test\n    test patch_that_does_not_fit ... FAILED\n\n    failures:\n\n    failures:\n        patch_that_does_not_fit\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.80s\n\n  stderr ───\n\n    thread 'patch_that_does_not_fit' (1455077) panicked at crates/kernel/vcs/tests/patch_apply.rs:93:10:\n    the patch must not fit the tree: ()\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: 15 tests still running\n        PASS [   0.315s] (1701/1724) osq-kernel-vcs::state_reads directory_outside_any_repository\n        PASS [   0.782s] (1702/1724) osq-kernel-vcs::setup_reads setup_reads_of_a_repository\n        PASS [   0.533s] (1703/1724) osq-kernel-vcs::state_reads unborn_repository\n        PASS [   2.190s] (1704/1724) osq-kernel-vcs::patch_and_discard discard_in_an_osq_worktree\n        PASS [   0.673s] (1705/1724) osq-kernel-vcs::tree_record tree_record_path_and_lines\n        PASS [   1.798s] (1706/1724) osq-kernel-vcs::patch_apply patch_applied_with_a_path_left_out\n        PASS [   3.951s] (1707/1724) osq-kernel-vcs::dependency_state dependency_states\n        PASS [   3.791s] (1708/1724) osq-kernel-vcs::git_no_identity committer_of_a_commit\n        PASS [   1.533s] (1709/1724) osq-kernel-vcs::state_reads state_of_the_read_repository\n        PASS [  22.033s] (1710/1724) osq-kernel-storage::archive_corpus golden_rows\n        PASS [   4.465s] (1711/1724) osq-kernel-vcs::git_timeouts commands_that_run_out_of_time\n        PASS [  28.498s] (1712/1724) osq-kernel-storage::files_corpus golden_disclosure_rows\n        PASS [  31.268s] (1713/1724) osq-kernel-specs::replay_corpus archive_replays_living_specs\n        PASS [  31.531s] (1714/1724) osq-kernel-storage::history_corpus golden_event_table_rows\n        PASS [  24.802s] (1715/1724) osq-kernel-storage::specs_corpus golden_spec_table_rows\n────────────\n     Summary [ 120.458s] 1715/1724 tests run: 1714 passed, 1 failed, 0 skipped\n        FAIL [   0.815s] (1700/1724) osq-kernel-vcs::patch_apply patch_that_does_not_fit\nwarning: 9/1724 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nerror: test run failed"}}
+diff --git a/openspec/changes/423-rust-lint-plan-slips/.run/results/1.md b/openspec/changes/423-rust-lint-plan-slips/.run/results/1.md
+new file mode 100644
+index 000000000..1b097d68c
+--- /dev/null
++++ b/openspec/changes/423-rust-lint-plan-slips/.run/results/1.md
+@@ -0,0 +1,13 @@
++## Changed
++
++- Added the own-folder scope error in `tasks/checks.rs`, right after the brace group findings, using `scope_files` per trimmed scope entry.
++- Added `tasks/starts.rs` to find the standing tests a verify names: gated named paths plus crate `tests/<name>.rs` files for `cargo test --test`, with package filtering.
++- Kept each crate manifest's folder and parsed `package.name` (via the new `toml` dependency) in `GatedPaths`, and emitted the red-verify warning last in `tasks/warnings.rs`.
++- Made `named::tokenize` `pub(super)` and added `tests/lint_plan_slips.rs` covering every row of the three scenarios.
++- Added `toml.workspace = true` to `crates/features/lint/Cargo.toml`; cargo updated `Cargo.lock` accordingly.
++
++## Deviated
++
++`Cargo.lock` is not listed in the task scope, but adding the required `toml` workspace dependency automatically updates its package dependency list, which `scripts/verify-rust.sh --locked` requires. The task details note that `Cargo.lock` follows by itself.
++
++Touched: crates/features/lint/Cargo.toml, crates/features/lint/src/lint/tasks.rs, crates/features/lint/src/lint/tasks/checks.rs, crates/features/lint/src/lint/tasks/named.rs, crates/features/lint/src/lint/tasks/starts.rs, crates/features/lint/src/lint/tasks/warnings.rs, crates/features/lint/tests/lint_plan_slips.rs, Cargo.lock

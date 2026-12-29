@@ -9,7 +9,7 @@ use yaml_rust2::yaml::{Hash, Yaml};
 
 use super::super::finding::{Finding, Severity};
 use super::super::verify;
-use super::{Input, TaskData, regular_file};
+use super::{CHANGES, Input, OPENSPEC, TaskData, regular_file};
 
 /// The findings one task file gives, and its data when its frontmatter parses.
 pub(super) struct Outcome {
@@ -67,6 +67,7 @@ pub(super) fn findings(input: &Input, name: &str, path: &str, content: &str) -> 
     let analysis = add_verify(&mut findings, input, name, path, &file.verify);
     add_limits(&mut findings, input, name, path, &file);
     add_braces(&mut findings, name, path, &file.scope, &file.entry);
+    add_own_folder(&mut findings, input, name, path, &file.scope);
     Outcome {
         findings,
         task: Some(TaskData {
@@ -298,6 +299,33 @@ fn add_braces(
                     ),
                 ));
             }
+        }
+    }
+}
+
+/// Adds one error per scope entry reaching a path in the change's own folder.
+fn add_own_folder(
+    findings: &mut Vec<Finding>,
+    input: &Input,
+    name: &str,
+    path: &str,
+    scope: &[String],
+) {
+    let prefix = format!("{OPENSPEC}/{CHANGES}/{}/", input.folder);
+    for raw in scope {
+        let entry = js_trim(raw);
+        let resolved = scope_files(input.root, &[entry.to_owned()]);
+        if resolved
+            .iter()
+            .any(|candidate| candidate.starts_with(&prefix))
+        {
+            findings.push(error(
+                path,
+                format!(
+                    "Task in {name} scope entry \"{entry}\" covers the change's own folder, \
+                     which no task may edit; list the files a task reads there under entry"
+                ),
+            ));
         }
     }
 }

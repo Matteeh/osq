@@ -68,7 +68,7 @@ fn normalize(value: &str) -> String {
 }
 
 /// Splits a command at whitespace outside quotes, dropping the quote characters.
-fn tokenize(command: &str) -> Vec<String> {
+pub(super) fn tokenize(command: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;

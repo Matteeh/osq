@@ -535,6 +535,7 @@ dependencies = [
  "osq-kernel-storage",
  "osq-kernel-vcs",
  "serde_json",
+ "toml",
  "yaml-rust2",
 ]
 

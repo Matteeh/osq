@@ -8,10 +8,11 @@ use osq_kernel_specs::VerifyStarts;
 
 use super::super::finding::{Finding, Severity};
 use super::super::verify;
-use super::{TaskData, named, task_order};
+use super::{Input, TaskData, named, starts, task_order};
 
 /// Every cross-task warning for one change, in TypeScript's order.
-pub(super) fn findings(root: &Path, tasks: &[TaskData], overlap: bool) -> Vec<Finding> {
+pub(super) fn findings(input: &Input, tasks: &[TaskData], overlap: bool) -> Vec<Finding> {
+    let root = input.root;
     let mut ordered: Vec<&TaskData> = tasks.iter().collect();
     ordered.sort_by(|left, right| task_order(&left.name, &right.name));
     let mut findings = Vec::new();
@@ -21,6 +22,7 @@ pub(super) fn findings(root: &Path, tasks: &[TaskData], overlap: bool) -> Vec<Fi
     }
     add_unresolved(root, &mut findings, &ordered);
     add_verify_starts(root, &mut findings, &ordered);
+    add_red_verify(input, &mut findings, &ordered);
     findings
 }
 
@@ -124,6 +126,29 @@ fn add_verify_starts(root: &Path, findings: &mut Vec<Finding>, tasks: &[&TaskDat
                     ),
                 ));
             }
+        }
+        earlier.push(task.scope.clone());
+    }
+}
+
+/// Adds one warning per red verify whose named tests all already stand.
+fn add_red_verify(input: &Input, findings: &mut Vec<Finding>, tasks: &[&TaskData]) {
+    let mut earlier: Vec<Vec<String>> = Vec::new();
+    for task in tasks {
+        if task.verify_starts == VerifyStarts::Red
+            && let Some(paths) = starts::tests(input, &task.verify)
+            && !paths.iter().any(|path| named::covered_by(path, &earlier))
+        {
+            findings.push(warning(
+                &task.path,
+                format!(
+                    "Task in {} has verify_starts: red, but every test its verify names already \
+                     exists ({}) and no earlier task changes one; use verify_starts: green when \
+                     they pass today",
+                    task.name,
+                    paths.join(", ")
+                ),
+            ));
         }
         earlier.push(task.scope.clone());
     }

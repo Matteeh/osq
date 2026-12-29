@@ -5,6 +5,7 @@
 
 mod checks;
 mod named;
+mod starts;
 mod warnings;
 
 use std::cmp::Ordering;
@@ -65,13 +66,25 @@ pub(super) struct Input<'a> {
     pub(super) project: &'a Project,
     /// The paths the frozen-test gate governs.
     pub(super) gated: &'a GatedPaths,
+    /// The folder of the change being checked.
+    pub(super) folder: &'a str,
+}
+
+/// One crate folder a project path names, with its manifest's package name.
+pub(super) struct CrateFolder {
+    /// The folder relative to the root, empty for the root itself.
+    pub(super) folder: String,
+    /// The `package.name` its manifest gives, when it gives one.
+    pub(super) package: Option<String>,
 }
 
 /// The paths the frozen-test gate governs: the root `tests` and every crate
-/// test folder.
+/// test folder, and the crate folders whose manifests hold tests.
 pub(super) struct GatedPaths {
     /// The folder and crate test folders, each relative to the root.
     folders: Vec<String>,
+    /// The crate folders, in the order the project paths name them.
+    crates: Vec<CrateFolder>,
 }
 
 impl GatedPaths {
@@ -80,6 +93,7 @@ impl GatedPaths {
     /// Implements: rust-lint/lint-task-rules
     pub(super) fn read(root: &Path) -> Self {
         let mut folders = vec!["tests".to_owned()];
+        let mut crates: Vec<CrateFolder> = Vec::new();
         for path in project_paths(root) {
             if last_part(&path) != CARGO_MANIFEST {
                 continue;
@@ -88,10 +102,16 @@ impl GatedPaths {
             for test in CRATE_TEST_FOLDERS {
                 folders.push(join_folder(folder, test));
             }
+            if !crates.iter().any(|entry| entry.folder == folder) {
+                crates.push(CrateFolder {
+                    folder: folder.to_owned(),
+                    package: package_name(root, &path),
+                });
+            }
         }
         folders.sort();
         folders.dedup();
-        Self { folders }
+        Self { folders, crates }
     }
 
     /// True when the gate governs a path.
@@ -102,6 +122,24 @@ impl GatedPaths {
             .iter()
             .any(|folder| path == folder || path.starts_with(&format!("{folder}/")))
     }
+
+    /// The crate folders the project paths name.
+    ///
+    /// Implements: rust-lint/lint-red-verifies
+    pub(super) fn crates(&self) -> &[CrateFolder] {
+        &self.crates
+    }
+}
+
+/// Reads a Cargo manifest's `package.name`, or none when it gives none.
+fn package_name(root: &Path, manifest: &str) -> Option<String> {
+    let text = read_utf8(&root.join(manifest))?;
+    let table: toml::Table = text.parse().ok()?;
+    table
+        .get("package")?
+        .get("name")?
+        .as_str()
+        .map(ToOwned::to_owned)
 }
 
 /// The task rule findings for one change, in TypeScript's order.
@@ -118,6 +156,7 @@ pub(crate) fn findings(root: &Path, change: &Path, folder: &str, config: &Config
         config,
         project: &project,
         gated: &gated,
+        folder,
     };
     let mut tasks = Vec::new();
     for name in names.unwrap_or_default() {
@@ -132,7 +171,7 @@ pub(crate) fn findings(root: &Path, change: &Path, folder: &str, config: &Config
         }
     }
     findings.extend(warnings::findings(
-        root,
+        &input,
         &tasks,
         config.banned_words.is_empty(),
     ));
