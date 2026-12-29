@@ -63,13 +63,19 @@ your complete prompt; read it and follow it exactly.
   the task creates declares `verify_starts: red`; a new test file may share that
   verify with existing tests. `any` is only for a task that can honestly start
   either way.
-- A file belongs to one task. Before each later task, the watcher re-hashes the
-  resolved `scope` of every done task. When a later task must extend a file,
-  order that later task after the owner, put the file in its `scope` too, and
-  name the shared file in the proposal; the watcher then recertifies the owner
-  by itself when the owner's `verify` still passes. Any other change to a done
-  task's files halts the change until a human runs `osq retry`. Globs resolve again
-  at every audit, so a broad glob also captures files that later tasks create.
+- A file belongs to one task. Name files in `scope` rather than a broad glob.
+  Globs resolve again at every audit, so a glob also captures files that later
+  tasks create.
+- When a later task must extend another task's file, order that
+  later task after the owner, put the file in its `scope` too, and
+  name the shared file in the proposal. The watcher then recertifies the owner
+  by itself when the owner's `verify` still passes.
+- Any other change to a done task's files halts the change until a human runs
+  `osq retry`. Before each later task, the watcher re-hashes the resolved
+  `scope` of every done task.
+- When a task reads what an outside program prints, run that program before you
+  plan, save its real output in the change folder, and make it the test's
+  fixture. A guessed format passes its own test and fails in use.
 - Task bodies carry acceptance lines and the names of existing code to reuse,
   without signature blocks, numbered implementation steps, or line numbers. Write
   full signatures only for ports.
@@ -121,6 +127,9 @@ your complete prompt; read it and follow it exactly.
   `features.reads`, and every read names a living capability or one the
   change creates. List each new capability in `creates` in the proposal
   frontmatter. Never invent a capability to avoid touching an existing one.
+- When an unlanded change already modifies a requirement this change modifies,
+  put that change in `depends_on` and start from its text. A delta holds the
+  requirement's whole text, so the one that archives last replaces the other's.
 - Replacing a requirement's behavior is a REMOVED requirement plus an ADDED one.
   A MODIFIED requirement must keep every scenario it already has; `osq lint` and
   archive refuse one that drops any.

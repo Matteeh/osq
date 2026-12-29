@@ -276,6 +276,12 @@ every audit; that a preexisting test changes only with `tests.modify: true` and
 the file in `scope`; and that `osq lint` enforces the configured limits on
 scope patterns and acceptance lines. The block SHALL NOT tell planners to list
 an expected `osq retry` for a shared file.
+The block SHALL give the ownership of files as three rules, each its own
+bullet: the default, how a later task extends an earlier task's file, and what
+halts the change. It SHALL tell a planner whose task reads an outside program's
+output to run that program first and make its real output the test's fixture,
+and one that modifies a requirement an unlanded change already modifies to
+depend on that change and start from its text.
 
 #### Scenario: Managed block encodes planner discipline
 - **WHEN** `PLANNER.md` or `MANAGED_PLANNER_BLOCK` is inspected
@@ -292,6 +298,18 @@ an expected `osq retry` for a shared file.
 #### Scenario: No expected retry for a shared file
 - **WHEN** `MANAGED_PLANNER_BLOCK` is inspected
 - **THEN** it doesn't contain `list the expected \`osq retry\``
+
+#### Scenario: Managed block holds the plan mistakes rules
+- **WHEN** `MANAGED_PLANNER_BLOCK`, `PLANNER.md` and `templates/PLANNER.md` are inspected with their line wrapping collapsed
+- **THEN** each holds a bullet starting with every text below:
+
+| Bullet |
+|---|
+| `- A file belongs to one task.` |
+| `- When a later task must extend another task's file,` |
+| `- Any other change to a done task's files halts the change` |
+| `- When a task reads what an outside program prints,` |
+| `- When an unlanded change already modifies a requirement this change modifies,` |
 
 ### Requirement: Planner configuration validation
 The configuration subsystem SHALL support and validate an optional `planner` block defining `harness`, `model`, and optional `agent`.
