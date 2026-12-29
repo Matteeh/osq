@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 
-use rusqlite::types::ValueRef;
+use osq_kernel_storage::HistoryValue;
 
 use super::text;
 
@@ -13,16 +13,13 @@ const MAX_INDEX: u64 = 4_294_967_294;
 ///
 /// Implements: rust-report/query-json-values
 /// Implements: rust-report/query-json-strings
-pub(super) fn value_text(value: ValueRef<'_>, root: &str, home: &str) -> String {
+pub(super) fn value_text(value: &HistoryValue, root: &str, home: &str) -> String {
     match value {
-        ValueRef::Null => "null".to_owned(),
-        ValueRef::Integer(number) => number.to_string(),
-        ValueRef::Real(number) => real_text(number),
-        ValueRef::Blob(bytes) => blob_text(bytes),
-        ValueRef::Text(bytes) => {
-            let text = String::from_utf8_lossy(bytes);
-            string_text(&text::rewrite_paths(&text, root, home))
-        }
+        HistoryValue::Null => "null".to_owned(),
+        HistoryValue::Integer(number) => number.to_string(),
+        HistoryValue::Real(number) => real_text(*number),
+        HistoryValue::Blob(bytes) => blob_text(bytes),
+        HistoryValue::Text(text) => string_text(&text::rewrite_paths(text, root, home)),
     }
 }
 

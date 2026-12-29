@@ -757,7 +757,6 @@ dependencies = [
  "osq-kernel-config",
  "osq-kernel-storage",
  "osq-kernel-vcs",
- "rusqlite",
  "serde_json",
 ]
 

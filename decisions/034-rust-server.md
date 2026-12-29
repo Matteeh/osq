@@ -12,6 +12,7 @@ checks:
   - crates/kernel/linter/tests/server_layers_corpus.rs
   - crates/apps/server/tests/dispatch.rs
   - crates/apps/server/tests/http.rs
+  - crates/kernel/linter/tests/rusqlite_users_corpus.rs
 ---
 # 034. Rust server
 
@@ -287,13 +288,13 @@ over several machines waits for it.
 - `crates/kernel/linter/tests/server_layers.rs` and `server_layers_corpus.rs` prove that `http/` and `mcp/` name no kernel crate and `dispatch/` no transport.
 - `crates/core/tests/operations.rs` and `crates/apps/server/tests/dispatch.rs` prove that access defaults to `Local` and that dispatch refuses what a caller may not use. `crates/kernel/loop/tests/operation_entry.rs` proves that only an operation that may write delivers events.
 - `crates/apps/server/tests/http.rs` proves that the host guard comes before every path.
+- `crates/kernel/linter/tests/rusqlite_users_corpus.rs` proves that only the storage kernel depends on `rusqlite`.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| Only the storage kernel depends on `rusqlite` | `rust-query-in-storage`, after `osq query` moves behind storage |
 | History documents come from a read model that is updated and not rebuilt, and an updated one equals a rebuilt one | `rust-read-model-updates`, a property test over sequences of changes |
 | Origin and token guard every write; one tap at a time | `rust-server-actions` |
 | MCP cannot reach `Human` or `Local` | `rust-mcp`, a test over the whole registry |

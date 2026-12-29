@@ -3,6 +3,7 @@
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
 pub mod model;
+pub mod query;
 pub mod read;
 pub mod scope;
 pub mod state;
@@ -12,6 +13,8 @@ pub use model::{
     TaskOutcome, TrialLabels, build_read_model, read_trial_labels, replace_read_model,
     task_outcomes, write_read_model, write_task_outcomes,
 };
+pub use query::tables::{HISTORY_TABLES, HistoryTable};
+pub use query::{HistoryQueryError, HistoryRows, HistoryValue, query_history};
 pub use read::{
     AfterLandFailure, AutopilotMarker, AutopilotStop, CapabilityDelta, CapabilitySidecars,
     ChangeEntry, ChangeFiles, ChangeLookupError, ChangeSnapshot, ChangeTree, DeadAttempt,

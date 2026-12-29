@@ -184,6 +184,7 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/kernel/linter/tests/server_layers_corpus.rs',
       'crates/apps/server/tests/dispatch.rs',
       'crates/apps/server/tests/http.rs',
+      'crates/kernel/linter/tests/rusqlite_users_corpus.rs',
     ],
   },
   {

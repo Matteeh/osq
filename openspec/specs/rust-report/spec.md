@@ -85,10 +85,9 @@ at the end.
 - **THEN** each gives the sixteen lines of the table list, the first `changes(id, folder, title, archived_on, goal, tasks, attempts, halts, elapsed_seconds, cost, planner)` and the last `manual_edits(kept_at, record, comment, paths, capabilities)`, and leaves the copy with no `.osq` folder
 
 ### Requirement: Query rows
-With any other argument, `query` SHALL build the read model with
-rust-storage `build_read_model(root, <root>/.osq/read-model.sqlite)`,
-prepare only the first statement of the argument on that database, and
-return a header line of the column names, then one line per row, each
+With any other argument, `query` SHALL run it with rust-storage
+`query_history` on the root, made absolute, and never open a database itself.
+It SHALL return a header line of the column names, then one line per row, each
 line's cells joined by tabs and the lines joined by newlines with no newline
 at the end.
 

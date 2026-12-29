@@ -16,5 +16,5 @@ osq-kernel-specs.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["hooks"] }
 yaml-rust2.workspace = true

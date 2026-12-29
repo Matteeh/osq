@@ -3,13 +3,12 @@
 use std::fmt::Write as _;
 use std::sync::{Arc, Mutex};
 
-use osq_core::FeatureError;
 use rusqlite::fallible_iterator::FallibleIterator;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Batch, Connection, Statement};
 
-use super::text;
-use super::{failed, refused, sqlite_message};
+use crate::query::tables::HISTORY_TABLES;
+use crate::query::{HistoryQueryError, sqlite_message};
 
 /// The cause for a denied write.
 const WRITE: &str = "the statement would write to the database";
@@ -45,8 +44,7 @@ enum Denial {
 impl Denial {
     /// The denial one denied authorizer action describes.
     ///
-    /// Implements: rust-report/query-denial-causes
-    /// Implements: rust-report/query-other-denials
+    /// Implements: rust-storage/history-query-refusals
     fn of(action: AuthAction<'_>) -> Self {
         match action {
             AuthAction::Insert { .. } | AuthAction::Update { .. } | AuthAction::Delete { .. } => {
@@ -64,33 +62,29 @@ impl Denial {
 
 /// An empty in-memory database holding only the sixteen history tables.
 ///
-/// Implements: rust-report/query-refusals
-pub(super) fn schema_database() -> Result<Connection, FeatureError> {
-    let connection =
-        Connection::open_in_memory().map_err(|error| failed(sqlite_message(&error)))?;
+/// Implements: rust-storage/history-query-refusals
+pub(super) fn schema_database() -> Result<Connection, HistoryQueryError> {
+    let connection = Connection::open_in_memory().map_err(|error| sqlite_failure(&error))?;
     connection
         .execute_batch(&schema_sql())
-        .map_err(|error| failed(sqlite_message(&error)))?;
+        .map_err(|error| sqlite_failure(&error))?;
     Ok(connection)
 }
 
 /// The `CREATE TABLE` statements that give the schema database its sixteen tables.
 ///
-/// Implements: rust-report/query-refusals
+/// Implements: rust-storage/history-query-refusals
 fn schema_sql() -> String {
-    text::table_list()
-        .lines()
-        .fold(String::new(), |mut sql, line| {
-            let (name, columns) = line
-                .split_once('(')
-                .expect("a table list line holds a table name");
-            let columns = columns
-                .strip_suffix(')')
-                .expect("a table list line ends with a parenthesis");
-            write!(sql, "CREATE TABLE {name} ({columns});")
-                .expect("writing to a string cannot fail");
-            sql
-        })
+    HISTORY_TABLES.iter().fold(String::new(), |mut sql, table| {
+        write!(
+            sql,
+            "CREATE TABLE {} ({});",
+            table.name,
+            table.columns.join(", ")
+        )
+        .expect("writing to a string cannot fail");
+        sql
+    })
 }
 
 /// Prepares only the first statement of `select` under the read-only authorizer.
@@ -98,16 +92,13 @@ fn schema_sql() -> String {
 /// Returns `None` when the argument holds no statement. A prepare failure after
 /// a denial gives the first denial's cause, any other prepare failure SQLite's
 /// message, and a select longer than its prepared statement the second-statement
-/// refusal; each is followed by a newline and the table list.
+/// refusal.
 ///
-/// Implements: rust-report/query-refusals
-/// Implements: rust-report/query-denial-causes
-/// Implements: rust-report/query-other-denials
-/// Implements: rust-report/query-second-statement
+/// Implements: rust-storage/history-query-refusals
 pub(super) fn prepare<'c>(
     connection: &'c Connection,
     select: &str,
-) -> Result<Option<Statement<'c>>, FeatureError> {
+) -> Result<Option<Statement<'c>>, HistoryQueryError> {
     let first = Arc::new(Mutex::new(None));
     install_authorizer(connection, &first)?;
     let mut batch = Batch::new(connection, select);
@@ -125,11 +116,11 @@ pub(super) fn prepare<'c>(
 
 /// Installs the authorizer, remembering the first action it denies.
 ///
-/// Implements: rust-report/query-refusals
+/// Implements: rust-storage/history-query-refusals
 fn install_authorizer(
     connection: &Connection,
     first: &Arc<Mutex<Option<Denial>>>,
-) -> Result<(), FeatureError> {
+) -> Result<(), HistoryQueryError> {
     let seen = Arc::clone(first);
     connection
         .authorizer(Some(move |context: AuthContext<'_>| {
@@ -143,12 +134,12 @@ fn install_authorizer(
             }
             Authorization::Deny
         }))
-        .map_err(|error| failed(sqlite_message(&error)))
+        .map_err(|error| sqlite_failure(&error))
 }
 
 /// Whether the authorizer allows one action.
 ///
-/// Implements: rust-report/query-refusals
+/// Implements: rust-storage/history-query-refusals
 fn allowed(action: AuthAction<'_>) -> bool {
     match action {
         AuthAction::Select | AuthAction::Function { .. } | AuthAction::Recursive => true,
@@ -159,19 +150,18 @@ fn allowed(action: AuthAction<'_>) -> bool {
 
 /// Whether `table` is one of the sixteen history tables.
 ///
-/// Implements: rust-report/query-refusals
+/// Implements: rust-storage/history-query-refusals
 fn exposed(table: &str) -> bool {
-    text::table_list()
-        .lines()
-        .filter_map(|line| line.split_once('(').map(|(name, _columns)| name))
-        .any(|name| name == table)
+    HISTORY_TABLES.iter().any(|entry| entry.name == table)
 }
 
 /// The refusal for a prepare that failed, preferring the first denial.
 ///
-/// Implements: rust-report/query-denial-causes
-/// Implements: rust-report/query-other-denials
-fn prepare_failure(first: &Arc<Mutex<Option<Denial>>>, error: &rusqlite::Error) -> FeatureError {
+/// Implements: rust-storage/history-query-refusals
+fn prepare_failure(
+    first: &Arc<Mutex<Option<Denial>>>,
+    error: &rusqlite::Error,
+) -> HistoryQueryError {
     let denial = first
         .lock()
         .expect("the authorizer lock is not poisoned")
@@ -182,10 +172,9 @@ fn prepare_failure(first: &Arc<Mutex<Option<Denial>>>, error: &rusqlite::Error) 
     refused(&cause)
 }
 
-/// The cause of one denial, without the refusal prefix or the table list.
+/// The cause of one denial.
 ///
-/// Implements: rust-report/query-denial-causes
-/// Implements: rust-report/query-other-denials
+/// Implements: rust-storage/history-query-refusals
 fn denial_cause(denial: &Denial) -> String {
     match denial {
         Denial::Write => WRITE.to_owned(),
@@ -196,9 +185,23 @@ fn denial_cause(denial: &Denial) -> String {
     }
 }
 
+/// A refusal with one cause.
+///
+/// Implements: rust-storage/history-query-refusals
+fn refused(cause: &str) -> HistoryQueryError {
+    HistoryQueryError::Refused(cause.to_owned())
+}
+
+/// A failure with one cause.
+///
+/// Implements: rust-storage/history-query-refusals
+fn sqlite_failure(error: &rusqlite::Error) -> HistoryQueryError {
+    HistoryQueryError::Failed(sqlite_message(error))
+}
+
 /// Trims trailing whitespace and then at most one trailing `;`.
 ///
-/// Implements: rust-report/query-second-statement
+/// Implements: rust-storage/history-query-refusals
 fn without_trailing_semicolon(text: &str) -> &str {
     let trimmed = text.trim_end();
     trimmed.strip_suffix(';').unwrap_or(trimmed)
