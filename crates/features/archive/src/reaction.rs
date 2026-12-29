@@ -71,7 +71,7 @@ pub(crate) fn react(
     if tried.exists() {
         let _ = fs::remove_file(&tried);
     }
-    match archive::run(root, &folder) {
+    match archive::run_reaction(root, &folder) {
         Ok(_) => Ok(Output::text("")),
         Err(error) => {
             if change.is_dir() && !retried_not_done(envelope.event.kind(), &error) {

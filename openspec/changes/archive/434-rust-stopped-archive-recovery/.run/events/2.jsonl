@@ -1,0 +1,91 @@
+{"data":{"command":"cargo test -p osq-feature-show --test show_archive_stopped","exitCode":101,"expected":"red","log":".run/logs/2-1.log","mismatch":false,"output":"error: no test target named `show_archive_stopped` in `osq-feature-show` package\nhelp: available test targets:\n    feature\n    show_archived\n    show_change_ids\n    show_circle\n    show_digest\n    show_flags\n    show_json\n    show_json_git\n    show_land\n    show_land_mode\n    show_lookup\n    show_nested_root\n    show_outline\n    show_runs\n    show_spec\n    show_status\n    show_sync_red\n    show_text\n    status_command\n","phase":"pre_spawn","task":"2"},"timestamp":"2026-12-29T20:23:57.029Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.0.0","timeoutSeconds":3600},"timestamp":"2026-12-29T20:23:57.107Z","type":"started"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/proposal.md","tool":"read"},"timestamp":"2026-12-29T20:27:31.974Z","type":"tool"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/tasks/2.md","tool":"read"},"timestamp":"2026-12-29T20:27:31.987Z","type":"tool"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/specs/rust-show/spec.md","tool":"read"},"timestamp":"2026-12-29T20:27:31.994Z","type":"tool"}
+{"data":{"cachedTokens":768,"candidateTokens":151,"cost":0.002437104,"promptTokens":15568,"reasoningTokens":15,"totalTokens":15719},"timestamp":"2026-12-29T20:27:32.001Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.008Z","type":"tool"}
+{"data":{"summary":"crates/features/show/src/model/next.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.014Z","type":"tool"}
+{"data":{"summary":"crates/features/show/tests/show_status.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.021Z","type":"tool"}
+{"data":{"cachedTokens":16128,"candidateTokens":117,"cost":0.0008109839999999999,"promptTokens":4572,"reasoningTokens":11,"totalTokens":4689},"timestamp":"2026-12-29T20:27:32.027Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.034Z","type":"tool"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/specs/rust-show/spec.md","tool":"read"},"timestamp":"2026-12-29T20:27:32.041Z","type":"tool"}
+{"data":{"summary":"ls crates/features/show/tests/ && ls crates/features/show/sr","tool":"shell"},"timestamp":"2026-12-29T20:27:32.048Z","type":"tool"}
+{"data":{"cachedTokens":20480,"candidateTokens":171,"cost":0.0024444899999999997,"promptTokens":15007,"reasoningTokens":49,"totalTokens":15178},"timestamp":"2026-12-29T20:27:32.055Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/src/status.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.069Z","type":"tool"}
+{"data":{"summary":"crates/features/show/src/json.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.082Z","type":"tool"}
+{"data":{"summary":"archive-tried|archive_tried","tool":"grep"},"timestamp":"2026-12-29T20:27:32.095Z","type":"tool"}
+{"data":{"cachedTokens":35328,"candidateTokens":114,"cost":0.001368684,"promptTokens":878,"reasoningTokens":1771,"totalTokens":992},"timestamp":"2026-12-29T20:27:32.109Z","type":"tokens"}
+{"data":{"summary":"openspec/specs/rust-show/spec.md","tool":"read"},"timestamp":"2026-12-29T20:27:32.122Z","type":"tool"}
+{"data":{"summary":"crates/features/show/src/status/active.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.135Z","type":"tool"}
+{"data":{"summary":"crates/features/show/src/json/document.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.148Z","type":"tool"}
+{"data":{"cachedTokens":36096,"candidateTokens":136,"cost":0.001241988,"promptTokens":6954,"reasoningTokens":15,"totalTokens":7090},"timestamp":"2026-12-29T20:27:32.161Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/show_sync_red.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.174Z","type":"tool"}
+{"data":{"summary":"crates/features/show/tests/show_circle.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.187Z","type":"tool"}
+{"data":{"summary":"crates/features/show/Cargo.toml","tool":"read"},"timestamp":"2026-12-29T20:27:32.193Z","type":"tool"}
+{"data":{"cachedTokens":43008,"candidateTokens":123,"cost":0.001001424,"promptTokens":4960,"reasoningTokens":91,"totalTokens":5083},"timestamp":"2026-12-29T20:27:32.200Z","type":"tokens"}
+{"data":{"summary":"ls openspec/changes/434-rust-stopped-archive-recovery/.run/r","tool":"shell"},"timestamp":"2026-12-29T20:27:32.207Z","type":"tool"}
+{"data":{"summary":"cargo test -p osq-feature-show --test show_archive_stopped 2","tool":"shell"},"timestamp":"2026-12-29T20:27:32.213Z","type":"tool"}
+{"data":{"cachedTokens":47872,"candidateTokens":167,"cost":0.000972516,"promptTokens":4378,"reasoningTokens":120,"totalTokens":4545},"timestamp":"2026-12-29T20:27:32.220Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/src/model/steering.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.227Z","type":"tool"}
+{"data":{"summary":"crates/features/show/src/model/dependency.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.233Z","type":"tool"}
+{"data":{"cachedTokens":52224,"candidateTokens":84,"cost":0.0005666219999999999,"promptTokens":437,"reasoningTokens":490,"totalTokens":521},"timestamp":"2026-12-29T20:27:32.240Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/status_command.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.247Z","type":"tool"}
+{"data":{"cachedTokens":52480,"candidateTokens":64,"cost":0.0005505899999999999,"promptTokens":1937,"reasoningTokens":107,"totalTokens":2001},"timestamp":"2026-12-29T20:27:32.253Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/show_archive_stopped.rs","tool":"write"},"timestamp":"2026-12-29T20:27:32.260Z","type":"tool"}
+{"data":{"path":"crates/features/show/tests/show_archive_stopped.rs"},"timestamp":"2026-12-29T20:27:32.267Z","type":"file_changed"}
+{"data":{"cachedTokens":54272,"candidateTokens":1338,"cost":0.001577316,"promptTokens":1150,"reasoningTokens":732,"totalTokens":2488},"timestamp":"2026-12-29T20:27:32.273Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-show --test show_archive_stopped 2","tool":"shell"},"timestamp":"2026-12-29T20:27:32.280Z","type":"tool"}
+{"data":{"cachedTokens":55296,"candidateTokens":81,"cost":0.0005518379999999999,"promptTokens":2225,"reasoningTokens":6,"totalTokens":2306},"timestamp":"2026-12-29T20:27:32.286Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.293Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model.rs"},"timestamp":"2026-12-29T20:27:32.300Z","type":"file_changed"}
+{"data":{"summary":"crates/features/show/src/model/next.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.306Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model/next.rs"},"timestamp":"2026-12-29T20:27:32.318Z","type":"file_changed"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.325Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model.rs"},"timestamp":"2026-12-29T20:27:32.331Z","type":"file_changed"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.338Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model.rs"},"timestamp":"2026-12-29T20:27:32.344Z","type":"file_changed"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.351Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model.rs"},"timestamp":"2026-12-29T20:27:32.358Z","type":"file_changed"}
+{"data":{"summary":"crates/features/show/src/model.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.364Z","type":"tool"}
+{"data":{"path":"crates/features/show/src/model.rs"},"timestamp":"2026-12-29T20:27:32.371Z","type":"file_changed"}
+{"data":{"cachedTokens":57344,"candidateTokens":1416,"cost":0.0027800819999999997,"promptTokens":603,"reasoningTokens":2780,"totalTokens":2019},"timestamp":"2026-12-29T20:27:32.377Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-show --test show_archive_stopped 2","tool":"shell"},"timestamp":"2026-12-29T20:27:32.384Z","type":"tool"}
+{"data":{"cachedTokens":57856,"candidateTokens":81,"cost":0.0008869679999999999,"promptTokens":4412,"reasoningTokens":5,"totalTokens":4493},"timestamp":"2026-12-29T20:27:32.391Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo test -p osq-feature-show 2>&1 | tai","tool":"shell"},"timestamp":"2026-12-29T20:27:32.397Z","type":"tool"}
+{"data":{"cachedTokens":62208,"candidateTokens":78,"cost":0.000358524,"promptTokens":310,"reasoningTokens":131,"totalTokens":388},"timestamp":"2026-12-29T20:27:32.404Z","type":"tokens"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/434-rust-stopped-archive-recover","tool":"shell"},"timestamp":"2026-12-29T20:27:32.412Z","type":"tool"}
+{"data":{"cachedTokens":62464,"candidateTokens":102,"cost":0.000412092,"promptTokens":894,"reasoningTokens":49,"totalTokens":996},"timestamp":"2026-12-29T20:27:32.419Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/show_archive_stopped.rs","tool":"edit"},"timestamp":"2026-12-29T20:27:32.426Z","type":"tool"}
+{"data":{"cachedTokens":63232,"candidateTokens":1753,"cost":0.001398546,"promptTokens":535,"reasoningTokens":128,"totalTokens":2288},"timestamp":"2026-12-29T20:27:32.432Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/show_archive_stopped.rs","tool":"read"},"timestamp":"2026-12-29T20:27:32.439Z","type":"tool"}
+{"data":{"cachedTokens":63744,"candidateTokens":51,"cost":0.000524832,"promptTokens":1964,"reasoningTokens":14,"totalTokens":2015},"timestamp":"2026-12-29T20:27:32.446Z","type":"tokens"}
+{"data":{"summary":"crates/features/show/tests/show_archive_stopped.rs","tool":"write"},"timestamp":"2026-12-29T20:27:32.453Z","type":"tool"}
+{"data":{"path":"crates/features/show/tests/show_archive_stopped.rs"},"timestamp":"2026-12-29T20:27:32.460Z","type":"file_changed"}
+{"data":{"cachedTokens":65536,"candidateTokens":1384,"cost":0.001307958,"promptTokens":1837,"reasoningTokens":9,"totalTokens":3221},"timestamp":"2026-12-29T20:27:32.466Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && OSQ_CHANGE=openspec/changes/434-rust-stop","tool":"shell"},"timestamp":"2026-12-29T20:27:32.473Z","type":"tool"}
+{"data":{"cachedTokens":67328,"candidateTokens":108,"cost":0.000510384,"promptTokens":1468,"reasoningTokens":39,"totalTokens":1576},"timestamp":"2026-12-29T20:27:32.479Z","type":"tokens"}
+{"data":{"summary":"cargo mutants --help 2>&1 | head -80","tool":"shell"},"timestamp":"2026-12-29T20:27:32.486Z","type":"tool"}
+{"data":{"cachedTokens":68608,"candidateTokens":68,"cost":0.000583074,"promptTokens":1207,"reasoningTokens":259,"totalTokens":1275},"timestamp":"2026-12-29T20:27:32.493Z","type":"tokens"}
+{"data":{"summary":"cargo mutants --help 2>&1 | sed -n '80,260p'","tool":"shell"},"timestamp":"2026-12-29T20:27:32.503Z","type":"tool"}
+{"data":{"cachedTokens":69632,"candidateTokens":74,"cost":0.000420696,"promptTokens":1084,"reasoningTokens":8,"totalTokens":1158},"timestamp":"2026-12-29T20:27:32.510Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-feature-show -f crates/features/show/sr","tool":"shell"},"timestamp":"2026-12-29T20:27:32.517Z","type":"tool"}
+{"data":{"cachedTokens":70656,"candidateTokens":97,"cost":0.0005137680000000001,"promptTokens":1468,"reasoningTokens":39,"totalTokens":1565},"timestamp":"2026-12-29T20:27:32.523Z","type":"tokens"}
+{"data":{"summary":"nl -ba crates/features/show/src/model.rs | sed -n '210,245p;","tool":"shell"},"timestamp":"2026-12-29T20:27:32.530Z","type":"tool"}
+{"data":{"cachedTokens":71936,"candidateTokens":94,"cost":0.000835008,"promptTokens":3228,"reasoningTokens":131,"totalTokens":3322},"timestamp":"2026-12-29T20:27:32.537Z","type":"tokens"}
+{"data":{"summary":"nl -ba crates/features/show/src/model.rs | sed -n '250,266p'","tool":"shell"},"timestamp":"2026-12-29T20:27:32.543Z","type":"tool"}
+{"data":{"cachedTokens":75008,"candidateTokens":58,"cost":0.0016527239999999995,"promptTokens":2282,"reasoningTokens":1751,"totalTokens":2340},"timestamp":"2026-12-29T20:27:32.550Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-feature-show -f crates/features/show/sr","tool":"shell"},"timestamp":"2026-12-29T20:27:32.557Z","type":"tool"}
+{"data":{"cachedTokens":77056,"candidateTokens":128,"cost":0.000854418,"promptTokens":2183,"reasoningTokens":365,"totalTokens":2311},"timestamp":"2026-12-29T20:27:32.563Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-show --test show_archive_stopped 2","tool":"shell"},"timestamp":"2026-12-29T20:27:32.570Z","type":"tool"}
+{"data":{"cachedTokens":79104,"candidateTokens":89,"cost":0.000597762,"promptTokens":687,"reasoningTokens":340,"totalTokens":776},"timestamp":"2026-12-29T20:27:32.576Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/.run/results/2.md","tool":"write"},"timestamp":"2026-12-29T20:27:32.583Z","type":"tool"}
+{"data":{"path":"openspec/changes/434-rust-stopped-archive-recovery/.run/results/2.md"},"timestamp":"2026-12-29T20:27:32.590Z","type":"file_changed"}
+{"data":{"cachedTokens":79616,"candidateTokens":362,"cost":0.000639048,"promptTokens":768,"reasoningTokens":113,"totalTokens":1130},"timestamp":"2026-12-29T20:27:32.597Z","type":"tokens"}
+{"data":{"text":"Implemented task 2 within scope.\n\n- Added `ArchiveState` enum and `archive_state` helper in `model.rs`, replacing `archived_unlanded`.\n- Added stopped-archive next step (`blocked`, detail, `osq archive <id>`) in `next.rs` after blocked and before running.\n- Added `show_archive_stopped.rs` proving the scenario's three rows across `show`, `--json`, and `status`.\n- Verified with the task test, crate tests, `cargo fmt --all`, filtered `cargo mutants`, and `OSQ_CHANGE=... sh scripts/verify-rust.sh`.\n- Wrote the result file at `openspec/changes/434-rust-stopped-archive-recovery/.run/results/2.md`."},"timestamp":"2026-12-29T20:27:32.609Z","type":"text"}
+{"data":{"cachedTokens":83737,"candidateTokens":189,"cost":0.0013909090000000027,"promptTokens":771,"reasoningTokens":788,"totalTokens":960},"timestamp":"2026-12-29T20:27:32.622Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-29T20:27:32.635Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/features/show/src/model.rs' 'crates/features/show/src/model/next.rs' 'crates/features/show/tests/show_archive_stopped.rs'","duration":0,"exitCode":0,"files":["crates/features/show/src/model.rs","crates/features/show/src/model/next.rs","crates/features/show/tests/show_archive_stopped.rs"],"timedOut":false},"timestamp":"2026-12-29T20:27:33.457Z","type":"format_ran"}
+{"data":{"command":"cargo test -p osq-feature-show --test show_archive_stopped","exitCode":0,"log":".run/logs/2-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running tests/show_archive_stopped.rs (target/debug/deps/show_archive_stopped-3e6aaad940119b50)\n\nrunning 1 test\ntest next_step_of_a_stopped_archive ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n","task":"2"},"timestamp":"2026-12-29T20:27:33.530Z","type":"verify_ran"}
+{"data":{"task":"2"},"timestamp":"2026-12-29T20:28:11.948Z","type":"done"}
+{"data":{"command":"cargo test -p osq-feature-show --test show_archive_stopped","duration":0.07,"exitCode":0,"log":".run/logs/2-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/show_archive_stopped.rs (target/debug/deps/show_archive_stopped-3e6aaad940119b50)\n\nrunning 1 test\ntest next_step_of_a_stopped_archive ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n"},"timestamp":"2026-12-29T20:33:59.936Z","type":"verify_ran"}

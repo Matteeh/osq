@@ -214,9 +214,14 @@ pub(crate) fn read(
         });
     let status = status(found.location, &tasks, approved_hash.is_some(), &unmet);
     let id = id(&found.folder);
-    let archived_unlanded = found.location == Location::Archived
-        && facts.vcs_enabled()
-        && land.is_some_and(|land| !land.landed);
+    let archive = archive_state(
+        found.location,
+        approved_hash.is_some(),
+        &tasks,
+        facts.vcs_enabled(),
+        land,
+        folder,
+    );
     let next = next_step(&NextInput {
         location: found.location,
         id: &id,
@@ -229,7 +234,7 @@ pub(crate) fn read(
         unmet: &unmet,
         steering,
         circle: facts.circle(&found.folder),
-        archived_unlanded,
+        archive,
     });
     Ok(Change {
         id,
@@ -542,6 +547,40 @@ fn trimmed(text: &str) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
 
+/// The archive state that changes an active or archived change's next step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ArchiveState {
+    /// No archive state overrides the next step.
+    Normal,
+    /// An archived change the default branch lacks.
+    Unlanded,
+    /// An approved active change whose tasks are all done and whose archive stopped.
+    Stopped,
+}
+
+/// Derives the archive state the next step reads.
+fn archive_state(
+    location: Location,
+    approved: bool,
+    tasks: &[Task],
+    vcs_enabled: bool,
+    land: Option<&LandFacts>,
+    folder: &Path,
+) -> ArchiveState {
+    if location == Location::Archived && vcs_enabled && land.is_some_and(|land| !land.landed) {
+        return ArchiveState::Unlanded;
+    }
+    if location == Location::Active
+        && approved
+        && !tasks.is_empty()
+        && tasks.iter().all(|task| task.status == TaskStatus::Done)
+        && folder.join(".run").join("archive-tried").is_file()
+    {
+        return ArchiveState::Stopped;
+    }
+    ArchiveState::Normal
+}
+
 /// Derives the status header from the archive, approval, task markers and dependencies.
 fn status(location: Location, tasks: &[Task], approved: bool, unmet: &[String]) -> SpecStatus {
     if location == Location::Archived {
@@ -602,8 +641,8 @@ struct NextInput<'a> {
     steering: Option<Steering>,
     /// The circle the change's stacked approvals wait in, when there is one.
     circle: Option<&'a StackCircle>,
-    /// Whether the change is archived but its default branch lacks it.
-    archived_unlanded: bool,
+    /// The archive state that overrides the next step, when there is one.
+    archive: ArchiveState,
 }
 
 /// A marker that an approved change has an active steering trigger.
@@ -622,7 +661,7 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
         if let Some(steering) = input.steering {
             return Some(NextStep::dead_steering(input.id, steering.sync_verify_red));
         }
-        return Some(if input.archived_unlanded {
+        return Some(if input.archive == ArchiveState::Unlanded {
             NextStep::archived_not_landed(input.id)
         } else {
             NextStep::landed()
@@ -652,6 +691,9 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
     }
     if state == SpecStatus::Blocked {
         return Some(NextStep::blocked(input.unmet));
+    }
+    if input.archive == ArchiveState::Stopped {
+        return Some(NextStep::archive_stopped(input.id));
     }
     Some(NextStep::running(input.id))
 }

@@ -57,6 +57,7 @@ pub(crate) fn read(
         items.extend(needs::queue_items(&entries, Some(approval)));
     }
     items.extend(needs::circles(&changes.all, &changes.circles));
+    items.extend(needs::archive_stopped(&changes.all, &changes.paths));
     let mut needs_you = needs::sort(items);
     if let Some(item) = strays::item(root, &changes.config, &changes.paths, home, proc_root) {
         needs_you.push(item);

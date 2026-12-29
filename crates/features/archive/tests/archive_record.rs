@@ -52,7 +52,7 @@ const ROWS: [Row; 2] = [
     },
 ];
 
-/// Proves a stopped archive's record refuses the change before anything writes.
+/// Proves a stopped archive's empty record is put back and the change archives.
 ///
 /// Covers: rust-archive/record-left-by-a-stopped-archive
 #[test]
@@ -61,14 +61,15 @@ fn record_left_by_a_stopped_archive() {
     let record = root.join(RECORD);
     fs::write(&record, "{}").unwrap();
 
-    let error = run(&root, &["007"]).expect_err("the record refuses the archive");
-    assert_eq!(
-        error.to_string(),
-        "archive failed: 007-sample holds .run/archive-specs.json from a stopped archive"
+    let output = run(&root, &["007"]).expect("the stopped record is put back");
+    assert_eq!(output.text, "openspec/changes/archive/007-sample");
+    assert!(
+        !root
+            .join("openspec/changes/archive/007-sample")
+            .join(".run/archive-specs.json")
+            .exists(),
+        "the archived folder holds no record"
     );
-    assert_failed(&error);
-    assert_eq!(fs::read_to_string(&record).unwrap(), "{}");
-    assert_tree_except(&root, RECORD, "stopped record");
 }
 
 /// Proves each row names its path, keeps its replacement and puts the rest back.

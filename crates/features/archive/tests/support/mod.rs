@@ -147,6 +147,14 @@ fn is_record_line(line: &str) -> bool {
         .is_some_and(|kind| kind == "verify_ran" || kind == "archived")
 }
 
+/// Whether a project-relative path is a change's lock or its ignore file.
+fn is_lock_file(path: &str) -> bool {
+    path.split('/')
+        .collect::<Vec<_>>()
+        .windows(2)
+        .any(|pair| pair[0] == ".run" && matches!(pair[1], "delivery.lock" | ".gitignore"))
+}
+
 /// Adds one folder's entries and then their descendants to `entries`.
 #[allow(dead_code, reason = "not every archive test target inspects the tree")]
 fn collect(root: &Path, dir: &Path, entries: &mut BTreeMap<String, Option<Vec<u8>>>) {
@@ -160,6 +168,9 @@ fn collect(root: &Path, dir: &Path, entries: &mut BTreeMap<String, Option<Vec<u8
             .expect("the entry is under the root")
             .to_string_lossy()
             .replace('\\', "/");
+        if is_lock_file(&relative) {
+            continue;
+        }
         if path.is_dir() {
             entries.insert(relative, None);
             collect(root, &path, entries);

@@ -449,7 +449,8 @@ The Needs you group SHALL list, as TypeScript's `readInbox` does, the
 items of "Needs-you items", then those of "Archived items", then the item
 of "After-land failed item", then that of "Validator failing item", then
 that of "Autopilot stopped item", then those of "Queue approval items",
-then those of "Circle items", sorted stably by id.
+then those of "Circle items", then those of
+"Archive stopped items", sorted stably by id.
 
 #### Scenario: Items of one change in TypeScript's order
 - **WHEN** `InboxFeature::new()` runs `inbox` on a scratch project with no `osq.toml` holding the unapproved active change `049-draft`, titled `Draft`, and the archived change `050-all`, titled `All`, whose change stream's one event is `validator_ran` at `2026-10-22T09:00:00.000Z` with the outcome `failed` and the output `boom`, with `{"change":"050-all","command":"pnpm build","exitCode":1,"failedAt":"2026-10-22T10:00:00.000Z"}` as its `after-land.json` under the real home's `watch_state_dir` of that project, removed when the test ends, and an `openspec/.run/autopilot-stop.md` with `reason: land_stopped`, `item: all-item`, `change: "050"`, `command: osq land 050`, `at: 2026-10-22T10:00:00.000Z` and an empty body
@@ -498,7 +499,7 @@ each an array in the text's order, with two-space indentation and strings
 escaped as `JSON.stringify` escapes them.
 
 - A needs-you item is `kind`, `change` (`id`, `title`), `task` (`null`, or `number` and `title`), `command`, then each of these that the item has: `beforeApproval` (`true`, for an approval item with steps first), `stuck` (`fingerprint`, the dead marker's `fingerprint`, for a task that died stuck), `steering` (`trigger`, `reason`), `blocked` (`need`), `validatorFailing` (`outcome`, `runs`, `error`), `autopilotStopped` (`reason`, `item`, `change`, `detail`, the last two `null` when absent), `queueItem` (`slug`, and `approval`, `unapproved` or `changed`) `autopilotPlanner` (`outcome`, for a planning item "Autopilot planner items" gives) and `waitingCircle` (`changes`, the circle's folders, and `detail`, for the item "Circle items" gives, which TypeScript does not have).
-- A `kind` is `planning`, `approval`, `task-dead`, `task-regressed`, `change-regressed`, `change-archived`, `after-land-failed`, `validator-failing`, `autopilot-stopped`, `queue-item` or `waiting-circle`; an archived change that needs steering is a `change-regressed` item.
+- A `kind` is `planning`, `approval`, `task-dead`, `task-regressed`, `change-regressed`, `change-archived`, `after-land-failed`, `validator-failing`, `autopilot-stopped`, `queue-item`, `waiting-circle` or `archive-stopped`, for the item "Archive stopped items" gives, which TypeScript does not have; an archived change that needs steering is a `change-regressed` item.
 - A blocked need in JSON is the stated text as read, its whitespace kept; only the text line collapses it.
 - A running item is `change`, `task`, `pid`, `startedAt` (the lock's time written as `toISOString()` writes it), `elapsedSeconds` and `command`; a paused item is `change`, `task`, `pausedUntil` (the pause's `until` as written) and `command`.
 - A landed item is `change`, `archivedAt`, `command`, then `disclosures` (`deviated`, `missingContext`, `outsideScope`, each a count) when one of the counts is above 0.
@@ -677,3 +678,28 @@ and whatever fails the command fails the operation with the same
 |---|---|---|
 | `graph` | empty | `FeatureError::unknown_operation("graph")` |
 | `inbox` | `osq.toml` holds `nope = 1` | `FeatureError::failed` for `inbox`, displayed with `inbox failed: ` first |
+
+### Requirement: Archive stopped items
+The Needs you group SHALL hold one item for each active change that is
+approved, has a task, whose folded task statuses are all `Done`, whose folded
+change record has not regressed, and whose `.run/archive-tried` (rust-archive
+"Done reaction") is a file. Its id is as "Needs-you items" says, its title is
+the snapshot title or empty text, its command is `osq archive <id>`, and its
+line is `  <id>: <title> — archive stopped — <command>`.
+
+#### Scenario: Inbox names a stopped archive
+- **WHEN** the inbox runs as text and with `--json` on a scratch project whose one change is the active `001-a`, titled `Stops`, approved, with task `1`, `.run/done/1`, a `done` event of task `1` and `.run/archive-tried` holding that event's line
+- **THEN** the Needs you group is the one line `  001: Stops — archive stopped — osq archive 001`, and the `needsYou` array holds the one object `{"kind":"archive-stopped","change":{"id":"001","title":"Stops"},"task":null,"command":"osq archive 001"}`
+
+#### Scenario: No stopped archive item
+- **WHEN** the inbox runs on the project of "Inbox names a stopped archive" after the row's change
+- **THEN** its text does not hold `archive stopped`:
+
+| Change |
+|---|
+| `.run/archive-tried` is removed |
+| the event file of task `1` is removed |
+| `tasks/1.md` is removed |
+| `.run/approved` is removed |
+| `.run/events/change.jsonl` holds a `regressed` event of the change with the reason `commit_failed` |
+| the folder is moved to `openspec/changes/rejected/001-a` |

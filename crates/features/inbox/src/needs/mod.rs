@@ -4,6 +4,7 @@
 //! and their JSON objects are rendered from the same facts, as TypeScript's
 //! `projectNeedsYou`, `applySteeringItems` and `needsYouLine` do.
 
+mod archive;
 mod circle;
 mod entry;
 mod line;
@@ -11,6 +12,7 @@ mod pending;
 mod placeholder;
 pub(crate) mod steering;
 
+pub(crate) use archive::archive_stopped;
 pub(crate) use circle::circles;
 pub(crate) use pending::{after_land, autopilot_stopped, queue_items};
 
@@ -175,6 +177,8 @@ pub(crate) enum Kind {
     QueueItem(QueueFacts),
     /// The stacked approvals waiting for each other in a circle.
     WaitingCircle(CircleFacts),
+    /// An active change whose tasks are all done and whose archive stopped.
+    ArchiveStopped,
     /// Processes osq started that outlived their run.
     StrayProcesses {
         /// How many strays the check found.
@@ -197,6 +201,7 @@ impl Kind {
             Self::AutopilotStopped(_) => "autopilot-stopped",
             Self::QueueItem(_) => "queue-item",
             Self::WaitingCircle(_) => "waiting-circle",
+            Self::ArchiveStopped => "archive-stopped",
             Self::StrayProcesses { .. } => "stray-processes",
         }
     }

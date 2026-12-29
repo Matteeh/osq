@@ -252,6 +252,47 @@ fn archive_after_the_default_branch_changed_a_requirement() {
     assert_untouched(&repo, &specs, &before);
 }
 
+/// Proves a stopped archive puts the living spec back before the worktree sync.
+///
+/// Covers: rust-archive/stopped-archive-in-a-worktree
+#[test]
+fn stopped_archive_in_a_worktree() {
+    let root = scratch("archive-sync-stopped");
+    let repo = repository(&root);
+    let epsilon = repo.tree.join("openspec/specs/epsilon/spec.md");
+    let original = fs::read_to_string(&epsilon).expect("the worktree's epsilon spec reads");
+    let main_text = format!("{original}A new line on main.\n");
+    commit_main(
+        &repo,
+        "openspec/specs/epsilon/spec.md",
+        &main_text,
+        "main epsilon",
+    );
+    write(&epsilon, "half written");
+    let record = serde_json::json!({
+        "openspec/specs/epsilon/spec.md": original,
+    });
+    write(
+        &repo.tree.join(CHANGE).join(".run/archive-specs.json"),
+        &record.to_string(),
+    );
+    let output = run(&repo.root, &["007"]).expect("the stopped archive runs again");
+    assert_eq!(output.text, ARCHIVED);
+    assert_eq!(
+        fs::read_to_string(&epsilon).expect("the worktree's epsilon spec reads"),
+        main_text,
+        "the worktree's epsilon spec is main's"
+    );
+    assert_eq!(
+        git_output(
+            &repo.tree,
+            &["status", "--porcelain", "--untracked-files=all"]
+        ),
+        "",
+        "the worktree is clean"
+    );
+}
+
 /// Proves a stacked change the default branch does not hold archives without a sync.
 ///
 /// Covers: rust-archive/stacked-change-archives-without-a-sync

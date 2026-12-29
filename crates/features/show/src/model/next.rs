@@ -69,6 +69,15 @@ impl NextStep {
         )
     }
 
+    /// The next step of an approved change whose archive stopped.
+    pub(crate) fn archive_stopped(id: &str) -> Self {
+        Self::new(
+            "blocked",
+            Some("its archive stopped; this command says why, or archives it".to_owned()),
+            Some(format!("osq archive {id}")),
+        )
+    }
+
     /// The next step of a change that runs now.
     pub(crate) fn running(id: &str) -> Self {
         Self::new("running", None, Some(format!("osq show {id}")))

@@ -1,0 +1,127 @@
+{"data":{"command":"cargo test -p osq-feature-archive --test archive_recovery --test archive_record --test archive_sync","exitCode":101,"expected":"red","log":".run/logs/1-1.log","mismatch":false,"output":"error: no test target named `archive_recovery` in `osq-feature-archive` package\n\nhelp: a target with a similar name exists: `archive_delivery`\n","phase":"pre_spawn","task":"1"},"timestamp":"2026-12-29T20:17:09.866Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.0.0","timeoutSeconds":3600},"timestamp":"2026-12-29T20:17:09.948Z","type":"started"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/tasks/1.md","tool":"read"},"timestamp":"2026-12-29T20:23:20.204Z","type":"tool"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/proposal.md","tool":"read"},"timestamp":"2026-12-29T20:23:20.225Z","type":"tool"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/specs/rust-archive/spec.md","tool":"read"},"timestamp":"2026-12-29T20:23:20.231Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":152,"cost":0.0025621499999999996,"promptTokens":16413,"reasoningTokens":15,"totalTokens":16565},"timestamp":"2026-12-29T20:23:20.238Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/src/archive.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.246Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/reaction.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.253Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/record.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.260Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/Cargo.toml","tool":"read"},"timestamp":"2026-12-29T20:23:20.266Z","type":"tool"}
+{"data":{"cachedTokens":16384,"candidateTokens":156,"cost":0.000947202,"promptTokens":5311,"reasoningTokens":13,"totalTokens":5467},"timestamp":"2026-12-29T20:23:20.273Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/tests/archive_record.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.280Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/tests/support/mod.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.287Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/tests/archive_sync.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.294Z","type":"tool"}
+{"data":{"summary":"ls crates/features/archive/src crates/features/archive/tests","tool":"shell"},"timestamp":"2026-12-29T20:23:20.301Z","type":"tool"}
+{"data":{"cachedTokens":21504,"candidateTokens":178,"cost":0.000962712,"promptTokens":5132,"reasoningTokens":36,"totalTokens":5310},"timestamp":"2026-12-29T20:23:20.310Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/src/lib.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.319Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/feature.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.326Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/lookup.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.333Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/regress.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.340Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/tests/archive_reaction.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.347Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/sync.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.354Z","type":"tool"}
+{"data":{"cachedTokens":26624,"candidateTokens":230,"cost":0.001422972,"promptTokens":7530,"reasoningTokens":126,"totalTokens":7760},"timestamp":"2026-12-29T20:23:20.361Z","type":"tokens"}
+{"data":{"summary":"ls crates/kernel/loop/src; sed -n '1,240p' crates/kernel/loo","tool":"shell"},"timestamp":"2026-12-29T20:23:20.368Z","type":"tool"}
+{"data":{"summary":"grep -rn \"take_change_lock\\|LockHolder\\|WhenBusy\\|HolderKind","tool":"shell"},"timestamp":"2026-12-29T20:23:20.375Z","type":"tool"}
+{"data":{"cachedTokens":34048,"candidateTokens":124,"cost":0.0013898939999999998,"promptTokens":8021,"reasoningTokens":17,"totalTokens":8145},"timestamp":"2026-12-29T20:23:20.382Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/src/change_lock.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.389Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/tests/archive_delivery.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.396Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/change_lock/take.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.405Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/change_lock/refusal.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.411Z","type":"tool"}
+{"data":{"cachedTokens":41984,"candidateTokens":167,"cost":0.0007256519999999999,"promptTokens":3054,"reasoningTokens":69,"totalTokens":3221},"timestamp":"2026-12-29T20:23:20.418Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"pub fn write_durable\" -A20 crates/kernel/storage/s","tool":"shell"},"timestamp":"2026-12-29T20:23:20.425Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn open_lock\\|struct ChangeState\\|delivery.lock\\|g","tool":"shell"},"timestamp":"2026-12-29T20:23:20.432Z","type":"tool"}
+{"data":{"summary":"cat crates/features/archive/tests/fixtures/project/openspec/","tool":"shell"},"timestamp":"2026-12-29T20:23:20.439Z","type":"tool"}
+{"data":{"summary":"find crates/features/archive/tests/fixtures/project -maxdept","tool":"shell"},"timestamp":"2026-12-29T20:23:20.446Z","type":"tool"}
+{"data":{"cachedTokens":44800,"candidateTokens":299,"cost":0.0019689,"promptTokens":5598,"reasoningTokens":1359,"totalTokens":5897},"timestamp":"2026-12-29T20:23:20.453Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/src/apply.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.462Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/verify.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.474Z","type":"tool"}
+{"data":{"summary":"crates/features/archive/src/relocate.rs","tool":"read"},"timestamp":"2026-12-29T20:23:20.481Z","type":"tool"}
+{"data":{"summary":"for f in $(find crates/features/archive/tests/fixtures/proje","tool":"shell"},"timestamp":"2026-12-29T20:23:20.488Z","type":"tool"}
+{"data":{"cachedTokens":50176,"candidateTokens":241,"cost":0.000960828,"promptTokens":4350,"reasoningTokens":22,"totalTokens":4591},"timestamp":"2026-12-29T20:23:20.495Z","type":"tokens"}
+{"data":{"summary":"find crates/features/archive/tests/fixtures/project/openspec","tool":"shell"},"timestamp":"2026-12-29T20:23:20.502Z","type":"tool"}
+{"data":{"summary":"sed -n '1,200p' crates/features/archive/tests/archive_refusa","tool":"shell"},"timestamp":"2026-12-29T20:23:20.509Z","type":"tool"}
+{"data":{"cachedTokens":54272,"candidateTokens":171,"cost":0.001493916,"promptTokens":6686,"reasoningTokens":376,"totalTokens":6857},"timestamp":"2026-12-29T20:23:20.516Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' scripts/verify-rust.sh","tool":"shell"},"timestamp":"2026-12-29T20:23:20.523Z","type":"tool"}
+{"data":{"summary":"ls crates/features/archive/src/verify; cat crates/features/a","tool":"shell"},"timestamp":"2026-12-29T20:23:20.529Z","type":"tool"}
+{"data":{"cachedTokens":60928,"candidateTokens":123,"cost":0.003865734,"promptTokens":4829,"reasoningTokens":4808,"totalTokens":4952},"timestamp":"2026-12-29T20:23:20.536Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"change_lock_wait\\|change_lock_retry\\|Default for T","tool":"shell"},"timestamp":"2026-12-29T20:23:20.543Z","type":"tool"}
+{"data":{"summary":"grep -rn \"timeouts\" crates/features/archive/tests/fixtures/p","tool":"shell"},"timestamp":"2026-12-29T20:23:20.550Z","type":"tool"}
+{"data":{"summary":"grep -rn \"pub struct Config\\|pub struct Timeouts\" -A40 crate","tool":"shell"},"timestamp":"2026-12-29T20:23:20.557Z","type":"tool"}
+{"data":{"cachedTokens":65536,"candidateTokens":269,"cost":0.001631358,"promptTokens":7693,"reasoningTokens":199,"totalTokens":7962},"timestamp":"2026-12-29T20:23:20.564Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,180p' crates/kernel/config/src/blocks/timeouts.rs","tool":"shell"},"timestamp":"2026-12-29T20:23:20.571Z","type":"tool"}
+{"data":{"cachedTokens":73216,"candidateTokens":57,"cost":0.000537948,"promptTokens":1866,"reasoningTokens":7,"totalTokens":1923},"timestamp":"2026-12-29T20:23:20.577Z","type":"tokens"}
+{"data":{"summary":"ls crates/kernel/sync/src; sed -n '1,260p' crates/kernel/syn","tool":"shell"},"timestamp":"2026-12-29T20:23:20.584Z","type":"tool"}
+{"data":{"summary":"grep -rn \"pub fn sync_change\\|struct SyncRequest\\|enum SyncO","tool":"shell"},"timestamp":"2026-12-29T20:23:20.591Z","type":"tool"}
+{"data":{"cachedTokens":75008,"candidateTokens":120,"cost":0.006303174,"promptTokens":2077,"reasoningTokens":9491,"totalTokens":2197},"timestamp":"2026-12-29T20:23:20.598Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' crates/kernel/sync/src/sync.rs; echo ====; s","tool":"shell"},"timestamp":"2026-12-29T20:23:20.604Z","type":"tool"}
+{"data":{"cachedTokens":77056,"candidateTokens":104,"cost":0.0019780680000000004,"promptTokens":11190,"reasoningTokens":10,"totalTokens":11294},"timestamp":"2026-12-29T20:23:20.611Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"status.*porcelain\\|delivery.lock\\|archive-tried\\|a","tool":"shell"},"timestamp":"2026-12-29T20:23:20.618Z","type":"tool"}
+{"data":{"summary":"sed -n '1,240p' crates/features/archive/tests/archive_worktr","tool":"shell"},"timestamp":"2026-12-29T20:23:20.626Z","type":"tool"}
+{"data":{"cachedTokens":88064,"candidateTokens":123,"cost":0.002119392,"promptTokens":4196,"reasoningTokens":1920,"totalTokens":4319},"timestamp":"2026-12-29T20:23:20.639Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,160p' crates/features/archive/tests/archive_nested","tool":"shell"},"timestamp":"2026-12-29T20:23:20.654Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn run\\|archive::run\\|react(\" crates/features/arch","tool":"shell"},"timestamp":"2026-12-29T20:23:20.669Z","type":"tool"}
+{"data":{"cachedTokens":92160,"candidateTokens":153,"cost":0.00129213,"promptTokens":4655,"reasoningTokens":376,"totalTokens":4808},"timestamp":"2026-12-29T20:23:20.682Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"fn change_folder_seal\\|change_folder_seal\" -A80 cr","tool":"shell"},"timestamp":"2026-12-29T20:23:20.696Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn year\\|ignore\\|\\.run\\|delivery.lock\\|gitignore\" ","tool":"shell"},"timestamp":"2026-12-29T20:23:20.710Z","type":"tool"}
+{"data":{"cachedTokens":96768,"candidateTokens":161,"cost":0.001023804,"promptTokens":3614,"reasoningTokens":158,"totalTokens":3775},"timestamp":"2026-12-29T20:23:20.724Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,45p' crates/kernel/storage/src/read/seal.rs","tool":"shell"},"timestamp":"2026-12-29T20:23:20.737Z","type":"tool"}
+{"data":{"cachedTokens":100352,"candidateTokens":58,"cost":0.001017606,"promptTokens":4493,"reasoningTokens":13,"totalTokens":4551},"timestamp":"2026-12-29T20:23:20.751Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"OSQ_CHANGE\\|Covers:\" scripts crates/tests crates -","tool":"shell"},"timestamp":"2026-12-29T20:23:20.764Z","type":"tool"}
+{"data":{"summary":"ls crates/features/archive/tests; grep -rn \"Covers:\" crates/","tool":"shell"},"timestamp":"2026-12-29T20:23:20.771Z","type":"tool"}
+{"data":{"cachedTokens":104704,"candidateTokens":144,"cost":0.001370712,"promptTokens":640,"reasoningTokens":1457,"totalTokens":784},"timestamp":"2026-12-29T20:23:20.778Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' crates/kernel/loop/src/delivery.rs; ls crate","tool":"shell"},"timestamp":"2026-12-29T20:23:20.784Z","type":"tool"}
+{"data":{"cachedTokens":105216,"candidateTokens":69,"cost":0.005398248,"promptTokens":3236,"reasoningTokens":7593,"totalTokens":3305},"timestamp":"2026-12-29T20:23:20.791Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,240p' crates/kernel/loop/src/delivery/run.rs","tool":"shell"},"timestamp":"2026-12-29T20:23:20.798Z","type":"tool"}
+{"data":{"cachedTokens":108288,"candidateTokens":59,"cost":0.0015793139999999998,"promptTokens":7999,"reasoningTokens":32,"totalTokens":8058},"timestamp":"2026-12-29T20:23:20.805Z","type":"tokens"}
+{"data":{"summary":"grep -n \"\\[workspace.lints\" -A80 Cargo.toml","tool":"shell"},"timestamp":"2026-12-29T20:23:20.812Z","type":"tool"}
+{"data":{"summary":"cat crates/features/archive/src/record.rs | wc -l; cat crate","tool":"shell"},"timestamp":"2026-12-29T20:23:20.819Z","type":"tool"}
+{"data":{"cachedTokens":116224,"candidateTokens":115,"cost":0.001526322,"promptTokens":1955,"reasoningTokens":1359,"totalTokens":2070},"timestamp":"2026-12-29T20:23:20.826Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/Cargo.toml","tool":"edit"},"timestamp":"2026-12-29T20:23:20.832Z","type":"tool"}
+{"data":{"path":"crates/features/archive/Cargo.toml"},"timestamp":"2026-12-29T20:23:20.839Z","type":"file_changed"}
+{"data":{"summary":"crates/features/archive/src/record.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.846Z","type":"tool"}
+{"data":{"path":"crates/features/archive/src/record.rs"},"timestamp":"2026-12-29T20:23:20.853Z","type":"file_changed"}
+{"data":{"summary":"crates/features/archive/src/record.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.859Z","type":"tool"}
+{"data":{"path":"crates/features/archive/src/record.rs"},"timestamp":"2026-12-29T20:23:20.866Z","type":"file_changed"}
+{"data":{"cachedTokens":118016,"candidateTokens":1255,"cost":0.0020842979999999996,"promptTokens":1823,"reasoningTokens":1173,"totalTokens":3078},"timestamp":"2026-12-29T20:23:20.873Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/src/reaction.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.880Z","type":"tool"}
+{"data":{"path":"crates/features/archive/src/reaction.rs"},"timestamp":"2026-12-29T20:23:20.887Z","type":"file_changed"}
+{"data":{"summary":"crates/features/archive/src/archive.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.894Z","type":"tool"}
+{"data":{"path":"crates/features/archive/src/archive.rs"},"timestamp":"2026-12-29T20:23:20.900Z","type":"file_changed"}
+{"data":{"summary":"crates/features/archive/tests/support/mod.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.907Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/support/mod.rs"},"timestamp":"2026-12-29T20:23:20.914Z","type":"file_changed"}
+{"data":{"summary":"crates/features/archive/tests/support/mod.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.921Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/support/mod.rs"},"timestamp":"2026-12-29T20:23:20.928Z","type":"file_changed"}
+{"data":{"cachedTokens":119808,"candidateTokens":3148,"cost":0.002635374,"promptTokens":2529,"reasoningTokens":13,"totalTokens":5677},"timestamp":"2026-12-29T20:23:20.935Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/tests/archive_record.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.941Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/archive_record.rs"},"timestamp":"2026-12-29T20:23:20.948Z","type":"file_changed"}
+{"data":{"cachedTokens":122112,"candidateTokens":434,"cost":0.0011584859999999998,"promptTokens":3481,"reasoningTokens":16,"totalTokens":3915},"timestamp":"2026-12-29T20:23:20.955Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/tests/archive_sync.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:20.962Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/archive_sync.rs"},"timestamp":"2026-12-29T20:23:20.969Z","type":"file_changed"}
+{"data":{"cachedTokens":125440,"candidateTokens":545,"cost":0.0008320199999999999,"promptTokens":630,"reasoningTokens":57,"totalTokens":1175},"timestamp":"2026-12-29T20:23:20.975Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/tests/archive_recovery.rs","tool":"write"},"timestamp":"2026-12-29T20:23:20.982Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/archive_recovery.rs"},"timestamp":"2026-12-29T20:23:20.989Z","type":"file_changed"}
+{"data":{"cachedTokens":125952,"candidateTokens":2642,"cost":0.002342856,"promptTokens":748,"reasoningTokens":446,"totalTokens":3390},"timestamp":"2026-12-29T20:23:20.996Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo test -p osq-feature-archive --test ","tool":"shell"},"timestamp":"2026-12-29T20:23:21.003Z","type":"tool"}
+{"data":{"cachedTokens":126464,"candidateTokens":85,"cost":0.000964392,"promptTokens":3352,"reasoningTokens":52,"totalTokens":3437},"timestamp":"2026-12-29T20:23:21.010Z","type":"tokens"}
+{"data":{"summary":"crates/features/archive/tests/archive_recovery.rs","tool":"edit"},"timestamp":"2026-12-29T20:23:21.016Z","type":"tool"}
+{"data":{"path":"crates/features/archive/tests/archive_recovery.rs"},"timestamp":"2026-12-29T20:23:21.023Z","type":"file_changed"}
+{"data":{"cachedTokens":129792,"candidateTokens":121,"cost":0.0007774259999999999,"promptTokens":1743,"reasoningTokens":90,"totalTokens":1864},"timestamp":"2026-12-29T20:23:21.030Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo test -p osq-feature-archive --test ","tool":"shell"},"timestamp":"2026-12-29T20:23:21.037Z","type":"tool"}
+{"data":{"cachedTokens":131328,"candidateTokens":85,"cost":0.000515484,"promptTokens":446,"reasoningTokens":6,"totalTokens":531},"timestamp":"2026-12-29T20:23:21.044Z","type":"tokens"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/434-rust-stopped-archive-recover","tool":"shell"},"timestamp":"2026-12-29T20:23:21.050Z","type":"tool"}
+{"data":{"cachedTokens":131584,"candidateTokens":82,"cost":0.0006034020000000001,"promptTokens":751,"reasoningTokens":78,"totalTokens":833},"timestamp":"2026-12-29T20:23:21.057Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,240p' scripts/mutants-rust.sh","tool":"shell"},"timestamp":"2026-12-29T20:23:21.064Z","type":"tool"}
+{"data":{"cachedTokens":132096,"candidateTokens":53,"cost":0.0032260379999999996,"promptTokens":18157,"reasoningTokens":124,"totalTokens":18210},"timestamp":"2026-12-29T20:23:21.073Z","type":"tokens"}
+{"data":{"summary":"ls -la openspec/changes/434-rust-stopped-archive-recovery/.r","tool":"shell"},"timestamp":"2026-12-29T20:23:21.081Z","type":"tool"}
+{"data":{"cachedTokens":150016,"candidateTokens":98,"cost":0.002891898,"promptTokens":695,"reasoningTokens":3798,"totalTokens":793},"timestamp":"2026-12-29T20:23:21.088Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/434-rust-stopped-archive-recovery/.run/results/1.md","tool":"write"},"timestamp":"2026-12-29T20:23:21.095Z","type":"tool"}
+{"data":{"path":"openspec/changes/434-rust-stopped-archive-recovery/.run/results/1.md"},"timestamp":"2026-12-29T20:23:21.102Z","type":"file_changed"}
+{"data":{"cachedTokens":150528,"candidateTokens":442,"cost":0.001524084,"promptTokens":4094,"reasoningTokens":322,"totalTokens":4536},"timestamp":"2026-12-29T20:23:21.108Z","type":"tokens"}
+{"data":{"text":"Implemented task 1.\n\n- Added change locking to the `archive` command and shared archive logic with `react` without taking a lock.\n- Added stopped-archive recovery from `.run/archive-specs.json` before sync, with strict failure handling.\n- Cleared `.run/archive-tried` on successful archives.\n- Updated test tree filtering for lock files and added the required recovery/sync tests.\n- Both task verify and full `verify-rust.sh` passed.\n\nResult written to `openspec/changes/434-rust-stopped-archive-recovery/.run/results/1.md`."},"timestamp":"2026-12-29T20:23:21.115Z","type":"text"}
+{"data":{"cachedTokens":158023,"candidateTokens":137,"cost":0.0011632290000000087,"promptTokens":1058,"reasoningTokens":6,"totalTokens":1195},"timestamp":"2026-12-29T20:23:21.122Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-29T20:23:21.129Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/features/archive/src/archive.rs' 'crates/features/archive/src/reaction.rs' 'crates/features/archive/src/record.rs' 'crates/features/archive/tests/archive_record.rs' 'crates/features/archive/tests/archive_recovery.rs' 'crates/features/archive/tests/archive_sync.rs' 'crates/features/archive/tests/support/mod.rs'","duration":0,"exitCode":0,"files":["crates/features/archive/src/archive.rs","crates/features/archive/src/reaction.rs","crates/features/archive/src/record.rs","crates/features/archive/tests/archive_record.rs","crates/features/archive/tests/archive_recovery.rs","crates/features/archive/tests/archive_sync.rs","crates/features/archive/tests/support/mod.rs"],"timedOut":false},"timestamp":"2026-12-29T20:23:21.988Z","type":"format_ran"}
+{"data":{"command":"cargo test -p osq-feature-archive --test archive_recovery --test archive_record --test archive_sync","exitCode":0,"log":".run/logs/1-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/archive_record.rs (target/debug/deps/archive_record-1cf3424cb31a5bc5)\n\nrunning 3 tests\ntest record_that_cannot_be_written ... ok\ntest record_left_by_a_stopped_archive ... ok\ntest living_file_that_cannot_be_written ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s\n\n     Running tests/archive_recovery.rs (target/debug/deps/archive_recovery-c9fbf4076c37b4fc)\n\nrunning 6 tests\ntest record_that_cannot_be_put_back ... ok\ntest command_archive_forgets_a_failed_try ... ok\ntest archive_of_a_busy_change ... ok\ntest change_moved_while_archive_waited ... ok\ntest stopped_archive_fails_its_verify ... ok\ntest stopped_archive_runs_again ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s\n\n     Running tests/archive_sync.rs (target/debug/deps/archive_sync-df6e1aee3d960c88)\n\nrunning 5 tests\ntest archive_after_the_default_branch_changed_a_requirement ... ok\ntest archive_after_the_default_branch_conflicts ... ok\ntest stacked_change_archives_without_a_sync ... ok\ntest archive_after_the_default_branch_moved ... ok\ntest stopped_archive_in_a_worktree ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s\n\n","task":"1"},"timestamp":"2026-12-29T20:23:23.448Z","type":"verify_ran"}
+{"data":{"task":"1"},"timestamp":"2026-12-29T20:23:55.225Z","type":"done"}
+{"data":{"command":"cargo test -p osq-feature-archive --test archive_recovery --test archive_record --test archive_sync","duration":1.53,"exitCode":0,"log":".run/logs/1-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.03s\n     Running tests/archive_record.rs (target/debug/deps/archive_record-1cf3424cb31a5bc5)\n\nrunning 3 tests\ntest record_that_cannot_be_written ... ok\ntest record_left_by_a_stopped_archive ... ok\ntest living_file_that_cannot_be_written ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s\n\n     Running tests/archive_recovery.rs (target/debug/deps/archive_recovery-c9fbf4076c37b4fc)\n\nrunning 6 tests\ntest record_that_cannot_be_put_back ... ok\ntest command_archive_forgets_a_failed_try ... ok\ntest archive_of_a_busy_change ... ok\ntest change_moved_while_archive_waited ... ok\ntest stopped_archive_fails_its_verify ... ok\ntest stopped_archive_runs_again ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s\n\n     Running tests/archive_sync.rs (target/debug/deps/archive_sync-df6e1aee3d960c88)\n\nrunning 5 tests\ntest archive_after_the_default_branch_changed_a_requirement ... ok\ntest archive_after_the_default_branch_conflicts ... ok\ntest stacked_change_archives_without_a_sync ... ok\ntest archive_after_the_default_branch_moved ... ok\ntest stopped_archive_in_a_worktree ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s\n\n"},"timestamp":"2026-12-29T20:33:59.857Z","type":"verify_ran"}

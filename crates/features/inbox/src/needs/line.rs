@@ -43,6 +43,9 @@ pub(crate) fn render(item: &Item) -> String {
         Kind::WaitingCircle(facts) => {
             format!("{head} — {} — {}", facts.detail, item.command)
         }
+        Kind::ArchiveStopped => {
+            format!("{head} — archive stopped — {}", item.command)
+        }
         Kind::StrayProcesses { count } => stray(*count),
     }
 }

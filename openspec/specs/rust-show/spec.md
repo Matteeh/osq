@@ -172,12 +172,16 @@ the default branch does not hold, as "Show land lines" decides landed, is
 `Next:` line. An active change follows `readActiveNextStep` without the
 planner, auto-steer and pause records: `unplanned`, `ready for approval`,
 `dead (needs steering)`, `dead` with a retry command, a circle, `blocked`,
-then `running`. An approved active change with no running task is in a circle
+a stopped archive, then `running`. An approved active change has a stopped
+archive when it has a task, every task is done and its `.run/archive-tried`
+(rust-archive "Done reaction") is a file: its state is `blocked`, with the
+detail `its archive stopped; this command says why, or archives it` and the
+command `osq archive <id>`, in the text, in `status` and in `--json`. An approved active change with no running task is in a circle
 when git is on and rust-storage `read_stack_circles`, given the folders
 directly under rust-vcs `stacked_root`, names its folder in a circle's
 `folders`; its state is `blocked`, with the circle's `detail()` as the detail
 and its `command()` as the command, in the text, in `status` and in `--json`.
-TypeScript has no such step. For an active or archived change whose first steering trigger
+TypeScript has neither step. For an active or archived change whose first steering trigger
 is its change-level regression marker with reason `sync_verify_red`, the
 detail `needs steering` SHALL read `needs steering, or osq retry <id>
 change if the red verify came from outside the change`, as TypeScript's
@@ -226,6 +230,16 @@ change if the red verify came from outside the change`, as TypeScript's
 |---|---|
 | `.run/regressed/change.md` with `reason: sync_conflict` | `Next: dead (needs steering) — osq plan 001` |
 | `.run/running/1.pid` | `Next: running — osq show 001` |
+
+#### Scenario: Next step of a stopped archive
+- **WHEN** a test runs `show 1`, `show 1 --json` and `status` on a scratch root whose only change is the active `001-a`, titled `A works`, approved, with one task, `.run/archive-tried` holding a line, and the row's other files
+- **THEN** the `Next:` line of `show`, trimmed, is the row's, the `next` object of `--json` has that state, detail and command, and `status` holds the line's text after `  next: `:
+
+| Files | Next |
+|---|---|
+| `.run/done/1` | `Next: blocked (its archive stopped; this command says why, or archives it) — osq archive 001` |
+| none | `Next: running — osq show 001` |
+| `.run/done/1` and `.run/regressed/change.md` with `reason: commit_failed` | `Next: dead — osq retry 001 change` |
 
 ### Requirement: Show dependency readiness
 A dependency of an approved active change SHALL count as met, as

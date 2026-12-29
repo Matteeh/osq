@@ -1,0 +1,12 @@
+---
+scope_resolver: 2
+scope_hash: sha256:9003bc49cf769125c362229eada4dc4bcc990d7b31465820c3425a4b58049f47
+exit_code: 0
+scope_files:
+  crates/features/inbox/src/inbox.rs: sha256:fb87ae4aae3103f3d3d43a2cee5ced96626fc2daad02bc3af6555d2e4b27946f
+  crates/features/inbox/src/needs/archive.rs: sha256:14a1a29a748de9ea58c14eda72ce58f867408fdf4c3f1388a3c40dc35a284987
+  crates/features/inbox/src/needs/line.rs: sha256:3e94cb9bdb62607d1963e135fd774bc0b6c2714a70fa42a253f21ed6bd126540
+  crates/features/inbox/src/needs/mod.rs: sha256:028a84fb5c45aae32173dae70c506fa2c5ae192f7447a9c70d832771563250c7
+  crates/features/inbox/tests/inbox_archive_stopped.rs: sha256:9368f3b412a16b15fa0192434d023c760807626f28f82db6b4bf8d530435411b
+---
+2026-12-29T20:33:56.733Z
