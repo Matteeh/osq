@@ -54,6 +54,8 @@ describe('notices configuration', () => {
     assert.deepEqual(config.notices?.rulePaths, [
       'src/harness/prompt.ts',
       'src/core/foundation/init-blocks.ts',
+      'crates/core/src/managed/**',
+      'crates/features/run/src/prompt.rs',
     ]);
   });
 });

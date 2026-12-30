@@ -22,7 +22,6 @@ const NOTE = [
   '## - harness: the OSQ_HARNESS environment variable that overrides it',
   '## - gates.baselineVerify',
   '## - capabilities.requireGroups',
-  '## - notices.rulePaths',
   '## - queue.maxPlanningSessions',
   '## - queue.maxPlanningCost',
 ];
@@ -34,6 +33,7 @@ const TABLE_KEYS = {
   opencode: ['bin', 'agent', 'variant'],
   traceability: ['capabilities', 'mode', 'focusedTests'],
   mutation: ['command', 'budgetSeconds'],
+  notices: ['rulePaths'],
 } as const;
 
 /** The Rust-only format command osq's own repository sets beside biome. */
@@ -69,13 +69,13 @@ const GIVEN = new Set([
   'traceability.focusedTests',
   'traceability.mutation.command',
   'traceability.mutation.budgetSeconds',
+  'notices.rulePaths',
 ]);
 
 /** The settings the note lists because rust-config cannot read them yet. */
 const LISTED = new Set([
   'gates.baselineVerify',
   'capabilities.requireGroups',
-  'notices.rulePaths',
   'queue.maxPlanningSessions',
   'queue.maxPlanningCost',
 ]);
@@ -221,6 +221,11 @@ function buildOsqToml(config: Block): string {
     }
   }
 
+  const notices = blockOf(config, 'notices');
+  if (notices !== undefined) {
+    lines.push('[notices]', ...tableLines(notices, TABLE_KEYS.notices), '');
+  }
+
   lines.push(...NOTE);
   return `${lines.join('\n')}\n`;
 }
@@ -313,6 +318,14 @@ describe('rust-config: A changed setting is caught', () => {
     const config = changedConfig();
     (config.bannedWords as unknown[]).push({ word: 'x', paths: ['a'] });
     assert.notEqual(buildOsqToml(config), await fs.readFile(TOML_PATH, 'utf8'));
+  });
+
+  it('notices.rulePaths is [\'a\']: the text differs and holds rulePaths = ["a"]', async () => {
+    const config = changedConfig();
+    (config.notices as Block).rulePaths = ['a'];
+    const text = buildOsqToml(config);
+    assert.notEqual(text, await fs.readFile(TOML_PATH, 'utf8'));
+    assert.ok(text.includes('rulePaths = ["a"]'));
   });
 
   it('gates.formatCommand is x {files}: the text differs and holds typescript = "x {files}"', async () => {

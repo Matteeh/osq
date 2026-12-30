@@ -836,8 +836,8 @@ binary and waits for no build to settle.
 osq's own repository SHALL hold `osq.toml` at its root, written by hand as
 ADR 025 says, so Rust osq runs here with the settings TypeScript osq reads
 from `osq.config.ts`. The file SHALL hold every setting of `osq.config.ts`
-that rust-config reads, except `notices.rulePaths`, with the same value, under
-the key the table gives, and no other key but the two below the table:
+that rust-config reads, with the same value, under the key the table gives,
+and no other key but the two below the table:
 
 | `osq.config.ts` | `osq.toml` |
 |---|---|
@@ -853,6 +853,7 @@ the key the table gives, and no other key but the two below the table:
 | `traceability.capabilities`, `traceability.mode`, `traceability.focusedTests` | the same keys under `[traceability]` |
 | `traceability.mutation.command`, `traceability.mutation.budgetSeconds` | the same keys under `[traceability.mutation]` |
 | each entry of `bannedWords` | one `[[bannedWords]]` table with `word` and `paths` |
+| `notices.rulePaths` | `rulePaths` under `[notices]`, the last table |
 | `gates.formatCommand` | `typescript` under `[format]` |
 
 The `[format]` table, written after `[vcs]` and `[land]`, SHALL also hold
@@ -864,12 +865,11 @@ so a human lands each change of this repository. The longer `afterLand`
 installs the landed build as the program that runs, which a running watcher
 then restarts on.
 
-Each setting of `osq.config.ts` that rust-config cannot read, and
-`notices.rulePaths`, which it reads but the file does not hold yet, SHALL be one
+Each setting of `osq.config.ts` that rust-config cannot read SHALL be one
 `## - <setting>` line at the end of the file, under a note that says so:
 the `OSQ_HARNESS` environment variable that overrides `harness`,
 `gates.baselineVerify`,
-`capabilities.requireGroups`, `notices.rulePaths`, `queue.maxPlanningSessions` and
+`capabilities.requireGroups`, `queue.maxPlanningSessions` and
 `queue.maxPlanningCost`.
 
 `tests/osq-own-toml.test.ts` SHALL keep the two files equal while both
@@ -894,6 +894,7 @@ Rust or listed. The value of a listed setting is not compared.
 | `pi.model` is `other` | the text differs from `osq.toml` |
 | `timeouts.gitSeconds` is 20 | the text differs from `osq.toml`, and holds the line `gitSeconds = 20` |
 | `bannedWords` gains `{ word: 'x', paths: ['a'] }` | the text differs from `osq.toml` |
+| `notices.rulePaths` is `['a']` | the text differs from `osq.toml`, and holds the line `rulePaths = ["a"]` |
 | `gates.formatCommand` is `x {files}` | the text differs from `osq.toml`, and holds the line `typescript = "x {files}"` |
 | `opencode.model` is `a/b` | the text differs from `osq.toml`, and holds the line `model = "a/b"` |
 | `opencode.variant` is `low` | the text differs from `osq.toml`, and holds the line `variant = "low"` |

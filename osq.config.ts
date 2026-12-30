@@ -26,7 +26,12 @@ export default defineConfig({
   },
   validator: { harness: 'claude', model: 'claude-sonnet-5-5' },
   notices: {
-    rulePaths: ['src/harness/prompt.ts', 'src/core/foundation/init-blocks.ts'],
+    rulePaths: [
+      'src/harness/prompt.ts',
+      'src/core/foundation/init-blocks.ts',
+      'crates/core/src/managed/**',
+      'crates/features/run/src/prompt.rs',
+    ],
   },
   traceability: {
     capabilities: ['traceability'],
