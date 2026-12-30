@@ -685,6 +685,7 @@ dependencies = [
  "osq-feature-approve",
  "osq-feature-archive",
  "osq-feature-capability",
+ "osq-feature-docs",
  "osq-feature-doctor",
  "osq-feature-inbox",
  "osq-feature-init",
@@ -754,6 +755,18 @@ dependencies = [
  "osq-kernel-specs",
  "osq-kernel-storage",
  "yaml-rust2",
+]
+
+[[package]]
+name = "osq-feature-docs"
+version = "0.4.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-linter",
+ "osq-kernel-specs",
+ "osq-kernel-storage",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

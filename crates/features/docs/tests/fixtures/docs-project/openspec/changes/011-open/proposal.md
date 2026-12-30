@@ -1,0 +1,6 @@
+---
+title: Open
+---
+## Goal
+
+Open.

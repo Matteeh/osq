@@ -1,0 +1,18 @@
+// Prints TypeScript's `/api/docs` document of the fixture project, for rust-docs
+// "Fixture docs". Run from the repository root after `pnpm build`:
+//   node --input-type=module - <docs-project> <golden folder> < print-docs-golden.mjs.txt
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [fixture, golden] = process.argv.slice(2);
+const load = (file) => import(pathToFileURL(path.resolve('dist', file)).href);
+const { loadConfig } = await load('core/foundation/config.js');
+const { buildDocsSite } = await load('docs/docs-site.js');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), 'osq-docs-'));
+fs.cpSync(fixture, root, { recursive: true });
+const site = await buildDocsSite(root, await loadConfig(root));
+fs.writeFileSync(path.join(golden, 'docs-project.json'), `${JSON.stringify(site, null, 2)}\n`);
+fs.rmSync(root, { recursive: true });

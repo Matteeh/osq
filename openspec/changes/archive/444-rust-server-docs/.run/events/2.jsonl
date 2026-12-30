@@ -1,0 +1,135 @@
+{"data":{"command":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_map --test dispatch --test serve_cli","exitCode":101,"expected":"red","log":".run/logs/2-1.log","mismatch":false,"output":"error: no test target named `docs_code_map` in `osq-feature-docs`, ... packages\nhelp: available test targets:\n    approve_default_branch\n    approve_steered\n    archive_records\n    bare_inbox\n    binary\n    crash_recovery\n    dispatch\n    dispatch_output_code\n    docs_document\n    manual_command\n    mcp_cli\n    overview\n    reactions\n    reference_json\n    reference_table\n    registry_tools\n    serve_cli\n    serve_live\n    stderr_lines_cli\n","phase":"pre_spawn","task":"2"},"timestamp":"2026-12-30T17:52:16.773Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-30T17:52:17.047Z","type":"started"}
+{"data":{"summary":"openspec/changes/444-rust-server-docs/proposal.md","tool":"read"},"timestamp":"2026-12-30T18:03:56.335Z","type":"tool"}
+{"data":{"summary":"openspec/changes/444-rust-server-docs/tasks/2.md","tool":"read"},"timestamp":"2026-12-30T18:03:56.380Z","type":"tool"}
+{"data":{"summary":"openspec/changes/444-rust-server-docs/specs/rust-docs/spec.md","tool":"read"},"timestamp":"2026-12-30T18:03:56.453Z","type":"tool"}
+{"data":{"summary":"openspec/changes/444-rust-server-docs/specs/rust-cli/spec.md","tool":"read"},"timestamp":"2026-12-30T18:03:56.527Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":186,"cost":0.0023726999999999997,"promptTokens":15010,"reasoningTokens":16,"totalTokens":15196},"timestamp":"2026-12-30T18:03:56.591Z","type":"tokens"}
+{"data":{"summary":"crates/core/src/graph.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.621Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.636Z","type":"tool"}
+{"data":{"summary":"crates/apps/cli/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.656Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/docs/capability.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.737Z","type":"tool"}
+{"data":{"cachedTokens":14848,"candidateTokens":150,"cost":0.000996294,"promptTokens":5697,"reasoningTokens":12,"totalTokens":5847},"timestamp":"2026-12-30T18:03:56.797Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/Cargo.toml","tool":"read"},"timestamp":"2026-12-30T18:03:56.880Z","type":"tool"}
+{"data":{"summary":"crates/apps/cli/Cargo.toml","tool":"read"},"timestamp":"2026-12-30T18:03:56.918Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.935Z","type":"tool"}
+{"data":{"summary":"crates/apps/cli/tests/dispatch.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.962Z","type":"tool"}
+{"data":{"summary":"crates/apps/cli/tests/serve_cli.rs","tool":"read"},"timestamp":"2026-12-30T18:03:56.976Z","type":"tool"}
+{"data":{"cachedTokens":20480,"candidateTokens":193,"cost":0.00141624,"promptTokens":8032,"reasoningTokens":57,"totalTokens":8225},"timestamp":"2026-12-30T18:03:57.013Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/linter/src/graph.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.084Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/tags.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.101Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/**","tool":"glob"},"timestamp":"2026-12-30T18:03:57.115Z","type":"tool"}
+{"data":{"cachedTokens":28416,"candidateTokens":114,"cost":0.001367148,"promptTokens":8042,"reasoningTokens":12,"totalTokens":8156},"timestamp":"2026-12-30T18:03:57.152Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/src/docs/mod.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.168Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/feature.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.184Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/tests/docs_document.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.236Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/graph/**","tool":"glob"},"timestamp":"2026-12-30T18:03:57.272Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":153,"cost":0.0059973000000000005,"promptTokens":39370,"reasoningTokens":0,"totalTokens":39523},"timestamp":"2026-12-30T18:03:57.280Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/linter/src/graph/mod.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.293Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/graph/build.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.361Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/graph/specs.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.414Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/graph/files.rs","tool":"read"},"timestamp":"2026-12-30T18:03:57.424Z","type":"tool"}
+{"data":{"cachedTokens":39296,"candidateTokens":160,"cost":0.000993438,"promptTokens":4221,"reasoningTokens":244,"totalTokens":4381},"timestamp":"2026-12-30T18:03:57.436Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/tests/fixtures/golden/print-docs-golden.mjs.txt","tool":"read"},"timestamp":"2026-12-30T18:03:57.509Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/tests/fixtures/docs-project/openspec/specs/refunds/spec.md","tool":"read"},"timestamp":"2026-12-30T18:03:57.554Z","type":"tool"}
+{"data":{"summary":"codeMap","tool":"grep"},"timestamp":"2026-12-30T18:03:57.596Z","type":"tool"}
+{"data":{"cachedTokens":43904,"candidateTokens":154,"cost":0.001027212,"promptTokens":4042,"reasoningTokens":328,"totalTokens":4196},"timestamp":"2026-12-30T18:03:57.626Z","type":"tokens"}
+{"data":{"summary":"src/docs/code-map.ts","tool":"read"},"timestamp":"2026-12-30T18:03:57.643Z","type":"tool"}
+{"data":{"summary":"src/docs/docs-types.ts","tool":"read"},"timestamp":"2026-12-30T18:03:57.683Z","type":"tool"}
+{"data":{"summary":"src/docs/capability-page.ts","tool":"read"},"timestamp":"2026-12-30T18:03:57.727Z","type":"tool"}
+{"data":{"cachedTokens":36352,"candidateTokens":106,"cost":0.0021060059999999997,"promptTokens":12885,"reasoningTokens":1,"totalTokens":12991},"timestamp":"2026-12-30T18:03:57.766Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/tests/fixtures/golden/docs-project.json","tool":"read"},"timestamp":"2026-12-30T18:03:57.873Z","type":"tool"}
+{"data":{"summary":"module|file_tags|Implements","tool":"grep"},"timestamp":"2026-12-30T18:03:57.936Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/tests/**","tool":"glob"},"timestamp":"2026-12-30T18:03:57.951Z","type":"tool"}
+{"data":{"cachedTokens":48384,"candidateTokens":160,"cost":0.0023705519999999997,"promptTokens":4780,"reasoningTokens":2354,"totalTokens":4940},"timestamp":"2026-12-30T18:03:57.996Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/linter/tests/link_graph.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.056Z","type":"tool"}
+{"data":{"summary":"crates/core/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.076Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/docs/text.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.105Z","type":"tool"}
+{"data":{"cachedTokens":55552,"candidateTokens":147,"cost":0.0016471559999999997,"promptTokens":8866,"reasoningTokens":104,"totalTokens":9013},"timestamp":"2026-12-30T18:03:58.122Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/linter/src/tags/collect.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.181Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/graph/adr.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.223Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/docs/recent.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.267Z","type":"tool"}
+{"data":{"summary":"crates/features/docs/src/docs/decision.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.313Z","type":"tool"}
+{"data":{"cachedTokens":49152,"candidateTokens":158,"cost":0.004051056,"promptTokens":18848,"reasoningTokens":1636,"totalTokens":19006},"timestamp":"2026-12-30T18:03:58.360Z","type":"tokens"}
+{"data":{"summary":"crates/apps/server/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.405Z","type":"tool"}
+{"data":{"summary":"crates/apps/server/Cargo.toml","tool":"read"},"timestamp":"2026-12-30T18:03:58.469Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/workspace.rs","tool":"read"},"timestamp":"2026-12-30T18:03:58.580Z","type":"tool"}
+{"data":{"cachedTokens":64640,"candidateTokens":117,"cost":0.00284187,"promptTokens":10977,"reasoningTokens":1552,"totalTokens":11094},"timestamp":"2026-12-30T18:03:58.627Z","type":"tokens"}
+{"data":{"summary":"ls -la openspec/changes/444-rust-server-docs/.run/results/ 2","tool":"shell"},"timestamp":"2026-12-30T18:03:58.643Z","type":"tool"}
+{"data":{"summary":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_m","tool":"shell"},"timestamp":"2026-12-30T18:03:58.699Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":167,"cost":0.012200999999999998,"promptTokens":80588,"reasoningTokens":21,"totalTokens":80755},"timestamp":"2026-12-30T18:03:58.771Z","type":"tokens"}
+{"data":{"summary":"scripts/verify-rust.sh","tool":"read"},"timestamp":"2026-12-30T18:03:58.824Z","type":"tool"}
+{"data":{"summary":"grep -n \"osq-feature-docs\\|osq-kernel-linter\" Cargo.toml | h","tool":"shell"},"timestamp":"2026-12-30T18:03:58.893Z","type":"tool"}
+{"data":{"cachedTokens":67840,"candidateTokens":117,"cost":0.00256197,"promptTokens":14791,"reasoningTokens":116,"totalTokens":14908},"timestamp":"2026-12-30T18:03:58.940Z","type":"tokens"}
+{"data":{"summary":"EdgeKind::Implements|EdgeKind::Covers","tool":"grep"},"timestamp":"2026-12-30T18:03:58.951Z","type":"tool"}
+{"data":{"summary":"grep -rn \"NodeId::Item\\|NodeId::Test\" crates/features crates","tool":"shell"},"timestamp":"2026-12-30T18:03:58.988Z","type":"tool"}
+{"data":{"cachedTokens":77184,"candidateTokens":139,"cost":0.003720102,"promptTokens":7309,"reasoningTokens":3848,"totalTokens":7448},"timestamp":"2026-12-30T18:03:58.996Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/linter/src/gates/tagged_functions.rs","tool":"read"},"timestamp":"2026-12-30T18:03:59.010Z","type":"tool"}
+{"data":{"summary":"crates/kernel/linter/src/gates/live_references.rs","tool":"read"},"timestamp":"2026-12-30T18:03:59.110Z","type":"tool"}
+{"data":{"cachedTokens":82432,"candidateTokens":106,"cost":0.001344396,"promptTokens":6850,"reasoningTokens":10,"totalTokens":6956},"timestamp":"2026-12-30T18:03:59.223Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/tests/docs_code_map.rs","tool":"write"},"timestamp":"2026-12-30T18:03:59.277Z","type":"tool"}
+{"data":{"path":"crates/features/docs/tests/docs_code_map.rs"},"timestamp":"2026-12-30T18:03:59.292Z","type":"file_changed"}
+{"data":{"cachedTokens":89088,"candidateTokens":1579,"cost":0.002863014,"promptTokens":2085,"reasoningTokens":2226,"totalTokens":3664},"timestamp":"2026-12-30T18:03:59.346Z","type":"tokens"}
+{"data":{"summary":"crates/apps/cli/tests/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.418Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/tests/dispatch.rs"},"timestamp":"2026-12-30T18:03:59.435Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/cli/tests/serve_cli.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.446Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/tests/serve_cli.rs"},"timestamp":"2026-12-30T18:03:59.498Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/cli/tests/serve_cli.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.513Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/tests/serve_cli.rs"},"timestamp":"2026-12-30T18:03:59.527Z","type":"file_changed"}
+{"data":{"cachedTokens":80768,"candidateTokens":534,"cost":0.002762004,"promptTokens":14238,"reasoningTokens":106,"totalTokens":14772},"timestamp":"2026-12-30T18:03:59.549Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_m","tool":"shell"},"timestamp":"2026-12-30T18:03:59.600Z","type":"tool"}
+{"data":{"cachedTokens":91136,"candidateTokens":92,"cost":0.001043358,"promptTokens":4585,"reasoningTokens":45,"totalTokens":4677},"timestamp":"2026-12-30T18:03:59.618Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/tests/docs_code_map.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.643Z","type":"tool"}
+{"data":{"path":"crates/features/docs/tests/docs_code_map.rs"},"timestamp":"2026-12-30T18:03:59.707Z","type":"file_changed"}
+{"data":{"summary":"cargo test -p osq-feature-docs --test docs_code_map 2>&1 | t","tool":"shell"},"timestamp":"2026-12-30T18:03:59.723Z","type":"tool"}
+{"data":{"cachedTokens":95488,"candidateTokens":164,"cost":0.0006323640000000001,"promptTokens":1570,"reasoningTokens":20,"totalTokens":1734},"timestamp":"2026-12-30T18:03:59.733Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/src/docs/code_map.rs","tool":"write"},"timestamp":"2026-12-30T18:03:59.751Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/code_map.rs"},"timestamp":"2026-12-30T18:03:59.807Z","type":"file_changed"}
+{"data":{"cachedTokens":88448,"candidateTokens":1052,"cost":0.0023776440000000004,"promptTokens":9358,"reasoningTokens":129,"totalTokens":10410},"timestamp":"2026-12-30T18:03:59.824Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/src/docs/capability.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.866Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/capability.rs"},"timestamp":"2026-12-30T18:03:59.963Z","type":"file_changed"}
+{"data":{"summary":"crates/features/docs/src/docs/mod.rs","tool":"edit"},"timestamp":"2026-12-30T18:03:59.987Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/mod.rs"},"timestamp":"2026-12-30T18:04:00.003Z","type":"file_changed"}
+{"data":{"summary":"crates/features/docs/src/docs/capability.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.016Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/capability.rs"},"timestamp":"2026-12-30T18:04:00.098Z","type":"file_changed"}
+{"data":{"summary":"crates/features/docs/src/docs/mod.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.218Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/mod.rs"},"timestamp":"2026-12-30T18:04:00.335Z","type":"file_changed"}
+{"data":{"summary":"crates/features/docs/src/docs/capability.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.412Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/capability.rs"},"timestamp":"2026-12-30T18:04:00.455Z","type":"file_changed"}
+{"data":{"cachedTokens":97024,"candidateTokens":1515,"cost":0.0017664720000000005,"promptTokens":1988,"reasoningTokens":447,"totalTokens":3503},"timestamp":"2026-12-30T18:04:00.514Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/Cargo.toml","tool":"edit"},"timestamp":"2026-12-30T18:04:00.527Z","type":"tool"}
+{"data":{"path":"crates/features/docs/Cargo.toml"},"timestamp":"2026-12-30T18:04:00.540Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/cli/Cargo.toml","tool":"edit"},"timestamp":"2026-12-30T18:04:00.572Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/Cargo.toml"},"timestamp":"2026-12-30T18:04:00.648Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/cli/src/lib.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.662Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/src/lib.rs"},"timestamp":"2026-12-30T18:04:00.727Z","type":"file_changed"}
+{"data":{"summary":"crates/apps/cli/src/lib.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.804Z","type":"tool"}
+{"data":{"path":"crates/apps/cli/src/lib.rs"},"timestamp":"2026-12-30T18:04:00.818Z","type":"file_changed"}
+{"data":{"cachedTokens":95616,"candidateTokens":550,"cost":0.001522548,"promptTokens":5474,"reasoningTokens":141,"totalTokens":6024},"timestamp":"2026-12-30T18:04:00.879Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_m","tool":"shell"},"timestamp":"2026-12-30T18:04:00.918Z","type":"tool"}
+{"data":{"cachedTokens":98816,"candidateTokens":92,"cost":0.000819948,"promptTokens":3054,"reasoningTokens":17,"totalTokens":3146},"timestamp":"2026-12-30T18:04:00.963Z","type":"tokens"}
+{"data":{"summary":"crates/features/docs/src/docs/code_map.rs","tool":"edit"},"timestamp":"2026-12-30T18:04:00.976Z","type":"tool"}
+{"data":{"path":"crates/features/docs/src/docs/code_map.rs"},"timestamp":"2026-12-30T18:04:00.992Z","type":"file_changed"}
+{"data":{"summary":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_m","tool":"shell"},"timestamp":"2026-12-30T18:04:01.007Z","type":"tool"}
+{"data":{"cachedTokens":101632,"candidateTokens":215,"cost":0.000556446,"promptTokens":733,"reasoningTokens":21,"totalTokens":948},"timestamp":"2026-12-30T18:04:01.057Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && OSQ_CHANGE=openspec/changes/444-rust-serv","tool":"shell"},"timestamp":"2026-12-30T18:04:01.124Z","type":"tool"}
+{"data":{"cachedTokens":102144,"candidateTokens":91,"cost":0.000547932,"promptTokens":934,"reasoningTokens":78,"totalTokens":1025},"timestamp":"2026-12-30T18:04:01.175Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_m","tool":"shell"},"timestamp":"2026-12-30T18:04:01.239Z","type":"tool"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/444-rust-server-docs sh scripts/","tool":"shell"},"timestamp":"2026-12-30T18:04:01.253Z","type":"tool"}
+{"data":{"cachedTokens":101760,"candidateTokens":231,"cost":0.00090798,"promptTokens":2518,"reasoningTokens":144,"totalTokens":2749},"timestamp":"2026-12-30T18:04:01.320Z","type":"tokens"}
+{"data":{"summary":"d=$(mktemp -d /tmp/opencode/mutants.XXXXXX); cargo mutants -","tool":"shell"},"timestamp":"2026-12-30T18:04:01.355Z","type":"tool"}
+{"data":{"cachedTokens":102912,"candidateTokens":133,"cost":0.000794736,"promptTokens":2148,"reasoningTokens":140,"totalTokens":2281},"timestamp":"2026-12-30T18:04:01.386Z","type":"tokens"}
+{"data":{"summary":"d=$(mktemp -d /tmp/opencode/mutants-mod.XXXXXX); cargo mutan","tool":"shell"},"timestamp":"2026-12-30T18:04:01.448Z","type":"tool"}
+{"data":{"summary":"d=$(mktemp -d /tmp/opencode/mutants-cap.XXXXXX); cargo mutan","tool":"shell"},"timestamp":"2026-12-30T18:04:01.505Z","type":"tool"}
+{"data":{"cachedTokens":104576,"candidateTokens":256,"cost":0.0008271779999999999,"promptTokens":827,"reasoningTokens":393,"totalTokens":1083},"timestamp":"2026-12-30T18:04:01.520Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/444-rust-server-docs/.run/results/2.md","tool":"write"},"timestamp":"2026-12-30T18:04:01.534Z","type":"tool"}
+{"data":{"path":"openspec/changes/444-rust-server-docs/.run/results/2.md"},"timestamp":"2026-12-30T18:04:01.548Z","type":"file_changed"}
+{"data":{"cachedTokens":104960,"candidateTokens":471,"cost":0.00101688,"promptTokens":1224,"reasoningTokens":393,"totalTokens":1695},"timestamp":"2026-12-30T18:04:01.660Z","type":"tokens"}
+{"data":{"text":"Implemented task 2 and verified it.\n\n- Added `codeMap` generation from the link graph in `crates/features/docs/src/docs/code_map.rs`.\n- Built the graph once per docs document and wired code maps into capability pages.\n- Registered `DocsFeature` in the CLI feature registry.\n- Added `docs_code_map.rs` and the served docs test; updated registry expectations.\n- Ran formatting, task verify, full Rust verify, and mutation checks; all passed.\n\nResult written to `openspec/changes/444-rust-server-docs/.run/results/2.md`."},"timestamp":"2026-12-30T18:04:01.681Z","type":"text"}
+{"data":{"cachedTokens":108333,"candidateTokens":132,"cost":0.0008908269999999968,"promptTokens":1102,"reasoningTokens":60,"totalTokens":1234},"timestamp":"2026-12-30T18:04:01.744Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-30T18:04:01.783Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/apps/cli/src/lib.rs' 'crates/apps/cli/tests/dispatch.rs' 'crates/apps/cli/tests/serve_cli.rs' 'crates/features/docs/src/docs/capability.rs' 'crates/features/docs/src/docs/code_map.rs' 'crates/features/docs/src/docs/mod.rs' 'crates/features/docs/tests/docs_code_map.rs'","duration":0,"exitCode":0,"files":["crates/apps/cli/src/lib.rs","crates/apps/cli/tests/dispatch.rs","crates/apps/cli/tests/serve_cli.rs","crates/features/docs/src/docs/capability.rs","crates/features/docs/src/docs/code_map.rs","crates/features/docs/src/docs/mod.rs","crates/features/docs/tests/docs_code_map.rs"],"timedOut":false},"timestamp":"2026-12-30T18:04:03.506Z","type":"format_ran"}
+{"data":{"added":[{"file":"crates/apps/cli/Cargo.toml","name":"osq-feature-docs"},{"file":"crates/features/docs/Cargo.toml","name":"osq-kernel-linter"}]},"timestamp":"2026-12-30T18:04:03.529Z","type":"dependencies_added"}
+{"data":{"command":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_map --test dispatch --test serve_cli","exitCode":0,"log":".run/logs/2-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-43ef5fafbb5050b3)\n\nrunning 8 tests\ntest cli_crate_ownership ... ok\ntest help_from_the_features_data ... ok\ntest first_feature_wins ... ok\ntest unknown_command ... ok\ntest version_and_help_words ... ok\ntest registered_features ... ok\ntest help_lists_every_registered_command ... ok\ntest run_through_the_registry ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s\n\n     Running tests/serve_cli.rs (target/debug/deps/serve_cli-79e6e267fa1a27f2)\n\nrunning 6 tests\ntest operations_of_the_registry ... ok\ntest the_served_docs ... ok\ntest the_served_graph ... ok\ntest the_served_change ... ok\ntest the_served_report ... ok\ntest the_served_inbox ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s\n\n     Running tests/docs_code_map.rs (target/debug/deps/docs_code_map-6309865fb69898c0)\n\nrunning 1 test\ntest code_behind_each_scenario ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s\n\n","task":"2"},"timestamp":"2026-12-30T18:04:04.799Z","type":"verify_ran"}
+{"data":{"task":"2"},"timestamp":"2026-12-30T18:05:52.151Z","type":"done"}
+{"data":{"command":"cargo test -p osq-feature-docs -p osq-cli --test docs_code_map --test dispatch --test serve_cli","duration":0.19,"exitCode":0,"log":".run/logs/2-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s\n     Running tests/dispatch.rs (target/debug/deps/dispatch-43ef5fafbb5050b3)\n\nrunning 8 tests\ntest cli_crate_ownership ... ok\ntest version_and_help_words ... ok\ntest first_feature_wins ... ok\ntest unknown_command ... ok\ntest help_from_the_features_data ... ok\ntest registered_features ... ok\ntest help_lists_every_registered_command ... ok\ntest run_through_the_registry ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/serve_cli.rs (target/debug/deps/serve_cli-79e6e267fa1a27f2)\n\nrunning 6 tests\ntest operations_of_the_registry ... ok\ntest the_served_graph ... ok\ntest the_served_docs ... ok\ntest the_served_change ... ok\ntest the_served_report ... ok\ntest the_served_inbox ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n     Running tests/docs_code_map.rs (target/debug/deps/docs_code_map-6309865fb69898c0)\n\nrunning 1 test\ntest code_behind_each_scenario ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"},"timestamp":"2026-12-30T18:06:08.822Z","type":"verify_ran"}

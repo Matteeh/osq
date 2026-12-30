@@ -31,6 +31,7 @@ members = [
     "crates/features/init",
     "crates/features/watch",
     "crates/features/capability",
+    "crates/features/docs",
     "crates/apps/server",
     "crates/apps/cli",
 ]
@@ -72,6 +73,7 @@ osq-feature-manual = { path = "crates/features/manual" }
 osq-feature-init = { path = "crates/features/init" }
 osq-feature-watch = { path = "crates/features/watch" }
 osq-feature-capability = { path = "crates/features/capability" }
+osq-feature-docs = { path = "crates/features/docs" }
 osq-server = { path = "crates/apps/server" }
 serde = { version = "1", features = ["derive"] }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }

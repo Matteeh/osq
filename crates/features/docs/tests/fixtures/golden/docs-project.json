@@ -1,0 +1,284 @@
+{
+  "version": 1,
+  "groups": [
+    {
+      "name": "billing",
+      "capabilities": [
+        "pricing",
+        "refunds"
+      ]
+    },
+    {
+      "name": "ungrouped",
+      "capabilities": [
+        "invoices"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "name": "invoices",
+      "group": null,
+      "purpose": "Issues invoices for accepted quotes.",
+      "requirements": [
+        {
+          "name": "Invoice numbers",
+          "scenarios": [
+            "Numbers are gapless"
+          ],
+          "shall": "The system SHALL number invoices without gaps."
+        },
+        {
+          "name": "Code ownership",
+          "scenarios": [
+            "Invoice ownership"
+          ],
+          "shall": "The invoices capability SHALL own its files."
+        }
+      ],
+      "decisions": [
+        {
+          "number": "002",
+          "title": "Log Every Amount",
+          "rule": "Every amount is logged.",
+          "appliesToAll": true
+        },
+        {
+          "number": "004",
+          "title": "Gapless Invoice Numbers",
+          "rule": "Invoice numbers never repeat.",
+          "appliesToAll": false
+        }
+      ],
+      "ownership": [
+        "src/invoices/**"
+      ],
+      "codeMap": null,
+      "recentChanges": [
+        {
+          "id": "008",
+          "folder": "008-change-8",
+          "archivedOn": "2026-10-08",
+          "goal": "Change 8 goal."
+        }
+      ]
+    },
+    {
+      "name": "pricing",
+      "group": "billing",
+      "purpose": "Prices quotes by volume tier and percentage code, in integer cents.",
+      "requirements": [
+        {
+          "name": "Volume pricing",
+          "scenarios": [
+            "Volume discount tiers"
+          ],
+          "shall": "The engine SHALL price every unit in a quote at the tier its quantity falls in."
+        },
+        {
+          "name": "Percentage codes",
+          "scenarios": [
+            "A percentage code comes off the tiered subtotal"
+          ],
+          "shall": "The engine SHALL take a percentage code off the tiered subtotal, not the list price."
+        },
+        {
+          "name": "Code ownership",
+          "scenarios": [
+            "Pricing ownership"
+          ],
+          "shall": "The pricing capability SHALL own its files."
+        }
+      ],
+      "decisions": [
+        {
+          "number": "001",
+          "title": "Money in Integer Cents",
+          "rule": "Every amount is an integer number of cents, and a quote rounds once, half up.",
+          "appliesToAll": false
+        },
+        {
+          "number": "002",
+          "title": "Log Every Amount",
+          "rule": "Every amount is logged.",
+          "appliesToAll": true
+        },
+        {
+          "number": "005",
+          "title": "Billing Rules",
+          "rule": "",
+          "appliesToAll": false
+        }
+      ],
+      "ownership": [
+        "src/pricing/**",
+        "tests/pricing-*.test.ts"
+      ],
+      "codeMap": null,
+      "recentChanges": [
+        {
+          "id": "007",
+          "folder": "007-change-7",
+          "archivedOn": "2026-10-07",
+          "goal": "Change 7 goal."
+        },
+        {
+          "id": "006",
+          "folder": "006-change-6",
+          "archivedOn": "2026-10-06",
+          "goal": "Change 6 goal."
+        },
+        {
+          "id": "005",
+          "folder": "005-change-5",
+          "archivedOn": "2026-10-05",
+          "goal": "Change 5 goal."
+        },
+        {
+          "id": "004",
+          "folder": "004-change-4",
+          "archivedOn": "2026-10-04",
+          "goal": "Change 4 goal."
+        },
+        {
+          "id": "003",
+          "folder": "003-change-3",
+          "archivedOn": "2026-10-03",
+          "goal": "Change 3 goal."
+        }
+      ]
+    },
+    {
+      "name": "refunds",
+      "group": "billing",
+      "purpose": "Pays money back.",
+      "requirements": [
+        {
+          "name": "Refund time",
+          "scenarios": [
+            "On time"
+          ],
+          "shall": "A refund SHALL arrive within 3.5 days."
+        },
+        {
+          "name": "Refund note",
+          "scenarios": [],
+          "shall": "Every refund has a note on two lines"
+        }
+      ],
+      "decisions": [
+        {
+          "number": "002",
+          "title": "Log Every Amount",
+          "rule": "Every amount is logged.",
+          "appliesToAll": true
+        },
+        {
+          "number": "005",
+          "title": "Billing Rules",
+          "rule": "",
+          "appliesToAll": false
+        }
+      ],
+      "ownership": [],
+      "codeMap": null,
+      "recentChanges": [
+        {
+          "id": "0010",
+          "folder": "0010-late",
+          "archivedOn": null,
+          "goal": "Wait for v1.5 of it?"
+        },
+        {
+          "id": "009",
+          "folder": "009-refunds",
+          "archivedOn": null,
+          "goal": ""
+        }
+      ]
+    }
+  ],
+  "adrs": [
+    {
+      "number": "001",
+      "title": "Money in Integer Cents",
+      "status": "accepted",
+      "date": "2026-09-20",
+      "path": "decisions/001-money-in-integer-cents.md",
+      "rule": "Every amount is an integer number of cents, and a quote rounds once, half up.",
+      "appliesTo": [
+        "pricing"
+      ],
+      "supersededBy": null,
+      "capabilities": [
+        "pricing"
+      ],
+      "body": "Date: 2026-09-20\n\n## Status\n\nAccepted\n\n## Context\n\nFloating-point dollars accumulate rounding error across a quote's steps.\n\n## Decision\n\nEvery amount is an integer number of cents, and a quote rounds once, half up.\n\n## Consequences\n\n- One rounding step keeps quotes exact and reproducible.\n- Every amount crosses a boundary as a whole number of cents."
+    },
+    {
+      "number": "002",
+      "title": "Log Every Amount",
+      "status": "accepted",
+      "date": "2026-09-21",
+      "path": "decisions/002-log-every-amount.md",
+      "rule": "Every amount is logged.",
+      "appliesTo": "all",
+      "supersededBy": null,
+      "capabilities": [
+        "invoices",
+        "pricing",
+        "refunds"
+      ],
+      "body": "Date: 2026-09-21\n\n## Decision\n\nEvery amount is logged."
+    },
+    {
+      "number": "003",
+      "title": "Yearly Invoice Numbers",
+      "status": "superseded",
+      "date": "2026-09-22",
+      "path": "decisions/003-yearly-invoice-numbers.md",
+      "rule": "Invoice numbers restart every year.",
+      "appliesTo": [
+        "invoices"
+      ],
+      "supersededBy": "004",
+      "capabilities": [
+        "invoices"
+      ],
+      "body": "Date: 2026-09-22\n\n## Decision\n\nInvoice numbers restart every year."
+    },
+    {
+      "number": "004",
+      "title": "Gapless Invoice Numbers",
+      "status": "accepted",
+      "date": "2026-09-23",
+      "path": "decisions/004-gapless-invoice-numbers.md",
+      "rule": "Invoice numbers never repeat.",
+      "appliesTo": [
+        "invoices"
+      ],
+      "supersededBy": null,
+      "capabilities": [
+        "invoices"
+      ],
+      "body": "Date: 2026-09-23\n\n## Decision\n\nInvoice numbers never repeat."
+    },
+    {
+      "number": "005",
+      "title": "Billing Rules",
+      "status": "accepted",
+      "date": null,
+      "path": "decisions/005-billing.md",
+      "rule": "",
+      "appliesTo": [
+        "group:billing"
+      ],
+      "supersededBy": null,
+      "capabilities": [
+        "pricing",
+        "refunds"
+      ],
+      "body": "Text before the title.\n\n\n## Decision\n\n# Not the title\nBoth."
+    }
+  ]
+}

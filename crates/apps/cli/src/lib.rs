@@ -12,6 +12,7 @@ use osq_core::{Command, Feature, Invocation};
 use osq_feature_approve::ApproveFeature;
 use osq_feature_archive::ArchiveFeature;
 use osq_feature_capability::CapabilityFeature;
+use osq_feature_docs::DocsFeature;
 use osq_feature_doctor::DoctorFeature;
 use osq_feature_inbox::InboxFeature;
 use osq_feature_init::InitFeature;
@@ -68,6 +69,7 @@ pub fn features() -> Vec<Box<dyn Feature>> {
         Box::new(ServeFeature::new(features)),
         Box::new(McpFeature::new(features)),
         Box::new(CapabilityFeature::new()),
+        Box::new(DocsFeature),
     ]
 }
 

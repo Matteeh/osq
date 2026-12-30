@@ -111,6 +111,7 @@ fn registered_features() {
             "serve",
             "mcp",
             "capability",
+            "docs",
         ]
     );
 }

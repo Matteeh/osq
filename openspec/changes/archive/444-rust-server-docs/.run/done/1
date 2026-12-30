@@ -1,0 +1,60 @@
+---
+scope_resolver: 2
+scope_hash: sha256:01d3b83dcd8048dd7ef1876c772b860414fad9f585f5b39b93e57235ceefac38
+exit_code: 0
+scope_files:
+  Cargo.toml: sha256:ebda5bfe51fc92937d10af6662d448ff1f49c8bd37805a02493017ae08e0b7c4
+  crates/features/docs/Cargo.toml: sha256:3b2a6ab9dace9b26abaf90612586ad1ba0ef0a095fe08512ed3116d1162dd6c6
+  crates/features/docs/src/docs/capability.rs: sha256:117d5f466db3f8e468c009a890baa2b4f4ee82b3135eb7d32a6ed3c25e270bd3
+  crates/features/docs/src/docs/decision.rs: sha256:9d6bf9fd0da027ee36983c0aaaf217530b7bcdc96632215f6e9b9d8c518be30b
+  crates/features/docs/src/docs/mod.rs: sha256:61e89405d56a0132c53670ecbb839231bae86f699f74580d3eecf27797dca098
+  crates/features/docs/src/docs/recent.rs: sha256:b02729f265c296e64cc0ec064ed5e82f32b58dcd2159395690cd697a0948246f
+  crates/features/docs/src/docs/text.rs: sha256:facc6c4b69d815b4c278c6741ddaa2f9c862453ae98cc4e64762169961aa46bd
+  crates/features/docs/src/feature.rs: sha256:8f3cc8ee7f5aa9e4d28db2e914278eac307d649075e267f7f9d12b3f1d48613d
+  crates/features/docs/src/lib.rs: sha256:003cf74b6c81b5fbb274a15b255a0e2a954bcdc12f8a13fe22d7015310a509fe
+  crates/features/docs/tests/docs_document.rs: sha256:224df7fdda99f31c9fdd6e344c5cb46717c8291a378194de3de0f542b9b72944
+  crates/features/docs/tests/fixtures/docs-project/decisions/001-money-in-integer-cents.md: sha256:409f1a2f7acc03687eb4f4cb847c1f00534692a529297d4d05697b2ddd7cb24d
+  crates/features/docs/tests/fixtures/docs-project/decisions/002-log-every-amount.md: sha256:e164d8eb1d9fa57c344e7033217b20c6424dae60fe20115e8bd84be1b9580a37
+  crates/features/docs/tests/fixtures/docs-project/decisions/003-yearly-invoice-numbers.md: sha256:033a11a808a5b2c494375accd2609f89ce33ec11b4aedba9dcd3731382e64415
+  crates/features/docs/tests/fixtures/docs-project/decisions/004-gapless-invoice-numbers.md: sha256:af49cacb249544e31cfac1bf48feda11d8721729892aba8b56e0297a98ddf288
+  crates/features/docs/tests/fixtures/docs-project/decisions/005-billing.md: sha256:7164d3a07674fa898e831d1402061a001bd8ac5e30715a53dd8a49f78cd67cc6
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/011-open/proposal.md: sha256:5f02b484733d694de667884cb164d9dd28c8b058920649c656bda957b7ebff1c
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/011-open/specs/refunds/spec.md: sha256:2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/001-change-1/.run/events/change.jsonl: sha256:5f82e112ab62f77c8bd598f29bbbc97cc244f82156030d906732d16111a21731
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/001-change-1/proposal.md: sha256:6b77900cb8e21741ff3260f5002ddf2074bdbdc5bdfed9e67a626b5dc8c5db7c
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/001-change-1/specs/pricing/spec.md: sha256:d56a024c3c6ae1211ed47471cdc686ab4273d4b81dcf3df318e3059d47bb50d4
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/0010-late/proposal.md: sha256:fae73070b0fe507a7ef15bf91a9abd35f23e641c2d9fbff4833eb950c6448490
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/0010-late/specs/refunds/spec.md: sha256:2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/002-change-2/.run/events/change.jsonl: sha256:8fa1c65d65f92efeee4b6a4e944a5cc824b754501a1273e373d7f165cb051768
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/002-change-2/proposal.md: sha256:1838076bceca666cc9ea272836e7e92e58d32aff358409c875b2544e1d6c5cb0
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/002-change-2/specs/pricing/spec.md: sha256:343b51376648d90d1b51de1eecd8f080916a0e3ad60194c939aeb6e358c2b60a
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/003-change-3/.run/events/change.jsonl: sha256:140eca721dfca407075b84efe9a1bb169a3267857af96fe688e0474afc22dfd6
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/003-change-3/proposal.md: sha256:f35c3ef36aaa77b247eaedb8b6752240c939119fa6a9aaa4a055034037aa71e3
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/003-change-3/specs/pricing/spec.md: sha256:1ffc44a32a6aab17fbda307510524481a1189419d1bd1e3500e829b7fe87a10e
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/004-change-4/.run/events/change.jsonl: sha256:0422f9db16fad05bfe808de95f735105f30d1ebf21ede05b28766dc440bb9e66
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/004-change-4/proposal.md: sha256:bb4e8573cd771ba76b67749de30ac0c2d92700afeacb1472fc1b44c61d3b618f
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/004-change-4/specs/pricing/spec.md: sha256:4ed6e9e75c5ee16e151f5ed2093bae38bfc2ed6cb83d03960a50cd3d5f9ccf39
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/005-change-5/.run/events/change.jsonl: sha256:0d1930a41c307a9f0f0d5d3d9d6e27adfdb411d9d405b6c861beaa3d4bf070da
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/005-change-5/proposal.md: sha256:beac5817c5910a71c2d2dabce481789d56f2e00574ca602d12fbf91761e0fbad
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/005-change-5/specs/pricing/spec.md: sha256:b3ccf0d0d1ca5d304654e5c54a8e4a19ea34b69e0df081c682fe060658897eb1
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/006-change-6/.run/events/change.jsonl: sha256:57b19d8e91eb1576f5425103241c6a94ba94e04b83ae544bea3ec75ce9346a93
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/006-change-6/proposal.md: sha256:d66439c978703bb45ccfc36df5dba2c8b65f5e957566c77876d52a619c44bad3
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/006-change-6/specs/pricing/spec.md: sha256:a6b82d9c529d63f57a65265c86b21f3ba9782a6f9cc3052ff15a9a15b3963cdf
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/007-change-7/.run/events/change.jsonl: sha256:6689486839cb83dde3bef984d66272ee9283eea28ece76cb1f85751a882db9d3
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/007-change-7/proposal.md: sha256:e39ad5ab144facabf61d47ffe837d95ccca15b9cd6d35965c734667a7bb08f3e
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/007-change-7/specs/pricing/spec.md: sha256:fd84a9a1cc9bb88be821ae2ba5ba30f7b9da6f01f0be85819d3c77362957236b
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/008-change-8/.run/events/change.jsonl: sha256:93b769b957e91bb016daac8b5652740752879dfb9e61ba2ee0d547a5cbe8494f
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/008-change-8/proposal.md: sha256:63015787b0458daf0314e2b7f403b088515dbe6820ddfc4e81ad78599b33ee99
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/008-change-8/specs/invoices/spec.md: sha256:2af1bdf524b7a8e7db45439595d3ad35a9a2a0da5c6ac3c97673fde71f529023
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/009-refunds/proposal.md: sha256:7939ed6d0a58e929fe731152427e63e2a23e1b302669cd60e68288608cea3cf4
+  crates/features/docs/tests/fixtures/docs-project/openspec/changes/archive/009-refunds/specs/refunds/spec.md: sha256:2b51ed7296d33a771c8be6624c9bebd7e5e4d7d2b1d443c5023e8b9374defe27
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/_notes/readme.md: sha256:b02211269f447f21809eac41939ae3e4de9346b2372061cba730c72efd333acc
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/invoices/spec.md: sha256:67d66eb3082c18e53e4886fc551e441d6270ea0277f10af12cc6efbf3afc45a7
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/pricing/osq.yml: sha256:bdd4bc7dab6f80b40c756c595ffd75801f22685511011aaa5887ad2cda461ff3
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/pricing/spec.md: sha256:2048eca6093dbd5654ec6d000e0f0e7b98465f1fb969ba4887596229ee8b39b2
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/refunds/osq.yml: sha256:bdd4bc7dab6f80b40c756c595ffd75801f22685511011aaa5887ad2cda461ff3
+  crates/features/docs/tests/fixtures/docs-project/openspec/specs/refunds/spec.md: sha256:2096af69fbfdda1c1fc5027d9894b15bd021e381f93f343d00d682f031f45714
+  crates/features/docs/tests/fixtures/golden/docs-project.json: sha256:bbc700f9cf89d80a336aea01771226273a3847ed11e6807f070f572893dcd03a
+  crates/features/docs/tests/fixtures/golden/print-docs-golden.mjs.txt: sha256:6b71aa61b5128cadd8284dc34a655a6a2584bcbaba905a7134bb130c5fe2a652
+---
+2026-12-30T17:52:10.679Z

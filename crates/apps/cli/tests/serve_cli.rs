@@ -190,6 +190,7 @@ fn operations_of_the_registry() {
             ("report", Access::Read, Some("report")),
             ("change", Access::Read, Some("changes/{change}")),
             ("graph", Access::Read, Some("graph")),
+            ("docs", Access::Read, Some("docs")),
         ]
     );
 }
@@ -269,4 +270,19 @@ fn the_served_graph() {
     assert_eq!(answer.status, 200, "the graph route answers");
     let graph: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
     assert_eq!(graph["changes"][0]["folderKey"], json!("001-first"));
+}
+
+/// Proves the server answers the docs document.
+///
+/// Covers: rust-cli/the-served-docs
+#[test]
+fn the_served_docs() {
+    let scratch = scratch("serve_cli_the_served_docs");
+    let mut server = ServerProcess::start(&scratch);
+    let address = server.address();
+    let answer = get(address, &format!("/p/{PROJECT}/api/docs"));
+    drop(server);
+    assert_eq!(answer.status, 200, "the docs route answers");
+    let document: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
+    assert_eq!(document["capabilities"], json!([]));
 }
