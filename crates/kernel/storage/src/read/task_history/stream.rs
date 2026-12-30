@@ -33,6 +33,11 @@ impl Event {
         self.timestamp.as_deref()
     }
 
+    /// The event's `data` object, or `None` without one.
+    pub(crate) fn data(&self) -> Option<&Map<String, Value>> {
+        self.data.as_ref()
+    }
+
     /// A data member's raw JSON value, or `None` without one.
     pub(crate) fn raw(&self, key: &str) -> Option<&Value> {
         self.data.as_ref()?.get(key)

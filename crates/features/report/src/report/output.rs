@@ -2,15 +2,10 @@
 //!
 //! Implements: rust-report/report-summary
 
-use osq_kernel_config::Limits;
+use serde_json::Value;
 
-use super::blocks::Blocks;
-use super::counts::Counts;
-use super::coverage::{self, Coverage};
-use super::history::History;
-use super::sizes::SizeMetrics;
-use super::validation::{self, Validation};
-use super::{blocks, history_json, history_text, sizes_text};
+use super::Report;
+use super::{blocks, coverage, history_json, history_text, sizes_text, validation};
 
 /// Writes the header, `Specs Summary:`, `Now:`, `History:`, `Validation:`
 /// and `Coverage:` sections.
@@ -21,15 +16,9 @@ use super::{blocks, history_json, history_text, sizes_text};
 /// Implements: rust-report/report-sizes
 /// Implements: rust-report/report-validation
 /// Implements: rust-report/report-coverage
-pub(crate) fn text(
-    counts: &Counts,
-    history: &History,
-    blocks: &Blocks,
-    sizes: &SizeMetrics,
-    limits: &Limits,
-    coverage: &Coverage,
-    validation: Option<&Validation>,
-) -> String {
+pub(crate) fn text(report: &Report) -> String {
+    let counts = &report.counts;
+    let history = &report.history;
     let mut text = format!(
         concat!(
             "osq Delivery Metrics Report\n",
@@ -67,24 +56,24 @@ pub(crate) fn text(
         rate = rate(counts.completion),
         history = history_text::text(history),
     );
-    for line in blocks::text(blocks)
+    for line in blocks::text(&report.blocks)
         .iter()
-        .chain(sizes_text::text(sizes, limits).iter())
+        .chain(sizes_text::text(&report.sizes, &report.config.limits).iter())
     {
         text.push('\n');
         text.push_str(line);
     }
-    if let Some(validation) = validation {
+    if let Some(validation) = &report.validation {
         text.push_str("\n\n");
         text.push_str(&validation::text(validation).join("\n"));
     }
     text.push_str("\n\n");
-    text.push_str(&coverage::text(coverage).join("\n"));
+    text.push_str(&coverage::text(&report.coverage).join("\n"));
     text
 }
 
-/// Writes the `completionRate`, `coverage`, `history`, `now`, `specs` and
-/// `validation` members as JSON.
+/// Writes the `completionRate`, `coverage`, `durations`, `history`, `now`,
+/// `planning`, `specs`, `tokens` and `validation` members as JSON.
 ///
 /// Implements: rust-report/report-summary
 /// Implements: rust-report/report-history
@@ -92,15 +81,9 @@ pub(crate) fn text(
 /// Implements: rust-report/report-sizes
 /// Implements: rust-report/report-validation
 /// Implements: rust-report/report-coverage
-pub(crate) fn json(
-    counts: &Counts,
-    history: &History,
-    blocks: &Blocks,
-    sizes: &SizeMetrics,
-    coverage: &Coverage,
-    validation: Option<&Validation>,
-) -> String {
-    history_json::document(counts, history, blocks, sizes, coverage, validation)
+/// Implements: rust-report/report-usage
+pub(crate) fn json(report: &Report) -> Value {
+    history_json::document(report)
 }
 
 /// Writes hundredths of a percent as JavaScript writes the same number.

@@ -21,6 +21,14 @@
     "withEvents": 3,
     "withoutEvents": 1
   },
+  "durations": {
+    "avgMs": 2540000,
+    "avgSeconds": 2540,
+    "formattedAvg": "42m 20s",
+    "formattedTotal": "127m",
+    "totalMs": 7620000,
+    "totalSeconds": 7620
+  },
   "history": {
     "attempts": {
       "byTask": {
@@ -241,9 +249,38 @@
     "unmarked": 2,
     "verified": 0
   },
+  "planning": {
+    "changesWithPlanningRecords": 0,
+    "cost": {
+      "formattedTotal": "not reported",
+      "provenance": "harness-reported",
+      "total": 0
+    },
+    "coverage": {
+      "reportedSessions": 0,
+      "totalSessions": 0
+    },
+    "sessions": 0,
+    "tokens": {
+      "cached": 0,
+      "input": 0,
+      "output": 0,
+      "reasoning": 0
+    },
+    "wallSeconds": 0,
+    "wallSecondsByChange": {}
+  },
   "specs": {
     "active": 1,
     "archived": 1,
     "total": 2
+  },
+  "tokens": {
+    "cacheSharePercent": 0,
+    "cached_input": 0,
+    "input": 0,
+    "output": 0,
+    "reasoning": 0,
+    "total": 0
   }
 }

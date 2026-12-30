@@ -1,0 +1,7 @@
+{"type":"measures","timestamp":"2026-10-01T03:00:00.000Z","data":{"phase":"start","scopeFiles":1}}
+{"type":"started","timestamp":"2026-10-01T03:00:00.000Z","data":{"harness":"opencode","model":"m-b"}}
+{"type":"tokens","timestamp":"2026-10-01T03:01:00.000Z","data":{"input":100,"cached_input":40,"output":20,"reasoning":5,"cost":0.25}}
+{"type":"tokens","timestamp":"2026-10-01T03:02:00.000Z","data":{"model":"m-a","promptTokens":10,"candidateTokens":3,"totalTokens":20,"cost":0.5}}
+{"type":"tokens","timestamp":"2026-10-01T03:02:30.000Z","data":{"model":null,"harness":"pi","prompt":1,"completionTokens":2,"cache":{"read":4}}}
+{"type":"done","timestamp":"2026-10-01T03:03:00.000Z","data":{}}
+{"type":"measures","timestamp":"2026-10-01T03:03:01.500Z","data":{"phase":"end"}}

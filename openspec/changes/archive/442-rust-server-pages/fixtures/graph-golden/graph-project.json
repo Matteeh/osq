@@ -1,0 +1,511 @@
+{
+  "capabilities": [
+    {
+      "kind": "capability",
+      "id": "alpha",
+      "folderKey": "alpha",
+      "spec": "# alpha\n\n## Purpose\n\nThe alpha part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+      "group": "core"
+    },
+    {
+      "kind": "capability",
+      "id": "beta",
+      "folderKey": "beta",
+      "spec": "# beta\n\n## Purpose\n\nThe beta part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+      "group": null
+    },
+    {
+      "kind": "capability",
+      "id": "gamma",
+      "folderKey": "gamma",
+      "spec": "# gamma\n\n## Purpose\n\nThe gamma part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+      "group": null
+    }
+  ],
+  "changes": [
+    {
+      "kind": "change",
+      "folderKey": "001-first",
+      "id": 1,
+      "slug": "first",
+      "title": "The first",
+      "state": "archived",
+      "created": "2026-10-01",
+      "approved": "2026-10-01T02:00:00.000Z",
+      "landed": "2026-10-01T06:00:00.000Z",
+      "rejection": null,
+      "planner": "codex",
+      "taskCount": 3,
+      "doneCount": 2,
+      "taskStates": [
+        "done",
+        "done",
+        "pending"
+      ],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 3,
+      "execution": {
+        "cost": 0.75,
+        "costCoverage": {
+          "reported": 2,
+          "total": 3
+        },
+        "tokens": [
+          {
+            "harness": "claude",
+            "model": null,
+            "input": 7,
+            "cachedInput": 3,
+            "output": 2,
+            "reasoning": 1,
+            "total": 13
+          },
+          {
+            "harness": "claude",
+            "model": "m-c",
+            "input": 1,
+            "cachedInput": 6,
+            "output": 1,
+            "reasoning": 0,
+            "total": 9
+          },
+          {
+            "harness": "opencode",
+            "model": "m-a",
+            "input": 10,
+            "cachedInput": 7,
+            "output": 3,
+            "reasoning": 0,
+            "total": 20
+          },
+          {
+            "harness": "opencode",
+            "model": "m-b",
+            "input": 100,
+            "cachedInput": 40,
+            "output": 20,
+            "reasoning": 5,
+            "total": 165
+          },
+          {
+            "harness": "pi",
+            "model": null,
+            "input": 1,
+            "cachedInput": 4,
+            "output": 2,
+            "reasoning": 0,
+            "total": 7
+          }
+        ],
+        "durations": [
+          181.5
+        ],
+        "firstAttemptPass": {
+          "reported": 1,
+          "total": 2
+        }
+      },
+      "planning": {
+        "cost": 1.25,
+        "costCoverage": {
+          "reported": 1,
+          "total": 4
+        },
+        "tokens": [
+          {
+            "harness": "claude",
+            "model": "m-p",
+            "input": 1000,
+            "cachedInput": 50,
+            "output": 200,
+            "reasoning": 10,
+            "total": 1200
+          },
+          {
+            "harness": "codex",
+            "model": null,
+            "input": 0,
+            "cachedInput": 0,
+            "output": 8,
+            "reasoning": 0,
+            "total": 8
+          }
+        ],
+        "durations": [
+          600.5,
+          30,
+          12
+        ],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "002-second",
+      "id": 2,
+      "slug": "second",
+      "title": "Second",
+      "state": "archived",
+      "created": "2026-10-02T01:00:00.000Z",
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "dead"
+      ],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "002-twin",
+      "id": 2,
+      "slug": "twin",
+      "title": "Twin",
+      "state": "archived",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "pending"
+      ],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "003-third",
+      "id": 3,
+      "slug": "third",
+      "title": "The third",
+      "state": "archived",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "dead"
+      ],
+      "nextStep": {
+        "state": "dead",
+        "command": "osq plan 003",
+        "detail": "needs steering"
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "004-active",
+      "id": 4,
+      "slug": "active",
+      "title": "The active",
+      "state": "active",
+      "created": "soon",
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 4,
+      "doneCount": 2,
+      "taskStates": [
+        "done",
+        "done",
+        "pending",
+        "regressed"
+      ],
+      "nextStep": {
+        "state": "dead",
+        "command": "osq plan 004",
+        "detail": "needs steering"
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "005-dropped",
+      "id": 5,
+      "slug": "dropped",
+      "title": "Dropped",
+      "state": "rejected",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": {
+        "reason": "Too big",
+        "timestamp": "2026-10-03T09:00:00.000Z"
+      },
+      "planner": null,
+      "taskCount": 0,
+      "doneCount": 0,
+      "taskStates": [],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "untitled",
+      "id": null,
+      "slug": "untitled",
+      "title": "untitled",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 0,
+      "doneCount": 0,
+      "taskStates": [],
+      "nextStep": {
+        "state": "ready-for-approval",
+        "command": "osq approve untitled",
+        "detail": null
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "key": "depends_on:002-second->001-first",
+      "kind": "depends_on",
+      "from": "002-second",
+      "to": "001-first"
+    },
+    {
+      "key": "depends_on:002-twin->001-first",
+      "kind": "depends_on",
+      "from": "002-twin",
+      "to": "001-first"
+    },
+    {
+      "key": "depends_on:004-active->001-first",
+      "kind": "depends_on",
+      "from": "004-active",
+      "to": "001-first"
+    },
+    {
+      "key": "depends_on:004-active->003-third",
+      "kind": "depends_on",
+      "from": "004-active",
+      "to": "003-third"
+    },
+    {
+      "key": "depends_on:005-dropped->004-active",
+      "kind": "depends_on",
+      "from": "005-dropped",
+      "to": "004-active"
+    },
+    {
+      "key": "reads:004-active->alpha",
+      "kind": "reads",
+      "from": "004-active",
+      "to": "alpha"
+    },
+    {
+      "key": "reads:004-active->beta",
+      "kind": "reads",
+      "from": "004-active",
+      "to": "beta"
+    },
+    {
+      "key": "reads:005-dropped->alpha",
+      "kind": "reads",
+      "from": "005-dropped",
+      "to": "alpha"
+    },
+    {
+      "key": "writes:001-first->alpha",
+      "kind": "writes",
+      "from": "001-first",
+      "to": "alpha"
+    },
+    {
+      "key": "writes:001-first->new",
+      "kind": "writes",
+      "from": "001-first",
+      "to": "new"
+    },
+    {
+      "key": "writes:004-active->beta",
+      "kind": "writes",
+      "from": "004-active",
+      "to": "beta"
+    }
+  ]
+}

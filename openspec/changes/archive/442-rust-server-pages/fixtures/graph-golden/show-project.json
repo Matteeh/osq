@@ -1,0 +1,549 @@
+{
+  "capabilities": [
+    {
+      "kind": "capability",
+      "id": "alpha",
+      "folderKey": "alpha",
+      "spec": "# alpha Specification\n\n## Purpose\nAlpha counts and sleeps.\n\n## Requirements\n\n### Requirement: Alpha starts\nAlpha SHALL start at zero.\n\n#### Scenario: Alpha starts\n- **WHEN** alpha starts\n- **THEN** its count is zero\n\n### Requirement: Alpha sleeps\nAlpha SHALL sleep between calls.\n\n#### Scenario: Alpha sleeps\n- **WHEN** alpha is idle\n- **THEN** it sleeps\n",
+      "group": null
+    },
+    {
+      "kind": "capability",
+      "id": "beta",
+      "folderKey": "beta",
+      "spec": "# beta Specification\n\n## Purpose\nBeta reads what alpha counts.\n\n## Requirements\n\n### Requirement: Beta reads\nBeta SHALL read alpha's count.\n\n#### Scenario: Beta reads\n- **WHEN** beta runs\n- **THEN** it reads the count\n",
+      "group": null
+    }
+  ],
+  "changes": [
+    {
+      "kind": "change",
+      "folderKey": "001-active",
+      "id": 1,
+      "slug": "active",
+      "title": "Alpha learns to count",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 3,
+      "doneCount": 0,
+      "taskStates": [
+        "pending",
+        "pending",
+        "pending"
+      ],
+      "nextStep": {
+        "state": "ready-for-approval",
+        "command": "osq approve 001",
+        "detail": "do the steps before approval first"
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 2
+        },
+        "tokens": [],
+        "durations": [
+          750
+        ],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "002-approved",
+      "id": 2,
+      "slug": "approved",
+      "title": "Beta prints the count",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 2,
+      "doneCount": 1,
+      "taskStates": [
+        "done",
+        "pending"
+      ],
+      "nextStep": {
+        "state": "running",
+        "command": "osq show 002",
+        "detail": null
+      },
+      "autoSteer": null,
+      "attempts": 1,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 1
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 1,
+          "total": 1
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "003-running",
+      "id": 3,
+      "slug": "running",
+      "title": "Alpha logs each call",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "running"
+      ],
+      "nextStep": {
+        "state": "running",
+        "command": "osq show 003",
+        "detail": null
+      },
+      "autoSteer": null,
+      "attempts": 1,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 1
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 1
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "004-dead",
+      "id": 4,
+      "slug": "dead",
+      "title": "Beta formats the count",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 2,
+      "doneCount": 0,
+      "taskStates": [
+        "dead",
+        "pending"
+      ],
+      "nextStep": {
+        "state": "dead",
+        "command": "osq retry 004 1",
+        "detail": null
+      },
+      "autoSteer": null,
+      "attempts": 1,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 1
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 1
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "005-steering",
+      "id": 5,
+      "slug": "steering",
+      "title": "Gamma reads a file it cannot find",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "dead"
+      ],
+      "nextStep": {
+        "state": "dead",
+        "command": "osq plan 005",
+        "detail": "needs steering"
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "006-blocked",
+      "id": 6,
+      "slug": "blocked",
+      "title": "Beta waits for formatting",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "pending"
+      ],
+      "nextStep": {
+        "state": "blocked",
+        "command": "osq show 004",
+        "detail": "waiting for 004"
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "007-unplanned",
+      "id": 7,
+      "slug": "unplanned",
+      "title": "Alpha resets at midnight",
+      "state": "active",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": null,
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "pending"
+      ],
+      "nextStep": {
+        "state": "unplanned",
+        "command": "osq plan 007",
+        "detail": null
+      },
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "010-archived",
+      "id": 10,
+      "slug": "archived",
+      "title": "Beta reads alpha's count",
+      "state": "archived",
+      "created": null,
+      "approved": null,
+      "landed": "2026-10-05T09:45:00.000Z",
+      "rejection": null,
+      "planner": null,
+      "taskCount": 2,
+      "doneCount": 2,
+      "taskStates": [
+        "done",
+        "done"
+      ],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 2,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 2
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 2,
+          "total": 2
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    },
+    {
+      "kind": "change",
+      "folderKey": "011-rejected",
+      "id": 11,
+      "slug": "rejected",
+      "title": "Alpha counts twice",
+      "state": "rejected",
+      "created": null,
+      "approved": null,
+      "landed": null,
+      "rejection": {
+        "reason": "Nobody wants double counting.",
+        "timestamp": "2026-10-06T09:00:00.000Z"
+      },
+      "planner": null,
+      "taskCount": 1,
+      "doneCount": 0,
+      "taskStates": [
+        "pending"
+      ],
+      "nextStep": null,
+      "autoSteer": null,
+      "attempts": 0,
+      "execution": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      },
+      "planning": {
+        "cost": null,
+        "costCoverage": {
+          "reported": 0,
+          "total": 0
+        },
+        "tokens": [],
+        "durations": [],
+        "firstAttemptPass": {
+          "reported": 0,
+          "total": 0
+        }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "key": "depends_on:004-dead->002-approved",
+      "kind": "depends_on",
+      "from": "004-dead",
+      "to": "002-approved"
+    },
+    {
+      "key": "depends_on:006-blocked->004-dead",
+      "kind": "depends_on",
+      "from": "006-blocked",
+      "to": "004-dead"
+    },
+    {
+      "key": "depends_on:006-blocked->010-archived",
+      "kind": "depends_on",
+      "from": "006-blocked",
+      "to": "010-archived"
+    },
+    {
+      "key": "reads:001-active->beta",
+      "kind": "reads",
+      "from": "001-active",
+      "to": "beta"
+    },
+    {
+      "key": "reads:002-approved->alpha",
+      "kind": "reads",
+      "from": "002-approved",
+      "to": "alpha"
+    },
+    {
+      "key": "reads:010-archived->alpha",
+      "kind": "reads",
+      "from": "010-archived",
+      "to": "alpha"
+    },
+    {
+      "key": "writes:001-active->alpha",
+      "kind": "writes",
+      "from": "001-active",
+      "to": "alpha"
+    },
+    {
+      "key": "writes:001-active->alpha-extra",
+      "kind": "writes",
+      "from": "001-active",
+      "to": "alpha-extra"
+    },
+    {
+      "key": "writes:001-active->gamma",
+      "kind": "writes",
+      "from": "001-active",
+      "to": "gamma"
+    },
+    {
+      "key": "writes:002-approved->beta",
+      "kind": "writes",
+      "from": "002-approved",
+      "to": "beta"
+    },
+    {
+      "key": "writes:010-archived->beta",
+      "kind": "writes",
+      "from": "010-archived",
+      "to": "beta"
+    }
+  ]
+}

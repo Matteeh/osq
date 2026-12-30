@@ -449,7 +449,9 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `edit_file` | `Plan` | none |
 | `delete_file` | `Plan` | none |
 | `inbox` | `Read` | `inbox` |
+| `report` | `Read` | `report` |
 | `change` | `Read` | `changes/{change}` |
+| `graph` | `Read` | `graph` |
 
 #### Scenario: The served inbox
 - **WHEN** the built binary runs `serve --port 0` in a project folder named `box` whose change `001-first` waits for approval, with a home of its own, and a client reads the address it prints and gets `/p/box/api/inbox`
@@ -458,6 +460,14 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 #### Scenario: The served change
 - **WHEN** the built binary serves the project of "The served inbox" and a client gets `/p/box/api/changes/1` and `/p/box/api/changes/099`
 - **THEN** the first answer is 200 with the document of `001-first`, whose next step is `ready-for-approval`, and the second is 404 with `{"error":"Change \"099\" was not found"}`
+
+#### Scenario: The served report
+- **WHEN** the built binary serves the project of "The served inbox" and a client gets `/p/box/api/report`
+- **THEN** the answer is 200 with a report of 1 active change
+
+#### Scenario: The served graph
+- **WHEN** the built binary serves the project of "The served inbox" and a client gets `/p/box/api/graph`
+- **THEN** the answer is 200 with a graph whose first change is `001-first`
 
 ### Requirement: Overview commands
 `osq status`, `osq inbox`, `osq inbox --json`, the bare `osq` and `osq --json`

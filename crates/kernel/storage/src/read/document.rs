@@ -9,10 +9,24 @@ use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::parse_frontmatter;
+use serde_json::Value;
 use yaml_rust2::Yaml;
 
 use super::task_history::{duration_ms, stream};
 use super::text::{frontmatter_string, timestamp_ms};
+
+/// When a change was created, approved and archived.
+///
+/// Implements: rust-storage/change-times
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChangeTimes {
+    /// The brief's date, else the manifest's `createdAt`.
+    pub created: Option<String>,
+    /// The manifest's `approvedAt` while `.run/approved` exists.
+    pub approved: Option<String>,
+    /// The last readable `archived` event's time.
+    pub archived: Option<String>,
+}
 
 /// The reason and time of a change's rejection.
 ///
@@ -118,6 +132,66 @@ pub fn read_measured_ms(folder: &Path, task: &str) -> Option<i64> {
         .join(format!("{task}.jsonl"));
     let content = fs::read_to_string(path).ok()?;
     duration_ms(&stream::parse(&content))
+}
+
+/// Reads when a change was created, approved and archived.
+///
+/// Implements: rust-storage/change-times
+#[must_use]
+pub fn read_change_times(folder: &Path) -> ChangeTimes {
+    let (manifest_created, manifest_approved) = manifest_times(folder);
+    let approved = if folder.join(".run").join("approved").exists() {
+        manifest_approved
+    } else {
+        None
+    };
+    ChangeTimes {
+        created: brief_date(folder).or(manifest_created),
+        approved,
+        archived: archived_time(folder),
+    }
+}
+
+/// The brief's trimmed, non-blank frontmatter `date`, if any.
+fn brief_date(folder: &Path) -> Option<String> {
+    let brief = fs::read_to_string(folder.join("brief.md")).ok()?;
+    let date = frontmatter_string(&brief, "date")?;
+    trimmed(&date)
+}
+
+/// The manifest's readable `createdAt` and `approvedAt`, if any.
+fn manifest_times(folder: &Path) -> (Option<String>, Option<String>) {
+    let path = folder.join(".run").join("manifest.json");
+    let Ok(text) = fs::read_to_string(path) else {
+        return (None, None);
+    };
+    let Ok(Value::Object(manifest)) = serde_json::from_str(&text) else {
+        return (None, None);
+    };
+    (
+        readable_time(manifest.get("createdAt")),
+        readable_time(manifest.get("approvedAt")),
+    )
+}
+
+/// A string value that reads as a timestamp, as written.
+fn readable_time(value: Option<&Value>) -> Option<String> {
+    let text = value?.as_str()?;
+    timestamp_ms(text).map(|_| text.to_owned())
+}
+
+/// The last readable `archived` event's time in `change.jsonl`, if any.
+fn archived_time(folder: &Path) -> Option<String> {
+    let path = folder.join(".run").join("events").join("change.jsonl");
+    let content = fs::read_to_string(path).ok()?;
+    stream::parse(&content)
+        .iter()
+        .filter(|event| event.kind() == Some("archived"))
+        .filter_map(|event| {
+            let timestamp = event.timestamp_text()?;
+            timestamp_ms(timestamp).map(|_| timestamp.to_owned())
+        })
+        .next_back()
 }
 
 /// Trims a string, giving `None` when the result is empty.

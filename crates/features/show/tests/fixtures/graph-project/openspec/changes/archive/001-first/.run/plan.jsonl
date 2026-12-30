@@ -1,0 +1,9 @@
+{"type": "plan_exited", "sessionId": "s0", "timestamp": "2026-10-01T00:01:00.000Z", "data": {"exitCode": 0, "wallSeconds": 99, "usage": {"inputTokens": 5}}}
+{"type": "plan_started", "sessionId": "s2", "timestamp": "2026-10-01T00:30:00.000Z", "data": {"harness": "claude", "model": "m-z"}}
+{"type": "plan_started", "sessionId": "s1", "timestamp": "2026-10-01T00:10:00.000Z", "data": {"harness": "claude", "model": "m-p"}}
+{"type": "plan_exited", "sessionId": "s1", "timestamp": "2026-10-01T00:20:00.000Z", "data": {"exitCode": 0, "wallSeconds": 600.5, "usage": {"inputTokens": 1000, "outputTokens": 200, "cachedTokens": 50, "reasoningTokens": 10, "cost": 1.25}}}
+{"type": "plan_exited", "sessionId": "s2", "timestamp": "2026-10-01T00:40:00.000Z", "data": {"exitCode": 0, "wallSeconds": 30, "usage": {}}}
+{"type": "plan_started", "sessionId": "s3", "timestamp": "2026-10-01T00:45:00.000Z", "data": {"harness": "codex"}}
+{"type": "plan_exited", "sessionId": "s3", "timestamp": "2026-10-01T00:50:00.000Z", "data": {"exitCode": 0, "wallSeconds": 12, "usage": {"outputTokens": 8}}}
+{"type": "plan_started", "sessionId": "s4", "timestamp": "2026-10-01T00:55:00.000Z", "data": {"harness": "claude", "model": "m-p"}}
+not json

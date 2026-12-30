@@ -350,7 +350,7 @@ fn approved_hash(folder: &Path) -> Option<String> {
 }
 
 /// The delta spec folders the change writes, sorted by name.
-fn written_capabilities(folder: &Path) -> Vec<String> {
+pub(crate) fn written_capabilities(folder: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(folder.join("specs")) else {
         return Vec::new();
     };
@@ -364,7 +364,7 @@ fn written_capabilities(folder: &Path) -> Vec<String> {
 }
 
 /// Reads every `tasks/*.md` file in task-number order.
-fn tasks(folder: &Path) -> Result<Vec<Task>, String> {
+pub(crate) fn tasks(folder: &Path) -> Result<Vec<Task>, String> {
     let dir = folder.join("tasks");
     let Ok(entries) = fs::read_dir(&dir) else {
         return Ok(Vec::new());

@@ -5,7 +5,7 @@ use osq_core::{
     Output, Reply,
 };
 
-use crate::{document, facts, json, lookup, model, spec, status, text};
+use crate::{document, facts, graph, json, lookup, model, spec, status, text};
 
 /// The show feature: a unit struct with no state (ADR 028).
 ///
@@ -59,9 +59,10 @@ impl Feature for ShowFeature {
         ]
     }
 
-    /// The single `change` operation.
+    /// The `change`, then `graph`, operations.
     ///
     /// Implements: rust-show/change-operation
+    /// Implements: rust-show/graph-operation
     fn operations(&self) -> Vec<Operation> {
         vec![
             Operation::new(
@@ -71,10 +72,16 @@ impl Feature for ShowFeature {
             .with_access(Access::Read)
             .at_path("changes/{change}")
             .with_input("change", "the change's id or full folder name"),
+            Operation::new(
+                "graph",
+                "Every change and capability, and which change needs, reads or writes which",
+            )
+            .with_access(Access::Read)
+            .at_path("graph"),
         ]
     }
 
-    /// Answers the `change` operation with the named change's document.
+    /// Answers the `change` or `graph` operation.
     ///
     /// # Errors
     ///
@@ -82,10 +89,14 @@ impl Feature for ShowFeature {
     /// [`FeatureError::usage`] without a text `change` input,
     /// [`FeatureError::not_found`] or [`FeatureError::conflict`] when the
     /// selector matches no change or several, and [`FeatureError::failed`]
-    /// when the change cannot be read.
+    /// when the change, project or graph cannot be read.
     ///
     /// Implements: rust-show/change-operation
+    /// Implements: rust-show/graph-operation
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        if call.operation == "graph" {
+            return graph::document(&call.root).map(Reply::json);
+        }
         if call.operation != "change" {
             return Err(FeatureError::unknown_operation(call.operation.as_str()));
         }

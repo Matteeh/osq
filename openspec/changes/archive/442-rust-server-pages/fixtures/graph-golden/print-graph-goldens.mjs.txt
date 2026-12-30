@@ -1,0 +1,96 @@
+// Prints TypeScript's `/api/graph` document for each row of rust-show
+// "Fixture graphs".
+// Run from the repository root after `pnpm build`:
+//   node print-graph-goldens.mjs <fixtures folder> <golden folder>
+// <fixtures folder> holds `show-project` and `graph-project`. Each case copies
+// its project into `<base>/checkout`; `show-project` also gets the running lock.
+// The document is what `getWebGraph` returns, printed with two spaces and a
+// newline, with the base folder's path replaced by `<base>`.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const load = (file) => import(pathToFileURL(path.resolve('dist', file)).href);
+const { loadConfig } = await load('core/foundation/config.js');
+const { getWebGraph } = await load('core/web/web-data-graph.js');
+const [fixtures, golden] = process.argv.slice(2);
+const ARCHIVED = path.join('openspec', 'changes', 'archive', '010-archived');
+const GIT_ENV = {
+  GIT_AUTHOR_NAME: 'osq',
+  GIT_AUTHOR_EMAIL: 'osq@example.com',
+  GIT_COMMITTER_NAME: 'osq',
+  GIT_COMMITTER_EMAIL: 'osq@example.com',
+};
+
+function git(cwd, ...args) {
+  const run = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
+  if (run.status !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr}`);
+}
+
+function append(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, text);
+}
+
+// No git.
+function none() {}
+
+// Every file committed on main.
+function landed(base) {
+  const root = path.join(base, 'checkout');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'all');
+}
+
+// main without `folder`; the branch `osq/<name>` in `<base>/worktree` adds it and
+// one line of src/alpha.ts, then main gains `moves` commits that each add one
+// line to src/beta.ts.
+function worktree(folder, moves) {
+  return (base) => {
+    const root = path.join(base, 'checkout');
+    const wt = path.join(base, 'worktree');
+    const keep = path.join(base, 'keep');
+    fs.renameSync(path.join(root, folder), keep);
+    landed(base);
+    git(root, 'worktree', 'add', '-q', '-b', `osq/${path.basename(folder)}`, wt);
+    fs.cpSync(keep, path.join(wt, folder), { recursive: true });
+    fs.rmSync(keep, { recursive: true, force: true });
+    append(path.join(wt, 'src', 'alpha.ts'), 'export const more = 2;\n');
+    git(wt, 'add', '-A');
+    git(wt, 'commit', '-q', '-m', `add ${path.basename(folder)}`);
+    for (let n = 1; n <= moves; n++) {
+      append(path.join(root, 'src', 'beta.ts'), `export const move${n} = ${n};\n`);
+      git(root, 'commit', '-q', '-am', `move ${n}`);
+    }
+  };
+}
+
+const cases = [
+  { name: 'graph-project', project: 'graph-project', setup: none, vcs: false },
+  { name: 'show-project', project: 'show-project', setup: none, vcs: false },
+  { name: 'worktree', project: 'show-project', setup: worktree(ARCHIVED, 1), vcs: true },
+];
+
+for (const c of cases) {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'osq-graph-')));
+  const root = path.join(base, 'checkout');
+  fs.cpSync(path.join(fixtures, c.project), root, { recursive: true });
+  if (c.project === 'show-project') {
+    const running = path.join(root, 'openspec', 'changes', '003-running', '.run', 'running');
+    fs.mkdirSync(running, { recursive: true });
+    fs.writeFileSync(path.join(running, '1.pid'), '{"pid":4242,"startedAt":1759395600000}\n');
+  }
+  if (c.vcs) {
+    fs.writeFileSync(
+      path.join(root, 'osq.config.ts'),
+      'export default { vcs: { enabled: true, author: "osq <osq@example.com>" } };\n',
+    );
+  }
+  c.setup(base);
+  const text = `${JSON.stringify(await getWebGraph(root, await loadConfig(root)), null, 2)}\n`;
+  fs.writeFileSync(path.join(golden, `${c.name}.json`), text.split(base).join('<base>'));
+  fs.rmSync(base, { recursive: true, force: true });
+}

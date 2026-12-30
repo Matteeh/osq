@@ -1,7 +1,8 @@
 //! The report feature's `Feature` implementation.
 
 use osq_core::{
-    Access, Command, CommandGroup, CommandTool, Feature, FeatureError, Invocation, Output,
+    Access, Call, Command, CommandGroup, CommandTool, Feature, FeatureError, Invocation, Operation,
+    Output, Reply,
 };
 
 use crate::{query, report};
@@ -44,6 +45,36 @@ impl Feature for ReportFeature {
                     .with_optional_input("select", "the SELECT; without it, the tables are listed"),
             ),
         ]
+    }
+
+    /// The single `report` operation.
+    ///
+    /// Implements: rust-report/report-operation
+    fn operations(&self) -> Vec<Operation> {
+        vec![
+            Operation::new(
+                "report",
+                "What the project's changes took: tasks, attempts, time, tokens and cost",
+            )
+            .with_access(Access::Read)
+            .at_path("report"),
+        ]
+    }
+
+    /// Answers the `report` operation with the `report --json` document.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::unknown_operation`] for another operation, and
+    /// [`FeatureError::failed`] when a config or worktree listing cannot be
+    /// read.
+    ///
+    /// Implements: rust-report/report-operation
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        if call.operation != "report" {
+            return Err(FeatureError::unknown_operation(call.operation.as_str()));
+        }
+        report::document(&call.root).map(Reply::json)
     }
 
     /// Runs `report` or `query` when the invocation names it.

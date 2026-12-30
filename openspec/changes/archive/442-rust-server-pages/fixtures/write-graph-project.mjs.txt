@@ -1,0 +1,63 @@
+// Writes the fixture project `graph-project` into the folder given as its argument.
+// Run it as: node --input-type=module - <folder> < write-graph-project.mjs.txt
+import fs from 'node:fs';
+import path from 'node:path';
+
+const files = {
+  "openspec/changes/004-active/.run/approved": "sha256:4\n",
+  "openspec/changes/004-active/.run/dead/2.md": "---\nreason: timeout\n---\n",
+  "openspec/changes/004-active/.run/done/1": "done\n",
+  "openspec/changes/004-active/.run/done/2": "done\n",
+  "openspec/changes/004-active/.run/regressed/10.md": "---\nreason: verify\n---\n",
+  "openspec/changes/004-active/brief.md": "---\ndate: \" soon \"\n---\nText.\n",
+  "openspec/changes/004-active/proposal.md": "---\ntitle: The active\nverify: node -e \"\"\ndepends_on: [\"1\", \"001-first\", \"002\", \"003-third\", \"099\"]\nfeatures:\n  reads: [\"beta\", \"missing\", \"alpha\"]\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/004-active/specs/beta/spec.md": "## ADDED Requirements\n",
+  "openspec/changes/004-active/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/004-active/tasks/10.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/004-active/tasks/2.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/004-active/tasks/3.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/006-empty/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/001-first/.run/approved": "sha256:1\n",
+  "openspec/changes/archive/001-first/.run/done/1": "done\n",
+  "openspec/changes/archive/001-first/.run/done/2": "done\n",
+  "openspec/changes/archive/001-first/.run/events/1.jsonl": "{\"type\":\"measures\",\"timestamp\":\"2026-10-01T03:00:00.000Z\",\"data\":{\"phase\":\"start\",\"scopeFiles\":1}}\n{\"type\":\"started\",\"timestamp\":\"2026-10-01T03:00:00.000Z\",\"data\":{\"harness\":\"opencode\",\"model\":\"m-b\"}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T03:01:00.000Z\",\"data\":{\"input\":100,\"cached_input\":40,\"output\":20,\"reasoning\":5,\"cost\":0.25}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T03:02:00.000Z\",\"data\":{\"model\":\"m-a\",\"promptTokens\":10,\"candidateTokens\":3,\"totalTokens\":20,\"cost\":0.5}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T03:02:30.000Z\",\"data\":{\"model\":null,\"harness\":\"pi\",\"prompt\":1,\"completionTokens\":2,\"cache\":{\"read\":4}}}\n{\"type\":\"done\",\"timestamp\":\"2026-10-01T03:03:00.000Z\",\"data\":{}}\n{\"type\":\"measures\",\"timestamp\":\"2026-10-01T03:03:01.500Z\",\"data\":{\"phase\":\"end\"}}\n",
+  "openspec/changes/archive/001-first/.run/events/2.jsonl": "{\"type\":\"started\",\"timestamp\":\"2026-10-01T04:00:00.000Z\",\"data\":{\"harness\":\"claude\",\"model\":\"\"}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T04:01:00.000Z\",\"data\":{\"input_tokens\":7,\"output_tokens\":2,\"thinking_tokens\":1,\"cache\":3}}\n{\"type\":\"dead\",\"timestamp\":\"2026-10-01T04:02:00.000Z\",\"data\":{\"reason\":\"timeout\"}}\n{\"type\":\"started\",\"timestamp\":\"2026-10-01T04:10:00.000Z\",\"data\":{\"harness\":\"claude\",\"model\":\"m-c\"}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T04:11:00.000Z\",\"data\":{\"input\":1,\"output\":1,\"cache_read_tokens\":6,\"total\":9,\"cost\":0}}\n{\"type\":\"done\",\"timestamp\":\"2026-10-01T04:12:00.000Z\",\"data\":{}}\n",
+  "openspec/changes/archive/001-first/.run/events/change.jsonl": "{\"type\":\"archived\",\"timestamp\":\"2026-10-01T05:00:00.000Z\",\"data\":{}}\n{\"type\":\"archived\",\"timestamp\":\"2026-10-01T06:00:00.000Z\",\"data\":{}}\n{\"type\":\"archived\",\"timestamp\":\"soon\",\"data\":{}}\n{\"type\":\"landed\",\"timestamp\":\"2026-10-01T07:00:00.000Z\",\"data\":{}}\n",
+  "openspec/changes/archive/001-first/.run/events/validator.jsonl": "{\"type\":\"started\",\"timestamp\":\"2026-10-01T04:20:00.000Z\",\"data\":{\"harness\":\"claude\",\"model\":\"m-v\"}}\n{\"type\":\"tokens\",\"timestamp\":\"2026-10-01T04:21:00.000Z\",\"data\":{\"input\":1000,\"cost\":9}}\n",
+  "openspec/changes/archive/001-first/.run/manifest.json": "{\"createdAt\": \"2026-10-01T01:00:00.000Z\", \"approvedAt\": \"2026-10-01T02:00:00.000Z\", \"planner\": \"codex\"}\n",
+  "openspec/changes/archive/001-first/.run/plan.jsonl": "{\"type\": \"plan_exited\", \"sessionId\": \"s0\", \"timestamp\": \"2026-10-01T00:01:00.000Z\", \"data\": {\"exitCode\": 0, \"wallSeconds\": 99, \"usage\": {\"inputTokens\": 5}}}\n{\"type\": \"plan_started\", \"sessionId\": \"s2\", \"timestamp\": \"2026-10-01T00:30:00.000Z\", \"data\": {\"harness\": \"claude\", \"model\": \"m-z\"}}\n{\"type\": \"plan_started\", \"sessionId\": \"s1\", \"timestamp\": \"2026-10-01T00:10:00.000Z\", \"data\": {\"harness\": \"claude\", \"model\": \"m-p\"}}\n{\"type\": \"plan_exited\", \"sessionId\": \"s1\", \"timestamp\": \"2026-10-01T00:20:00.000Z\", \"data\": {\"exitCode\": 0, \"wallSeconds\": 600.5, \"usage\": {\"inputTokens\": 1000, \"outputTokens\": 200, \"cachedTokens\": 50, \"reasoningTokens\": 10, \"cost\": 1.25}}}\n{\"type\": \"plan_exited\", \"sessionId\": \"s2\", \"timestamp\": \"2026-10-01T00:40:00.000Z\", \"data\": {\"exitCode\": 0, \"wallSeconds\": 30, \"usage\": {}}}\n{\"type\": \"plan_started\", \"sessionId\": \"s3\", \"timestamp\": \"2026-10-01T00:45:00.000Z\", \"data\": {\"harness\": \"codex\"}}\n{\"type\": \"plan_exited\", \"sessionId\": \"s3\", \"timestamp\": \"2026-10-01T00:50:00.000Z\", \"data\": {\"exitCode\": 0, \"wallSeconds\": 12, \"usage\": {\"outputTokens\": 8}}}\n{\"type\": \"plan_started\", \"sessionId\": \"s4\", \"timestamp\": \"2026-10-01T00:55:00.000Z\", \"data\": {\"harness\": \"claude\", \"model\": \"m-p\"}}\nnot json\n",
+  "openspec/changes/archive/001-first/brief.md": "---\nplanner: claude\ndate: 2026-10-01\n---\nText.\n",
+  "openspec/changes/archive/001-first/proposal.md": "---\ntitle: The first\nverify: node -e \"\"\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/archive/001-first/specs/alpha/spec.md": "## ADDED Requirements\n",
+  "openspec/changes/archive/001-first/specs/new/spec.md": "## ADDED Requirements\n",
+  "openspec/changes/archive/001-first/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/001-first/tasks/10.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/001-first/tasks/2.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/002-second/.run/dead/1.md": "---\nreason: timeout\n---\n",
+  "openspec/changes/archive/002-second/.run/manifest.json": "{\"createdAt\": \"2026-10-02T01:00:00.000Z\", \"approvedAt\": \"2026-10-02T02:00:00.000Z\"}\n",
+  "openspec/changes/archive/002-second/proposal.md": "---\ntitle: Second\nverify: node -e \"\"\ndepends_on: [\"1\"]\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/archive/002-second/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/002-twin/proposal.md": "---\ntitle: Twin\nverify: node -e \"\"\ndepends_on: [\"1\"]\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/archive/002-twin/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/archive/003-third/.run/approved": "sha256:3\n",
+  "openspec/changes/archive/003-third/.run/dead/1.md": "---\nreason: blocked\n---\nNeeds a wider scope.\n",
+  "openspec/changes/archive/003-third/proposal.md": "---\ntitle: The third\nverify: node -e \"\"\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/archive/003-third/tasks/1.md": "---\ntitle: When it runs, it passes\nverify: node -e \"\"\nscope: [\"src/a.ts\"]\n---\n## Acceptance\n- [ ] It passes\n",
+  "openspec/changes/rejected/005-dropped/.run/events/change.jsonl": "{\"type\":\"rejected\",\"timestamp\":\"2026-10-03T09:00:00.000Z\",\"data\":{\"reason\":\"Too big\",\"timestamp\":\"2026-10-03T09:00:00.000Z\"}}\n{\"type\":\"archived\",\"timestamp\":\"2026-10-03T10:00:00.000Z\",\"data\":{}}\n",
+  "openspec/changes/rejected/005-dropped/proposal.md": "---\ntitle: Dropped\nverify: node -e \"\"\ndepends_on: [\"4\"]\nfeatures:\n  reads: [\"alpha\"]\n---\n## Goal\n\nGoal.\n",
+  "openspec/changes/untitled/proposal.md": "---\nverify: node -e \"\"\n---\n## Goal\n\nGoal.\n",
+  "openspec/specs/_draft/spec.md": "# draft\n\n## Purpose\n\nThe draft part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+  "openspec/specs/alpha/osq.yml": "group: core\n",
+  "openspec/specs/alpha/spec.md": "# alpha\n\n## Purpose\n\nThe alpha part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+  "openspec/specs/beta/osq.yml": "group: 7\n",
+  "openspec/specs/beta/spec.md": "# beta\n\n## Purpose\n\nThe beta part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+  "openspec/specs/gamma/spec.md": "# gamma\n\n## Purpose\n\nThe gamma part.\n\n## Requirements\n\n### Requirement: Rule\nIt SHALL work.\n\n#### Scenario: Works\n- **WHEN** a\n- **THEN** b\n",
+  "openspec/specs/notes/notes.md": "No spec here.\n"
+};
+
+const out = process.argv[2];
+for (const [file, text] of Object.entries(files)) {
+  const target = path.join(out, file);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.writeFileSync(target, text);
+}

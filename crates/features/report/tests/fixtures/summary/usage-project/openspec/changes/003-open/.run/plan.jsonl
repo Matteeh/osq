@@ -1,0 +1,2 @@
+{"type": "plan_started", "sessionId": "a", "timestamp": "2026-10-01T03:00:00.000Z", "data": {"harness": "claude", "model": "m"}}
+{"type": "plan_exited", "sessionId": "a", "timestamp": "2026-10-01T03:30:00.000Z", "data": {"exitCode": 0, "wallSeconds": 0.5, "usage": {"cost": 0}}}

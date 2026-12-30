@@ -7,16 +7,17 @@ use std::collections::BTreeMap;
 use osq_kernel_storage::{RetryGroup, StartCount};
 use serde_json::{Map, Value, json};
 
+use super::Report;
 use super::blocks::{self, Blocks};
-use super::counts::Counts;
-use super::coverage::{self, Coverage};
+use super::coverage;
 use super::history::History;
 use super::js_number;
 use super::sizes::{self, SizeMetrics};
-use super::validation::{self, Validation};
+use super::usage;
+use super::validation;
 
-/// Writes the `completionRate`, `coverage`, `history`, `now`, `specs` and
-/// `validation` members as JSON.
+/// Writes the `completionRate`, `coverage`, `durations`, `history`, `now`,
+/// `planning`, `specs`, `tokens` and `validation` members as JSON.
 ///
 /// Implements: rust-report/report-summary
 /// Implements: rust-report/report-history
@@ -24,19 +25,15 @@ use super::validation::{self, Validation};
 /// Implements: rust-report/report-sizes
 /// Implements: rust-report/report-validation
 /// Implements: rust-report/report-coverage
-pub(crate) fn document(
-    counts: &Counts,
-    history: &History,
-    blocks: &Blocks,
-    sizes: &SizeMetrics,
-    coverage: &Coverage,
-    validation: Option<&Validation>,
-) -> String {
+/// Implements: rust-report/report-usage
+pub(crate) fn document(report: &Report) -> Value {
+    let counts = &report.counts;
+    let history = &report.history;
     let rate =
         f64::from(u32::try_from(counts.completion).expect("a completion rate fits in a u32"));
-    let mut report = json!({
+    let mut report_value = json!({
         "completionRate": number(rate / 100.0),
-        "history": value(history, blocks, sizes),
+        "history": value(history, &report.blocks, &report.sizes),
         "now": {
             "dead": counts.dead,
             "done": counts.done,
@@ -54,13 +51,16 @@ pub(crate) fn document(
             "total": counts.total_specs,
         },
     });
-    if let Some(members) = report.as_object_mut() {
-        members.insert("coverage".to_owned(), coverage::json(coverage));
-        if let Some(validation) = validation {
+    if let Some(members) = report_value.as_object_mut() {
+        members.insert("coverage".to_owned(), coverage::json(&report.coverage));
+        if let Some(validation) = &report.validation {
             members.insert("validation".to_owned(), validation::json(validation));
         }
+        for (name, value) in usage::members(&report.usage) {
+            members.insert(name.to_owned(), value);
+        }
     }
-    serde_json::to_string_pretty(&report).expect("a report JSON value writes")
+    report_value
 }
 
 /// Writes the `history` members this report ports.

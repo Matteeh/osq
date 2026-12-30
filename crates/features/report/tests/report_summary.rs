@@ -20,7 +20,7 @@ struct Case {
     locks: &'static [(&'static str, &'static str, &'static str)],
 }
 
-/// The eight cases TypeScript's golden script prints.
+/// The nine cases TypeScript's golden script prints.
 const CASES: &[Case] = &[
     Case {
         name: "empty",
@@ -63,6 +63,11 @@ const CASES: &[Case] = &[
     Case {
         name: "coverage-project",
         project: Some("coverage-project"),
+        locks: &[],
+    },
+    Case {
+        name: "usage-project",
+        project: Some("usage-project"),
         locks: &[],
     },
 ];

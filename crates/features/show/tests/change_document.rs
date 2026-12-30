@@ -57,7 +57,7 @@ fn call(root: &Path, selector: &str) -> Result<Value, FeatureError> {
 #[test]
 fn change_operation_offered() {
     let operations = ShowFeature.operations();
-    assert_eq!(operations.len(), 1);
+    assert_eq!(operations.len(), 2);
     let operation = &operations[0];
     assert_eq!(operation.name, "change");
     assert_eq!(

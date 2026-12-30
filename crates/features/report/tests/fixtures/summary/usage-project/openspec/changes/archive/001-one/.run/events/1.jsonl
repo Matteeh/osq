@@ -1,0 +1,6 @@
+{"type":"started","timestamp":"2026-10-01T03:00:00.000Z","data":{}}
+{"type":"tokens","timestamp":"2026-10-01T03:01:00.000Z","data":{"input":100,"cached_input":50,"output":20,"reasoning":5}}
+{"type":"exited","timestamp":"2026-10-01T03:02:00.400Z","data":{}}
+{"type":"started","timestamp":"2026-10-01T03:10:00.000Z","data":{}}
+{"type":"exited","timestamp":"2026-10-01T03:21:30.400Z","data":{}}
+{"type":"done","timestamp":"2026-10-01T03:30:00.000Z","data":{}}

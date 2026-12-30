@@ -127,7 +127,7 @@ fn measured_scope_files(events: &[Event], start_scope_files: f64) -> f64 {
 }
 
 /// The attempt count and whether the first attempt reached `done`.
-fn observe_attempts(events: &[Event]) -> (u64, bool) {
+pub(crate) fn observe_attempts(events: &[Event]) -> (u64, bool) {
     let mut attempts = 0;
     let mut first_attempt_active = false;
     let mut first_attempt_resolved = false;

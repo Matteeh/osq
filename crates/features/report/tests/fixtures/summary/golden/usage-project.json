@@ -1,0 +1,269 @@
+{
+  "completionRate": 0,
+  "coverage": {
+    "byChange": {
+      "001-one": {
+        "withEvents": [
+          "1"
+        ],
+        "withoutEvents": []
+      },
+      "002-none": {
+        "withEvents": [],
+        "withoutEvents": [
+          "1"
+        ]
+      },
+      "003-open": {
+        "withEvents": [
+          "1"
+        ],
+        "withoutEvents": []
+      }
+    },
+    "withEvents": 2,
+    "withoutEvents": 1
+  },
+  "durations": {
+    "avgMs": 480133,
+    "avgSeconds": 480,
+    "formattedAvg": "8m",
+    "formattedTotal": "24m",
+    "totalMs": 1440400,
+    "totalSeconds": 1440
+  },
+  "history": {
+    "attempts": {
+      "byTask": {
+        "001-one/1": 2,
+        "002-none/1": 0,
+        "003-open/1": 1
+      },
+      "multipleAttempts": [
+        "001-one/1"
+      ],
+      "total": 3
+    },
+    "cost": {
+      "coverage": {
+        "reportedAttempts": 0,
+        "totalAttempts": 3
+      },
+      "formattedTotal": "not reported",
+      "perSpec": {},
+      "provenance": "harness-reported",
+      "total": 0
+    },
+    "deadByReason": {},
+    "preSpawnVerify": {
+      "byStart": {
+        "any": {
+          "passed": 0,
+          "runs": 0
+        },
+        "green": {
+          "passed": 0,
+          "runs": 0
+        },
+        "red": {
+          "passed": 0,
+          "runs": 0
+        }
+      },
+      "mismatchedTasks": [],
+      "mismatches": 0,
+      "missingPathRuns": 0,
+      "runs": 0
+    },
+    "rejections": {
+      "byPlannerModel": {},
+      "total": 0
+    },
+    "retries": {
+      "automatic": {
+        "cost": 0,
+        "costReportedAttempts": 0,
+        "count": 0,
+        "reachedDone": 0
+      },
+      "manual": {
+        "cost": 0,
+        "costReportedAttempts": 0,
+        "count": 0,
+        "reachedDone": 0
+      },
+      "stuck": 0
+    },
+    "scopeRegressions": {
+      "detected": 0,
+      "recertifiedAutomatically": 0,
+      "recertifiedByHuman": 0,
+      "requeuedForAgent": 0,
+      "verificationFailedAtDetection": 0,
+      "verificationPassedAtDetection": 0
+    },
+    "sizes": {
+      "byAcceptanceLines": [
+        {
+          "bucket": "1-2",
+          "firstAttemptPassRate": 0,
+          "meanAttempts": 0,
+          "medianDurationSeconds": null,
+          "tasks": 0
+        },
+        {
+          "bucket": "3-4",
+          "firstAttemptPassRate": 0,
+          "meanAttempts": 0,
+          "medianDurationSeconds": null,
+          "tasks": 0
+        },
+        {
+          "bucket": "5-8",
+          "firstAttemptPassRate": 0,
+          "meanAttempts": 0,
+          "medianDurationSeconds": null,
+          "tasks": 0
+        },
+        {
+          "bucket": "over-8",
+          "firstAttemptPassRate": 0,
+          "meanAttempts": 0,
+          "medianDurationSeconds": null,
+          "tasks": 0
+        }
+      ],
+      "scopeFileSeries": [
+        {
+          "byScopeFiles": [
+            {
+              "bucket": "1-2",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "3-4",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "5-8",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "over-8",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            }
+          ],
+          "largestFirstAttemptPass": null,
+          "resolver": "legacy",
+          "startsAtChange": null
+        },
+        {
+          "byScopeFiles": [
+            {
+              "bucket": "1-2",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "3-4",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "5-8",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            },
+            {
+              "bucket": "over-8",
+              "firstAttemptPassRate": 0,
+              "meanAttempts": 0,
+              "medianDurationSeconds": null,
+              "tasks": 0
+            }
+          ],
+          "largestFirstAttemptPass": null,
+          "resolver": "resolver-2",
+          "startsAtChange": null
+        }
+      ]
+    },
+    "unexplainedReruns": {
+      "byTask": {
+        "001-one/1": 1
+      },
+      "total": 1
+    },
+    "verifyRuns": {
+      "byTask": {},
+      "missingExitCode": 0,
+      "total": 0
+    }
+  },
+  "now": {
+    "dead": 0,
+    "done": 0,
+    "manual": 0,
+    "pending": 1,
+    "regressed": 0,
+    "running": 0,
+    "total": 3,
+    "unmarked": 2,
+    "verified": 0
+  },
+  "planning": {
+    "changesWithPlanningRecords": 2,
+    "cost": {
+      "formattedTotal": "$1.25",
+      "provenance": "harness-reported",
+      "total": 1.25
+    },
+    "coverage": {
+      "reportedSessions": 3,
+      "totalSessions": 5
+    },
+    "sessions": 5,
+    "tokens": {
+      "cached": 50,
+      "input": 1000,
+      "output": 208,
+      "reasoning": 10
+    },
+    "wallSeconds": 643,
+    "wallSecondsByChange": {
+      "001-one": 642.5,
+      "003-open": 0.5
+    }
+  },
+  "specs": {
+    "active": 1,
+    "archived": 2,
+    "total": 3
+  },
+  "tokens": {
+    "cacheSharePercent": 33,
+    "cached_input": 50,
+    "input": 101.5,
+    "output": 20,
+    "reasoning": 5,
+    "total": 176.5
+  }
+}

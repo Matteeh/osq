@@ -11,8 +11,9 @@
 // line before the first blank line after `Coverage:`, so it holds the History
 // section, the Validation section when one prints, and Coverage; the script
 // fails when any other section prints in between. `<case>.json` holds the
-// `completionRate`, `coverage`, `now`, `specs` and `validation` members of
-// `osq report --json` and its `history` member cut to the keys in
+// `completionRate`, `coverage`, `durations`, `now`, `planning`, `specs`,
+// `tokens` and `validation` members of `osq report --json`, `planning` without
+// `byChange` and `comparison` and its `cost` without `bySource`, and its `history` member cut to the keys in
 // HISTORY_KEYS, written as `serializeSortedJson` writes them. A member the
 // report leaves out, such as `validation` with no validator run, stays out.
 // Neither file ends with a newline.
@@ -38,7 +39,16 @@ const HISTORY_KEYS = [
   'unexplainedReruns',
   'verifyRuns',
 ];
-const TOP_KEYS = ['completionRate', 'coverage', 'now', 'specs', 'validation'];
+const TOP_KEYS = [
+  'completionRate',
+  'coverage',
+  'durations',
+  'now',
+  'planning',
+  'specs',
+  'tokens',
+  'validation',
+];
 const SECTIONS_BETWEEN = new Set(['Validation:']);
 
 const cases = [
@@ -57,6 +67,7 @@ const cases = [
   { name: 'history-project', project: 'history-project' },
   { name: 'sizes-project', project: 'sizes-project' },
   { name: 'coverage-project', project: 'coverage-project' },
+  { name: 'usage-project', project: 'usage-project' },
 ];
 
 function run(root, home, args) {
@@ -105,6 +116,9 @@ function reportJson(stdout) {
   for (const key of TOP_KEYS) {
     if (key in report) picked[key] = report[key];
   }
+  const { byChange, comparison, ...planning } = report.planning;
+  const { bySource, ...cost } = planning.cost;
+  picked.planning = { ...planning, cost };
   return JSON.stringify(sorted(picked), null, 2);
 }
 

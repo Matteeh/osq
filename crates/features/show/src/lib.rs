@@ -9,6 +9,7 @@ mod document;
 mod events;
 mod facts;
 mod feature;
+mod graph;
 mod header;
 mod json;
 mod lookup;

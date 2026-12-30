@@ -3,10 +3,12 @@
 //! Implements: rust-storage/task-history
 //! Implements: rust-storage/task-sizes
 //! Implements: rust-storage/dependencies-added
+//! Implements: rust-storage/stream-activity
 
 use std::fs;
 use std::path::Path;
 
+mod activity;
 mod attempts;
 mod costs;
 mod dead_reasons;
@@ -16,11 +18,14 @@ mod retries;
 mod scope;
 mod sizes;
 pub(crate) mod stream;
+mod tokens;
 mod verify_codes;
 
+pub use activity::{StreamActivity, read_stream_activity};
 pub use dependencies::{DependencyPair, read_dependencies_added};
 pub(crate) use sizes::duration_ms;
 pub use sizes::{ScopeResolver, TaskSize, read_task_sizes};
+pub use tokens::TokenUse;
 
 /// The attempts, verify runs, retries, costs and scope regressions of one task stream.
 ///

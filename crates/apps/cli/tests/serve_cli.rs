@@ -187,7 +187,9 @@ fn operations_of_the_registry() {
             ("edit_file", Access::Plan, None),
             ("delete_file", Access::Plan, None),
             ("inbox", Access::Read, Some("inbox")),
+            ("report", Access::Read, Some("report")),
             ("change", Access::Read, Some("changes/{change}")),
+            ("graph", Access::Read, Some("graph")),
         ]
     );
 }
@@ -217,6 +219,21 @@ fn the_served_inbox() {
     );
 }
 
+/// Proves the server answers the report like `report --json` does.
+///
+/// Covers: rust-cli/the-served-report
+#[test]
+fn the_served_report() {
+    let scratch = scratch("serve_cli_the_served_report");
+    let mut server = ServerProcess::start(&scratch);
+    let address = server.address();
+    let answer = get(address, &format!("/p/{PROJECT}/api/report"));
+    drop(server);
+    assert_eq!(answer.status, 200, "the report route answers");
+    let report: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
+    assert_eq!(report["specs"]["active"], json!(1));
+}
+
 /// Proves the server answers one change's document and refuses an unknown id.
 ///
 /// Covers: rust-cli/the-served-change
@@ -237,4 +254,19 @@ fn the_served_change() {
     drop(server);
     assert_eq!(missing.status, 404, "an unknown change is refused");
     assert_eq!(missing.body, r#"{"error":"Change \"099\" was not found"}"#);
+}
+
+/// Proves the server answers the graph document.
+///
+/// Covers: rust-cli/the-served-graph
+#[test]
+fn the_served_graph() {
+    let scratch = scratch("serve_cli_the_served_graph");
+    let mut server = ServerProcess::start(&scratch);
+    let address = server.address();
+    let answer = get(address, &format!("/p/{PROJECT}/api/graph"));
+    drop(server);
+    assert_eq!(answer.status, 200, "the graph route answers");
+    let graph: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
+    assert_eq!(graph["changes"][0]["folderKey"], json!("001-first"));
 }

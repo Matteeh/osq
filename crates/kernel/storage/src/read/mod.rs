@@ -57,6 +57,9 @@
 //! Implements: rust-storage/change-document-facts
 //! Implements: rust-storage/timestamp-text
 //! Implements: rust-storage/pause-end
+//! Implements: rust-storage/stream-activity
+//! Implements: rust-storage/planning-sessions
+//! Implements: rust-storage/change-times
 
 mod archived_events;
 mod autopilot;
@@ -73,6 +76,7 @@ mod now;
 mod pending;
 mod plan_run;
 mod planning_models;
+mod planning_sessions;
 mod queue;
 mod queue_approval;
 mod recorded_pids;
@@ -98,7 +102,9 @@ pub use change_files::{ChangeFiles, DoneMarker, LockFile, read_change_files};
 pub use coverage::{
     CapabilitySidecars, TaskEventFile, read_capability_sidecars, read_task_event_files,
 };
-pub use document::{Rejection, read_measured_ms, read_planner, read_rejection};
+pub use document::{
+    ChangeTimes, Rejection, read_change_times, read_measured_ms, read_planner, read_rejection,
+};
 pub use error::StorageError;
 pub use fixes::read_change_fixes;
 pub use land::{LandFacts, LandTask, read_land_facts};
@@ -112,6 +118,7 @@ pub use pending::{
 };
 pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
 pub use planning_models::planning_token_models;
+pub use planning_sessions::{PlanningEnd, PlanningSession, read_planning_sessions};
 pub use queue::{QueueEntry, QueueTitle, read_queue_entries, read_queue_titles};
 pub use queue_approval::{
     ItemApproval, QueueApproval, QueueApprovalEntry, item_approval, read_queue_approval,
@@ -131,7 +138,8 @@ pub use snapshot::{
 pub use stack_circles::read_stack_circles;
 pub use task_history::{
     DependencyPair, PreSpawnHistory, RetryGroup, ScopeHistory, ScopeResolver, StartCount,
-    TaskHistory, TaskSize, read_dependencies_added, read_task_history, read_task_sizes,
+    StreamActivity, TaskHistory, TaskSize, TokenUse, read_dependencies_added, read_stream_activity,
+    read_task_history, read_task_sizes,
 };
 pub use text::{frontmatter_string, goal_section, markdown_body, timestamp_ms, timestamp_text};
 pub use trees::{ChangeTree, TreeCandidate, change_trees, list_tree_changes};

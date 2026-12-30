@@ -4,7 +4,7 @@
 
 mod review;
 mod task;
-mod value;
+pub(crate) mod value;
 
 use std::fs;
 use std::path::Path;
@@ -128,7 +128,7 @@ fn leading_digits(folder: &str) -> &str {
 }
 
 /// The folder name without its leading number and one hyphen.
-fn slug(folder: &str) -> String {
+pub(crate) fn slug(folder: &str) -> String {
     let end = leading_digits(folder).len();
     if end == 0 {
         return folder.to_owned();
@@ -138,12 +138,12 @@ fn slug(folder: &str) -> String {
 }
 
 /// The leading number as JavaScript's number, or `None` without digits.
-fn numeric_id(folder: &str) -> Option<f64> {
+pub(crate) fn numeric_id(folder: &str) -> Option<f64> {
     leading_number(folder)?.to_string().parse::<f64>().ok()
 }
 
 /// The proposal's title, or the folder name when it has none.
-fn title(change: &Change) -> String {
+pub(crate) fn title(change: &Change) -> String {
     if change.title.is_empty() {
         change.folder.clone()
     } else {
@@ -203,7 +203,7 @@ fn land_value(change: &Change, land: Option<&LandFacts>) -> Value {
 
 /// The next step object, or null for a rejected change.
 /// Implements: rust-show/change-document
-fn next_value(next: Option<&NextStep>) -> Value {
+pub(crate) fn next_value(next: Option<&NextStep>) -> Value {
     next.map_or(Value::Null, |next| {
         Value::object(vec![
             ("state", Value::string(next.state())),
@@ -251,10 +251,16 @@ fn plan_run(change: &Change) -> Value {
 /// The recorded rejection of a rejected change, or null.
 /// Implements: rust-show/change-document
 fn rejection(change: &Change) -> Value {
-    if change.location != Location::Rejected {
+    rejection_value(change.location, &change.path)
+}
+
+/// The rejection object of a rejected folder, or null.
+/// Implements: rust-show/change-document
+pub(crate) fn rejection_value(location: Location, path: &Path) -> Value {
+    if location != Location::Rejected {
         return Value::Null;
     }
-    let Some(rejection) = read_rejection(&change.path) else {
+    let Some(rejection) = read_rejection(path) else {
         return Value::Null;
     };
     Value::object(vec![

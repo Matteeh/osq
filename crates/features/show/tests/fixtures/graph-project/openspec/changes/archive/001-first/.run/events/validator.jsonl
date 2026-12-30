@@ -1,0 +1,2 @@
+{"type":"started","timestamp":"2026-10-01T04:20:00.000Z","data":{"harness":"claude","model":"m-v"}}
+{"type":"tokens","timestamp":"2026-10-01T04:21:00.000Z","data":{"input":1000,"cost":9}}

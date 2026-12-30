@@ -17,6 +17,33 @@ pub(crate) fn json_number(value: f64) -> serde_json::Value {
     serde_json::from_str(&number(value)).expect("a JavaScript number is JSON")
 }
 
+/// A non-negative number rounded half up, as JavaScript's `Math.round` does.
+///
+/// Implements: rust-report/report-usage
+pub(crate) fn round(value: f64) -> f64 {
+    value.round()
+}
+
+/// A duration in milliseconds as TypeScript's `formatDuration` writes it.
+///
+/// Implements: rust-report/report-usage
+pub(crate) fn duration(milliseconds: f64) -> String {
+    if milliseconds <= 0.0 {
+        return "0s".to_owned();
+    }
+    let total_seconds = round(milliseconds / 1000.0);
+    if total_seconds < 60.0 {
+        return format!("{}s", number(total_seconds));
+    }
+    let minutes = (total_seconds / 60.0).floor();
+    let seconds = total_seconds - minutes * 60.0;
+    if seconds > 0.0 {
+        format!("{}m {}s", number(minutes), number(seconds))
+    } else {
+        format!("{}m", number(minutes))
+    }
+}
+
 /// A cost's reported text: `not reported` only when nothing reported a cost.
 ///
 /// Implements: rust-report/report-cost-text
