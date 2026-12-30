@@ -31,6 +31,11 @@
   color: var(--red-fg);
   font-weight: 600;
 }
+.osq-loop-pace {
+  margin: 0;
+  font-size: var(--t1);
+  font-weight: 600;
+}
 .osq-loop-head {
   display: flex;
   justify-content: space-between;

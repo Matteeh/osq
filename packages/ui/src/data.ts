@@ -1,6 +1,6 @@
-import type { DocsSite } from './contracts.js';
+import type { DocsSite, StepsDocument } from './contracts.js';
 import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
-import { isChange, isDocs, isGraph, isInbox, isObject, isReport } from './data-guards.js';
+import { isChange, isDocs, isGraph, isInbox, isObject, isReport, isSteps } from './data-guards.js';
 import type { Route } from './router.js';
 
 /** The minimal response contract the data layer needs from `fetch`. */
@@ -33,6 +33,8 @@ export interface DashboardSnapshot {
   readonly inbox: Inbox | null;
   readonly change: WebChange | null;
   readonly docs?: DocsSite | null;
+  /** Null when the server has no such document, like the TypeScript one. */
+  readonly steps?: StepsDocument | null;
 }
 
 export interface DashboardDataOptions {
@@ -162,6 +164,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
   function getDocs(): Promise<DocsSite> {
     return fetchDocument(`${base}/api/docs`, isDocs);
   }
+
+  /** Only a picture gets less without it, so a server that lacks it is no error. */
+  function getSteps(): Promise<StepsDocument | null> {
+    if (inline !== null) return Promise.resolve(null);
+    return fetchDocument(`${base}/api/steps`, isSteps).catch(() => null);
+  }
+
   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
@@ -171,11 +180,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     return getDocs().then((docs) => ({ docs }));
   }
 
-  /** The list of what needs a person comes first; the slower graph for the picture follows. */
+  /** The list of what needs a person comes first; the slower documents for the picture follow. */
   async function loadHome(next: Route): Promise<DashboardSnapshot> {
     const first = await run(() => loadRoute(next));
     if (route !== next) return first;
-    return run(() => getGraph().then((graph) => ({ graph })));
+    const second = await run(() => getGraph().then((graph) => ({ graph })));
+    if (route !== next) return second;
+    return run(() => getSteps().then((steps) => ({ steps })));
   }
 
   async function loadSystem(): Promise<Partial<DashboardSnapshot>> {

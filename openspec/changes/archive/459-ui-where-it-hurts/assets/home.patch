@@ -1,0 +1,389 @@
+diff --git a/packages/design/css/loop.css b/packages/design/css/loop.css
+index ae0a9929..7670e7f6 100644
+--- a/packages/design/css/loop.css
++++ b/packages/design/css/loop.css
+@@ -31,6 +31,11 @@
+   color: var(--red-fg);
+   font-weight: 600;
+ }
++.osq-loop-pace {
++  margin: 0;
++  font-size: var(--t1);
++  font-weight: 600;
++}
+ .osq-loop-head {
+   display: flex;
+   justify-content: space-between;
+diff --git a/packages/design/gallery/sample.ts b/packages/design/gallery/sample.ts
+index 21beb505..c0b7ce4b 100644
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -176,7 +176,13 @@ export const loop: LoopStep[] = [
+     yours: true,
+     changes: [at(c.plan, true)],
+   },
+-  { id: 'build', name: 'Build', note: 'One task at a time', changes: [at(c.build)] },
++  {
++    id: 'build',
++    name: 'Build',
++    note: 'One task at a time',
++    pace: 'Usually 29 min, stopped 11 times',
++    changes: [at(c.build)],
++  },
+   { id: 'check', name: 'Check', note: 'The whole change is tested', changes: [at(c.stuck, true)] },
+   {
+     id: 'land',
+diff --git a/packages/design/react/loop.tsx b/packages/design/react/loop.tsx
+index e5f70423..616b51e4 100644
+--- a/packages/design/react/loop.tsx
++++ b/packages/design/react/loop.tsx
+@@ -22,6 +22,8 @@ export interface LoopStep {
+   yours?: boolean;
+   /** Said instead of the note when too many changes wait here. */
+   crowded?: string;
++  /** How long this step usually takes, and what goes wrong on it. */
++  pace?: string;
+   changes: readonly LoopChange[];
+ }
+ 
+@@ -52,6 +54,7 @@ function LoopBox({ step, moreHref }: { step: LoopStep; moreHref: string }) {
+         </span>
+       </div>
+       <p className="osq-note">{step.crowded ?? step.note}</p>
++      {step.pace && <p className="osq-loop-pace">{step.pace}</p>}
+       {step.changes.slice(0, SHOWN).map((change) => (
+         <LoopItem key={change.id} change={change} />
+       ))}
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 8ebbdc9e..05791380 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -41,7 +41,8 @@ function HomeRoute({
+   if (documents.inbox === null) {
+     return <EmptyState>No inbox is available yet.</EmptyState>;
+   }
+-  return <HomeView inbox={documents.inbox} graph={documents.graph} onNavigate={onNavigate} />;
++  const { inbox, graph, steps } = documents;
++  return <HomeView inbox={inbox} graph={graph} steps={steps} onNavigate={onNavigate} />;
+ }
+ 
+ function ChangesRoute({
+diff --git a/packages/ui/src/contracts.ts b/packages/ui/src/contracts.ts
+index a0476cd1..4ef614fb 100644
+--- a/packages/ui/src/contracts.ts
++++ b/packages/ui/src/contracts.ts
+@@ -48,6 +48,27 @@ export type {
+   WebServerStatus,
+ };
+ 
++/**
++ * When the newest finished changes reached each step, as `/api/steps` sends it.
++ * Null is a time osq did not record.
++ */
++export interface StepsDocument {
++  readonly changes: readonly {
++    readonly change: string;
++    readonly planned: string | null;
++    readonly approved: string | null;
++    readonly started: string | null;
++    readonly built: string | null;
++    readonly finished: string | null;
++    readonly landed: string | null;
++    readonly stops: readonly {
++      readonly task: string;
++      readonly reason: string;
++      readonly at: string;
++    }[];
++  }[];
++}
++
+ /**
+  * Optional typed documents inlined into the served page. Each field is
+  * authoritative only when present; a fully supplied route never touches the
+diff --git a/packages/ui/src/data-guards.ts b/packages/ui/src/data-guards.ts
+index c2481dd6..a138bf71 100644
+--- a/packages/ui/src/data-guards.ts
++++ b/packages/ui/src/data-guards.ts
+@@ -1,4 +1,11 @@
+-import type { DocsSite, Inbox, MetricsReport, WebChange, WebGraph } from './contracts.js';
++import type {
++  DocsSite,
++  Inbox,
++  MetricsReport,
++  StepsDocument,
++  WebChange,
++  WebGraph,
++} from './contracts.js';
+ 
+ /** What a fetched document must look like before the data module hands it on. */
+ 
+@@ -24,6 +31,11 @@ export const isInbox = (value: unknown): value is Inbox =>
+ export const isChange = (value: unknown): value is WebChange =>
+   isObject(value) && typeof value.folderKey === 'string' && Array.isArray(value.tasks);
+ 
++export const isSteps = (value: unknown): value is StepsDocument =>
++  isObject(value) &&
++  Array.isArray(value.changes) &&
++  value.changes.every((change) => isObject(change) && Array.isArray(change.stops));
++
+ export const isDocs = (value: unknown): value is DocsSite =>
+   isObject(value) &&
+   'version' in value &&
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index a2fd8618..54e0069e 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -1,6 +1,6 @@
+-import type { DocsSite } from './contracts.js';
++import type { DocsSite, StepsDocument } from './contracts.js';
+ import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
+-import { isChange, isDocs, isGraph, isInbox, isObject, isReport } from './data-guards.js';
++import { isChange, isDocs, isGraph, isInbox, isObject, isReport, isSteps } from './data-guards.js';
+ import type { Route } from './router.js';
+ 
+ /** The minimal response contract the data layer needs from `fetch`. */
+@@ -33,6 +33,8 @@ export interface DashboardSnapshot {
+   readonly inbox: Inbox | null;
+   readonly change: WebChange | null;
+   readonly docs?: DocsSite | null;
++  /** Null when the server has no such document, like the TypeScript one. */
++  readonly steps?: StepsDocument | null;
+ }
+ 
+ export interface DashboardDataOptions {
+@@ -162,6 +164,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+   function getDocs(): Promise<DocsSite> {
+     return fetchDocument(`${base}/api/docs`, isDocs);
+   }
++
++  /** Only a picture gets less without it, so a server that lacks it is no error. */
++  function getSteps(): Promise<StepsDocument | null> {
++    if (inline !== null) return Promise.resolve(null);
++    return fetchDocument(`${base}/api/steps`, isSteps).catch(() => null);
++  }
++
+   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
+     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
+     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
+@@ -170,11 +179,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     return getDocs().then((docs) => ({ docs }));
+   }
+ 
+-  /** The list of what needs a person comes first; the slower graph for the picture follows. */
++  /** The list of what needs a person comes first; the slower documents for the picture follow. */
+   async function loadHome(next: Route): Promise<DashboardSnapshot> {
+     const first = await run(() => loadRoute(next));
+     if (route !== next) return first;
+-    return run(() => getGraph().then((graph) => ({ graph })));
++    const second = await run(() => getGraph().then((graph) => ({ graph })));
++    if (route !== next) return second;
++    return run(() => getSteps().then((steps) => ({ steps })));
+   }
+ 
+   async function loadReport(): Promise<Partial<DashboardSnapshot>> {
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index 826e3a29..4b96e75f 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -1,31 +1,44 @@
+ import type { ReactElement } from 'react';
+ import { LoopPicture } from '../../../design/react/loop.js';
+-import type { Inbox, WebGraph } from '../contracts.js';
++import type { Inbox, StepsDocument, WebGraph } from '../contracts.js';
+ import { CHANGES_ROUTE, type Route, routeToHash } from '../router.js';
+ import { LandedGroup } from './LandedGroup.js';
+ import { NeedsYouGroup } from './NeedsYouGroup.js';
+ import { RunningGroup } from './RunningGroup.js';
+ import { loopSteps } from './loop-model.js';
++import { whereItHurts } from './pace-model.js';
+ 
+ export interface HomeViewProps {
+   readonly inbox: Inbox;
+   /** Null until it has loaded; the list does not wait for it. */
+   readonly graph?: WebGraph | null;
++  /** Null while it loads, and on a server that lacks it. */
++  readonly steps?: StepsDocument | null;
+   readonly onNavigate: (route: Route) => void;
+ }
+ 
+-function Loop({ graph }: { readonly graph: WebGraph | null }): ReactElement {
++function Loop({
++  graph,
++  steps,
++}: { readonly graph: WebGraph | null; readonly steps: StepsDocument | null }): ReactElement {
++  const hurts = steps === null ? [] : whereItHurts(steps);
+   return (
+     <section className="home-loop" aria-labelledby="home-loop-title">
+       <h2 id="home-loop-title" className="osq-heading">
+         Where every change is
+       </h2>
++      {graph !== null && steps !== null && hurts.length > 0 ? (
++        <div className="home-hurts">
++          <p className="osq-text">{hurts.join(' ')}</p>
++          <p className="osq-note">{`From the last ${steps.changes.length} finished changes`}</p>
++        </div>
++      ) : null}
+       {graph === null ? (
+         <p className="osq-note">The picture is on its way.</p>
+       ) : (
+         <LoopPicture
+           label="The loop"
+-          steps={loopSteps(graph.changes)}
++          steps={loopSteps(graph.changes, steps)}
+           moreHref={routeToHash(CHANGES_ROUTE)}
+         />
+       )}
+@@ -40,14 +53,20 @@ function Loop({ graph }: { readonly graph: WebGraph | null }): ReactElement {
+  *
+  * @scenario web-inspection: Home in order
+  * @scenario web-inspection: Home before the picture
++ * @scenario web-inspection: Where it hurts
+  * @adr 020
+  * @adr 036
+  */
+-export function HomeView({ inbox, graph = null, onNavigate }: HomeViewProps): ReactElement {
++export function HomeView({
++  inbox,
++  graph = null,
++  steps = null,
++  onNavigate,
++}: HomeViewProps): ReactElement {
+   return (
+     <section className="view home-view osq" aria-label="Home">
+       <NeedsYouGroup items={inbox.needsYou} onNavigate={onNavigate} />
+-      <Loop graph={graph} />
++      <Loop graph={graph} steps={steps} />
+       <RunningGroup items={inbox.running} onNavigate={onNavigate} />
+       <LandedGroup items={inbox.landed} onNavigate={onNavigate} />
+     </section>
+diff --git a/packages/ui/src/home/home.css b/packages/ui/src/home/home.css
+index 32ed971b..b15a9c43 100644
+--- a/packages/ui/src/home/home.css
++++ b/packages/ui/src/home/home.css
+@@ -12,6 +12,10 @@
+   min-width: 0;
+ }
+ 
++.home-hurts {
++  margin-bottom: var(--s4);
++}
++
+ .home-list {
+   margin: 0;
+   padding: 0;
+diff --git a/packages/ui/src/home/index.ts b/packages/ui/src/home/index.ts
+index 43f85a9b..ca263021 100644
+--- a/packages/ui/src/home/index.ts
++++ b/packages/ui/src/home/index.ts
+@@ -3,4 +3,5 @@ export { NeedsYouGroup, type NeedsYouGroupProps } from './NeedsYouGroup.js';
+ export { RunningGroup, type RunningGroupProps } from './RunningGroup.js';
+ export { LandedGroup, type LandedGroupProps } from './LandedGroup.js';
+ export { loopSteps, loopStepOf, type LoopStepId } from './loop-model.js';
++export { stepPaces, whereItHurts, paceText, type StepPace } from './pace-model.js';
+ export { needsYouKindLabel } from './labels.js';
+diff --git a/packages/ui/src/home/loop-model.ts b/packages/ui/src/home/loop-model.ts
+index 8ab87a43..76b055a3 100644
+--- a/packages/ui/src/home/loop-model.ts
++++ b/packages/ui/src/home/loop-model.ts
+@@ -1,8 +1,9 @@
+ import type { LoopChange, LoopStep } from '../../../design/react/loop.js';
+ import { type ChangePageState, STATE_LABEL, STATE_TONE } from '../change/state-model.js';
+ import { nodeState } from '../changes/list-model.js';
+-import type { WebGraph } from '../contracts.js';
++import type { StepsDocument, WebGraph } from '../contracts.js';
+ import { routeToHash } from '../router.js';
++import { paceText, stepPaces } from './pace-model.js';
+ 
+ /**
+  * The loop model: pure functions that place each open change on the step of the
+@@ -94,13 +95,20 @@ function rank(change: LoopChange): number {
+ }
+ 
+ /**
+- * The six steps, each with its open changes, oldest first within a rank.
++ * The six steps, each with its open changes, oldest first within a rank, and how
++ * it went for the changes that are finished.
+  *
+  * @scenario web-inspection: Order on a step
+  * @scenario web-inspection: Crowded step
+  * @adr 020
+  */
+-export function loopSteps(changes: readonly WebChangeNode[]): LoopStep[] {
++export function loopSteps(
++  changes: readonly WebChangeNode[],
++  steps: StepsDocument | null = null,
++): LoopStep[] {
++  const paces = new Map(
++    steps === null ? [] : stepPaces(steps).map((pace) => [pace.id, paceText(pace)]),
++  );
+   return STEPS.map((step) => {
+     const here = changes
+       .filter((node) => loopStepOf(node) === step.id)
+@@ -109,6 +117,6 @@ export function loopSteps(changes: readonly WebChangeNode[]): LoopStep[] {
+       .sort((a, b) => rank(a) - rank(b));
+     const waiting = here.filter((change) => change.waits).length;
+     const crowded = waiting > CROWDED_ABOVE ? `Crowded: ${waiting} wait for you` : undefined;
+-    return { ...step, crowded, changes: here };
++    return { ...step, crowded, pace: paces.get(step.id), changes: here };
+   });
+ }
+diff --git a/tests/ui-home-loop.test.tsx b/tests/ui-home-loop.test.tsx
+index ea7c1d1d..a339050a 100644
+--- a/tests/ui-home-loop.test.tsx
++++ b/tests/ui-home-loop.test.tsx
+@@ -166,16 +166,19 @@ async function loadHome(): Promise<{ calls: string[]; drawn: DashboardSnapshot[]
+ 
+ scenario('web-inspection', 'Home loads its list first', { covers: loadHome }, async (test) => {
+   const { calls, drawn } = await test.run();
+-  await test.then('it asks for the inbox and then the graph', () =>
+-    assert.deepEqual(calls, ['/api/inbox', '/api/graph']),
++  await test.then('it asks for the inbox, then the graph, then the step times', () =>
++    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']),
+   );
+-  await test.then('the first update holds the inbox without a graph, and the second both', () =>
+-    assert.deepEqual(
+-      drawn.map(({ inbox, graph }) => [inbox !== null, graph !== null]),
+-      [
+-        [true, false],
+-        [true, true],
+-      ],
+-    ),
++  await test.then(
++    'the first update holds the inbox without a graph, and the ones after it both',
++    () =>
++      assert.deepEqual(
++        drawn.map(({ inbox, graph }) => [inbox !== null, graph !== null]),
++        [
++          [true, false],
++          [true, true],
++          [true, true],
++        ],
++      ),
+   );
+ });
+diff --git a/tests/ui-server.test.tsx b/tests/ui-server.test.tsx
+index 7ee01871..628090f9 100644
+--- a/tests/ui-server.test.tsx
++++ b/tests/ui-server.test.tsx
+@@ -173,10 +173,10 @@ describe('dashboard data base', () => {
+     assert.deepEqual(calls, ['/p/osq/api/report', '/p/osq/api/graph']);
+ 
+     await data.load({ name: 'home' });
+-    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph']);
++    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph', '/p/osq/api/steps']);
+ 
+     await data.load({ name: 'change', folderKey: '010-active-change' });
+-    assert.equal(calls[4], '/p/osq/api/changes/010-active-change');
++    assert.equal(calls[5], '/p/osq/api/changes/010-active-change');
+ 
+     assert.equal(FakeEventSource.instances[0]?.url, '/p/osq/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+@@ -192,7 +192,7 @@ describe('dashboard data base', () => {
+ 
+     await data.load({ name: 'home' });
+ 
+-    assert.deepEqual(calls, ['/api/inbox', '/api/graph']);
++    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']);
+     assert.equal(FakeEventSource.instances[0]?.url, '/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+   });

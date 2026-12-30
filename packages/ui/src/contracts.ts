@@ -49,6 +49,27 @@ export type {
 };
 
 /**
+ * When the newest finished changes reached each step, as `/api/steps` sends it.
+ * Null is a time osq did not record.
+ */
+export interface StepsDocument {
+  readonly changes: readonly {
+    readonly change: string;
+    readonly planned: string | null;
+    readonly approved: string | null;
+    readonly started: string | null;
+    readonly built: string | null;
+    readonly finished: string | null;
+    readonly landed: string | null;
+    readonly stops: readonly {
+      readonly task: string;
+      readonly reason: string;
+      readonly at: string;
+    }[];
+  }[];
+}
+
+/**
  * Optional typed documents inlined into the served page. Each field is
  * authoritative only when present; a fully supplied route never touches the
  * network or opens an event stream.

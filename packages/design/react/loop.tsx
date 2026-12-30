@@ -22,6 +22,8 @@ export interface LoopStep {
   yours?: boolean;
   /** Said instead of the note when too many changes wait here. */
   crowded?: string;
+  /** How long this step usually takes, and what goes wrong on it. */
+  pace?: string;
   changes: readonly LoopChange[];
 }
 
@@ -52,6 +54,7 @@ function LoopBox({ step, moreHref }: { step: LoopStep; moreHref: string }) {
         </span>
       </div>
       <p className="osq-note">{step.crowded ?? step.note}</p>
+      {step.pace && <p className="osq-loop-pace">{step.pace}</p>}
       {step.changes.slice(0, SHOWN).map((change) => (
         <LoopItem key={change.id} change={change} />
       ))}

@@ -1907,8 +1907,8 @@ crowded. Idea holds no change, because no document holds ideas yet.
 
 #### Scenario: Home loads its list first
 - **WHEN** the data module loads the home route
-- **THEN** it asks for the inbox and then the graph
-- **AND** the first update holds the inbox without a graph, and the second both
+- **THEN** it asks for the inbox, then the graph, then the step times
+- **AND** the first update holds the inbox without a graph, and the ones after it both
 
 ### Requirement: Dashboard development server
 `pnpm --filter @osq/ui dev` SHALL serve the dashboard's sources live and send
@@ -2250,3 +2250,46 @@ words. All of it SHALL come from the docs and graph documents.
 #### Scenario: System map loads
 - **WHEN** the data module loads the system route
 - **THEN** it asks for the docs and the graph, and nothing else
+
+### Requirement: Where it hurts on the loop
+The home view SHALL say how the newest finished changes went, from the
+document at `/api/steps`: how long a change usually takes on a step, and how
+often work stopped there. Approve lasts from the ready plan to the approval,
+Build from the first task's start to the last task done, Check from there to
+the finished change, and Land from there to the landing. The usual time is the
+one half of the changes stay under. A time osq did not record, or one that ends
+before it starts, SHALL be left out, and fewer than five known times SHALL give
+no usual time. A failed check of the whole change is a stop in Check, and every
+other stop is one in Build.
+
+Each step SHALL say its usual time and its stops under its note, and one line
+above the loop SHALL name the slowest step and the step where work stops most.
+A server that has no such document SHALL leave the loop as it is, with no error.
+
+#### Scenario: Usual time of a step
+- **WHEN** changes were approved this many minutes after their plan was ready
+- **THEN** the usual time of Approve is:
+  | minutes | usual |
+  | --- | --- |
+  | 10, 50, 20, 40, 30 | 30 |
+  | 10, 20, 30, 40, 50, 60 | 30 |
+  | 10, 20, 30, 40, 1000 | 30 |
+  | 10, 20, 30, 40 | not known |
+  | 10, 20, 30, 40, -5 | not known |
+
+#### Scenario: Stops of a step
+- **WHEN** two changes stopped twice on `change_verify_red`, and once each on `timeout`, `verify_red` and `blocked`
+- **THEN** Check has 2 stops, Build has 3, and Approve and Land have none
+
+#### Scenario: Where it hurts
+- **GIVEN** five finished changes that took 70 minutes to approve, 30 to build, 3 to check and 1 to land, two of which failed the check of the whole change once
+- **WHEN** home is drawn
+- **THEN** above the loop it says `The slowest step is Approve: usually 1 h 10 min. Work stops most in Check: 2 times.` and `From the last 5 finished changes`
+- **AND** Check says `Usually 3 min, stopped 2 times` and Land says `Usually 1 min`
+- **AND** Idea and Plan say no time
+- **AND** without the document, or with no finished change, the loop is drawn as before
+
+#### Scenario: Server without step times
+- **WHEN** home loads from a server that answers 404, or something else, at `/api/steps`
+- **THEN** home loads without an error and without step times
+- **AND** a server that has them gives them to home

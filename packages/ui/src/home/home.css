@@ -12,6 +12,10 @@
   min-width: 0;
 }
 
+.home-hurts {
+  margin-bottom: var(--s4);
+}
+
 .home-list {
   margin: 0;
   padding: 0;

@@ -42,7 +42,8 @@ function HomeRoute({
   if (documents.inbox === null) {
     return <EmptyState>No inbox is available yet.</EmptyState>;
   }
-  return <HomeView inbox={documents.inbox} graph={documents.graph} onNavigate={onNavigate} />;
+  const { inbox, graph, steps } = documents;
+  return <HomeView inbox={inbox} graph={graph} steps={steps} onNavigate={onNavigate} />;
 }
 
 function ChangesRoute({

@@ -1,8 +1,9 @@
 import type { LoopChange, LoopStep } from '../../../design/react/loop.js';
 import { type ChangePageState, STATE_LABEL, STATE_TONE } from '../change/state-model.js';
 import { nodeState } from '../changes/list-model.js';
-import type { WebGraph } from '../contracts.js';
+import type { StepsDocument, WebGraph } from '../contracts.js';
 import { routeToHash } from '../router.js';
+import { paceText, stepPaces } from './pace-model.js';
 
 /**
  * The loop model: pure functions that place each open change on the step of the
@@ -94,13 +95,20 @@ function rank(change: LoopChange): number {
 }
 
 /**
- * The six steps, each with its open changes, oldest first within a rank.
+ * The six steps, each with its open changes, oldest first within a rank, and how
+ * it went for the changes that are finished.
  *
  * @scenario web-inspection: Order on a step
  * @scenario web-inspection: Crowded step
  * @adr 020
  */
-export function loopSteps(changes: readonly WebChangeNode[]): LoopStep[] {
+export function loopSteps(
+  changes: readonly WebChangeNode[],
+  steps: StepsDocument | null = null,
+): LoopStep[] {
+  const paces = new Map(
+    steps === null ? [] : stepPaces(steps).map((pace) => [pace.id, paceText(pace)]),
+  );
   return STEPS.map((step) => {
     const here = changes
       .filter((node) => loopStepOf(node) === step.id)
@@ -109,6 +117,6 @@ export function loopSteps(changes: readonly WebChangeNode[]): LoopStep[] {
       .sort((a, b) => rank(a) - rank(b));
     const waiting = here.filter((change) => change.waits).length;
     const crowded = waiting > CROWDED_ABOVE ? `Crowded: ${waiting} wait for you` : undefined;
-    return { ...step, crowded, changes: here };
+    return { ...step, crowded, pace: paces.get(step.id), changes: here };
   });
 }

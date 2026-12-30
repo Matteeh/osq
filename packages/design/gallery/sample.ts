@@ -176,7 +176,13 @@ export const loop: LoopStep[] = [
     yours: true,
     changes: [at(c.plan, true)],
   },
-  { id: 'build', name: 'Build', note: 'One task at a time', changes: [at(c.build)] },
+  {
+    id: 'build',
+    name: 'Build',
+    note: 'One task at a time',
+    pace: 'Usually 29 min, stopped 11 times',
+    changes: [at(c.build)],
+  },
   { id: 'check', name: 'Check', note: 'The whole change is tested', changes: [at(c.stuck, true)] },
   {
     id: 'land',

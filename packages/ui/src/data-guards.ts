@@ -1,4 +1,11 @@
-import type { DocsSite, Inbox, MetricsReport, WebChange, WebGraph } from './contracts.js';
+import type {
+  DocsSite,
+  Inbox,
+  MetricsReport,
+  StepsDocument,
+  WebChange,
+  WebGraph,
+} from './contracts.js';
 
 /** What a fetched document must look like before the data module hands it on. */
 
@@ -23,6 +30,11 @@ export const isInbox = (value: unknown): value is Inbox =>
 
 export const isChange = (value: unknown): value is WebChange =>
   isObject(value) && typeof value.folderKey === 'string' && Array.isArray(value.tasks);
+
+export const isSteps = (value: unknown): value is StepsDocument =>
+  isObject(value) &&
+  Array.isArray(value.changes) &&
+  value.changes.every((change) => isObject(change) && Array.isArray(change.stops));
 
 export const isDocs = (value: unknown): value is DocsSite =>
   isObject(value) &&
