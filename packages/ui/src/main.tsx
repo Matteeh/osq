@@ -5,11 +5,13 @@ import { App } from './app.js';
 import { createActionClient } from './change/actions-client.js';
 import type { WebServerStatus } from './contracts.js';
 import { type DashboardSnapshot, createDashboardData } from './data.js';
+import { pageTitle } from './frame/index.js';
 import type { Route } from './router.js';
 import { createHashRouter } from './router.js';
 import { createServerStatusClient, resolveApiBase } from './server/index.js';
 import './change/review.css';
 import './docs/docs.css';
+import './frame/frame.css';
 import './home/home.css';
 import './server/server.css';
 import './styles.css';
@@ -57,6 +59,10 @@ function Root(): ReactElement {
   );
 
   useEffect(() => router.subscribe((next) => setRoute(next)), []);
+  useEffect(() => {
+    document.title = pageTitle(route);
+    window.scrollTo(0, 0);
+  }, [route]);
   useEffect(() => {
     void refresh(route);
     return data.subscribe((snapshot) => {

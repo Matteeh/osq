@@ -1,0 +1,15 @@
+.brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+}
+
+.brand h1 {
+  margin: 0;
+  font: inherit;
+}
+
+.brand .server-name {
+  font: 400 0.875rem / 1.2 var(--sans);
+}

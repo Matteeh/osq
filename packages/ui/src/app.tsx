@@ -1,11 +1,14 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useState } from 'react';
+import { Button } from '../../design/react/basics.js';
+import { AppShell } from '../../design/react/shell.js';
 import type { ActionClient } from './change/actions-client.js';
 import { ChangeView } from './change/index.js';
 import { type ChangeFilter, ChangesView } from './changes/index.js';
 import type { WebServerStatus } from './contracts.js';
 import type { DashboardSnapshot } from './data.js';
 import { DocsView } from './docs/index.js';
+import { ScreenGuard, menuIdOf, menuPages, screenReady } from './frame/index.js';
 import { GraphView } from './graph/index.js';
 import { HomeView } from './home/index.js';
 import { ReportView } from './report/index.js';
@@ -23,39 +26,6 @@ export interface AppProps {
   readonly actionClient?: ActionClient;
   /** The server's status; only a `/p/<project>/` page has one. */
   readonly server?: WebServerStatus | null;
-}
-
-interface NavLinkProps {
-  readonly route: Route;
-  readonly current: Route;
-  readonly onNavigate: (route: Route) => void;
-  readonly children: ReactNode;
-}
-
-function navActive(route: Route, current: Route): boolean {
-  if (route.name === 'docs') {
-    return (
-      current.name === 'docs' || current.name === 'docs-capability' || current.name === 'docs-adr'
-    );
-  }
-  return route.name === current.name;
-}
-
-function NavLink({ route, current, onNavigate, children }: NavLinkProps): ReactElement {
-  const active = navActive(route, current);
-  return (
-    <a
-      className={active ? 'nav-link nav-link-active' : 'nav-link'}
-      href={routeToHash(route)}
-      aria-current={active ? 'page' : undefined}
-      onClick={(event) => {
-        event.preventDefault();
-        onNavigate(route);
-      }}
-    >
-      {children}
-    </a>
-  );
 }
 
 function EmptyState({ children }: { readonly children: ReactNode }): ReactElement {
@@ -161,78 +131,77 @@ function ChangeRoute({
   );
 }
 
-/** The route-independent shell: navigation, state messaging, and one view. */
-export function App({
-  route,
-  documents,
-  loading,
-  error,
-  onNavigate,
-  onRefresh,
-  actionClient,
-  server,
-}: AppProps): ReactElement {
+type ScreenProps = Omit<AppProps, 'loading'> & {
+  readonly filter: ChangeFilter;
+  readonly onFilter: (filter: ChangeFilter) => void;
+};
+
+/** The one screen a route opens. */
+function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+  const { error, onNavigate, onRefresh, actionClient, server } = rest;
+  switch (route.name) {
+    case 'home':
+      return (
+        <>
+          {server ? <ServicePanel server={server} /> : null}
+          <HomeRoute documents={documents} onNavigate={onNavigate} />
+        </>
+      );
+    case 'changes':
+      return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
+    case 'report':
+      return <ReportRoute documents={documents} />;
+    case 'graph':
+      return <GraphRoute documents={documents} onNavigate={onNavigate} />;
+    case 'change':
+      return (
+        <ChangeRoute
+          documents={documents}
+          error={error}
+          onRefresh={onRefresh}
+          actionClient={actionClient}
+        />
+      );
+    default:
+      return <DocsRoute documents={documents} route={route} onNavigate={onNavigate} />;
+  }
+}
+
+/**
+ * The frame around every screen: the menu, the server's name, what went wrong, and one screen.
+ *
+ * @scenario web-inspection: Menu of the dashboard
+ * @scenario web-inspection: First load of a screen
+ * @adr 020
+ */
+export function App(props: AppProps): ReactElement {
+  const { route, documents, loading, error, onRefresh, server } = props;
   const [filter, setFilter] = useState<ChangeFilter>('open');
-  const docsOpen =
-    route.name === 'docs' || route.name === 'docs-capability' || route.name === 'docs-adr';
+  const waitingForFirst = loading && !screenReady(route, documents);
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>osq dashboard</h1>
-        {server ? <ServerHeader server={server} /> : null}
-        <nav className="app-nav" aria-label="Dashboard sections">
-          <NavLink route={{ name: 'home' }} current={route} onNavigate={onNavigate}>
-            Home
-          </NavLink>
-          <NavLink route={{ name: 'changes' }} current={route} onNavigate={onNavigate}>
-            Changes
-          </NavLink>
-          <NavLink route={{ name: 'report' }} current={route} onNavigate={onNavigate}>
-            Report
-          </NavLink>
-          <NavLink route={{ name: 'graph' }} current={route} onNavigate={onNavigate}>
-            Graph
-          </NavLink>
-          <NavLink route={{ name: 'docs' }} current={route} onNavigate={onNavigate}>
-            Docs
-          </NavLink>
-        </nav>
-        <button type="button" className="refresh" onClick={onRefresh}>
-          Refresh
-        </button>
-      </header>
-      <main className="app-main">
-        {error !== null && route.name !== 'change' ? (
-          <p className="state state-error" role="alert">
-            {error}
-          </p>
-        ) : null}
-        {loading ? <p className="state state-loading">Loading…</p> : null}
-        {route.name === 'home' ? (
-          <>
-            {server ? <ServicePanel server={server} /> : null}
-            <HomeRoute documents={documents} onNavigate={onNavigate} />
-          </>
-        ) : null}
-        {route.name === 'changes' ? (
-          <ChangesRoute documents={documents} filter={filter} onFilter={setFilter} />
-        ) : null}
-        {route.name === 'report' ? <ReportRoute documents={documents} /> : null}
-        {route.name === 'graph' ? (
-          <GraphRoute documents={documents} onNavigate={onNavigate} />
-        ) : null}
-        {docsOpen ? (
-          <DocsRoute documents={documents} route={route} onNavigate={onNavigate} />
-        ) : null}
-        {route.name === 'change' ? (
-          <ChangeRoute
-            documents={documents}
-            error={error}
-            onRefresh={onRefresh}
-            actionClient={actionClient}
-          />
-        ) : null}
-      </main>
-    </div>
+    <AppShell
+      brand={
+        <div className="brand">
+          <h1>osq</h1>
+          {server ? <ServerHeader server={server} /> : null}
+        </div>
+      }
+      end={<Button onClick={onRefresh}>{loading ? 'Refreshing…' : 'Refresh'}</Button>}
+      pages={menuPages(documents.inbox?.needsYou.length)}
+      page={menuIdOf(route)}
+    >
+      {error !== null && route.name !== 'change' ? (
+        <p className="state state-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {waitingForFirst ? (
+        <p className="state">Loading…</p>
+      ) : (
+        <ScreenGuard key={routeToHash(route)} documents={documents} onRetry={onRefresh}>
+          <Screen {...props} filter={filter} onFilter={setFilter} />
+        </ScreenGuard>
+      )}
+    </AppShell>
   );
 }

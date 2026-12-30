@@ -1,0 +1,236 @@
+diff --git a/packages/design/css/shell.css b/packages/design/css/shell.css
+index 0d849741..cfa153f3 100644
+--- a/packages/design/css/shell.css
++++ b/packages/design/css/shell.css
+@@ -1,6 +1,7 @@
+ /*
+- * The app's outer frame. It fills the box it is given and reacts to that box's width, so the same
+- * app runs in a browser window, on a phone, or in a frame on the landing page.
++ * The app's outer frame. It reacts to its own width, so the same app runs in a browser window, on a
++ * phone, or in a box on the landing page. In a box it scrolls inside; in the app the window scrolls,
++ * so the keyboard and a phone's own address bar work as on any page.
+  */
+ .osq-shell {
+   position: relative;
+@@ -24,6 +25,7 @@
+   background: var(--surface);
+ }
+ .osq-bar-end {
++  flex: none;
+   margin-left: auto;
+ }
+ .osq-brand {
+@@ -31,10 +33,11 @@
+ }
+ .osq-nav {
+   display: flex;
++  flex: none;
+   align-self: stretch;
+   gap: var(--s1);
+ }
+-.osq-nav button {
++.osq-nav > * {
+   display: flex;
+   align-items: center;
+   gap: 7px;
+@@ -43,15 +46,16 @@
+   background: none;
+   color: var(--muted);
+   font: 500 var(--t2) / 1.3 var(--display);
++  text-decoration: none;
+   cursor: pointer;
+ }
+-.osq-nav button:hover {
++.osq-nav > :hover {
+   color: var(--fg);
+ }
+-.osq-nav button:focus-visible {
++.osq-nav > :focus-visible {
+   outline-offset: -4px;
+ }
+-.osq-nav [aria-current="page"] {
++.osq-nav > [aria-current="page"] {
+   color: var(--accent);
+   box-shadow: inset 0 -2px var(--accent);
+ }
+@@ -71,6 +75,28 @@
+   max-width: 1200px;
+   margin-inline: auto;
+ }
++.osq-shell.window {
++  height: auto;
++  overflow: visible;
++}
++.osq-shell.window > .osq-shell-in {
++  height: auto;
++  min-height: 100dvh;
++}
++.osq-shell.window .osq-bar {
++  position: sticky;
++  top: 0;
++}
++.osq-shell.window .osq-page {
++  overflow: visible;
++}
++/* What has focus is never behind the bar, the phone's menu or the button bar. */
++:root:has(.osq-shell.window) {
++  scroll-padding-block: 80px 90px;
++}
++:root:has(.osq-shell.window .osq-actions) {
++  scroll-padding-bottom: 260px;
++}
+ .osq-split {
+   display: grid;
+   grid-template-columns: minmax(0, 1fr) 370px;
+@@ -154,7 +180,7 @@
+ @container osq-shell (max-width: 680px) {
+   .osq-bar {
+     min-height: 52px;
+-    padding: 0 var(--s3);
++    padding: var(--s1) var(--s3);
+   }
+   .osq-bar .osq-nav {
+     display: none;
+@@ -173,7 +199,7 @@
+     background: var(--surface);
+     padding-bottom: env(safe-area-inset-bottom);
+   }
+-  .osq-nav-phone button {
++  .osq-nav-phone > * {
+     position: relative;
+     flex: 1;
+     flex-direction: column;
+@@ -182,10 +208,19 @@
+     min-height: 58px;
+     font-size: 13px;
+   }
++  .osq-shell.window .osq-nav-phone {
++    position: sticky;
++    z-index: 5;
++    bottom: 0;
++  }
++  .osq-shell.window .osq-actions,
++  .osq-shell.window .osq-save {
++    bottom: calc(59px + env(safe-area-inset-bottom));
++  }
+   .osq-nav-phone .osq-icon {
+     display: block;
+   }
+-  .osq-nav-phone [aria-current="page"] {
++  .osq-nav-phone > [aria-current="page"] {
+     box-shadow: none;
+   }
+   .osq-nav-phone .osq-count {
+diff --git a/packages/design/icons.ts b/packages/design/icons.ts
+index 95e6966b..3d08dfae 100644
+--- a/packages/design/icons.ts
++++ b/packages/design/icons.ts
+@@ -5,6 +5,10 @@ const rect = (x: number, y: number, w: number, h: number, r: number): string =>
+   `M${x + r} ${y}h${w - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${h - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - w}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - h}a${r} ${r} 0 0 1 ${r} ${-r}`;
+ 
+ export const icons = {
++  home: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
++  list: 'M8 6h12M8 12h12M8 18h12M4 6v.01M4 12v.01M4 18v.01',
++  chart: 'M4 20h16M7 16v-5M12 16V6M17 16V9',
++  book: 'M5 18V6a2 2 0 0 1 2-2h12v16H7a2 2 0 0 1 0-4h12',
+   globe: `${circle(12, 12, 9)}M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18`,
+   shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4',
+   clock: `${circle(12, 12, 9)}M12 7v5l3 2`,
+diff --git a/packages/design/react/shell.tsx b/packages/design/react/shell.tsx
+index d777f47e..90ad2d37 100644
+--- a/packages/design/react/shell.tsx
++++ b/packages/design/react/shell.tsx
+@@ -6,29 +6,46 @@ export interface Page {
+   id: string;
+   label: string;
+   icon: IconName;
++  /** Where it is. With one the entry is a plain link, so it opens in a new tab as any link does. */
++  href?: string;
+   /** How many things there need a person. */
+   waiting?: number;
+ }
+ 
++function NavEntry({
++  entry,
++  current,
++  onPage,
++}: { entry: Page; current: boolean; onPage?: (id: string) => void }) {
++  const shared = { 'aria-current': current ? ('page' as const) : undefined };
++  const inner = (
++    <>
++      <Icon name={entry.icon} />
++      {entry.label}
++      {entry.waiting ? <Count label="need you">{entry.waiting}</Count> : null}
++    </>
++  );
++  return entry.href === undefined ? (
++    <button type="button" {...shared} onClick={() => onPage?.(entry.id)}>
++      {inner}
++    </button>
++  ) : (
++    <a href={entry.href} {...shared}>
++      {inner}
++    </a>
++  );
++}
++
+ function Nav({
+   pages,
+   page,
+   onPage,
+   phone,
+-}: { pages: readonly Page[]; page: string; onPage: (id: string) => void; phone?: boolean }) {
++}: { pages: readonly Page[]; page: string; onPage?: (id: string) => void; phone?: boolean }) {
+   return (
+     <nav className={cx('osq-nav', phone && 'osq-nav-phone')} aria-label="Pages">
+       {pages.map((entry) => (
+-        <button
+-          key={entry.id}
+-          type="button"
+-          aria-current={entry.id === page ? 'page' : undefined}
+-          onClick={() => onPage(entry.id)}
+-        >
+-          <Icon name={entry.icon} />
+-          {entry.label}
+-          {entry.waiting ? <Count label="need you">{entry.waiting}</Count> : null}
+-        </button>
++        <NavEntry key={entry.id} entry={entry} current={entry.id === page} onPage={onPage} />
+       ))}
+     </nav>
+   );
+@@ -39,16 +56,23 @@ interface AppShellProps {
+   end?: ReactNode;
+   pages: readonly Page[];
+   page: string;
+-  onPage: (id: string) => void;
++  /** For pages without an `href`. */
++  onPage?: (id: string) => void;
+   /** An open SidePanel. The page behind it cannot be reached while it is there. */
+   panel?: ReactNode;
+   toast?: string;
+-  /** Running as a demo inside another page, which already has its own main part. */
++  /** Running as a demo in a box on another page, which already has its own main part. */
+   embedded?: boolean;
+   children: ReactNode;
+ }
+ 
+-/** Fills the box it is in: the window in the app, a frame on the landing page. */
++/**
++ * The frame around every page: the bar with the menu, which moves to the bottom on a phone. In the
++ * app the window scrolls and the menu stays; `embedded` fills the box it is in and scrolls inside.
++ *
++ * @scenario web-inspection: Shell with links
++ * @adr 036
++ */
+ export function AppShell({
+   brand,
+   end,
+@@ -62,7 +86,7 @@ export function AppShell({
+ }: AppShellProps) {
+   const Main = embedded ? 'div' : 'main';
+   return (
+-    <div className="osq osq-shell">
++    <div className={cx('osq osq-shell', !embedded && 'window')}>
+       <div className="osq-shell-in" inert={Boolean(panel)}>
+         <header className="osq-bar">
+           <div className="osq-brand">{brand}</div>

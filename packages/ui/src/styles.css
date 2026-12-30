@@ -79,47 +79,6 @@ a:hover {
   outline-offset: 2px;
 }
 
-.app {
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-
-.app-header {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
-  align-items: center;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 0.75rem;
-}
-
-.app-header h1 {
-  margin: 0;
-}
-
-.app-nav {
-  display: flex;
-  gap: 1rem;
-}
-
-.nav-link {
-  color: var(--muted);
-  font-family: var(--display);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.nav-link-active {
-  color: var(--accent);
-  font-weight: 600;
-  text-decoration: underline;
-}
-
-.refresh {
-  margin-left: auto;
-}
-
 .state {
   color: var(--muted);
 }
@@ -132,8 +91,15 @@ a:hover {
   min-width: 0;
 }
 
-.view.osq {
-  padding-top: var(--s5);
+.view > h2:first-child {
+  margin-top: 0;
+}
+
+/* A wide table scrolls inside its own part, never the whole page. */
+.report-figure-summary,
+.report-totals,
+.report-scope-series {
+  overflow-x: auto;
 }
 
 table {
@@ -196,19 +162,4 @@ thead th {
 .graph-edge-reads {
   stroke: var(--muted);
   stroke-dasharray: 4 3;
-}
-
-@media (max-width: 40rem) {
-  .app {
-    padding: 0.5rem;
-  }
-
-  .app-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .refresh {
-    margin-left: 0;
-  }
 }

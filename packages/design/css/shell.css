@@ -1,6 +1,7 @@
 /*
- * The app's outer frame. It fills the box it is given and reacts to that box's width, so the same
- * app runs in a browser window, on a phone, or in a frame on the landing page.
+ * The app's outer frame. It reacts to its own width, so the same app runs in a browser window, on a
+ * phone, or in a box on the landing page. In a box it scrolls inside; in the app the window scrolls,
+ * so the keyboard and a phone's own address bar work as on any page.
  */
 .osq-shell {
   position: relative;
@@ -24,6 +25,7 @@
   background: var(--surface);
 }
 .osq-bar-end {
+  flex: none;
   margin-left: auto;
 }
 .osq-brand {
@@ -31,10 +33,11 @@
 }
 .osq-nav {
   display: flex;
+  flex: none;
   align-self: stretch;
   gap: var(--s1);
 }
-.osq-nav button {
+.osq-nav > * {
   display: flex;
   align-items: center;
   gap: 7px;
@@ -43,15 +46,16 @@
   background: none;
   color: var(--muted);
   font: 500 var(--t2) / 1.3 var(--display);
+  text-decoration: none;
   cursor: pointer;
 }
-.osq-nav button:hover {
+.osq-nav > :hover {
   color: var(--fg);
 }
-.osq-nav button:focus-visible {
+.osq-nav > :focus-visible {
   outline-offset: -4px;
 }
-.osq-nav [aria-current="page"] {
+.osq-nav > [aria-current="page"] {
   color: var(--accent);
   box-shadow: inset 0 -2px var(--accent);
 }
@@ -70,6 +74,28 @@
 .osq-page > * {
   max-width: 1200px;
   margin-inline: auto;
+}
+.osq-shell.window {
+  height: auto;
+  overflow: visible;
+}
+.osq-shell.window > .osq-shell-in {
+  height: auto;
+  min-height: 100dvh;
+}
+.osq-shell.window .osq-bar {
+  position: sticky;
+  top: 0;
+}
+.osq-shell.window .osq-page {
+  overflow: visible;
+}
+/* What has focus is never behind the bar, the phone's menu or the button bar. */
+:root:has(.osq-shell.window) {
+  scroll-padding-block: 80px 90px;
+}
+:root:has(.osq-shell.window .osq-actions) {
+  scroll-padding-bottom: 260px;
 }
 .osq-split {
   display: grid;
@@ -154,7 +180,7 @@
 @container osq-shell (max-width: 680px) {
   .osq-bar {
     min-height: 52px;
-    padding: 0 var(--s3);
+    padding: var(--s1) var(--s3);
   }
   .osq-bar .osq-nav {
     display: none;
@@ -173,7 +199,7 @@
     background: var(--surface);
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .osq-nav-phone button {
+  .osq-nav-phone > * {
     position: relative;
     flex: 1;
     flex-direction: column;
@@ -182,10 +208,19 @@
     min-height: 58px;
     font-size: 13px;
   }
+  .osq-shell.window .osq-nav-phone {
+    position: sticky;
+    z-index: 5;
+    bottom: 0;
+  }
+  .osq-shell.window .osq-actions,
+  .osq-shell.window .osq-save {
+    bottom: calc(59px + env(safe-area-inset-bottom));
+  }
   .osq-nav-phone .osq-icon {
     display: block;
   }
-  .osq-nav-phone [aria-current="page"] {
+  .osq-nav-phone > [aria-current="page"] {
     box-shadow: none;
   }
   .osq-nav-phone .osq-count {

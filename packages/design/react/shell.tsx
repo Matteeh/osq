@@ -6,8 +6,34 @@ export interface Page {
   id: string;
   label: string;
   icon: IconName;
+  /** Where it is. With one the entry is a plain link, so it opens in a new tab as any link does. */
+  href?: string;
   /** How many things there need a person. */
   waiting?: number;
+}
+
+function NavEntry({
+  entry,
+  current,
+  onPage,
+}: { entry: Page; current: boolean; onPage?: (id: string) => void }) {
+  const shared = { 'aria-current': current ? ('page' as const) : undefined };
+  const inner = (
+    <>
+      <Icon name={entry.icon} />
+      {entry.label}
+      {entry.waiting ? <Count label="need you">{entry.waiting}</Count> : null}
+    </>
+  );
+  return entry.href === undefined ? (
+    <button type="button" {...shared} onClick={() => onPage?.(entry.id)}>
+      {inner}
+    </button>
+  ) : (
+    <a href={entry.href} {...shared}>
+      {inner}
+    </a>
+  );
 }
 
 function Nav({
@@ -15,20 +41,11 @@ function Nav({
   page,
   onPage,
   phone,
-}: { pages: readonly Page[]; page: string; onPage: (id: string) => void; phone?: boolean }) {
+}: { pages: readonly Page[]; page: string; onPage?: (id: string) => void; phone?: boolean }) {
   return (
     <nav className={cx('osq-nav', phone && 'osq-nav-phone')} aria-label="Pages">
       {pages.map((entry) => (
-        <button
-          key={entry.id}
-          type="button"
-          aria-current={entry.id === page ? 'page' : undefined}
-          onClick={() => onPage(entry.id)}
-        >
-          <Icon name={entry.icon} />
-          {entry.label}
-          {entry.waiting ? <Count label="need you">{entry.waiting}</Count> : null}
-        </button>
+        <NavEntry key={entry.id} entry={entry} current={entry.id === page} onPage={onPage} />
       ))}
     </nav>
   );
@@ -39,16 +56,23 @@ interface AppShellProps {
   end?: ReactNode;
   pages: readonly Page[];
   page: string;
-  onPage: (id: string) => void;
+  /** For pages without an `href`. */
+  onPage?: (id: string) => void;
   /** An open SidePanel. The page behind it cannot be reached while it is there. */
   panel?: ReactNode;
   toast?: string;
-  /** Running as a demo inside another page, which already has its own main part. */
+  /** Running as a demo in a box on another page, which already has its own main part. */
   embedded?: boolean;
   children: ReactNode;
 }
 
-/** Fills the box it is in: the window in the app, a frame on the landing page. */
+/**
+ * The frame around every page: the bar with the menu, which moves to the bottom on a phone. In the
+ * app the window scrolls and the menu stays; `embedded` fills the box it is in and scrolls inside.
+ *
+ * @scenario web-inspection: Shell with links
+ * @adr 036
+ */
 export function AppShell({
   brand,
   end,
@@ -62,7 +86,7 @@ export function AppShell({
 }: AppShellProps) {
   const Main = embedded ? 'div' : 'main';
   return (
-    <div className="osq osq-shell">
+    <div className={cx('osq osq-shell', !embedded && 'window')}>
       <div className="osq-shell-in" inert={Boolean(panel)}>
         <header className="osq-bar">
           <div className="osq-brand">{brand}</div>

@@ -131,27 +131,17 @@ describe('dashboard look stylesheet', () => {
     assert.equal(lines[2], '@import "./look.css";');
   });
 
-  it('leaves the status badge, dot and refresh to look.css', async () => {
+  it('leaves the status badge and dot to look.css', async () => {
     const rules = await readRules(STYLES_PATH);
     assert.equal(hasSelector(rules, '.status-badge'), false);
     assert.equal(hasSelector(rules, '.status-dot'), false);
-    const refreshRules = rules.filter((rule) => selectors(rule).includes('.refresh'));
-    assert.ok(refreshRules.length > 0, '.refresh keeps its margin');
-    for (const rule of refreshRules) {
-      for (const property of Object.keys(rule.declarations)) {
-        assert.match(property, /^margin/, `.refresh keeps only margin, got ${property}`);
-      }
-    }
-    const top = refreshRules.find((rule) => !rule.nested);
-    assert.deepEqual(top?.declarations, { 'margin-left': 'auto' });
-
     const look = await readRules(LOOK_PATH);
     assert.equal(effective(look, '.status-badge').display, 'inline-flex');
     assert.equal(effective(look, '.status-dot')['border-radius'], '50%');
     assert.ok(Object.keys(effective(look, 'button')).length > 0, 'look.css styles buttons');
   });
 
-  it('sets headings, code, links, focus rings and navigation links', async () => {
+  it('sets headings, code, links and focus rings', async () => {
     const rules = await readRules(STYLES_PATH);
     for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5']) {
       const declaration = effective(rules, tag);
@@ -172,13 +162,6 @@ describe('dashboard look stylesheet', () => {
     const focus = effective(rules, ':focus-visible');
     assert.equal(focus.outline, '2px solid var(--accent)');
     assert.equal(focus['outline-offset'], '2px');
-    const nav = effective(rules, '.nav-link');
-    assert.equal(nav.color, 'var(--muted)');
-    assert.equal(nav['font-family'], 'var(--display)');
-    assert.equal(nav['font-weight'], '500');
-    const active = effective(rules, '.nav-link-active');
-    assert.equal(active.color, 'var(--accent)');
-    assert.match(active['text-decoration'] ?? '', /underline/);
   });
 
   it('leaves the service panel card to look.css', async () => {

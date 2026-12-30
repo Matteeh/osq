@@ -1,0 +1,11 @@
+---
+scope_resolver: 2
+scope_hash: sha256:1edc385f3d0746c6566797395f2b9621b183f5e8a7d1e526de8811eaf8f80503
+exit_code: 0
+scope_files:
+  packages/design/css/shell.css: sha256:216b0d34fb43c8c07f76721c88c07a0468a8338509ae61e22c9819dc9f9fdf4d
+  packages/design/icons.ts: sha256:8f3da38218435bf5118ffa56688eedddae244b06c0406eb950f6c1a81a0461ac
+  packages/design/react/shell.tsx: sha256:8cbc0883a09b343d94abcb70a7d986835eb2883ad57557c020361a36d9ebea7f
+  tests/design-shell.test.tsx: sha256:3971e86c8ca7ef7d79bad5dd1aad38f5a4f02d932aed00611a5761b2d965e212
+---
+2026-12-30T18:53:35.042Z

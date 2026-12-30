@@ -79,7 +79,7 @@ describe('docs index view', () => {
       const graph = html.indexOf('href="#/graph"');
       const docs = html.indexOf('href="#/docs"');
       assert.ok(graph >= 0 && docs > graph, 'the Docs link should follow the Graph link');
-      assert.match(html, /class="nav-link nav-link-active" href="#\/docs"/);
+      assert.match(html, /<a href="#\/docs" aria-current="page">/);
     }
   });
 
