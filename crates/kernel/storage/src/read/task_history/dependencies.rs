@@ -1,11 +1,12 @@
 //! Reading the packages one change folder's task streams added.
 //!
 //! Implements: rust-storage/dependencies-added
+//! Implements: rust-storage/remembered-records
 
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::js_trim;
+use osq_kernel_specs::{FileMemo, js_trim};
 use serde_json::Value;
 
 use super::stream;
@@ -20,6 +21,9 @@ pub struct DependencyPair {
     /// The package name, trimmed.
     pub name: String,
 }
+
+/// Memoised dependency pairs, keyed by event file path.
+static ADDED_PAIRS: FileMemo<Vec<DependencyPair>> = FileMemo::new();
 
 /// Reads a change folder's distinct added packages, sorted by file then name.
 ///
@@ -37,14 +41,10 @@ pub fn read_dependencies_added(folder: &Path) -> Vec<DependencyPair> {
         .collect();
     let mut pairs = Vec::new();
     for name in names {
-        let Ok(content) = fs::read_to_string(dir.join(name)) else {
+        let Ok(file_pairs) = ADDED_PAIRS.read(&dir.join(name), file_pairs) else {
             continue;
         };
-        for event in stream::parse(&content) {
-            if event.kind() == Some("dependencies_added") {
-                pairs.extend(added_pairs(event.raw("added")));
-            }
-        }
+        pairs.extend(file_pairs);
     }
     pairs.sort_by(|left, right| {
         left.file
@@ -52,6 +52,17 @@ pub fn read_dependencies_added(folder: &Path) -> Vec<DependencyPair> {
             .then_with(|| left.name.cmp(&right.name))
     });
     pairs.dedup();
+    pairs
+}
+
+/// The unsorted dependency pairs of one event file's text.
+fn file_pairs(content: &str) -> Vec<DependencyPair> {
+    let mut pairs = Vec::new();
+    for event in stream::parse(content) {
+        if event.kind() == Some("dependencies_added") {
+            pairs.extend(added_pairs(event.raw("added")));
+        }
+    }
     pairs
 }
 

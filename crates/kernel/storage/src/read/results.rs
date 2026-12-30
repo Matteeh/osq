@@ -4,9 +4,12 @@
 //! numeric order, and only a file holding a real disclosure keeps an entry.
 //!
 //! Implements: rust-storage/result-disclosures
+//! Implements: rust-storage/remembered-records
 
 use std::fs;
 use std::path::Path;
+
+use osq_kernel_specs::FileMemo;
 
 use super::sections::parse_result_sections;
 
@@ -64,10 +67,21 @@ fn result_number(name: &str) -> Option<u64> {
     stem.parse().ok()
 }
 
+/// Memoised result disclosures, keyed by result file path.
+static DISCLOSURES: FileMemo<Option<TaskDisclosure>> = FileMemo::new();
+
 /// One file's disclosure, or `None` when it holds none or cannot be read.
 fn disclosure(dir: &Path, name: &str) -> Option<TaskDisclosure> {
-    let text = fs::read_to_string(dir.join(name)).ok()?;
-    let sections = parse_result_sections(&text);
+    let path = dir.join(name);
+    DISCLOSURES
+        .read(&path, |text| disclosure_of(name, text))
+        .ok()
+        .flatten()
+}
+
+/// One result file's disclosure from its text.
+fn disclosure_of(name: &str, text: &str) -> Option<TaskDisclosure> {
+    let sections = parse_result_sections(text);
     if sections.deviated.is_none()
         && sections.missing_context.is_none()
         && sections.outside_scope.is_none()

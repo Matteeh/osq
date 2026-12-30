@@ -82,17 +82,23 @@ pub(crate) fn parse(content: &str) -> Vec<Event> {
 
 /// Parses one line into an event, or `None` when it is not a JSON object.
 fn parse_line(line: &str) -> Option<Event> {
-    let value = serde_json::from_str::<Value>(line.trim()).ok()?;
-    let object = value.as_object()?;
+    let mut value = serde_json::from_str::<Value>(line.trim()).ok()?;
+    let object = value.as_object_mut()?;
+    let kind = object
+        .get("type")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
+    let timestamp = object
+        .get("timestamp")
+        .and_then(Value::as_str)
+        .map(ToOwned::to_owned);
+    let data = match object.remove("data") {
+        Some(Value::Object(data)) => Some(data),
+        _ => None,
+    };
     Some(Event {
-        kind: object
-            .get("type")
-            .and_then(Value::as_str)
-            .map(ToOwned::to_owned),
-        timestamp: object
-            .get("timestamp")
-            .and_then(Value::as_str)
-            .map(ToOwned::to_owned),
-        data: object.get("data").and_then(Value::as_object).cloned(),
+        kind,
+        timestamp,
+        data,
     })
 }

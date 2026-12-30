@@ -5,6 +5,7 @@
 mod decisions;
 mod document;
 mod markdown;
+mod memo;
 mod merge;
 mod notices;
 mod owners;
@@ -25,6 +26,7 @@ pub use markdown::{
     code_ownership, js_trim, normalize_requirement_name, parse_delta, parse_living_spec,
     parse_requirement, parse_scenario, section,
 };
+pub use memo::FileMemo;
 pub use merge::{
     MergeChangeError, MergeError, MergedSpec, merge_change, merge_delta, merge_living_spec,
 };

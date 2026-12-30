@@ -63,6 +63,7 @@ const EXPORTS: &[(&str, &[&str])] = &[
             "section",
         ],
     ),
+    ("memo", &["FileMemo"]),
     (
         "merge",
         &[

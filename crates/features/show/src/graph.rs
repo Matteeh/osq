@@ -21,8 +21,8 @@ use crate::json::{Value, render};
 ///
 /// # Errors
 ///
-/// Returns [`FeatureError::failed`] when the config, git or a change's land
-/// facts cannot be read.
+/// Returns [`FeatureError::failed`] when the config, git or the archive
+/// listing cannot be read.
 ///
 /// Implements: rust-show/graph-operation
 /// Implements: rust-show/graph-document
@@ -52,7 +52,7 @@ fn build(root: &Path, facts: &Facts) -> Result<Value, FeatureError> {
     let landed = facts.landed_archived().map_err(as_graph_failure)?;
     let mut nodes = Vec::with_capacity(entries.len());
     for (entry, proposal) in entries.iter().zip(&fields) {
-        nodes.push(change::node(facts, entry, &landed, proposal)?);
+        nodes.push(change::node(facts, entry, &landed, proposal));
     }
     let edges = edges::array(&entries, &fields, &ids);
     Ok(Value::object(vec![

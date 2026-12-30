@@ -1,10 +1,13 @@
 //! Reading what each event stream of a change folder says its runs did.
 //!
 //! Implements: rust-storage/stream-activity
+//! Implements: rust-storage/remembered-records
 
 use std::cmp::Ordering;
 use std::fs;
 use std::path::Path;
+
+use osq_kernel_specs::FileMemo;
 
 use super::stream::{self, Event};
 use super::tokens::{self, TokenUse};
@@ -43,29 +46,30 @@ impl StreamActivity {
     }
 }
 
+/// Memoised stream activities, keyed by event file path.
+static ACTIVITIES: FileMemo<StreamActivity> = FileMemo::new();
+
 /// Reads every text event stream of a change folder, ordered as the spec says.
 ///
 /// Implements: rust-storage/stream-activity
 #[must_use]
 pub fn read_stream_activity(folder: &Path) -> Vec<StreamActivity> {
     let dir = folder.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(dir) else {
+    let Ok(entries) = fs::read_dir(&dir) else {
         return Vec::new();
     };
-    let mut streams: Vec<(String, String)> = entries
+    let mut activities: Vec<StreamActivity> = entries
         .flatten()
         .filter_map(|entry| {
             let file_name = entry.file_name().into_string().ok()?;
             let name = file_name.strip_suffix(".jsonl")?.to_owned();
-            let content = fs::read_to_string(entry.path()).ok()?;
-            Some((name, content))
+            ACTIVITIES
+                .read(&entry.path(), |content| activity(&name, content))
+                .ok()
         })
         .collect();
-    streams.sort_by(|left, right| compare_streams(&left.0, &right.0));
-    streams
-        .into_iter()
-        .map(|(name, content)| activity(&name, &content))
-        .collect()
+    activities.sort_by(|left, right| compare_streams(&left.stream, &right.stream));
+    activities
 }
 
 /// One stream's activity from its text.

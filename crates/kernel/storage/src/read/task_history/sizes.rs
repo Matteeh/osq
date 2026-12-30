@@ -1,12 +1,13 @@
 //! Measuring one change folder's task streams as TypeScript's report does.
 //!
 //! Implements: rust-storage/task-sizes
+//! Implements: rust-storage/remembered-records
 
 use std::cmp::Ordering;
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::parse_task_file;
+use osq_kernel_specs::{FileMemo, parse_task_file};
 use serde_json::Value;
 
 use super::stream::{self, Event};
@@ -68,6 +69,12 @@ pub fn read_task_sizes(folder: &Path) -> Vec<TaskSize> {
         .collect()
 }
 
+/// Memoised event-file measurements, with empty title and no acceptance items.
+static EVENT_SIZES: FileMemo<Option<TaskSize>> = FileMemo::new();
+
+/// Memoised task-file titles and acceptance counts.
+static TASK_METADATA: FileMemo<(String, usize)> = FileMemo::new();
+
 /// One task file's measured size, or `None` without a readable measured stream.
 fn task_size(folder: &Path, file_name: &str) -> Option<TaskSize> {
     let task = file_name.strip_suffix(".md")?;
@@ -75,18 +82,28 @@ fn task_size(folder: &Path, file_name: &str) -> Option<TaskSize> {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    let content = fs::read_to_string(path).ok()?;
-    let events = stream::parse(&content);
-    let start = events
-        .iter()
-        .find(|event| start_scope_files(event).is_some())?;
-    let start_scope_files = start_scope_files(start)?;
+    let size = EVENT_SIZES.read(&path, event_size).ok()??;
     let (title, acceptance_lines) = metadata(folder, task);
-    let (attempts, first_attempt_pass) = observe_attempts(&events);
     Some(TaskSize {
         task: task.to_owned(),
         title,
         acceptance_lines,
+        ..size
+    })
+}
+
+/// One task's event-file measure, with an empty title and no acceptance items.
+fn event_size(content: &str) -> Option<TaskSize> {
+    let events = stream::parse(content);
+    let start = events
+        .iter()
+        .find(|event| start_scope_files(event).is_some())?;
+    let start_scope_files = start_scope_files(start)?;
+    let (attempts, first_attempt_pass) = observe_attempts(&events);
+    Some(TaskSize {
+        task: String::new(),
+        title: String::new(),
+        acceptance_lines: 0,
         scope_files: measured_scope_files(&events, start_scope_files),
         resolver: resolver(start),
         attempts,
@@ -189,10 +206,12 @@ pub(crate) fn duration_ms(events: &[Event]) -> Option<i64> {
 /// A task file's title and acceptance count, empty and 0 without a parse.
 fn metadata(folder: &Path, task: &str) -> (String, usize) {
     let path = folder.join("tasks").join(format!("{task}.md"));
-    let Ok(text) = fs::read_to_string(path) else {
-        return (String::new(), 0);
-    };
-    match parse_task_file(&text) {
+    TASK_METADATA.read(&path, task_metadata).unwrap_or_default()
+}
+
+/// A task file's title and acceptance count from its text.
+fn task_metadata(text: &str) -> (String, usize) {
+    match parse_task_file(text) {
         Ok(file) => (file.title, file.acceptance.len()),
         Err(_) => (String::new(), 0),
     }

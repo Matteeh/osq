@@ -1060,6 +1060,7 @@ a change that edits this table.
 | `decisions` | `Adr`, `AppliesTo`, `DecisionCode`, `DecisionFinding`, `DecisionProblems`, `DecisionRecords`, `project_rules_errors`, `read_decisions`, `render_rules_block`, `validate_decisions` |
 | `document` | `ChecklistItem`, `Frontmatter`, `LandField`, `Proposal`, `ProposalLand`, `Sidecar`, `SidecarError`, `SyntaxError`, `TaskFile`, `VerifyStarts`, `parse_frontmatter`, `parse_proposal`, `parse_sidecar`, `parse_task_file`, `parse_task_list`, `read_proposal_land` |
 | `markdown` | `Delta`, `LivingSpec`, `Outcome`, `Rename`, `RenameSide`, `Requirement`, `Scenario`, `UnpairedRename`, `code_ownership`, `js_trim`, `normalize_requirement_name`, `parse_delta`, `parse_living_spec`, `parse_requirement`, `parse_scenario`, `section` |
+| `memo` | `FileMemo` |
 | `merge` | `MergeChangeError`, `MergeError`, `MergedSpec`, `merge_change`, `merge_delta`, `merge_living_spec` |
 | `notices` | `AdrDeparture`, `Notice`, `NoticeSeverity`, `Notices`, `adr_departures`, `creates_capability`, `declared_creates`, `is_frozen_test`, `living_capabilities`, `read_notices`, `resembling_capability`, `resolved_scope` |
 | `owners` | `CapabilityOwnership`, `owner_capabilities`, `read_capability_ownership`, `scope_covers_path`, `scope_files` |
@@ -1545,3 +1546,24 @@ pattern the files it matches, so a pattern that matches nothing gives nothing.
 #### Scenario: Paths a scope resolves to
 - **WHEN** a project holds `src/a.ts` and `src/b/c.ts`, and the scope is `src/**`, `src/new.ts`, `gone/*`, `lost/` and `ma?be`
 - **THEN** the paths are `src/a.ts`, `src/b/c.ts` and `src/new.ts`; and of `tests`, `tests/a.ts`, `testsuite/a.ts` and `crates/a/tests/b.rs` the first two are frozen tests
+
+### Requirement: Remembered files
+`FileMemo<T>` SHALL remember the value built from a file's text until the file
+changes. `FileMemo::new()` is a `const fn`, so a memo can be a `static`, and
+`read(path, build) -> io::Result<T>` works for any `T: Clone`:
+
+- It reads the file's metadata first. When the memo holds a value with the same size, inode, modification time and change time, it returns a copy and reads nothing more.
+- Otherwise it reads the text, calls `build` once and returns the value.
+- It keeps a value only when the file's change time was at least two seconds ago, because a second write within one clock tick can leave the same size and time.
+- A file that cannot be read gives the error, and nothing is kept.
+
+It SHALL NOT hold its lock while `build` runs. A memo is a cache: a new process
+starts empty and gives the same answers.
+
+#### Scenario: A file read again
+- **WHEN** a test writes `one`, waits until the memo keeps it, reads it twice, writes `two` and reads it, then removes the file and reads it
+- **THEN** it gets `one`, `one` and `two` with two calls of `build`, and then an error of kind `NotFound`
+
+#### Scenario: Two quick writes
+- **WHEN** a test 200 times writes and reads one text and then another of the same length, without waiting
+- **THEN** each read gives the text written last

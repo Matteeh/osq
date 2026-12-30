@@ -1,15 +1,20 @@
 //! File, item and test nodes, their tag edges, and ownership edges.
+//!
+//! Implements: rust-linter/remembered-code-tags
 
 use std::path::{Path, PathBuf};
 
 use osq_core::{Edge, EdgeKind, Graph, Location, Node, NodeId};
-use osq_kernel_specs::{Adr, CapabilityOwnership, scope_covers_path};
+use osq_kernel_specs::{Adr, CapabilityOwnership, FileMemo, scope_covers_path};
 
 use super::GraphError;
 use super::{adr, specs};
 use crate::ScanError;
-use crate::tags::{CodeItem, Tag, TagKind, code_tags};
+use crate::tags::{CodeItem, CodeTags, Tag, TagKind, code_tags};
 use crate::workspace::{collect_rust_files, parse_members, read_text, relative_slash_path};
+
+/// Memoised code tags of each Rust source, keyed by source path.
+static TAGS: FileMemo<Result<CodeTags, ScanError>> = FileMemo::new();
 
 /// Adds one `File` node and its item nodes and tag edges per workspace member.
 pub(super) fn add(graph: &mut Graph, root: &Path, adrs: &[Adr]) -> Result<(), GraphError> {
@@ -61,8 +66,15 @@ fn in_fixtures(root: &Path, path: &Path) -> bool {
 /// Adds one file's node, its item nodes and every tag edge.
 fn add_file(graph: &mut Graph, root: &Path, path: &Path, adrs: &[Adr]) -> Result<(), GraphError> {
     let name = relative_slash_path(root, path);
-    let source = read_text(path).map_err(GraphError::Scan)?;
-    let tags = code_tags(&name, &source).map_err(GraphError::Scan)?;
+    let tags = TAGS
+        .read(path, |source| code_tags(&name, source))
+        .map_err(|error| {
+            GraphError::Scan(ScanError::Read {
+                path: path.to_path_buf(),
+                message: error.to_string(),
+            })
+        })?
+        .map_err(GraphError::Scan)?;
     let file_id = NodeId::File(name.clone());
     let _ = graph.add_node(Node {
         id: file_id.clone(),

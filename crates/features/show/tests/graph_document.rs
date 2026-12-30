@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use osq_core::{Access, Call, Feature, FeatureError};
 use osq_feature_show::ShowFeature;
@@ -12,6 +13,9 @@ use git_repo::{
     APPROVED, ARCHIVED, HOME_MARKER, Repo, Setup, copy_dir, replace_base, scratch, setup,
     spawn_home_child, write,
 };
+
+/// The marker that says the git-command test runs with a traced git.
+const TRACE_MARKER: &str = "OSQ_SHOW_GRAPH_GIT_TRACE";
 
 /// Calls the graph operation.
 fn call_graph(root: &Path) -> Value {
@@ -221,4 +225,82 @@ fn tokens_of_several_tasks() {
     assert_eq!(tokens[1]["harness"], json!("pi"));
     assert_eq!(tokens[1]["model"], json!("b"));
     assert_eq!(tokens[1]["input"], json!(10));
+}
+
+/// Runs this test in a child whose git writes a trace file.
+fn spawn_trace_child(name: &str) {
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join("graph_document_trace")
+        .join(name);
+    let _ = fs::remove_dir_all(&base);
+    fs::create_dir_all(&base).expect("the trace folder is created");
+    let home = base.join("home");
+    fs::create_dir_all(&home).expect("the home is created");
+    let trace = base.join("git-trace.jsonl");
+    let status = Command::new(std::env::current_exe().expect("the test binary is known"))
+        .args(["--exact", name, "--nocapture"])
+        .env(TRACE_MARKER, &trace)
+        .env("GIT_TRACE2_EVENT", &trace)
+        .env("HOME", &home)
+        .status()
+        .expect("the child starts");
+    assert!(status.success(), "the traced-git child fails");
+}
+
+/// Calls the graph with a fresh trace file and counts the git commands it starts.
+fn traced_call(root: &Path, trace: &Path) -> (Value, usize) {
+    let _ = fs::remove_file(trace);
+    let document = call_graph(root);
+    let count = fs::read_to_string(trace)
+        .expect("the traced git writes a trace file")
+        .lines()
+        .filter(|line| line.contains("\"event\":\"start\""))
+        .count();
+    (document, count)
+}
+
+/// Counts the change nodes of a graph document.
+fn change_count(document: &Value) -> usize {
+    document["changes"]
+        .as_array()
+        .expect("changes is an array")
+        .len()
+}
+
+/// Copies the archived change to a new folder with a dead marker.
+fn add_dead_archived(repo: &Repo, folder: &str) {
+    let target = repo.root.join("openspec/changes/archive").join(folder);
+    copy_dir(&repo.root.join(ARCHIVED), &target);
+    write(
+        &target.join(".run/dead/1.md"),
+        "---\nreason: verify_red\n---\nTask verification failed.\n",
+    );
+}
+
+/// Proves the graph starts no more git commands as the archive grows.
+///
+/// Covers: rust-show/git-commands-of-a-long-archive
+#[test]
+fn git_commands_of_a_long_archive() {
+    if std::env::var_os(TRACE_MARKER).is_none() {
+        spawn_trace_child("git_commands_of_a_long_archive");
+        return;
+    }
+    let trace = PathBuf::from(
+        std::env::var_os("GIT_TRACE2_EVENT").expect("the child names its trace file"),
+    );
+    let repo = Repo::new("git_commands_of_a_long_archive", "show-project", true);
+    setup(&repo, Setup::Landed);
+    let (first, first_count) = traced_call(&repo.root, &trace);
+    let first_changes = change_count(&first);
+    for folder in ["011-first", "012-second", "013-third"] {
+        add_dead_archived(&repo, folder);
+    }
+    repo.commit_all(&repo.root, "three more archived");
+    let (second, second_count) = traced_call(&repo.root, &trace);
+    assert_eq!(change_count(&second), first_changes + 3);
+    assert_eq!(
+        second_count, first_count,
+        "the git command count does not grow with the archive"
+    );
 }

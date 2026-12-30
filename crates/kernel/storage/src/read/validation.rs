@@ -1,11 +1,11 @@
 //! Reading the latest validator run of one change folder.
 //!
 //! Implements: rust-storage/latest-validation
+//! Implements: rust-storage/remembered-records
 
-use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::js_trim;
+use osq_kernel_specs::{FileMemo, js_trim};
 use serde_json::Value;
 
 use super::task_history::stream;
@@ -21,6 +21,9 @@ pub struct ValidationRun {
     pub findings: u64,
 }
 
+/// Memoised latest validator runs, keyed by change stream path.
+static LATEST_RUNS: FileMemo<Option<ValidationRun>> = FileMemo::new();
+
 /// Reads the latest readable `validator_ran` event in a folder's change stream.
 ///
 /// A missing file, or one with no readable run, gives `None`.
@@ -29,8 +32,7 @@ pub struct ValidationRun {
 #[must_use]
 pub fn read_latest_validation(folder: &Path) -> Option<ValidationRun> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    let content = fs::read_to_string(path).ok()?;
-    latest(&content)
+    LATEST_RUNS.read(&path, latest).ok().flatten()
 }
 
 /// The latest readable run among a stream's lines, later lines winning ties.

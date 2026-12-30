@@ -4,9 +4,11 @@
 //! Implements: rust-storage/task-sizes
 //! Implements: rust-storage/dependencies-added
 //! Implements: rust-storage/stream-activity
+//! Implements: rust-storage/remembered-records
 
-use std::fs;
 use std::path::Path;
+
+use osq_kernel_specs::FileMemo;
 
 mod activity;
 mod attempts;
@@ -120,6 +122,9 @@ pub struct ScopeHistory {
     pub requeued_for_agent: u64,
 }
 
+/// Memoised task histories, keyed by event file path.
+static HISTORIES: FileMemo<TaskHistory> = FileMemo::new();
+
 /// Reads `task`'s event stream in `folder` as TypeScript's report counts it.
 ///
 /// A missing or unreadable event file gives an all-zero history.
@@ -131,8 +136,7 @@ pub fn read_task_history(folder: &Path, task: &str) -> TaskHistory {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    let content = fs::read_to_string(path).unwrap_or_default();
-    build_history(&content)
+    HISTORIES.read(&path, build_history).unwrap_or_default()
 }
 
 /// Folds one task stream's parsed lines into its history.

@@ -4,11 +4,12 @@
 //! record as absent, so one odd line never hides the rest of a change.
 //!
 //! Implements: rust-storage/change-document-facts
+//! Implements: rust-storage/remembered-records
 
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::parse_frontmatter;
+use osq_kernel_specs::{FileMemo, parse_frontmatter};
 use serde_json::Value;
 use yaml_rust2::Yaml;
 
@@ -180,11 +181,18 @@ fn readable_time(value: Option<&Value>) -> Option<String> {
     timestamp_ms(text).map(|_| text.to_owned())
 }
 
+/// Memoised archive times, keyed by change stream path.
+static ARCHIVED_TIMES: FileMemo<Option<String>> = FileMemo::new();
+
 /// The last readable `archived` event's time in `change.jsonl`, if any.
 fn archived_time(folder: &Path) -> Option<String> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    let content = fs::read_to_string(path).ok()?;
-    stream::parse(&content)
+    ARCHIVED_TIMES.read(&path, archived_time_of).ok().flatten()
+}
+
+/// The last readable `archived` event's time in a change stream's text.
+fn archived_time_of(content: &str) -> Option<String> {
+    stream::parse(content)
         .iter()
         .filter(|event| event.kind() == Some("archived"))
         .filter_map(|event| {

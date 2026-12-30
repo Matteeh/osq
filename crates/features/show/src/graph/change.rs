@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use osq_core::{FeatureError, TaskStatus};
+use osq_core::TaskStatus;
 use osq_kernel_specs::read_proposal;
 use osq_kernel_storage::{ChangeEntry, ChangeTimes, Location, read_change_times, read_planner};
 
@@ -45,17 +45,13 @@ pub(super) fn proposal_fields(folder: &Path) -> ProposalFields {
 }
 
 /// Builds one change node.
-///
-/// # Errors
-///
-/// Returns [`FeatureError::failed`] when the change's land facts cannot be read.
 pub(super) fn node(
     facts: &Facts,
     entry: &ChangeEntry,
     main_landed: &[String],
     proposal: &ProposalFields,
-) -> Result<Value, FeatureError> {
-    let change = read_change(facts, entry, main_landed)?;
+) -> Value {
+    let change = read_change(facts, entry, main_landed);
     let (title, next, tasks) = match change {
         Some(change) => {
             let title = document::title(&change);
@@ -68,7 +64,7 @@ pub(super) fn node(
             fallback_tasks(entry),
         ),
     };
-    Ok(node_value(entry, &title, next, &tasks))
+    node_value(entry, &title, next, &tasks)
 }
 
 /// Builds the change object once its title, next step and tasks are read.
@@ -132,21 +128,17 @@ fn needs_model(entry: &ChangeEntry, main_landed: &[String]) -> bool {
 }
 
 /// Reads one change's full model when its node needs it.
-fn read_change(
-    facts: &Facts,
-    entry: &ChangeEntry,
-    main_landed: &[String],
-) -> Result<Option<Change>, FeatureError> {
+fn read_change(facts: &Facts, entry: &ChangeEntry, main_landed: &[String]) -> Option<Change> {
     if !needs_model(entry, main_landed) {
-        return Ok(None);
+        return None;
     }
     let found = Found {
         folder: entry.folder.clone(),
         path: entry.path.clone(),
         location: entry.location,
     };
-    let land = facts.land(&found).map_err(super::as_graph_failure)?;
-    Ok(model::read(&found, facts, land.as_ref()).ok())
+    let land = facts.listed_land(entry, main_landed);
+    model::read(&found, facts, land.as_ref()).ok()
 }
 
 /// The fallback title of a node whose proposal does not read.

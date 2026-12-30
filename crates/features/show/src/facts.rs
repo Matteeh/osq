@@ -266,6 +266,20 @@ impl Facts {
             .map_err(|error| failed(error.to_string()))
     }
 
+    /// The land facts one archived change reads from the archive listing, or
+    /// none when git is off or the change is not archived.
+    ///
+    /// Implements: rust-show/graph-git-commands
+    pub(crate) fn listed_land(&self, entry: &ChangeEntry, landed: &[String]) -> Option<LandFacts> {
+        let git = self.git.as_ref()?;
+        (entry.location == Location::Archived).then(|| LandFacts {
+            landed: landed.contains(&entry.folder),
+            default_branch: git.default_branch.clone(),
+            main_commits: None,
+            diff: None,
+        })
+    }
+
     /// The git land facts of one archived change, or none when git is off.
     ///
     /// # Errors

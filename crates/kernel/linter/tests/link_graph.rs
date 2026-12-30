@@ -808,6 +808,55 @@ fn link_graph_errors() {
     assert!(specs.source().is_some());
 }
 
+/// Covers: rust-linter/a-source-changed-between-builds
+#[test]
+fn source_changed_between_builds() {
+    let root = scratch("link-graph-source-changed");
+    workspace(&root);
+    write(
+        &root,
+        "crates/one/src/lib.rs",
+        "/// Implements: a/one\nfn one() {}\n",
+    );
+    std::thread::sleep(std::time::Duration::from_millis(2100));
+
+    let implements = |graph: &Graph| -> Vec<NodeId> {
+        graph
+            .edges_of(EdgeKind::Implements)
+            .map(|edge| edge.to.clone())
+            .collect()
+    };
+
+    let mut targets = implements(&build(&root).expect("the first build succeeds"));
+    targets.extend(implements(
+        &build(&root).expect("the second build succeeds"),
+    ));
+    write(
+        &root,
+        "crates/one/src/lib.rs",
+        "/// Implements: a/two\nfn one() {}\n",
+    );
+    targets.extend(implements(
+        &build(&root).expect("the changed build succeeds"),
+    ));
+    assert_eq!(
+        targets,
+        vec![
+            NodeId::Requirement("a/one".to_owned()),
+            NodeId::Requirement("a/one".to_owned()),
+            NodeId::Requirement("a/two".to_owned()),
+        ]
+    );
+
+    write(&root, "crates/one/src/lib.rs", "fn main( {\n");
+    match scan_error(build(&root)) {
+        ScanError::Parse { path, .. } => {
+            assert_eq!(PathBuf::from("crates/one/src/lib.rs"), path);
+        }
+        other => panic!("expected a parse error, got {other:?}"),
+    }
+}
+
 /// A number that is not all digits, or is empty, stays as written.
 ///
 /// Covers: rust-linter/link-graph-errors
