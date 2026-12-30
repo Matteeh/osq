@@ -10,6 +10,7 @@ use osq_kernel_loop::Registry;
 
 use crate::dispatch::{Dispatch, Project};
 use crate::http::{HttpServer, HttpSettings};
+use crate::watch;
 
 /// The usage text when the arguments are not none or `--port <port>`.
 const EXPECTED_USAGE: &str = "expected [--port <port>]";
@@ -49,17 +50,26 @@ impl ServeFeature {
             .map_err(|error| failed(format!("cannot listen on 127.0.0.1:{port}: {error}")))?;
         let dispatch = Dispatch::new(self.registry, Project::at(invocation.root.clone()));
         let settings = HttpSettings {
-            allowed_hosts: config.serve.allowed_hosts,
+            allowed_hosts: config.serve.allowed_hosts.clone(),
             max_calls: config.serve.max_calls,
         };
         let server = HttpServer::start(listener, dispatch, settings)
             .map_err(|error| failed(error.to_string()))?;
+        let stop =
+            watch::start(&invocation.root, &config, server.announcer()).map_err(|error| {
+                failed(format!(
+                    "cannot watch {}: {}",
+                    error.path.display(),
+                    error.message
+                ))
+            })?;
         let address = server.address();
         server.run_until_signal(|| {
             let mut stdout = std::io::stdout();
             let _ = writeln!(stdout, "http://127.0.0.1:{}/", address.port());
             let _ = stdout.flush();
         });
+        stop.stop();
         Ok(Output::text(""))
     }
 }

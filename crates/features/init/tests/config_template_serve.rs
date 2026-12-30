@@ -4,7 +4,7 @@
 const TEMPLATE: &str = include_str!("../src/osq.toml");
 
 /// The note line the template carries about the server settings.
-const NOTE: &str = "## [serve] is the server osq serve starts: its loopback port, the host names it answers to besides loopback, such as \"box.example.ts.net\", and how many calls run at once.";
+const NOTE: &str = "## [serve] is the server osq serve starts: its loopback port, the host names it answers to besides loopback, such as \"box.example.ts.net\", how many calls run at once, and how many milliseconds of file changes make one event for the browser.";
 
 /// Proves the serve section lists the server settings after the retry table.
 ///
@@ -28,6 +28,7 @@ fn config_template_lists_the_server() {
             "# port = 4173",
             "# allowedHosts = []",
             "# maxCalls = 8",
+            "# eventDebounceMs = 100",
         ]
     );
     assert_eq!(lines[start - 1], NOTE);

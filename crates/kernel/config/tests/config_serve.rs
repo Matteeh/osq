@@ -1,10 +1,12 @@
-//! Serve tests: the `[serve]` table and its `port`, `allowedHosts` and
-//! `maxCalls` keys.
+//! Serve tests: the `[serve]` table and its `port`, `allowedHosts`,
+//! `maxCalls` and `eventDebounceMs` keys.
+
+use std::time::Duration;
 
 use osq_kernel_config::{ConfigError, ServeConfig, parse_config};
 
 /// A successful expected result with the given fields.
-fn ok(port: u16, allowed_hosts: &[&str], max_calls: u64) -> ServeConfig {
+fn ok(port: u16, allowed_hosts: &[&str], max_calls: u64, debounce_ms: u64) -> ServeConfig {
     ServeConfig {
         port,
         allowed_hosts: allowed_hosts
@@ -12,6 +14,7 @@ fn ok(port: u16, allowed_hosts: &[&str], max_calls: u64) -> ServeConfig {
             .map(|host| (*host).to_owned())
             .collect(),
         max_calls,
+        event_debounce: Duration::from_millis(debounce_ms),
     }
 }
 
@@ -44,11 +47,11 @@ fn bad_port() -> Result<ServeConfig, ConfigError> {
 /// Covers: rust-config/serve-keys
 #[test]
 fn serve_keys() {
-    let rows: [(&str, Result<ServeConfig, ConfigError>); 17] = [
-        ("", Ok(ok(4173, &[], 8))),
-        ("[serve]", Ok(ok(4173, &[], 8))),
-        ("[serve]\nport = 0", Ok(ok(0, &[], 8))),
-        ("[serve]\nport = 65535", Ok(ok(65535, &[], 8))),
+    let rows: [(&str, Result<ServeConfig, ConfigError>); 21] = [
+        ("", Ok(ok(4173, &[], 8, 100))),
+        ("[serve]", Ok(ok(4173, &[], 8, 100))),
+        ("[serve]\nport = 0", Ok(ok(0, &[], 8, 100))),
+        ("[serve]\nport = 65535", Ok(ok(65535, &[], 8, 100))),
         ("[serve]\nport = 65536", bad_port()),
         ("[serve]\nport = -1", bad_port()),
         (
@@ -60,19 +63,35 @@ fn serve_keys() {
         ),
         (
             "[serve]\nallowedHosts = [\"box.example.ts.net\", \"box:8443\"]",
-            Ok(ok(4173, &["box.example.ts.net", "box:8443"], 8)),
+            Ok(ok(4173, &["box.example.ts.net", "box:8443"], 8, 100)),
         ),
         ("[serve]\nallowedHosts = [\"\"]", bad_host()),
         ("[serve]\nallowedHosts = [\"a b\"]", bad_host()),
         ("[serve]\nallowedHosts = [\"https://box\"]", bad_host()),
         ("[serve]\nallowedHosts = [1]", bad_hosts_type()),
         ("[serve]\nallowedHosts = \"box\"", bad_hosts_type()),
-        ("[serve]\nmaxCalls = 2", Ok(ok(4173, &[], 2))),
+        ("[serve]\nmaxCalls = 2", Ok(ok(4173, &[], 2, 100))),
         (
             "[serve]\nmaxCalls = 0",
             Err(ConfigError::InvalidValue {
                 key: "serve.maxCalls".to_owned(),
                 reason: "must be a positive integer".to_owned(),
+            }),
+        ),
+        ("[serve]\neventDebounceMs = 250", Ok(ok(4173, &[], 8, 250))),
+        ("[serve]\neventDebounceMs = 0", Ok(ok(4173, &[], 8, 0))),
+        (
+            "[serve]\neventDebounceMs = -1",
+            Err(ConfigError::InvalidValue {
+                key: "serve.eventDebounceMs".to_owned(),
+                reason: "must be a non-negative integer".to_owned(),
+            }),
+        ),
+        (
+            "[serve]\neventDebounceMs = 1.5",
+            Err(ConfigError::WrongType {
+                key: "serve.eventDebounceMs".to_owned(),
+                expected: "an integer",
             }),
         ),
         (

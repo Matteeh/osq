@@ -1,0 +1,12 @@
+---
+scope_resolver: 2
+scope_hash: sha256:cc53aec1c7130cf88d7bc2bf599cf58c479e1cceb899531d7299f38011a44e48
+exit_code: 0
+scope_files:
+  crates/apps/cli/tests/serve_live.rs: sha256:00cb19b12af7453c6915a5ce87a60f507d3538d53a0800aebaa4632780125ccb
+  crates/apps/server/src/lib.rs: sha256:13a7c366ca1d7c34ab373a639284ee872a11bed8051eace8c390dfa9e353a9a9
+  crates/apps/server/src/serve.rs: sha256:482ca15c080cbe6df8c7675f663ca6e853fc726eec582e9574f7d125bf053f6a
+  crates/apps/server/src/watch.rs: sha256:0d5061969f26d5db7a40fcc5baffb1b02bd56bf2db93619be4a26c5185c31bfc
+  crates/apps/server/tests/serve_events.rs: sha256:0d5e788f8f33f54a14887c7b94c3f8371315cc69b62ad5ecaa0f7e1c9f7a605e
+---
+2026-12-30T13:08:52.247Z

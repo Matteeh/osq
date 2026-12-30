@@ -15,5 +15,6 @@ osq-core.workspace = true
 osq-kernel-config.workspace = true
 osq-kernel-loop.workspace = true
 axum.workspace = true
+futures-util.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

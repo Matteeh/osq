@@ -4,7 +4,8 @@
 mod dispatch;
 mod http;
 mod serve;
+mod watch;
 
 pub use dispatch::{Caller, Dispatch, DispatchError, Project, Request};
-pub use http::{HttpServer, HttpSettings};
+pub use http::{Announcer, HttpServer, HttpSettings};
 pub use serve::ServeFeature;

@@ -8,16 +8,22 @@ use axum::extract::RawPathParams;
 use axum::routing::get;
 use serde_json::{Map, Value};
 
-use super::answers;
-use crate::Dispatch;
+use super::{answers, events};
+use crate::{Announcer, Dispatch};
 
-/// Builds the router with one route per operation path and a JSON fallback.
-pub(crate) fn router(dispatch: Dispatch) -> Router {
+/// Builds the router with one route per operation path, the event streams and
+/// a JSON fallback.
+pub(crate) fn router(dispatch: Dispatch, announcer: &Announcer) -> Router {
     let projects = dispatch.projects().to_vec();
     let operations = dispatch.operations();
     let dispatch = Arc::new(dispatch);
     let mut router = Router::new();
     for (index, project) in projects.iter().enumerate() {
+        let stream = events::route(announcer.clone());
+        router = router.route(&format!("/p/{}/api/events", project.name), stream.clone());
+        if index == 0 {
+            router = router.route("/api/events", stream);
+        }
         for operation in &operations {
             let Some(path) = &operation.path else {
                 continue;

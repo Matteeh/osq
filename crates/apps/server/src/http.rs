@@ -10,8 +10,11 @@ use tokio::runtime::Runtime;
 use crate::Dispatch;
 
 mod answers;
+mod events;
 mod guard;
 mod routes;
+
+pub use events::Announcer;
 
 /// Settings the HTTP server reads from `[serve]`.
 ///
@@ -30,6 +33,8 @@ pub struct HttpSettings {
 pub struct HttpServer {
     /// The address the listener is bound to.
     address: SocketAddr,
+    /// The handle that announces change events to connected streams.
+    announcer: Announcer,
     /// The runtime the server runs on, taken when it stops.
     runtime: Option<Runtime>,
 }
@@ -60,7 +65,8 @@ impl HttpServer {
             .enable_all()
             .max_blocking_threads(max_calls)
             .build()?;
-        let router = routes::router(dispatch);
+        let announcer = Announcer::new();
+        let router = routes::router(dispatch, &announcer);
         let guard = guard::Guard::new(address.port(), settings.allowed_hosts);
         let router = router.layer(middleware::from_fn_with_state(guard, guard::check));
         let entered = runtime.enter();
@@ -71,6 +77,7 @@ impl HttpServer {
         drop(entered);
         Ok(Self {
             address,
+            announcer,
             runtime: Some(runtime),
         })
     }
@@ -81,6 +88,14 @@ impl HttpServer {
     #[must_use]
     pub fn address(&self) -> SocketAddr {
         self.address
+    }
+
+    /// The handle that announces change events to the open streams.
+    ///
+    /// Implements: rust-server/http-server
+    #[must_use]
+    pub fn announcer(&self) -> Announcer {
+        self.announcer.clone()
     }
 
     /// Calls `ready`, then returns after the first SIGINT or SIGTERM.

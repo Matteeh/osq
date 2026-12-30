@@ -1061,8 +1061,10 @@ patch".
 | `port` | `port: u16` | 4173 | an integer from 0 through 65535; 0 asks the system for a free port |
 | `allowedHosts` | `allowed_hosts: Vec<String>` | none | host names besides loopback, each `name` or `name:port` |
 | `maxCalls` | `max_calls: u64` | 8 | how many calls run at once, a positive integer |
+| `eventDebounceMs` | `event_debounce: Duration` | 100 ms | how long file changes are gathered into one event, in milliseconds, a non-negative integer |
 
-`port` and `allowedHosts` have TypeScript's names, defaults and rules.
+`port` and `allowedHosts` have TypeScript's names, defaults and rules, and
+`eventDebounceMs` its name and default.
 `maxCalls` is Rust's own, since each call takes a thread there. A port out
 of range SHALL be `InvalidValue` with the reason `must be an integer from 0
 through 65535`. A host that is empty or holds whitespace or `/` SHALL be
@@ -1078,7 +1080,7 @@ to bind, because the server binds only loopback.
 
 | Text | Result |
 |---|---|
-| empty | `port` 4173, no `allowed_hosts`, `max_calls` 8 |
+| empty | `port` 4173, no `allowed_hosts`, `max_calls` 8, `event_debounce` 100 ms |
 | `[serve]` | the defaults |
 | `[serve]\nport = 0` | `port` 0 |
 | `[serve]\nport = 65535` | `port` 65535 |
@@ -1093,5 +1095,9 @@ to bind, because the server binds only loopback.
 | `[serve]\nallowedHosts = "box"` | the same error |
 | `[serve]\nmaxCalls = 2` | `max_calls` 2 |
 | `[serve]\nmaxCalls = 0` | `InvalidValue { key: "serve.maxCalls", reason: "must be a positive integer" }` |
+| `[serve]\neventDebounceMs = 250` | `event_debounce` 250 ms |
+| `[serve]\neventDebounceMs = 0` | `event_debounce` 0 ms |
+| `[serve]\neventDebounceMs = -1` | `InvalidValue { key: "serve.eventDebounceMs", reason: "must be a non-negative integer" }` |
+| `[serve]\neventDebounceMs = 1.5` | `WrongType { key: "serve.eventDebounceMs", expected: "an integer" }` |
 | `[serve]\nhost = "0.0.0.0"` | `UnknownKey { key: "serve.host" }` |
 | `serve = true` | `WrongType { key: "serve", expected: "a table" }` |

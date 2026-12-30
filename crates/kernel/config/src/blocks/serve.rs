@@ -1,5 +1,7 @@
 //! The `[serve]` table and its defaults.
 
+use std::time::Duration;
+
 use toml::{Table, Value};
 
 use crate::error::ConfigError;
@@ -7,13 +9,16 @@ use crate::error::ConfigError;
 use super::value;
 
 /// The `serve` keys `osq.toml` may hold, in reading order.
-const KEYS: &[&str] = &["port", "allowedHosts", "maxCalls"];
+const KEYS: &[&str] = &["port", "allowedHosts", "maxCalls", "eventDebounceMs"];
 
 /// TypeScript's default for `serve.port`.
 const DEFAULT_PORT: u16 = 4173;
 
 /// The default `serve.maxCalls`.
 const DEFAULT_MAX_CALLS: u64 = 8;
+
+/// The default `serve.eventDebounceMs`.
+const DEFAULT_EVENT_DEBOUNCE_MILLIS: u64 = 100;
 
 /// The reason a `serve.port` value is outside the range of a port.
 const MUST_BE_A_PORT: &str = "must be an integer from 0 through 65535";
@@ -35,6 +40,8 @@ pub struct ServeConfig {
     pub allowed_hosts: Vec<String>,
     /// How many calls into a feature may run at once.
     pub max_calls: u64,
+    /// How long file changes are gathered into one event, in milliseconds.
+    pub event_debounce: Duration,
 }
 
 impl Default for ServeConfig {
@@ -43,6 +50,7 @@ impl Default for ServeConfig {
             port: DEFAULT_PORT,
             allowed_hosts: Vec::new(),
             max_calls: DEFAULT_MAX_CALLS,
+            event_debounce: Duration::from_millis(DEFAULT_EVENT_DEBOUNCE_MILLIS),
         }
     }
 }
@@ -60,6 +68,10 @@ pub(crate) fn read_serve(table: &Table) -> Result<ServeConfig, ConfigError> {
         port: port(table)?,
         allowed_hosts: allowed_hosts(table)?,
         max_calls: value::positive_integer(table, "serve.maxCalls")?.unwrap_or(DEFAULT_MAX_CALLS),
+        event_debounce: value::non_negative_integer(table, "serve.eventDebounceMs")?.map_or(
+            Duration::from_millis(DEFAULT_EVENT_DEBOUNCE_MILLIS),
+            Duration::from_millis,
+        ),
     })
 }
 

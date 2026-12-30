@@ -133,9 +133,10 @@ harness = "pi"
 # [retry]
 # fromDeadPatch = false
 
-## [serve] is the server osq serve starts: its loopback port, the host names it answers to besides loopback, such as "box.example.ts.net", and how many calls run at once.
+## [serve] is the server osq serve starts: its loopback port, the host names it answers to besides loopback, such as "box.example.ts.net", how many calls run at once, and how many milliseconds of file changes make one event for the browser.
 # [serve]
 # port = 4173
 # allowedHosts = []
 # maxCalls = 8
+# eventDebounceMs = 100
 
