@@ -1,0 +1,15 @@
+---
+scope_resolver: 2
+scope_hash: sha256:9ce77ad5e5baacefeec0bb6ece5552aa9932b9c2dfd9b7055ab1575b37e0185e
+exit_code: 0
+scope_files:
+  crates/apps/cli/tests/overview.rs: sha256:8f036bb91e4bdeaa10e12eee06c1592114ef22a5266d7ca6b6a79d189367a5a0
+  crates/features/show/src/facts.rs: sha256:4f8125ad4a7fcdaba53bb0f19c3ae7bff59af858fa50f1824e0d1b370116cc1a
+  crates/features/show/src/status/archived.rs: sha256:c6797b0d3daa3c5ece8d13c0f3b3096af4c26c04cf79230be586f87cec6f8af8
+  crates/features/show/tests/status_command.rs: sha256:4bd5a1786d53e377ecc8e1a2d93e60c0486d0daa1a2b5c8124534b56dc17470d
+  crates/kernel/vcs/src/git.rs: sha256:5a69f522f071f59425d242053051e3b28cf3996fcf971918709b660327d42c8f
+  crates/kernel/vcs/src/git/state.rs: sha256:fdd73142c48761abd93b58d567c07a9acfbc33eeaeef11fb98a4b1cd05760458
+  crates/kernel/vcs/src/port.rs: sha256:bd8cedbd4a417101bc119407432f2cde64ff030a142688fb6045a7b76ad7d9e2
+  crates/kernel/vcs/tests/state_reads.rs: sha256:460b49df0379a0ba22707f7e0c1059b6280cc968ddee8cca40e92b944714ecd7
+---
+2026-12-30T01:39:52.105Z

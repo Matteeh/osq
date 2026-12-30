@@ -40,6 +40,7 @@
 //! Implements: rust-storage/now-facts
 //! Implements: rust-storage/watch-state-records
 //! Implements: rust-storage/validator-failing-record
+//! Implements: rust-storage/archived-events
 //! Implements: rust-storage/task-history
 //! Implements: rust-storage/rejection-planner
 //! Implements: rust-storage/task-sizes
@@ -54,6 +55,7 @@
 //! Implements: rust-storage/stack-circles
 //! Implements: rust-storage/failed-archive-record
 
+mod archived_events;
 mod autopilot;
 mod change_files;
 mod coverage;
@@ -84,6 +86,7 @@ mod validation;
 mod validator;
 mod watch;
 
+pub use archived_events::{ArchivedEvents, read_archived_events};
 pub use autopilot::{
     AutopilotMarker, read_autopilot_marker, write_autopilot_marker, write_autopilot_stop,
 };

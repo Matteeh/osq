@@ -5,11 +5,10 @@
 //!
 //! Implements: rust-storage/validator-failing-record
 
-use osq_core::Event;
 use osq_core::event::ValidatorOutcome;
 
+use super::archived_events::ArchivedEvents;
 use super::text::timestamp_ms;
-use super::{ChangeSnapshot, Location};
 
 /// The latest failing validator run across the archived changes.
 ///
@@ -30,25 +29,16 @@ pub struct ValidatorFailing {
 ///
 /// Implements: rust-storage/validator-failing-record
 #[must_use]
-pub fn validator_failing(snapshots: &[ChangeSnapshot]) -> Option<ValidatorFailing> {
+pub fn validator_failing(archive: &[ArchivedEvents]) -> Option<ValidatorFailing> {
     let mut runs = Vec::new();
-    for snapshot in snapshots {
-        if snapshot.location != Location::Archived {
-            continue;
-        }
-        let Some(facts) = &snapshot.facts else {
-            continue;
-        };
-        for event in &facts.table_events {
-            let Event::ValidatorRan(data) = &event.event else {
-                continue;
-            };
+    for record in archive {
+        for (timestamp, data) in &record.validator_runs {
             if data.outcome == ValidatorOutcome::NotRun {
                 continue;
             }
             runs.push(Run {
-                change: &snapshot.folder,
-                time: timestamp_ms(&event.timestamp).unwrap_or(0),
+                change: &record.entry.folder,
+                time: timestamp_ms(timestamp).unwrap_or(0),
                 outcome: data.outcome,
                 output: data.output.as_deref(),
             });

@@ -225,8 +225,8 @@ seconds left, or `<m>m` when `s` is 0. Its line is
 
 ### Requirement: Landed items
 The Landed since last look group SHALL hold, as TypeScript's
-`collectLandedItems` does, one item for each archived change whose snapshot
-has an archive time. With a last-look cursor, as "Last-look cursor" reads
+`collectLandedItems` does, one item for each archived change that
+`read_archived_events` gives an archive time. With a last-look cursor, as "Last-look cursor" reads
 it, the group holds every such change archived strictly after the cursor;
 without one, at most the first ten. Either way the items are sorted by
 archive time, newest first, then by id. Its title is its snapshot title,
@@ -313,6 +313,12 @@ over git's worktrees and the stacked folders, and refuse a git error with
 `FeatureError::failed("inbox", <its text>)`. Otherwise it reads the root
 alone with `list_changes`. The Landed group reads only the root tree's
 changes; every other group reads them all.
+
+It reads in full, with `read_change`, only the changes that are not archived
+and the archived changes an item names. Of every other archived change it
+reads only what `read_archived_events` gives, so a damaged archived change
+that no item names never fails the inbox. A change it reads in full that
+cannot be read fails it as before.
 
 #### Scenario: Worktree changes with vcs on and off
 - **WHEN** `InboxFeature::new()` runs `inbox` on the scratch repository of "Archived worktree changes", first with `osq.toml` holding `[vcs]`, `enabled = true`, `author = "osq <osq@example.com>"` and a `worktreeRoot` naming an empty scratch folder, then with no `osq.toml`

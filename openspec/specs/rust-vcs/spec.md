@@ -179,6 +179,11 @@ means an empty list, `None` or `false`.
   `show <rev>:<path>`; `None` when it fails.
 - `path_exists(rev, path)` gives `bool`: whether `cat-file -e
   <rev>:<path>` succeeds.
+- `list_folder(rev, path)` gives `Vec<String>`: the names directly in that
+  folder, from `ls-tree -z --name-only <rev>:<path>` split on NUL without
+  empty names, in git's order; an empty path is the commit's root. Empty when
+  the command fails, as it does for a file and for a path or commit that is
+  not there.
 - `list_branches(prefix)` gives `Vec<String>`: the non-empty trimmed lines
   of `branch --list --format=%(refname:short) <prefix>*`, in git's order;
   empty when it fails.
@@ -219,6 +224,11 @@ repository's canonical directory, and "the commit `<name>`" is the commit
 | `path_exists("HEAD", "notes/b.md")` | `true` |
 | `path_exists("HEAD", "missing")` | `false` |
 | `path_exists("nope", "a.txt")` | `false` |
+| `list_folder("HEAD", "")` | `a.txt`, `notes` |
+| `list_folder("HEAD", "notes")` | `b.md` |
+| `list_folder("HEAD", "missing")` | none |
+| `list_folder("HEAD", "a.txt")` | none |
+| `list_folder("nope", "notes")` | none |
 | `list_branches("osq/")` | `osq/one`, `osq/two` |
 | `list_branches("none/")` | none |
 | `worktree_list()` | (the repository, `main`, the commit `base`), (the `-detached` worktree, `None`, the commit `base`), (the `-one` worktree, `osq/one`, the commit `base`) |
@@ -248,6 +258,7 @@ repository's canonical directory, and "the commit `<name>`" is the commit
 | `config_value("osq.example")` | `None` |
 | `default_branch("main")` | `main` |
 | `path_exists("HEAD", "a.txt")` | `false` |
+| `list_folder("HEAD", "")` | none |
 | `list_branches("")` | none |
 | `worktree_list()` | none |
 

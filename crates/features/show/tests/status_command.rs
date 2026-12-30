@@ -83,6 +83,29 @@ fn status_argument_error() {
     assert!(matches!(error, FeatureError::Usage { .. }));
 }
 
+/// Proves a landed archived change with a damaged proposal changes nothing.
+///
+/// Covers: rust-show/damaged-landed-change
+#[test]
+fn damaged_landed_change() {
+    let root = scratch("status_damaged_landed_change", "root");
+    copy_dir(&fixture(), &root);
+    write(
+        &root.join("osq.toml"),
+        "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n",
+    );
+    git(&root, &root, &["init", "-q", "-b", "main"]);
+    git(&root, &root, &["config", "commit.gpgSign", "false"]);
+    commit(&root, &root, "all");
+    let before = run(&root).expect("status runs before the damage");
+    assert!(before.contains("Archived specs: 1"), "{before}");
+    fs::write(root.join(ARCHIVED).join("proposal.md"), [0xff, 0xfe, b'\n'])
+        .expect("the damaged proposal is written");
+    let after = run(&root).expect("status runs after the damage");
+    assert_eq!(after, before);
+    assert!(after.contains("Archived specs: 1"), "{after}");
+}
+
 /// Proves each of the eight golden rows byte for byte.
 ///
 /// Covers: rust-show/status-text-equals-typescript-s

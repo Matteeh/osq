@@ -1,11 +1,9 @@
 //! The after-land-failed and autopilot-stopped needs-you items.
 //!
-//! Both are pure functions of the snapshots, the records and the queue titles.
+//! Both are pure functions of the records, their titles and the queue titles.
 
-use osq_core::parse_change_id;
 use osq_kernel_storage::{
-    AfterLandFailure, AutopilotStop, ChangeSnapshot, ItemApproval, Location, QueueApproval,
-    QueueEntry, QueueTitle, item_approval,
+    AfterLandFailure, AutopilotStop, ItemApproval, QueueApproval, QueueEntry, item_approval,
 };
 
 use super::{AutopilotFacts, Item, Kind, QueueApprovalState, QueueFacts};
@@ -13,22 +11,14 @@ use super::{AutopilotFacts, Item, Kind, QueueApprovalState, QueueFacts};
 /// The one item a failed after-land command contributes.
 ///
 /// Implements: rust-inbox/after-land-failed-item
-pub(crate) fn after_land(snapshots: &[ChangeSnapshot], failure: &AfterLandFailure) -> Item {
+pub(crate) fn after_land(failure: &AfterLandFailure, title: &str) -> Item {
     let id = match leading_digits(&failure.change) {
         Some(digits) => digits.to_owned(),
         None => failure.change.clone(),
     };
-    let title = snapshots
-        .iter()
-        .find(|snapshot| {
-            snapshot.location == Location::Archived && snapshot.folder == failure.change
-        })
-        .and_then(|snapshot| snapshot.title.clone())
-        .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| failure.change.clone());
     Item::new(
         &id,
-        &title,
+        title,
         None,
         Kind::AfterLandFailed,
         format!("osq land {id}"),
@@ -38,16 +28,8 @@ pub(crate) fn after_land(snapshots: &[ChangeSnapshot], failure: &AfterLandFailur
 /// The one item an autopilot stop contributes.
 ///
 /// Implements: rust-inbox/autopilot-stopped-item
-pub(crate) fn autopilot_stopped(
-    snapshots: &[ChangeSnapshot],
-    queue: &[QueueTitle],
-    stop: &AutopilotStop,
-) -> Item {
+pub(crate) fn autopilot_stopped(stop: &AutopilotStop, title: &str) -> Item {
     let id = stop.change.clone().unwrap_or_else(|| stop.item.clone());
-    let title = match &stop.change {
-        Some(change) => change_title(snapshots, change),
-        None => queue_title(queue, &stop.item),
-    };
     let facts = AutopilotFacts {
         reason: stop.reason.clone(),
         item: stop.item.clone(),
@@ -56,7 +38,7 @@ pub(crate) fn autopilot_stopped(
     };
     Item::new(
         &id,
-        &title,
+        title,
         None,
         Kind::AutopilotStopped(facts),
         stop.command.clone(),
@@ -98,27 +80,6 @@ fn queue_item(entry: &QueueEntry, approval: Option<&QueueApproval>) -> Option<It
         Kind::QueueItem(facts),
         String::from("osq queue approve"),
     ))
-}
-
-/// The title of the first listed change whose folder the change id names.
-fn change_title(snapshots: &[ChangeSnapshot], change: &str) -> String {
-    let id = parse_change_id(change, false).ok();
-    snapshots
-        .iter()
-        .find(|snapshot| id.as_ref().is_some_and(|id| id.names(&snapshot.folder)))
-        .and_then(|snapshot| snapshot.title.clone())
-        .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| change.to_owned())
-}
-
-/// The queue title for a slug, or the slug when the queue names none.
-fn queue_title(queue: &[QueueTitle], slug: &str) -> String {
-    queue
-        .iter()
-        .find(|item| item.slug == slug)
-        .map(|item| item.title.clone())
-        .filter(|title| !title.is_empty())
-        .unwrap_or_else(|| slug.to_owned())
 }
 
 /// The digits a string leads with, or `None` without any.

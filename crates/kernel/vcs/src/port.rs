@@ -185,6 +185,15 @@ pub trait Vcs {
     /// Implements: rust-vcs/repository-state-reads
     fn path_exists(&self, rev: &str, path: &str) -> Result<bool, VcsError>;
 
+    /// The names directly in one folder at a rev, in git's order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/repository-state-reads
+    fn list_folder(&self, rev: &str, path: &str) -> Result<Vec<String>, VcsError>;
+
     /// Every branch whose short name starts with `prefix`, in git's order.
     ///
     /// # Errors

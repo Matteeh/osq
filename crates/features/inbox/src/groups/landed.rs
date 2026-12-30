@@ -1,6 +1,6 @@
 //! The Landed since last look group's items.
 
-use osq_kernel_storage::{ChangeSnapshot, Location, timestamp_ms};
+use osq_kernel_storage::{ArchivedEvents, ChangeSnapshot, timestamp_ms};
 
 use super::{change_id, compare_ids};
 
@@ -42,37 +42,38 @@ impl Item {
     }
 }
 
-/// The archived changes after the cursor, or the newest ten, as landed items.
+/// The archived changes after the cursor, or the newest ten, sorted by time.
 ///
 /// Implements: rust-inbox/landed-items
-pub(crate) fn items(snapshots: &[ChangeSnapshot], last_look: Option<i64>) -> Vec<Item> {
-    let mut found: Vec<(&ChangeSnapshot, i64)> = snapshots
-        .iter()
-        .filter(|snapshot| snapshot.location == Location::Archived)
-        .filter_map(|snapshot| {
-            let archived = snapshot.archive_time.as_deref()?;
-            let time = timestamp_ms(archived).unwrap_or(0);
+pub(crate) fn pick<'a>(
+    archived: impl Iterator<Item = &'a ArchivedEvents>,
+    last_look: Option<i64>,
+) -> Vec<&'a ArchivedEvents> {
+    let mut found: Vec<(&ArchivedEvents, i64, String)> = archived
+        .filter_map(|events| {
+            let archived_at = events.archived_at.as_deref()?;
+            let time = timestamp_ms(archived_at).unwrap_or(0);
             if last_look.is_some_and(|cursor| time <= cursor) {
                 return None;
             }
-            Some((snapshot, time))
+            Some((events, time, folder_id(&events.entry.folder)))
         })
         .collect();
-    found.sort_by(|(left, left_time), (right, right_time)| {
+    found.sort_by(|(_, left_time, left_id), (_, right_time, right_id)| {
         right_time
             .cmp(left_time)
-            .then_with(|| compare_ids(&change_id(left), &change_id(right)))
+            .then_with(|| compare_ids(left_id, right_id))
     });
     let limit = if last_look.is_some() { found.len() } else { 10 };
     found
         .into_iter()
         .take(limit)
-        .map(|(snapshot, _)| item(snapshot))
+        .map(|(events, _, _)| events)
         .collect()
 }
 
 /// One archived change's landed item.
-fn item(snapshot: &ChangeSnapshot) -> Item {
+pub(crate) fn item(snapshot: &ChangeSnapshot, archived_at: &str) -> Item {
     let counts = counts(snapshot);
     let any = (
         counts.deviated,
@@ -84,9 +85,20 @@ fn item(snapshot: &ChangeSnapshot) -> Item {
         title: snapshot
             .title
             .clone()
+            .filter(|title| !title.is_empty())
             .unwrap_or_else(|| snapshot.folder.clone()),
-        archived_at: snapshot.archive_time.clone().unwrap_or_default(),
+        archived_at: archived_at.to_owned(),
         disclosures: any.then_some(counts),
+    }
+}
+
+/// A folder's change id: its leading digits, else the folder name.
+fn folder_id(folder: &str) -> String {
+    let digits: String = folder.chars().take_while(char::is_ascii_digit).collect();
+    if digits.is_empty() {
+        folder.to_owned()
+    } else {
+        digits
     }
 }
 

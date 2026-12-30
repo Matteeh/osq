@@ -3,7 +3,6 @@
 mod active;
 mod archived;
 mod rejected;
-mod snapshot;
 mod sync;
 mod watcher;
 

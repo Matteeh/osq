@@ -275,6 +275,17 @@ impl Vcs for GitVcs {
         state::path_exists(self, rev, path)
     }
 
+    /// The names directly in one folder at a rev.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/repository-state-reads
+    fn list_folder(&self, rev: &str, path: &str) -> Result<Vec<String>, VcsError> {
+        state::list_folder(self, rev, path)
+    }
+
     /// Every branch with the prefix.
     ///
     /// # Errors

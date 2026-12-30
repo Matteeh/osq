@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use osq_core::event::ValidatorOutcome;
 use osq_kernel_storage::{
-    ChangeSnapshot, ValidatorFailing, list_changes, read_change, validator_failing,
+    ArchivedEvents, ValidatorFailing, list_changes, read_archived_events, validator_failing,
 };
 
 /// A fresh temporary project root for one row, named after the test and row.
@@ -59,12 +59,16 @@ fn validator_ran(outcome: &str, timestamp: &str, output: Option<&str>) -> String
     )
 }
 
-/// Reads every change folder of a root into its snapshot.
-fn snapshots(root: &Path) -> Vec<ChangeSnapshot> {
-    list_changes(root)
-        .iter()
-        .map(|entry| read_change(entry).expect("the change reads"))
-        .collect()
+/// Reads every change folder of a root into its archived events.
+fn archived_events(root: &Path) -> Vec<ArchivedEvents> {
+    read_archived_events(&list_changes(root))
+}
+
+/// One `archived` event at a timestamp.
+fn archived_event(timestamp: &str) -> String {
+    format!(
+        "{{\"type\":\"archived\",\"timestamp\":\"{timestamp}\",\"data\":{{\"archivePath\":\"p\"}}}}\n"
+    )
 }
 
 /// A failing record with the row's change, outcome, run count and error.
@@ -121,7 +125,11 @@ fn validator_failing_runs() {
         let root = temp_root(&format!("validator_failing_runs_{name}"));
         change(&root, true, "201-v", "V", first);
         change(&root, true, "202-w", "W", second);
-        assert_eq!(validator_failing(&snapshots(&root)), expected, "row {name}");
+        assert_eq!(
+            validator_failing(&archived_events(&root)),
+            expected,
+            "row {name}"
+        );
     }
 }
 
@@ -146,7 +154,7 @@ fn validator_failing_timestamp_edges() {
         &validator_ran("failed", "1970-01-01T00:00:00.000Z", Some("from epoch")),
     );
     assert_eq!(
-        validator_failing(&snapshots(&root)),
+        validator_failing(&archived_events(&root)),
         Some(record("302-b", ValidatorOutcome::Failed, 2, "from epoch"))
     );
 
@@ -166,7 +174,7 @@ fn validator_failing_timestamp_edges() {
         &validator_ran("failed", "2026-10-01T10:00:00.000Z", Some("equal")),
     );
     assert_eq!(
-        validator_failing(&snapshots(&root)),
+        validator_failing(&archived_events(&root)),
         Some(record("202-w", ValidatorOutcome::Failed, 1, "equal"))
     );
 
@@ -190,7 +198,7 @@ fn validator_failing_timestamp_edges() {
         &validator_ran("unreadable", "2026-10-02T10:00:00.000Z", Some("x")),
     );
     assert_eq!(
-        validator_failing(&snapshots(&root)),
+        validator_failing(&archived_events(&root)),
         Some(record("201-v", ValidatorOutcome::Failed, 2, "late"))
     );
 }
@@ -233,7 +241,11 @@ fn validator_failing_outcomes() {
             "V",
             &validator_ran(outcome, "2026-10-01T10:00:00.000Z", Some(" \n ")),
         );
-        assert_eq!(validator_failing(&snapshots(&root)), expected, "row {name}");
+        assert_eq!(
+            validator_failing(&archived_events(&root)),
+            expected,
+            "row {name}"
+        );
     }
 }
 
@@ -250,5 +262,94 @@ fn validator_failing_ignores_active() {
         "V",
         &validator_ran("failed", "2026-10-01T10:00:00.000Z", Some("boom")),
     );
-    assert_eq!(validator_failing(&snapshots(&root)), None);
+    assert_eq!(validator_failing(&archived_events(&root)), None);
+}
+
+/// Proves every row of "Archived events of each change".
+///
+/// Covers: rust-storage/archived-events-of-each-change
+#[test]
+fn archived_events_rows() {
+    const V_TIME: &str = "2026-10-01T10:00:00.000Z";
+    const A1_TIME: &str = "2026-10-01T10:00:00.000Z";
+    const A2_TIME: &str = "2026-10-02T10:00:00.000Z";
+    let root = temp_root("archived_events_rows");
+    let v = validator_ran("validated", V_TIME, None);
+    let a1 = archived_event(A1_TIME);
+    let a2 = archived_event(A2_TIME);
+    let later = archived_event("later");
+    change(&root, false, "009-open", "Open", &format!("{v}{a2}"));
+    change(&root, true, "001-good", "Good", &format!("{v}{a2}"));
+    change(
+        &root,
+        true,
+        "002-broken",
+        "Broken",
+        &format!("{{\"type\":\"archived\"\nnot json\n\n{a1}"),
+    );
+    change(
+        &root,
+        true,
+        "003-twice",
+        "Twice",
+        &format!("{a2}{a1}{later}"),
+    );
+    change(&root, true, "004-none", "None", "");
+    let missing = root.join("openspec/changes/archive/004-none/.run/events/change.jsonl");
+    fs::remove_file(missing).expect("remove the missing row's event file");
+    change(&root, true, "005-bytes", "Bytes", "");
+    let bytes = root.join("openspec/changes/archive/005-bytes/.run/events/change.jsonl");
+    fs::write(bytes, [0xFF, 0xFE, b'\n']).expect("write the non-UTF-8 event file");
+
+    let events = archived_events(&root);
+    let folders: Vec<&str> = events
+        .iter()
+        .map(|record| record.entry.folder.as_str())
+        .collect();
+    assert_eq!(
+        folders,
+        [
+            "001-good",
+            "002-broken",
+            "003-twice",
+            "004-none",
+            "005-bytes"
+        ]
+    );
+    assert_eq!(events[0].archived_at.as_deref(), Some(A2_TIME));
+    assert_eq!(events[0].validator_runs.len(), 1);
+    assert_eq!(events[0].validator_runs[0].0, V_TIME);
+    assert_eq!(
+        events[0].validator_runs[0].1.outcome,
+        ValidatorOutcome::Validated
+    );
+    assert_eq!(events[1].archived_at.as_deref(), Some(A1_TIME));
+    assert_eq!(events[1].validator_runs, Vec::new());
+    assert_eq!(events[2].archived_at.as_deref(), Some(A1_TIME));
+    assert_eq!(events[2].validator_runs, Vec::new());
+    assert_eq!(events[3].archived_at, None);
+    assert_eq!(events[3].validator_runs, Vec::new());
+    assert_eq!(events[4].archived_at, None);
+    assert_eq!(events[4].validator_runs, Vec::new());
+}
+
+/// Proves validator runs keep file order and task streams are not read.
+///
+/// Covers: rust-storage/archived-events-of-each-change
+#[test]
+fn archived_events_keep_run_order_and_ignore_task_streams() {
+    let root = temp_root("archived_events_run_order");
+    let first = validator_ran("failed", "2026-10-02T10:00:00.000Z", Some("one"));
+    let second = validator_ran("validated", "2026-10-01T10:00:00.000Z", Some("two"));
+    change(&root, true, "006-runs", "Runs", &format!("{first}{second}"));
+    let task = root.join("openspec/changes/archive/006-runs/.run/events/1.jsonl");
+    write(
+        &task,
+        &validator_ran("failed", "2026-10-03T10:00:00.000Z", Some("task")),
+    );
+    let events = archived_events(&root);
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0].validator_runs.len(), 2);
+    assert_eq!(events[0].validator_runs[0].0, "2026-10-02T10:00:00.000Z");
+    assert_eq!(events[0].validator_runs[1].0, "2026-10-01T10:00:00.000Z");
 }

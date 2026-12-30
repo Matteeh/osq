@@ -3,13 +3,13 @@
 use std::path::{Path, PathBuf};
 
 use osq_kernel_storage::{
-    ChangeSnapshot, Location, WatchState, WatcherRecord, read_after_land_failure,
-    read_autopilot_stop, read_watch_state, validator_failing,
+    WatchState, WatcherRecord, read_after_land_failure, read_archived_events, read_autopilot_stop,
+    read_watch_state, validator_failing,
 };
 
 use crate::facts::Facts;
 
-use super::{id, snapshot};
+use super::id;
 
 /// The watcher line, the log line and every pending record.
 ///
@@ -33,7 +33,7 @@ pub(crate) fn lines(root: &Path, facts: &Facts) -> Vec<String> {
     } else {
         lines.push("Watcher: not running — osq watch --background".to_owned());
     }
-    if let Some(failing) = validator_failing(&snapshots(facts)) {
+    if let Some(failing) = validator_failing(&read_archived_events(facts.entries())) {
         let id = id(&failing.change);
         lines.push(format!(
             "Validator {} {}× in a row, last on {id}: {} — osq show {id}",
@@ -84,14 +84,4 @@ fn with_waiting(line: String, watcher: Option<&WatcherRecord>) -> String {
         Some(waiting) if !waiting.is_empty() => format!("{line}, waiting: {waiting}"),
         _ => line,
     }
-}
-
-/// The archived changes' snapshots, in listing order.
-fn snapshots(facts: &Facts) -> Vec<ChangeSnapshot> {
-    facts
-        .entries()
-        .iter()
-        .filter(|entry| entry.location == Location::Archived)
-        .map(snapshot::read)
-        .collect()
 }

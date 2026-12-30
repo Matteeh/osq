@@ -1,0 +1,1057 @@
+diff --git a/crates/features/doctor/src/doctor/validator.rs b/crates/features/doctor/src/doctor/validator.rs
+index b655c1c03..4de28ea02 100644
+--- a/crates/features/doctor/src/doctor/validator.rs
++++ b/crates/features/doctor/src/doctor/validator.rs
+@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
+ use std::path::Path;
+ 
+ use osq_kernel_config::{Config, Harness};
+-use osq_kernel_storage::{ChangeSnapshot, Location, read_change, validator_failing};
++use osq_kernel_storage::{read_archived_events, validator_failing};
+ 
+ use super::changes::{list_folders, real_root};
+ use super::harness::harness_lines;
+@@ -50,12 +50,8 @@ pub(super) fn validator_lines(
+ /// Implements: rust-doctor/doctor-validator-checks
+ fn runs_line(root: &Path, config: &Config, harness: Harness) -> Option<String> {
+     let real = real_root(root);
+-    let snapshots: Vec<ChangeSnapshot> = list_folders(&real, config)
+-        .iter()
+-        .filter(|entry| entry.location == Location::Archived)
+-        .filter_map(|entry| read_change(entry).ok())
+-        .collect();
+-    let failing = validator_failing(&snapshots)?;
++    let events = read_archived_events(&list_folders(&real, config));
++    let failing = validator_failing(&events)?;
+     let id = leading_digits(&failing.change);
+     Some(format!(
+         "[fail] validator-runs: validator {} {}× in a row, last on {id}: {} — update the {} harness or change validator.model",
+diff --git a/crates/features/inbox/src/groups/validator.rs b/crates/features/inbox/src/groups/validator.rs
+index 8fb89cd86..3511fe615 100644
+--- a/crates/features/inbox/src/groups/validator.rs
++++ b/crates/features/inbox/src/groups/validator.rs
+@@ -1,6 +1,6 @@
+ //! The one validator-failing item of the archived changes.
+ 
+-use osq_kernel_storage::{ChangeSnapshot, validator_failing};
++use osq_kernel_storage::{ArchivedEvents, ChangeSnapshot, validator_failing};
+ 
+ use crate::groups::change_id;
+ use crate::needs::{Item, Kind, ValidatorFacts};
+@@ -8,8 +8,8 @@ use crate::needs::{Item, Kind, ValidatorFacts};
+ /// The latest validator run, when it failed.
+ ///
+ /// Implements: rust-inbox/validator-failing-item
+-pub(crate) fn item(snapshots: &[ChangeSnapshot]) -> Option<Item> {
+-    let record = validator_failing(snapshots)?;
++pub(crate) fn item(snapshots: &[ChangeSnapshot], archived: &[ArchivedEvents]) -> Option<Item> {
++    let record = validator_failing(archived)?;
+     let snapshot = snapshots
+         .iter()
+         .find(|snapshot| snapshot.folder == record.change)?;
+diff --git a/crates/features/inbox/src/inbox.rs b/crates/features/inbox/src/inbox.rs
+index 3f678d6d0..fc150dfe6 100644
+--- a/crates/features/inbox/src/inbox.rs
++++ b/crates/features/inbox/src/inbox.rs
+@@ -46,7 +46,7 @@ pub(crate) fn read(
+     if let Some(failure) = after_land.as_ref() {
+         items.push(needs::after_land(&changes.root, failure));
+     }
+-    if let Some(item) = groups::validator::item(&changes.all) {
++    if let Some(item) = groups::validator::item(&changes.all, &changes.archived_events) {
+         items.push(item);
+     }
+     if let Some(stop) = stop.as_ref() {
+diff --git a/crates/features/inbox/src/read.rs b/crates/features/inbox/src/read.rs
+index 7ba9bc1d7..83eef4543 100644
+--- a/crates/features/inbox/src/read.rs
++++ b/crates/features/inbox/src/read.rs
+@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
+ use osq_core::{FeatureError, StackCircle};
+ use osq_kernel_config::{Config, VcsConfig, load_config};
+ use osq_kernel_storage::{
+-    ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, TreeCandidate, change_trees,
+-    list_changes, list_tree_changes, read_autopilot_marker, read_change, read_plan_run,
+-    read_stack_circles, read_usage_pause,
++    ArchivedEvents, ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, TreeCandidate,
++    change_trees, list_changes, list_tree_changes, read_archived_events, read_autopilot_marker,
++    read_change, read_plan_run, read_stack_circles, read_usage_pause,
+ };
+ use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root, stacked_root};
+ 
+@@ -22,6 +22,8 @@ pub(crate) struct Changes {
+     pub(crate) autopilot: Vec<Option<String>>,
+     /// The project root's changes, for the landed group.
+     pub(crate) root: Vec<ChangeSnapshot>,
++    /// Each archived listed change's archive time and validator runs.
++    pub(crate) archived_events: Vec<ArchivedEvents>,
+     /// The archived worktree changes and their git facts.
+     pub(crate) archived: Vec<ArchivedChange>,
+     /// Every listed change folder's path, for the recorded pids.
+@@ -66,12 +68,14 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
+     let entries = list_tree_changes(&trees);
+     let paths = entries.iter().map(|entry| entry.path.clone()).collect();
+     let read = read_entries(&entries)?;
++    let archived_events = read_archived_events(&entries);
+     let archived = archived_changes(&vcs, &config, &trees, &entries, &read.snapshots, &worktrees)?;
+     Ok(Changes {
+         all: read.snapshots,
+         pauses: read.pauses,
+         autopilot: read.autopilot,
+         root: read_root(root)?.snapshots,
++        archived_events,
+         archived,
+         paths,
+         circles,
+@@ -83,12 +87,14 @@ pub(crate) fn changes(root: &Path) -> Result<Changes, FeatureError> {
+ fn root_only(root: &Path, config: Config) -> Result<Changes, FeatureError> {
+     let entries = list_changes(root);
+     let paths = entries.iter().map(|entry| entry.path.clone()).collect();
++    let archived_events = read_archived_events(&entries);
+     let read = read_entries(&entries)?;
+     Ok(Changes {
+         all: read.snapshots.clone(),
+         pauses: read.pauses,
+         autopilot: read.autopilot,
+         root: read.snapshots,
++        archived_events,
+         archived: Vec::new(),
+         paths,
+         circles: Vec::new(),
+diff --git a/crates/features/show/src/status.rs b/crates/features/show/src/status.rs
+index 694277b63..ce69e90b7 100644
+--- a/crates/features/show/src/status.rs
++++ b/crates/features/show/src/status.rs
+@@ -3,7 +3,6 @@
+ mod active;
+ mod archived;
+ mod rejected;
+-mod snapshot;
+ mod sync;
+ mod watcher;
+ 
+diff --git a/crates/features/show/src/status/snapshot.rs b/crates/features/show/src/status/snapshot.rs
+deleted file mode 100644
+index d54810afb..000000000
+--- a/crates/features/show/src/status/snapshot.rs
++++ /dev/null
+@@ -1,69 +0,0 @@
+-//! Reading archived changes for the validator line, tolerating old event lines.
+-
+-use std::collections::BTreeMap;
+-use std::fs;
+-use std::path::Path;
+-
+-use osq_core::{ChangeState, ChangeStatus, Event, Stream, TaskId, parse_event_line};
+-use osq_kernel_storage::{ChangeEntry, ChangeSnapshot, EventFacts, TableEvent, read_change};
+-
+-use super::id;
+-
+-/// One archived change's snapshot, falling back to its validator events alone.
+-///
+-/// Implements: rust-show/status-text-equals-typescript-s
+-pub(crate) fn read(entry: &ChangeEntry) -> ChangeSnapshot {
+-    read_change(entry).unwrap_or_else(|_| fallback(entry, validator_events(&entry.path)))
+-}
+-
+-/// A snapshot holding only the change stream's readable validator runs.
+-fn fallback(entry: &ChangeEntry, table_events: Vec<TableEvent>) -> ChangeSnapshot {
+-    ChangeSnapshot {
+-        id: id(&entry.folder),
+-        folder: entry.folder.clone(),
+-        location: entry.location,
+-        title: None,
+-        goal: None,
+-        planner: None,
+-        approved: false,
+-        approved_at: None,
+-        archive_time: None,
+-        tasks: Vec::new(),
+-        state: ChangeState::new(std::iter::empty::<TaskId>()),
+-        status: ChangeStatus::Archived,
+-        facts: Some(EventFacts {
+-            started: BTreeMap::new(),
+-            halts: 0,
+-            cost: None,
+-            dead_attempts: Vec::new(),
+-            archived_at: None,
+-            table_events,
+-            outcomes: BTreeMap::new(),
+-        }),
+-        plan_records: Vec::new(),
+-        manifest_notices: None,
+-        disclosures: Vec::new(),
+-        deltas: Vec::new(),
+-        verify: String::new(),
+-        proposal: false,
+-        brief: false,
+-        before_approval: None,
+-        change_regressed: None,
+-    }
+-}
+-
+-/// The change stream's `validator_ran` events that read, in file order.
+-fn validator_events(folder: &Path) -> Vec<TableEvent> {
+-    let path = folder.join(".run").join("events").join("change.jsonl");
+-    let text = fs::read_to_string(path).unwrap_or_default();
+-    text.lines()
+-        .filter(|line| !line.trim().is_empty())
+-        .filter_map(|line| parse_event_line(line.trim()).ok())
+-        .filter(|envelope| matches!(envelope.event, Event::ValidatorRan(_)))
+-        .map(|envelope| TableEvent {
+-            stream: Stream::Change,
+-            timestamp: envelope.timestamp,
+-            event: envelope.event,
+-        })
+-        .collect()
+-}
+diff --git a/crates/features/show/src/status/watcher.rs b/crates/features/show/src/status/watcher.rs
+index 7dd97c6d8..7353583ce 100644
+--- a/crates/features/show/src/status/watcher.rs
++++ b/crates/features/show/src/status/watcher.rs
+@@ -3,13 +3,13 @@
+ use std::path::{Path, PathBuf};
+ 
+ use osq_kernel_storage::{
+-    ChangeSnapshot, Location, WatchState, WatcherRecord, read_after_land_failure,
+-    read_autopilot_stop, read_watch_state, validator_failing,
++    WatchState, WatcherRecord, read_after_land_failure, read_archived_events, read_autopilot_stop,
++    read_watch_state, validator_failing,
+ };
+ 
+ use crate::facts::Facts;
+ 
+-use super::{id, snapshot};
++use super::id;
+ 
+ /// The watcher line, the log line and every pending record.
+ ///
+@@ -33,7 +33,7 @@ pub(crate) fn lines(root: &Path, facts: &Facts) -> Vec<String> {
+     } else {
+         lines.push("Watcher: not running — osq watch --background".to_owned());
+     }
+-    if let Some(failing) = validator_failing(&snapshots(facts)) {
++    if let Some(failing) = validator_failing(&read_archived_events(facts.entries())) {
+         let id = id(&failing.change);
+         lines.push(format!(
+             "Validator {} {}× in a row, last on {id}: {} — osq show {id}",
+@@ -85,13 +85,3 @@ fn with_waiting(line: String, watcher: Option<&WatcherRecord>) -> String {
+         _ => line,
+     }
+ }
+-
+-/// The archived changes' snapshots, in listing order.
+-fn snapshots(facts: &Facts) -> Vec<ChangeSnapshot> {
+-    facts
+-        .entries()
+-        .iter()
+-        .filter(|entry| entry.location == Location::Archived)
+-        .map(snapshot::read)
+-        .collect()
+-}
+diff --git a/crates/kernel/storage/src/lib.rs b/crates/kernel/storage/src/lib.rs
+index e08768379..4edf6ebcd 100644
+--- a/crates/kernel/storage/src/lib.rs
++++ b/crates/kernel/storage/src/lib.rs
+@@ -16,25 +16,26 @@ pub use model::{
+ pub use query::tables::{HISTORY_TABLES, HistoryTable};
+ pub use query::{HistoryQueryError, HistoryRows, HistoryValue, query_history};
+ pub use read::{
+-    AfterLandFailure, AutopilotMarker, AutopilotStop, CapabilityDelta, CapabilitySidecars,
+-    ChangeEntry, ChangeFiles, ChangeLookupError, ChangeSnapshot, ChangeTree, DeadAttempt,
+-    DependencyPair, DoneMarker, EventFacts, HaltMarker, ItemApproval, LandFacts, LandTask,
+-    LinkEntry, Location, LockFile, ManifestNotices, ManualEdit, Notice, NowFacts, NowTask,
+-    PauseRecord, PlanRecord, PlanRunRecord, PreSpawnHistory, QueueApproval, QueueApprovalEntry,
+-    QueueEntry, QueueTitle, ResultSections, RetryContext, RetryGroup, RunningLock, ScopeHistory,
+-    ScopeResolver, ServiceRecord, StartCount, StorageError, TableEvent, TaskDisclosure,
+-    TaskEventFile, TaskFile, TaskHistory, TaskMarkers, TaskOutcomeFacts, TaskSize, TreeCandidate,
+-    ValidationRun, ValidatorFailing, WatchState, WatcherMode, WatcherRecord, archive_tried,
+-    change_folder_seal, change_trees, changes_named, find_change, frontmatter_string, goal_section,
+-    item_approval, list_changes, list_tree_changes, markdown_body, parse_result_sections,
+-    planning_token_models, read_after_land_failure, read_archive, read_autopilot_marker,
+-    read_autopilot_stop, read_capability_sidecars, read_change, read_change_files,
+-    read_change_fixes, read_dead_output, read_dependencies_added, read_history, read_land_facts,
+-    read_latest_validation, read_manual_edits, read_now_facts, read_plan_run, read_plan_run_record,
+-    read_queue_approval, read_queue_entries, read_queue_titles, read_recorded_pids,
+-    read_rejection_planner, read_result_disclosures, read_retry_context, read_stack_circles,
+-    read_task_event_files, read_task_history, read_task_sizes, read_usage_pause, read_watch_state,
+-    timestamp_ms, validator_failing, watch_state_dir, write_autopilot_marker, write_autopilot_stop,
++    AfterLandFailure, ArchivedEvents, AutopilotMarker, AutopilotStop, CapabilityDelta,
++    CapabilitySidecars, ChangeEntry, ChangeFiles, ChangeLookupError, ChangeSnapshot, ChangeTree,
++    DeadAttempt, DependencyPair, DoneMarker, EventFacts, HaltMarker, ItemApproval, LandFacts,
++    LandTask, LinkEntry, Location, LockFile, ManifestNotices, ManualEdit, Notice, NowFacts,
++    NowTask, PauseRecord, PlanRecord, PlanRunRecord, PreSpawnHistory, QueueApproval,
++    QueueApprovalEntry, QueueEntry, QueueTitle, ResultSections, RetryContext, RetryGroup,
++    RunningLock, ScopeHistory, ScopeResolver, ServiceRecord, StartCount, StorageError, TableEvent,
++    TaskDisclosure, TaskEventFile, TaskFile, TaskHistory, TaskMarkers, TaskOutcomeFacts, TaskSize,
++    TreeCandidate, ValidationRun, ValidatorFailing, WatchState, WatcherMode, WatcherRecord,
++    archive_tried, change_folder_seal, change_trees, changes_named, find_change,
++    frontmatter_string, goal_section, item_approval, list_changes, list_tree_changes,
++    markdown_body, parse_result_sections, planning_token_models, read_after_land_failure,
++    read_archive, read_archived_events, read_autopilot_marker, read_autopilot_stop,
++    read_capability_sidecars, read_change, read_change_files, read_change_fixes, read_dead_output,
++    read_dependencies_added, read_history, read_land_facts, read_latest_validation,
++    read_manual_edits, read_now_facts, read_plan_run, read_plan_run_record, read_queue_approval,
++    read_queue_entries, read_queue_titles, read_recorded_pids, read_rejection_planner,
++    read_result_disclosures, read_retry_context, read_stack_circles, read_task_event_files,
++    read_task_history, read_task_sizes, read_usage_pause, read_watch_state, timestamp_ms,
++    validator_failing, watch_state_dir, write_autopilot_marker, write_autopilot_stop,
+     write_plan_run, write_queue_approval,
+ };
+ pub use scope::{
+diff --git a/crates/kernel/storage/src/read/archived_events.rs b/crates/kernel/storage/src/read/archived_events.rs
+new file mode 100644
+index 000000000..927339a48
+--- /dev/null
++++ b/crates/kernel/storage/src/read/archived_events.rs
+@@ -0,0 +1,70 @@
++//! Reading only the archive and validator events of each archived change.
++//!
++//! One file of each archived change is enough to pick the failing validator
++//! run, so a command that lists the archive never folds every change's files.
++//!
++//! Implements: rust-storage/archived-events
++
++use std::fs;
++
++use osq_core::event::ValidatorRanData;
++use osq_core::{Event, parse_event_line};
++
++use super::text::timestamp_ms;
++use super::{ChangeEntry, Location};
++
++/// The archive time and validator runs one archived change's stream holds.
++///
++/// Implements: rust-storage/archived-events
++#[derive(Clone, Debug, PartialEq)]
++pub struct ArchivedEvents {
++    /// The archived change's listing entry.
++    pub entry: ChangeEntry,
++    /// The last readable `archived` event's timestamp.
++    pub archived_at: Option<String>,
++    /// Each `validator_ran` event's timestamp and data, in file order.
++    pub validator_runs: Vec<(String, ValidatorRanData)>,
++}
++
++/// Reads the archive and validator events of each archived entry, in order.
++///
++/// Implements: rust-storage/archived-events
++#[must_use]
++pub fn read_archived_events(entries: &[ChangeEntry]) -> Vec<ArchivedEvents> {
++    entries
++        .iter()
++        .filter(|entry| entry.location == Location::Archived)
++        .map(read_one)
++        .collect()
++}
++
++/// Reads one archived change's `change.jsonl`, passing over damaged lines.
++fn read_one(entry: &ChangeEntry) -> ArchivedEvents {
++    let mut archived_at = None;
++    let mut validator_runs = Vec::new();
++    let path = entry.path.join(".run").join("events").join("change.jsonl");
++    if let Ok(text) = fs::read_to_string(path) {
++        for line in text.lines() {
++            if !line.contains("\"archived\"") && !line.contains("\"validator_ran\"") {
++                continue;
++            }
++            let Ok(envelope) = parse_event_line(line) else {
++                continue;
++            };
++            match envelope.event {
++                Event::Archived(_) => {
++                    if timestamp_ms(&envelope.timestamp).is_some() {
++                        archived_at = Some(envelope.timestamp);
++                    }
++                }
++                Event::ValidatorRan(data) => validator_runs.push((envelope.timestamp, data)),
++                _ => {}
++            }
++        }
++    }
++    ArchivedEvents {
++        entry: entry.clone(),
++        archived_at,
++        validator_runs,
++    }
++}
+diff --git a/crates/kernel/storage/src/read/mod.rs b/crates/kernel/storage/src/read/mod.rs
+index 46f58a878..54f5e11a3 100644
+--- a/crates/kernel/storage/src/read/mod.rs
++++ b/crates/kernel/storage/src/read/mod.rs
+@@ -4,6 +4,7 @@
+ //! with rust-core and reads Markdown only as far as the tables need.
+ //!
+ //! Implements: rust-storage/change-listing
++//! Implements: rust-storage/archived-events
+ //! Implements: rust-storage/change-snapshot
+ //! Implements: rust-storage/text-fields
+ //! Implements: rust-storage/event-file-errors
+@@ -54,6 +55,7 @@
+ //! Implements: rust-storage/stack-circles
+ //! Implements: rust-storage/failed-archive-record
+ 
++mod archived_events;
+ mod autopilot;
+ mod change_files;
+ mod coverage;
+@@ -84,6 +86,7 @@ mod validation;
+ mod validator;
+ mod watch;
+ 
++pub use archived_events::{ArchivedEvents, read_archived_events};
+ pub use autopilot::{
+     AutopilotMarker, read_autopilot_marker, write_autopilot_marker, write_autopilot_stop,
+ };
+diff --git a/crates/kernel/storage/src/read/validator.rs b/crates/kernel/storage/src/read/validator.rs
+index 5258a1ee6..506eccc56 100644
+--- a/crates/kernel/storage/src/read/validator.rs
++++ b/crates/kernel/storage/src/read/validator.rs
+@@ -5,11 +5,10 @@
+ //!
+ //! Implements: rust-storage/validator-failing-record
+ 
+-use osq_core::Event;
+ use osq_core::event::ValidatorOutcome;
+ 
++use super::ArchivedEvents;
+ use super::text::timestamp_ms;
+-use super::{ChangeSnapshot, Location};
+ 
+ /// The latest failing validator run across the archived changes.
+ ///
+@@ -30,25 +29,16 @@ pub struct ValidatorFailing {
+ ///
+ /// Implements: rust-storage/validator-failing-record
+ #[must_use]
+-pub fn validator_failing(snapshots: &[ChangeSnapshot]) -> Option<ValidatorFailing> {
++pub fn validator_failing(archive: &[ArchivedEvents]) -> Option<ValidatorFailing> {
+     let mut runs = Vec::new();
+-    for snapshot in snapshots {
+-        if snapshot.location != Location::Archived {
+-            continue;
+-        }
+-        let Some(facts) = &snapshot.facts else {
+-            continue;
+-        };
+-        for event in &facts.table_events {
+-            let Event::ValidatorRan(data) = &event.event else {
+-                continue;
+-            };
++    for record in archive {
++        for (timestamp, data) in &record.validator_runs {
+             if data.outcome == ValidatorOutcome::NotRun {
+                 continue;
+             }
+             runs.push(Run {
+-                change: &snapshot.folder,
+-                time: timestamp_ms(&event.timestamp).unwrap_or(0),
++                change: &record.entry.folder,
++                time: timestamp_ms(timestamp).unwrap_or(0),
+                 outcome: data.outcome,
+                 output: data.output.as_deref(),
+             });
+diff --git a/crates/kernel/storage/tests/reading_archived_events.rs b/crates/kernel/storage/tests/reading_archived_events.rs
+new file mode 100644
+index 000000000..0206f96b5
+--- /dev/null
++++ b/crates/kernel/storage/tests/reading_archived_events.rs
+@@ -0,0 +1,127 @@
++//! Proves reading the archive and validator events of each archived change.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::event::{Nullable, ValidatorOutcome, ValidatorRanData};
++use osq_kernel_storage::{
++    ArchivedEvents, ChangeEntry, Location, list_changes, read_archived_events,
++};
++
++/// The archive event's time for rows that share A1.
++const A1: &str = "2026-10-01T10:00:00.000Z";
++/// The later archive event's time.
++const A2: &str = "2026-10-02T10:00:00.000Z";
++
++/// A fresh temporary project root for one scenario.
++fn temp_root(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("reading_archived_events")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    root
++}
++
++/// Writes a file, creating its parent folders.
++fn write(path: &Path, text: &str) {
++    fs::create_dir_all(
++        path.parent()
++            .expect("get the fixture file's parent directory"),
++    )
++    .expect("create the fixture file's parent directory");
++    fs::write(path, text).expect("write the fixture file");
++}
++
++/// An `archived` event line at one timestamp.
++fn archived_event(timestamp: &str) -> String {
++    format!(
++        "{{\"type\":\"archived\",\"timestamp\":\"{timestamp}\",\"data\":{{\"archivePath\":\"p\"}}}}\n"
++    )
++}
++
++/// A `validator_ran` event line at one timestamp.
++fn validator_event(timestamp: &str) -> String {
++    format!(
++        "{{\"type\":\"validator_ran\",\"timestamp\":\"{timestamp}\",\"data\":{{\"outcome\":\"failed\",\"harness\":\"claude\",\"model\":\"m\",\"duration\":1,\"exitCode\":null,\"scenarios\":1,\"findings\":[],\"restored\":[],\"output\":\"boom\"}}}}\n"
++    )
++}
++
++/// The data [`validator_event`] writes.
++fn validator_data() -> ValidatorRanData {
++    ValidatorRanData {
++        outcome: ValidatorOutcome::Failed,
++        harness: String::from("claude"),
++        model: String::from("m"),
++        duration: serde_json::Number::from(1_u64),
++        exit_code: Nullable(None),
++        scenarios: 1,
++        findings: serde_json::json!([]),
++        restored: Vec::new(),
++        reason: None,
++        output: Some(String::from("boom")),
++    }
++}
++
++/// Writes an archived change folder with the given `change.jsonl` text.
++fn archived_change(root: &Path, folder: &str, events: &str) {
++    let dir = root.join("openspec/changes/archive").join(folder);
++    fs::create_dir_all(&dir).expect("create the archived change folder");
++    write(&dir.join(".run/events/change.jsonl"), events);
++}
++
++/// The expected record of one archived change.
++fn expected(root: &Path, folder: &str, archived_at: Option<&str>) -> ArchivedEvents {
++    ArchivedEvents {
++        entry: ChangeEntry {
++            folder: folder.to_owned(),
++            location: Location::Archived,
++            path: root.join("openspec/changes/archive").join(folder),
++        },
++        archived_at: archived_at.map(ToOwned::to_owned),
++        validator_runs: Vec::new(),
++    }
++}
++
++/// Proves every row of "Archived events of each change".
++///
++/// Covers: rust-storage/archived-events-of-each-change
++#[test]
++fn archived_events_of_each_change() {
++    let root = temp_root("archived_events_of_each_change");
++    let validator = validator_event(A1);
++    let a1 = archived_event(A1);
++    let a2 = archived_event(A2);
++
++    write(
++        &root.join("openspec/changes/009-open/.run/events/change.jsonl"),
++        &format!("{validator}{a2}"),
++    );
++    archived_change(&root, "001-good", &format!("{validator}{a2}"));
++    archived_change(
++        &root,
++        "002-broken",
++        &format!("{{\"type\":\"archived\"\nnot json\n\n{a1}"),
++    );
++    archived_change(
++        &root,
++        "003-twice",
++        &format!("{a2}{a1}{}", archived_event("later")),
++    );
++    fs::create_dir_all(root.join("openspec/changes/archive/004-none"))
++        .expect("create the folder without events");
++    let bytes = root.join("openspec/changes/archive/005-bytes");
++    fs::create_dir_all(bytes.join(".run/events")).expect("create the bytes folder");
++    fs::write(bytes.join(".run/events/change.jsonl"), [0xFF, 0xFE, b'\n'])
++        .expect("write the non-UTF-8 stream");
++
++    let mut good = expected(&root, "001-good", Some(A2));
++    good.validator_runs.push((A1.to_owned(), validator_data()));
++    let expected = vec![
++        good,
++        expected(&root, "002-broken", Some(A1)),
++        expected(&root, "003-twice", Some(A1)),
++        expected(&root, "004-none", None),
++        expected(&root, "005-bytes", None),
++    ];
++    assert_eq!(read_archived_events(&list_changes(&root)), expected);
++}
+diff --git a/crates/kernel/storage/tests/reading_validator_failing.rs b/crates/kernel/storage/tests/reading_validator_failing.rs
+index 2e86871e0..cffbd999d 100644
+--- a/crates/kernel/storage/tests/reading_validator_failing.rs
++++ b/crates/kernel/storage/tests/reading_validator_failing.rs
+@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
+ 
+ use osq_core::event::ValidatorOutcome;
+ use osq_kernel_storage::{
+-    ChangeSnapshot, ValidatorFailing, list_changes, read_change, validator_failing,
++    ArchivedEvents, ValidatorFailing, list_changes, read_archived_events, validator_failing,
+ };
+ 
+ /// A fresh temporary project root for one row, named after the test and row.
+@@ -59,12 +59,9 @@ fn validator_ran(outcome: &str, timestamp: &str, output: Option<&str>) -> String
+     )
+ }
+ 
+-/// Reads every change folder of a root into its snapshot.
+-fn snapshots(root: &Path) -> Vec<ChangeSnapshot> {
+-    list_changes(root)
+-        .iter()
+-        .map(|entry| read_change(entry).expect("the change reads"))
+-        .collect()
++/// Reads every archived change folder's events of a root.
++fn archived(root: &Path) -> Vec<ArchivedEvents> {
++    read_archived_events(&list_changes(root))
+ }
+ 
+ /// A failing record with the row's change, outcome, run count and error.
+@@ -121,7 +118,7 @@ fn validator_failing_runs() {
+         let root = temp_root(&format!("validator_failing_runs_{name}"));
+         change(&root, true, "201-v", "V", first);
+         change(&root, true, "202-w", "W", second);
+-        assert_eq!(validator_failing(&snapshots(&root)), expected, "row {name}");
++        assert_eq!(validator_failing(&archived(&root)), expected, "row {name}");
+     }
+ }
+ 
+@@ -146,7 +143,7 @@ fn validator_failing_timestamp_edges() {
+         &validator_ran("failed", "1970-01-01T00:00:00.000Z", Some("from epoch")),
+     );
+     assert_eq!(
+-        validator_failing(&snapshots(&root)),
++        validator_failing(&archived(&root)),
+         Some(record("302-b", ValidatorOutcome::Failed, 2, "from epoch"))
+     );
+ 
+@@ -166,7 +163,7 @@ fn validator_failing_timestamp_edges() {
+         &validator_ran("failed", "2026-10-01T10:00:00.000Z", Some("equal")),
+     );
+     assert_eq!(
+-        validator_failing(&snapshots(&root)),
++        validator_failing(&archived(&root)),
+         Some(record("202-w", ValidatorOutcome::Failed, 1, "equal"))
+     );
+ 
+@@ -190,7 +187,7 @@ fn validator_failing_timestamp_edges() {
+         &validator_ran("unreadable", "2026-10-02T10:00:00.000Z", Some("x")),
+     );
+     assert_eq!(
+-        validator_failing(&snapshots(&root)),
++        validator_failing(&archived(&root)),
+         Some(record("201-v", ValidatorOutcome::Failed, 2, "late"))
+     );
+ }
+@@ -233,7 +230,7 @@ fn validator_failing_outcomes() {
+             "V",
+             &validator_ran(outcome, "2026-10-01T10:00:00.000Z", Some(" \n ")),
+         );
+-        assert_eq!(validator_failing(&snapshots(&root)), expected, "row {name}");
++        assert_eq!(validator_failing(&archived(&root)), expected, "row {name}");
+     }
+ }
+ 
+@@ -250,5 +247,5 @@ fn validator_failing_ignores_active() {
+         "V",
+         &validator_ran("failed", "2026-10-01T10:00:00.000Z", Some("boom")),
+     );
+-    assert_eq!(validator_failing(&snapshots(&root)), None);
++    assert_eq!(validator_failing(&archived(&root)), None);
+ }
+diff --git a/openspec/changes/437-rust-status-speed/.run/dead/1.md b/openspec/changes/437-rust-status-speed/.run/dead/1.md
+new file mode 100644
+index 000000000..8f222eb5f
+--- /dev/null
++++ b/openspec/changes/437-rust-status-speed/.run/dead/1.md
+@@ -0,0 +1,4 @@
++---
++reason: scope_violation
++---
++crates/kernel/storage/tests/reading_archived_events.rs
+diff --git a/openspec/changes/437-rust-status-speed/.run/events/1.jsonl b/openspec/changes/437-rust-status-speed/.run/events/1.jsonl
+new file mode 100644
+index 000000000..8c29fe427
+--- /dev/null
++++ b/openspec/changes/437-rust-status-speed/.run/events/1.jsonl
+@@ -0,0 +1,338 @@
++{"data":{"command":"cargo test -p osq-kernel-storage -p osq-feature-show -p osq-feature-doctor -p osq-feature-inbox","exitCode":0,"expected":"green","log":".run/logs/1-1.log","mismatch":false,"output":"test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/stack_circles.rs (target/debug/deps/stack_circles-ac93fbd462b24f18)\n\nrunning 1 test\ntest circles_on_disk ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/task_outcome_query.rs (target/debug/deps/task_outcome_query-193ae762873dc908)\n\nrunning 2 tests\ntest rejected_snapshots_give_no_outcome ... ok\ntest query_rows_equal_the_table_rows ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_doctor\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_inbox\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_show\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s","phase":"pre_spawn","task":"1"},"timestamp":"2026-12-29T21:49:37.759Z","type":"verify_ran"}
++{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.0.0","timeoutSeconds":3600},"timestamp":"2026-12-29T21:49:37.857Z","type":"started"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/.run/results/1.md","tool":"read"},"timestamp":"2026-12-29T21:58:44.639Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/proposal.md","tool":"read"},"timestamp":"2026-12-29T21:58:44.660Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/tasks/1.md","tool":"read"},"timestamp":"2026-12-29T21:58:44.694Z","type":"tool"}
++{"data":{"cachedTokens":0,"candidateTokens":134,"cost":0.0026299500000000003,"promptTokens":16861,"reasoningTokens":34,"totalTokens":16995},"timestamp":"2026-12-29T21:58:44.739Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-storage/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:44.808Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-doctor/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:44.895Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-inbox/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:45.038Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-show/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:45.123Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-cli/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:45.250Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-vcs/spec.md","tool":"read"},"timestamp":"2026-12-29T21:58:45.354Z","type":"tool"}
++{"data":{"cachedTokens":16640,"candidateTokens":286,"cost":0.00058782,"promptTokens":2414,"reasoningTokens":7,"totalTokens":2700},"timestamp":"2026-12-29T21:58:45.413Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/validator.rs","tool":"read"},"timestamp":"2026-12-29T21:58:45.456Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"read"},"timestamp":"2026-12-29T21:58:45.550Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"read"},"timestamp":"2026-12-29T21:58:45.682Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"read"},"timestamp":"2026-12-29T21:58:45.767Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status/snapshot.rs","tool":"read"},"timestamp":"2026-12-29T21:58:45.814Z","type":"tool"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"read"},"timestamp":"2026-12-29T21:58:46.868Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"read"},"timestamp":"2026-12-29T21:58:46.995Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"read"},"timestamp":"2026-12-29T21:58:47.087Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/inbox.rs","tool":"read"},"timestamp":"2026-12-29T21:58:47.161Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/groups/validator.rs","tool":"read"},"timestamp":"2026-12-29T21:58:47.283Z","type":"tool"}
++{"data":{"cachedTokens":18944,"candidateTokens":386,"cost":0.001535982,"promptTokens":8297,"reasoningTokens":5,"totalTokens":8683},"timestamp":"2026-12-29T21:58:47.524Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/listing.rs","tool":"read"},"timestamp":"2026-12-29T21:58:47.711Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/text.rs","tool":"read"},"timestamp":"2026-12-29T21:58:47.821Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status.rs","tool":"read"},"timestamp":"2026-12-29T21:58:48.055Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/snapshot.rs","tool":"read"},"timestamp":"2026-12-29T21:58:48.146Z","type":"tool"}
++{"data":{"summary":"crates/features/doctor/src/doctor/changes.rs","tool":"read"},"timestamp":"2026-12-29T21:58:48.212Z","type":"tool"}
++{"data":{"summary":"validator_failing|read_archived_events|ArchivedEvents|snapsh","tool":"grep"},"timestamp":"2026-12-29T21:58:48.339Z","type":"tool"}
++{"data":{"cachedTokens":27136,"candidateTokens":312,"cost":0.0025001579999999993,"promptTokens":14177,"reasoningTokens":175,"totalTokens":14489},"timestamp":"2026-12-29T21:58:48.657Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/snapshot/events.rs","tool":"read"},"timestamp":"2026-12-29T21:58:48.920Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/facts.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.073Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status/archived.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.168Z","type":"tool"}
++{"data":{"summary":"struct ValidatorRanData|enum Event|parse_event_line|struct E","tool":"grep"},"timestamp":"2026-12-29T21:58:49.198Z","type":"tool"}
++{"data":{"cachedTokens":41216,"candidateTokens":225,"cost":0.001897698,"promptTokens":10823,"reasoningTokens":26,"totalTokens":11048},"timestamp":"2026-12-29T21:58:49.227Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.330Z","type":"tool"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.401Z","type":"tool"}
++{"data":{"summary":"crates/core/src/event/outcomes.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.503Z","type":"tool"}
++{"data":{"summary":"read_archived_events|archived_events|ArchivedEvents|validato","tool":"grep"},"timestamp":"2026-12-29T21:58:49.598Z","type":"tool"}
++{"data":{"cachedTokens":51968,"candidateTokens":293,"cost":0.001577754,"promptTokens":7675,"reasoningTokens":158,"totalTokens":7968},"timestamp":"2026-12-29T21:58:49.677Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/groups.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.763Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/needs.rs","tool":"read"},"timestamp":"2026-12-29T21:58:49.849Z","type":"tool"}
++{"data":{"summary":"crates/features/{show,doctor,inbox}/tests/**/*.rs","tool":"glob"},"timestamp":"2026-12-29T21:58:50.028Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/*.rs","tool":"glob"},"timestamp":"2026-12-29T21:58:50.089Z","type":"tool"}
++{"data":{"cachedTokens":59392,"candidateTokens":195,"cost":0.001970676,"promptTokens":8114,"reasoningTokens":764,"totalTokens":8309},"timestamp":"2026-12-29T21:58:50.162Z","type":"tokens"}
++{"data":{"summary":"crates/features/doctor/tests/doctor_validator.rs","tool":"read"},"timestamp":"2026-12-29T21:58:50.199Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/tests/validator.rs","tool":"read"},"timestamp":"2026-12-29T21:58:50.221Z","type":"tool"}
++{"data":{"summary":"crates/features/show/tests/status_command.rs","tool":"read"},"timestamp":"2026-12-29T21:58:50.241Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/needs/mod.rs","tool":"read"},"timestamp":"2026-12-29T21:58:50.383Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/groups/mod.rs","tool":"read"},"timestamp":"2026-12-29T21:58:50.543Z","type":"tool"}
++{"data":{"summary":"Validator |validator|snapshot|status.*lines|watcher","tool":"grep"},"timestamp":"2026-12-29T21:58:50.670Z","type":"tool"}
++{"data":{"cachedTokens":67328,"candidateTokens":357,"cost":0.001177734,"promptTokens":4933,"reasoningTokens":36,"totalTokens":5290},"timestamp":"2026-12-29T21:58:50.884Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/Cargo.toml","tool":"read"},"timestamp":"2026-12-29T21:58:50.937Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_listing.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.014Z","type":"tool"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.122Z","type":"tool"}
++{"data":{"summary":"struct ArchivedData|struct DoneData","tool":"grep"},"timestamp":"2026-12-29T21:58:51.237Z","type":"tool"}
++{"data":{"summary":"scripts/verify-rust.sh","tool":"read"},"timestamp":"2026-12-29T21:58:51.324Z","type":"tool"}
++{"data":{"cachedTokens":72192,"candidateTokens":292,"cost":0.003725976,"promptTokens":16600,"reasoningTokens":1407,"totalTokens":16892},"timestamp":"2026-12-29T21:58:51.500Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.571Z","type":"tool"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.630Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/lib.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.652Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/pending.rs","tool":"read"},"timestamp":"2026-12-29T21:58:51.683Z","type":"tool"}
++{"data":{"cachedTokens":88576,"candidateTokens":248,"cost":0.001302528,"promptTokens":5892,"reasoningTokens":7,"totalTokens":6140},"timestamp":"2026-12-29T21:58:51.756Z","type":"tokens"}
++{"data":{"text":"I will write a new storage kernel module that reads archive times and validator runs from each archived change's `change.jsonl`.\n\n"},"timestamp":"2026-12-29T21:58:51.836Z","type":"text"}
++{"data":{"summary":"crates/kernel/storage/src/read/archived_events.rs","tool":"write"},"timestamp":"2026-12-29T21:58:51.951Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/archived_events.rs"},"timestamp":"2026-12-29T21:58:52.197Z","type":"file_changed"}
++{"data":{"cachedTokens":94464,"candidateTokens":624,"cost":0.004058442,"promptTokens":5439,"reasoningTokens":4308,"totalTokens":6063},"timestamp":"2026-12-29T21:58:52.361Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:52.523Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/validator.rs"},"timestamp":"2026-12-29T21:58:52.681Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:52.779Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-29T21:58:53.042Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:53.267Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/lib.rs"},"timestamp":"2026-12-29T21:58:53.367Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:53.442Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/validator.rs"},"timestamp":"2026-12-29T21:58:53.513Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:53.577Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-29T21:58:53.673Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:53.722Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/lib.rs"},"timestamp":"2026-12-29T21:58:53.769Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:53.904Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-29T21:58:54.009Z","type":"file_changed"}
++{"data":{"cachedTokens":99840,"candidateTokens":1054,"cost":0.0016882199999999998,"promptTokens":5026,"reasoningTokens":4,"totalTokens":6080},"timestamp":"2026-12-29T21:58:54.103Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:54.405Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-29T21:58:54.653Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/inbox.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:54.787Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/inbox.rs"},"timestamp":"2026-12-29T21:58:54.906Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.088Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-29T21:58:55.198Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.330Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status.rs"},"timestamp":"2026-12-29T21:58:55.378Z","type":"file_changed"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.416Z","type":"tool"}
++{"data":{"path":"crates/features/doctor/src/doctor/validator.rs"},"timestamp":"2026-12-29T21:58:55.441Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/groups/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.455Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/groups/validator.rs"},"timestamp":"2026-12-29T21:58:55.472Z","type":"file_changed"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.483Z","type":"tool"}
++{"data":{"path":"crates/features/doctor/src/doctor/validator.rs"},"timestamp":"2026-12-29T21:58:55.497Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.505Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-29T21:58:55.515Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.589Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-29T21:58:55.740Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/groups/validator.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:55.908Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/groups/validator.rs"},"timestamp":"2026-12-29T21:58:56.016Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:56.078Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-29T21:58:56.203Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:56.376Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-29T21:58:56.514Z","type":"file_changed"}
++{"data":{"summary":"rm crates/features/show/src/status/snapshot.rs","tool":"shell"},"timestamp":"2026-12-29T21:58:56.548Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:56.644Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-29T21:58:56.770Z","type":"file_changed"}
++{"data":{"cachedTokens":104704,"candidateTokens":2282,"cost":0.001916412,"promptTokens":1382,"reasoningTokens":43,"totalTokens":3664},"timestamp":"2026-12-29T21:58:56.883Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:57.027Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:57.173Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:57.294Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:57.368Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:57.470Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:57.515Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:57.554Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:57.682Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:57.929Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:58.104Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:58.359Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:58.579Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:58.746Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:58.828Z","type":"file_changed"}
++{"data":{"cachedTokens":105984,"candidateTokens":1058,"cost":0.001381002,"promptTokens":2739,"reasoningTokens":29,"totalTokens":3797},"timestamp":"2026-12-29T21:58:59.049Z","type":"tokens"}
++{"data":{"summary":"snapshots","tool":"grep"},"timestamp":"2026-12-29T21:58:59.231Z","type":"tool"}
++{"data":{"cachedTokens":108544,"candidateTokens":71,"cost":0.000617082,"promptTokens":1547,"reasoningTokens":28,"totalTokens":1618},"timestamp":"2026-12-29T21:58:59.452Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-29T21:58:59.548Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-29T21:58:59.638Z","type":"file_changed"}
++{"data":{"cachedTokens":110080,"candidateTokens":143,"cost":0.00045279,"promptTokens":213,"reasoningTokens":8,"totalTokens":356},"timestamp":"2026-12-29T21:58:59.796Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_archived_events.rs","tool":"write"},"timestamp":"2026-12-29T21:58:59.945Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_archived_events.rs"},"timestamp":"2026-12-29T21:59:00.070Z","type":"file_changed"}
++{"data":{"cachedTokens":110080,"candidateTokens":1277,"cost":0.00173994,"promptTokens":394,"reasoningTokens":974,"totalTokens":1671},"timestamp":"2026-12-29T21:59:00.154Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"read"},"timestamp":"2026-12-29T21:59:00.187Z","type":"tool"}
++{"data":{"summary":"cargo fmt --all && cargo test -p osq-kernel-storage -p osq-f","tool":"shell"},"timestamp":"2026-12-29T21:59:00.240Z","type":"tool"}
++{"data":{"cachedTokens":110336,"candidateTokens":196,"cost":0.000827208,"promptTokens":2420,"reasoningTokens":26,"totalTokens":2616},"timestamp":"2026-12-29T21:59:00.330Z","type":"tokens"}
++{"data":{"summary":"cargo fmt --all && OSQ_CHANGE=openspec/changes/437-rust-stat","tool":"shell"},"timestamp":"2026-12-29T21:59:00.420Z","type":"tool"}
++{"data":{"cachedTokens":112640,"candidateTokens":118,"cost":0.00292782,"promptTokens":16274,"reasoningTokens":130,"totalTokens":16392},"timestamp":"2026-12-29T21:59:00.539Z","type":"tokens"}
++{"data":{"summary":"scripts/mutants-rust.sh","tool":"read"},"timestamp":"2026-12-29T21:59:00.709Z","type":"tool"}
++{"data":{"cachedTokens":128768,"candidateTokens":60,"cost":0.003297654,"promptTokens":18141,"reasoningTokens":257,"totalTokens":18201},"timestamp":"2026-12-29T21:59:00.851Z","type":"tokens"}
++{"data":{"summary":"out=$(mktemp -d -p /tmp/opencode mutants.XXXXXX) && cargo mu","tool":"shell"},"timestamp":"2026-12-29T21:59:00.949Z","type":"tool"}
++{"data":{"cachedTokens":146688,"candidateTokens":177,"cost":0.0007058640000000001,"promptTokens":892,"reasoningTokens":43,"totalTokens":1069},"timestamp":"2026-12-29T21:59:01.070Z","type":"tokens"}
++{"data":{"summary":"ls /tmp/opencode/mutants.QB9fso && cat /tmp/opencode/mutants","tool":"shell"},"timestamp":"2026-12-29T21:59:01.192Z","type":"tool"}
++{"data":{"cachedTokens":147456,"candidateTokens":112,"cost":0.000828168,"promptTokens":560,"reasoningTokens":391,"totalTokens":672},"timestamp":"2026-12-29T21:59:01.419Z","type":"tokens"}
++{"data":{"summary":"find /tmp/opencode/mutants.QB9fso -maxdepth 3 -type f | head","tool":"shell"},"timestamp":"2026-12-29T21:59:01.744Z","type":"tool"}
++{"data":{"cachedTokens":147968,"candidateTokens":98,"cost":0.000592704,"promptTokens":592,"reasoningTokens":2,"totalTokens":690},"timestamp":"2026-12-29T21:59:02.020Z","type":"tokens"}
++{"data":{"summary":"python3 - <<'PY'\nimport json\np='/tmp/opencode/mutants.QB9fso","tool":"shell"},"timestamp":"2026-12-29T21:59:02.283Z","type":"tool"}
++{"data":{"cachedTokens":148480,"candidateTokens":156,"cost":0.0007445399999999999,"promptTokens":1310,"reasoningTokens":15,"totalTokens":1466},"timestamp":"2026-12-29T21:59:02.567Z","type":"tokens"}
++{"data":{"summary":"head -c 1500 /tmp/opencode/mutants.QB9fso/mutants.out/outcom","tool":"shell"},"timestamp":"2026-12-29T21:59:02.808Z","type":"tool"}
++{"data":{"cachedTokens":149760,"candidateTokens":99,"cost":0.00054918,"promptTokens":254,"reasoningTokens":4,"totalTokens":353},"timestamp":"2026-12-29T21:59:02.904Z","type":"tokens"}
++{"data":{"summary":"python3 - <<'PY'\nimport json\nd=json.load(open('/tmp/opencode","tool":"shell"},"timestamp":"2026-12-29T21:59:03.017Z","type":"tool"}
++{"data":{"cachedTokens":149760,"candidateTokens":163,"cost":0.00066423,"promptTokens":765,"reasoningTokens":4,"totalTokens":928},"timestamp":"2026-12-29T21:59:03.062Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/.run/results/1.md","tool":"write"},"timestamp":"2026-12-29T21:59:03.099Z","type":"tool"}
++{"data":{"path":"openspec/changes/437-rust-status-speed/.run/results/1.md"},"timestamp":"2026-12-29T21:59:03.193Z","type":"file_changed"}
++{"data":{"cachedTokens":150272,"candidateTokens":455,"cost":0.001581516,"promptTokens":1078,"reasoningTokens":1160,"totalTokens":1533},"timestamp":"2026-12-29T21:59:03.272Z","type":"tokens"}
++{"data":{"text":"Implemented task 1.\n\nSummary:\n- Added `ArchivedEvents` and `read_archived_events` in storage with tolerant event-stream reading and crate-root exports.\n- Added `reading_archived_events.rs` covering every table row.\n- Changed `validator_failing` to take `&[ArchivedEvents]` and updated its tests.\n- Updated `status`, `doctor`, and inbox to use `read_archived_events`; removed unused `status/snapshot.rs`.\n- Verified with task command and full `verify-rust.sh`; all passed.\n- Wrote `openspec/changes/437-rust-status-speed/.run/results/1.md`."},"timestamp":"2026-12-29T21:59:03.402Z","type":"text"}
++{"data":{"cachedTokens":151296,"candidateTokens":144,"cost":0.000803838,"promptTokens":1701,"reasoningTokens":14,"totalTokens":1845},"timestamp":"2026-12-29T21:59:03.477Z","type":"tokens"}
++{"data":{"cachedTokens":4087,"candidateTokens":11,"cost":0.0005166750000000012,"promptTokens":3,"reasoningTokens":0,"totalTokens":14},"timestamp":"2026-12-29T21:59:03.579Z","type":"tokens"}
++{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-29T21:59:03.702Z","type":"exited"}
++{"data":{"command":"cargo test -p osq-kernel-storage -p osq-feature-show -p osq-feature-doctor -p osq-feature-inbox","exitCode":0,"expected":"green","log":".run/logs/1-2.log","mismatch":false,"output":"test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n     Running tests/stack_circles.rs (target/debug/deps/stack_circles-ac93fbd462b24f18)\n\nrunning 1 test\ntest circles_on_disk ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/task_outcome_query.rs (target/debug/deps/task_outcome_query-193ae762873dc908)\n\nrunning 2 tests\ntest rejected_snapshots_give_no_outcome ... ok\ntest query_rows_equal_the_table_rows ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_doctor\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_inbox\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_feature_show\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s","phase":"pre_spawn","task":"1"},"timestamp":"2026-12-30T01:04:16.779Z","type":"verify_ran"}
++{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-30T01:04:16.912Z","type":"started"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/proposal.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.552Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/tasks/1.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.559Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-storage/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.567Z","type":"tool"}
++{"data":{"cachedTokens":0,"candidateTokens":137,"cost":0.00262035,"promptTokens":16861,"reasoningTokens":15,"totalTokens":16998},"timestamp":"2026-12-30T01:14:42.580Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-doctor/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.587Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-inbox/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.594Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-show/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.601Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-vcs/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.607Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/specs/rust-cli/spec.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.614Z","type":"tool"}
++{"data":{"cachedTokens":16640,"candidateTokens":240,"cost":0.0007582199999999999,"promptTokens":3718,"reasoningTokens":11,"totalTokens":3958},"timestamp":"2026-12-30T01:14:42.621Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/validator.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.628Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.634Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.647Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.662Z","type":"tool"}
++{"data":{"cachedTokens":20224,"candidateTokens":162,"cost":0.001202172,"promptTokens":6914,"reasoningTokens":12,"totalTokens":7076},"timestamp":"2026-12-30T01:14:42.675Z","type":"tokens"}
++{"data":{"summary":"crates/features/show/src/status/snapshot.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.690Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.703Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/listing.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.716Z","type":"tool"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.729Z","type":"tool"}
++{"data":{"cachedTokens":27136,"candidateTokens":163,"cost":0.0011878079999999998,"promptTokens":6608,"reasoningTokens":29,"totalTokens":6771},"timestamp":"2026-12-30T01:14:42.742Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.756Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/inbox.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.772Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.787Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/groups/validator.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.797Z","type":"tool"}
++{"data":{"cachedTokens":33536,"candidateTokens":156,"cost":0.000933408,"promptTokens":4896,"reasoningTokens":8,"totalTokens":5052},"timestamp":"2026-12-30T01:14:42.808Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/tasks/2.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.815Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/facts.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.821Z","type":"tool"}
++{"data":{"summary":"structure Event|enum Event|ValidatorRanData|fn parse_event_l","tool":"grep"},"timestamp":"2026-12-30T01:14:42.828Z","type":"tool"}
++{"data":{"cachedTokens":38400,"candidateTokens":178,"cost":0.00116145,"promptTokens":4747,"reasoningTokens":379,"totalTokens":4925},"timestamp":"2026-12-30T01:14:42.835Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.842Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/snapshot.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.849Z","type":"tool"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/tasks/*.md","tool":"glob"},"timestamp":"2026-12-30T01:14:42.855Z","type":"tool"}
++{"data":{"cachedTokens":43008,"candidateTokens":188,"cost":0.001046124,"promptTokens":4614,"reasoningTokens":187,"totalTokens":4802},"timestamp":"2026-12-30T01:14:42.862Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/tasks/3.md","tool":"read"},"timestamp":"2026-12-30T01:14:42.869Z","type":"tool"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.876Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/text.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.882Z","type":"tool"}
++{"data":{"cachedTokens":47616,"candidateTokens":156,"cost":0.0008538479999999999,"promptTokens":3984,"reasoningTokens":33,"totalTokens":4140},"timestamp":"2026-12-30T01:14:42.889Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/snapshot/events.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.896Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/snapshot/table_events.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.903Z","type":"tool"}
++{"data":{"cachedTokens":51456,"candidateTokens":95,"cost":0.000909318,"promptTokens":4549,"reasoningTokens":26,"totalTokens":4644},"timestamp":"2026-12-30T01:14:42.910Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/groups.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.916Z","type":"tool"}
++{"data":{"summary":"ArchivedEvents|read_archived_events","tool":"grep"},"timestamp":"2026-12-30T01:14:42.923Z","type":"tool"}
++{"data":{"summary":"validator_failing|groups::validator::item|validator::item|st","tool":"grep"},"timestamp":"2026-12-30T01:14:42.930Z","type":"tool"}
++{"data":{"cachedTokens":55808,"candidateTokens":202,"cost":0.0019474740000000005,"promptTokens":3459,"reasoningTokens":1900,"totalTokens":3661},"timestamp":"2026-12-30T01:14:42.937Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/groups/mod.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.944Z","type":"tool"}
++{"data":{"summary":"validator_failing|ArchivedEvents|read_archived_events","tool":"grep"},"timestamp":"2026-12-30T01:14:42.950Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/src/**/*.rs","tool":"glob"},"timestamp":"2026-12-30T01:14:42.957Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/*.rs","tool":"glob"},"timestamp":"2026-12-30T01:14:42.964Z","type":"tool"}
++{"data":{"cachedTokens":59136,"candidateTokens":203,"cost":0.000785808,"promptTokens":3220,"reasoningTokens":6,"totalTokens":3423},"timestamp":"2026-12-30T01:14:42.971Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_events.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.978Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validation_coverage.rs","tool":"read"},"timestamp":"2026-12-30T01:14:42.985Z","type":"tool"}
++{"data":{"cachedTokens":62208,"candidateTokens":123,"cost":0.001273974,"promptTokens":3445,"reasoningTokens":828,"totalTokens":3568},"timestamp":"2026-12-30T01:14:42.991Z","type":"tokens"}
++{"data":{"summary":"struct Archived|ArchivedData|\"archived\"","tool":"grep"},"timestamp":"2026-12-30T01:14:42.998Z","type":"tool"}
++{"data":{"summary":"archived","tool":"grep"},"timestamp":"2026-12-30T01:14:43.005Z","type":"tool"}
++{"data":{"summary":"type.*archived|archived.*data","tool":"grep"},"timestamp":"2026-12-30T01:14:43.011Z","type":"tool"}
++{"data":{"cachedTokens":65536,"candidateTokens":278,"cost":0.001282608,"promptTokens":5864,"reasoningTokens":66,"totalTokens":6142},"timestamp":"2026-12-30T01:14:43.018Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.025Z","type":"tool"}
++{"data":{"summary":"crates/features/doctor/tests/doctor_validator.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.032Z","type":"tool"}
++{"data":{"cachedTokens":71168,"candidateTokens":149,"cost":0.000437904,"promptTokens":900,"reasoningTokens":0,"totalTokens":1049},"timestamp":"2026-12-30T01:14:43.039Z","type":"tokens"}
++{"data":{"summary":"validator|archived","tool":"grep"},"timestamp":"2026-12-30T01:14:43.045Z","type":"tool"}
++{"data":{"summary":"FF FE|damaged|Archived specs|validator|snapshot","tool":"grep"},"timestamp":"2026-12-30T01:14:43.052Z","type":"tool"}
++{"data":{"summary":"crates/features/show/tests/*.rs","tool":"glob"},"timestamp":"2026-12-30T01:14:43.059Z","type":"tool"}
++{"data":{"cachedTokens":71936,"candidateTokens":230,"cost":0.000755808,"promptTokens":1788,"reasoningTokens":223,"totalTokens":2018},"timestamp":"2026-12-30T01:14:43.066Z","type":"tokens"}
++{"data":{"summary":"crates/features/show/tests/status_command.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.073Z","type":"tool"}
++{"data":{"summary":"crates/features/inbox/tests/validator.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.079Z","type":"tool"}
++{"data":{"cachedTokens":73472,"candidateTokens":149,"cost":0.001058616,"promptTokens":4644,"reasoningTokens":87,"totalTokens":4793},"timestamp":"2026-12-30T01:14:43.086Z","type":"tokens"}
++{"data":{"summary":"scripts/verify-rust.sh","tool":"read"},"timestamp":"2026-12-30T01:14:43.093Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/Cargo.toml","tool":"read"},"timestamp":"2026-12-30T01:14:43.100Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.107Z","type":"tool"}
++{"data":{"cachedTokens":78080,"candidateTokens":149,"cost":0.00167859,"promptTokens":6197,"reasoningTokens":709,"totalTokens":6346},"timestamp":"2026-12-30T01:14:43.113Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event/payload.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.120Z","type":"tool"}
++{"data":{"summary":"ValidatorRanData","tool":"grep"},"timestamp":"2026-12-30T01:14:43.127Z","type":"tool"}
++{"data":{"summary":"pub enum Nullable|pub struct Nullable|type Nullable","tool":"grep"},"timestamp":"2026-12-30T01:14:43.134Z","type":"tool"}
++{"data":{"cachedTokens":84224,"candidateTokens":216,"cost":0.002041122,"promptTokens":3639,"reasoningTokens":1855,"totalTokens":3855},"timestamp":"2026-12-30T01:14:43.141Z","type":"tokens"}
++{"data":{"summary":"crates/core/src/event.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.147Z","type":"tool"}
++{"data":{"summary":"crates/core/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T01:14:43.155Z","type":"tool"}
++{"data":{"cachedTokens":87808,"candidateTokens":140,"cost":0.000864024,"promptTokens":2820,"reasoningTokens":156,"totalTokens":2960},"timestamp":"2026-12-30T01:14:43.162Z","type":"tokens"}
++{"data":{"summary":"status_text_equals_typescript|validator","tool":"grep"},"timestamp":"2026-12-30T01:14:43.169Z","type":"tool"}
++{"data":{"summary":"find crates/features/show/tests/fixtures -path '*010-archive","tool":"shell"},"timestamp":"2026-12-30T01:14:43.176Z","type":"tool"}
++{"data":{"cachedTokens":90624,"candidateTokens":193,"cost":0.0013853219999999998,"promptTokens":1731,"reasoningTokens":1230,"totalTokens":1924},"timestamp":"2026-12-30T01:14:43.182Z","type":"tokens"}
++{"data":{"summary":"tail -n 15 crates/features/show/tests/fixtures/show-project/","tool":"shell"},"timestamp":"2026-12-30T01:14:43.189Z","type":"tool"}
++{"data":{"cachedTokens":92160,"candidateTokens":74,"cost":0.00116688,"promptTokens":5516,"reasoningTokens":31,"totalTokens":5590},"timestamp":"2026-12-30T01:14:43.196Z","type":"tokens"}
++{"data":{"summary":"sed -n '1,160p' Cargo.toml","tool":"shell"},"timestamp":"2026-12-30T01:14:43.204Z","type":"tool"}
++{"data":{"cachedTokens":97536,"candidateTokens":51,"cost":0.000524208,"promptTokens":700,"reasoningTokens":160,"totalTokens":751},"timestamp":"2026-12-30T01:14:43.217Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/archived_events.rs","tool":"write"},"timestamp":"2026-12-30T01:14:43.231Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/archived_events.rs"},"timestamp":"2026-12-30T01:14:43.244Z","type":"file_changed"}
++{"data":{"cachedTokens":98048,"candidateTokens":630,"cost":0.000953694,"promptTokens":1749,"reasoningTokens":32,"totalTokens":2379},"timestamp":"2026-12-30T01:14:43.259Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.272Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-30T01:14:43.286Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.299Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/lib.rs"},"timestamp":"2026-12-30T01:14:43.314Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.327Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-30T01:14:43.342Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.349Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/lib.rs"},"timestamp":"2026-12-30T01:14:43.356Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/src/read/mod.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.362Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/mod.rs"},"timestamp":"2026-12-30T01:14:43.369Z","type":"file_changed"}
++{"data":{"cachedTokens":99584,"candidateTokens":582,"cost":0.000828702,"promptTokens":905,"reasoningTokens":75,"totalTokens":1487},"timestamp":"2026-12-30T01:14:43.376Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/src/read/validator.rs","tool":"write"},"timestamp":"2026-12-30T01:14:43.382Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/src/read/validator.rs"},"timestamp":"2026-12-30T01:14:43.389Z","type":"file_changed"}
++{"data":{"cachedTokens":100352,"candidateTokens":792,"cost":0.000922056,"promptTokens":908,"reasoningTokens":16,"totalTokens":1700},"timestamp":"2026-12-30T01:14:43.396Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.403Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.409Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.416Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.423Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.430Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.437Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.444Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.451Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.458Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.464Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.471Z","type":"file_changed"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.484Z","type":"tool"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.491Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.498Z","type":"file_changed"}
++{"data":{"cachedTokens":101120,"candidateTokens":1189,"cost":0.00117036,"promptTokens":976,"reasoningTokens":12,"totalTokens":2165},"timestamp":"2026-12-30T01:14:43.505Z","type":"tokens"}
++{"data":{"summary":"snapshots","tool":"grep"},"timestamp":"2026-12-30T01:14:43.511Z","type":"tool"}
++{"data":{"cachedTokens":101888,"candidateTokens":71,"cost":0.0006209639999999999,"promptTokens":1690,"reasoningTokens":32,"totalTokens":1761},"timestamp":"2026-12-30T01:14:43.518Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_validator_failing.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.525Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_validator_failing.rs"},"timestamp":"2026-12-30T01:14:43.532Z","type":"file_changed"}
++{"data":{"cachedTokens":103424,"candidateTokens":144,"cost":0.00045067199999999994,"promptTokens":360,"reasoningTokens":0,"totalTokens":504},"timestamp":"2026-12-30T01:14:43.539Z","type":"tokens"}
++{"data":{"summary":"crates/kernel/storage/tests/reading_archived_events.rs","tool":"write"},"timestamp":"2026-12-30T01:14:43.545Z","type":"tool"}
++{"data":{"path":"crates/kernel/storage/tests/reading_archived_events.rs"},"timestamp":"2026-12-30T01:14:43.552Z","type":"file_changed"}
++{"data":{"cachedTokens":103680,"candidateTokens":1309,"cost":0.00196029,"promptTokens":279,"reasoningTokens":1370,"totalTokens":1588},"timestamp":"2026-12-30T01:14:43.559Z","type":"tokens"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.566Z","type":"tool"}
++{"data":{"path":"crates/features/doctor/src/doctor/validator.rs"},"timestamp":"2026-12-30T01:14:43.572Z","type":"file_changed"}
++{"data":{"summary":"crates/features/doctor/src/doctor/validator.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.579Z","type":"tool"}
++{"data":{"path":"crates/features/doctor/src/doctor/validator.rs"},"timestamp":"2026-12-30T01:14:43.586Z","type":"file_changed"}
++{"data":{"cachedTokens":103936,"candidateTokens":304,"cost":0.000947958,"promptTokens":2733,"reasoningTokens":73,"totalTokens":3037},"timestamp":"2026-12-30T01:14:43.595Z","type":"tokens"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.603Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-30T01:14:43.609Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.616Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status.rs"},"timestamp":"2026-12-30T01:14:43.623Z","type":"file_changed"}
++{"data":{"summary":"rm crates/features/show/src/status/snapshot.rs","tool":"shell"},"timestamp":"2026-12-30T01:14:43.630Z","type":"tool"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.637Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-30T01:14:43.644Z","type":"file_changed"}
++{"data":{"summary":"crates/features/show/src/status/watcher.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.650Z","type":"tool"}
++{"data":{"path":"crates/features/show/src/status/watcher.rs"},"timestamp":"2026-12-30T01:14:43.657Z","type":"file_changed"}
++{"data":{"cachedTokens":106496,"candidateTokens":688,"cost":0.000914238,"promptTokens":601,"reasoningTokens":153,"totalTokens":1289},"timestamp":"2026-12-30T01:14:43.664Z","type":"tokens"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.671Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-30T01:14:43.678Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/inbox.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.684Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/inbox.rs"},"timestamp":"2026-12-30T01:14:43.691Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/groups/validator.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.698Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/groups/validator.rs"},"timestamp":"2026-12-30T01:14:43.705Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.711Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-30T01:14:43.718Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.725Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-30T01:14:43.732Z","type":"file_changed"}
++{"data":{"summary":"crates/features/inbox/src/read.rs","tool":"edit"},"timestamp":"2026-12-30T01:14:43.739Z","type":"tool"}
++{"data":{"path":"crates/features/inbox/src/read.rs"},"timestamp":"2026-12-30T01:14:43.745Z","type":"file_changed"}
++{"data":{"cachedTokens":107008,"candidateTokens":1315,"cost":0.001430424,"promptTokens":1036,"reasoningTokens":275,"totalTokens":2351},"timestamp":"2026-12-30T01:14:43.756Z","type":"tokens"}
++{"data":{"summary":"cargo fmt --all && cargo test -p osq-kernel-storage -p osq-f","tool":"shell"},"timestamp":"2026-12-30T01:14:43.763Z","type":"tool"}
++{"data":{"cachedTokens":108032,"candidateTokens":94,"cost":0.000646146,"promptTokens":1739,"reasoningTokens":8,"totalTokens":1833},"timestamp":"2026-12-30T01:14:43.769Z","type":"tokens"}
++{"data":{"summary":"scripts/mutants-rust.sh","tool":"read"},"timestamp":"2026-12-30T01:14:43.776Z","type":"tool"}
++{"data":{"summary":"command -v cargo-mutants || true; ls -la openspec/changes/43","tool":"shell"},"timestamp":"2026-12-30T01:14:43.792Z","type":"tool"}
++{"data":{"cachedTokens":109568,"candidateTokens":102,"cost":0.002807904,"promptTokens":15624,"reasoningTokens":124,"totalTokens":15726},"timestamp":"2026-12-30T01:14:43.808Z","type":"tokens"}
++{"data":{"summary":"ls -la openspec/changes/437-rust-status-speed/.run/results 2","tool":"shell"},"timestamp":"2026-12-30T01:14:43.821Z","type":"tool"}
++{"data":{"cachedTokens":125184,"candidateTokens":61,"cost":0.0005605019999999999,"promptTokens":949,"reasoningTokens":10,"totalTokens":1010},"timestamp":"2026-12-30T01:14:43.835Z","type":"tokens"}
++{"data":{"summary":"out=$(mktemp -d) && cargo mutants -p osq-kernel-storage -f c","tool":"shell"},"timestamp":"2026-12-30T01:14:43.848Z","type":"tool"}
++{"data":{"cachedTokens":125952,"candidateTokens":140,"cost":0.000619206,"promptTokens":265,"reasoningTokens":196,"totalTokens":405},"timestamp":"2026-12-30T01:14:43.861Z","type":"tokens"}
++{"data":{"summary":"out=$(mktemp -d) && cargo mutants -p osq-feature-show -f cra","tool":"shell"},"timestamp":"2026-12-30T01:14:43.875Z","type":"tool"}
++{"data":{"cachedTokens":126208,"candidateTokens":247,"cost":0.000620724,"promptTokens":434,"reasoningTokens":48,"totalTokens":681},"timestamp":"2026-12-30T01:14:43.888Z","type":"tokens"}
++{"data":{"summary":"OSQ_CHANGE=openspec/changes/437-rust-status-speed sh scripts","tool":"shell"},"timestamp":"2026-12-30T01:14:43.901Z","type":"tool"}
++{"data":{"cachedTokens":126464,"candidateTokens":77,"cost":0.000543192,"promptTokens":652,"reasoningTokens":33,"totalTokens":729},"timestamp":"2026-12-30T01:14:43.915Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/.run/results/1.md","tool":"write"},"timestamp":"2026-12-30T01:14:43.922Z","type":"tool"}
++{"data":{"path":"openspec/changes/437-rust-status-speed/.run/results/1.md"},"timestamp":"2026-12-30T01:14:43.929Z","type":"file_changed"}
++{"data":{"cachedTokens":126976,"candidateTokens":464,"cost":0.003633827999999999,"promptTokens":17994,"reasoningTokens":459,"totalTokens":18458},"timestamp":"2026-12-30T01:14:43.935Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/437-rust-status-speed/.run/results/1.md","tool":"edit"},"timestamp":"2026-12-30T01:14:43.942Z","type":"tool"}
++{"data":{"path":"openspec/changes/437-rust-status-speed/.run/results/1.md"},"timestamp":"2026-12-30T01:14:43.949Z","type":"file_changed"}
++{"data":{"cachedTokens":144896,"candidateTokens":125,"cost":0.0007996379999999999,"promptTokens":1029,"reasoningTokens":226,"totalTokens":1154},"timestamp":"2026-12-30T01:14:43.956Z","type":"tokens"}
++{"data":{"text":"Completed task 1. Added `read_archived_events`/`ArchivedEvents`, updated `validator_failing` to use archived events, migrated status/doctor/inbox callers, removed the now-unused show snapshot reader, and added coverage for every archived-events scenario row. All task and proposal verifications pass."},"timestamp":"2026-12-30T01:14:43.962Z","type":"text"}
++{"data":{"cachedTokens":150007,"candidateTokens":87,"cost":0.0010612350000000007,"promptTokens":391,"reasoningTokens":6,"totalTokens":478},"timestamp":"2026-12-30T01:14:43.969Z","type":"tokens"}
++{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-30T01:14:43.976Z","type":"exited"}
++{"data":{"files":["crates/kernel/storage/tests/reading_archived_events.rs"]},"timestamp":"2026-12-30T01:14:44.785Z","type":"scope_violation"}
++{"data":{"reason":"scope_violation","task":"1"},"timestamp":"2026-12-30T01:14:44.973Z","type":"dead"}
+diff --git a/openspec/changes/437-rust-status-speed/.run/regressed/change.1.md b/openspec/changes/437-rust-status-speed/.run/regressed/change.1.md
+new file mode 100644
+index 000000000..62502fc99
+--- /dev/null
++++ b/openspec/changes/437-rust-status-speed/.run/regressed/change.1.md
+@@ -0,0 +1,16 @@
++---
++reason: worktree_dirty
++---
++crates/features/doctor/src/doctor/validator.rs
++crates/features/inbox/src/groups/validator.rs
++crates/features/inbox/src/inbox.rs
++crates/features/inbox/src/read.rs
++crates/features/show/src/status.rs
++crates/features/show/src/status/snapshot.rs
++crates/features/show/src/status/watcher.rs
++crates/kernel/storage/src/lib.rs
++crates/kernel/storage/src/read/archived_events.rs
++crates/kernel/storage/src/read/mod.rs
++crates/kernel/storage/src/read/validator.rs
++crates/kernel/storage/tests/reading_archived_events.rs
++crates/kernel/storage/tests/reading_validator_failing.rs
+diff --git a/openspec/changes/437-rust-status-speed/.run/results/1.md b/openspec/changes/437-rust-status-speed/.run/results/1.md
+new file mode 100644
+index 000000000..260ba8205
+--- /dev/null
++++ b/openspec/changes/437-rust-status-speed/.run/results/1.md
+@@ -0,0 +1,8 @@
++## Changed
++
++- Added `ArchivedEvents` and `read_archived_events` in `crates/kernel/storage/src/read/archived_events.rs`, exported from the crate root. It returns one record per archived entry, in entry order, reading only `.run/events/change.jsonl` and only its `archived` and `validator_ran` lines while passing over damaged lines and unreadable files.
++- Changed `validator_failing` to take `&[ArchivedEvents]`, keeping its sorting, run count and error rules.
++- Added `crates/kernel/storage/tests/reading_archived_events.rs` covering every row of "Archived events of each change", and updated `reading_validator_failing.rs` to feed `read_archived_events` to `validator_failing`.
++- Switched `status`, doctor and the inbox to call `validator_failing` over `read_archived_events`. Removed `crates/features/show/src/status/snapshot.rs` and its module declaration.
++
++Touched: crates/kernel/storage/src/read/archived_events.rs, crates/kernel/storage/src/read/mod.rs, crates/kernel/storage/src/lib.rs, crates/kernel/storage/src/read/validator.rs, crates/kernel/storage/tests/reading_validator_failing.rs, crates/kernel/storage/tests/reading_archived_events.rs, crates/features/doctor/src/doctor/validator.rs, crates/features/show/src/status/watcher.rs, crates/features/show/src/status.rs, crates/features/show/src/status/snapshot.rs, crates/features/inbox/src/read.rs, crates/features/inbox/src/inbox.rs, crates/features/inbox/src/groups/validator.rs

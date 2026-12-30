@@ -156,6 +156,21 @@ pub(super) fn path_exists(vcs: &GitVcs, rev: &str, path: &str) -> Result<bool, V
     Ok(vcs.read(&["cat-file", "-e", &spec])?.is_some())
 }
 
+/// Reads the names directly in one folder at a rev.
+pub(super) fn list_folder(vcs: &GitVcs, rev: &str, path: &str) -> Result<Vec<String>, VcsError> {
+    let spec = format!("{rev}:{path}");
+    let output = vcs.read(&["ls-tree", "-z", "--name-only", &spec])?;
+    Ok(output
+        .as_deref()
+        .map(|text| {
+            text.split('\0')
+                .filter(|name| !name.is_empty())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default())
+}
+
 /// Reads every branch with the prefix.
 pub(super) fn list_branches(vcs: &GitVcs, prefix: &str) -> Result<Vec<String>, VcsError> {
     let pattern = format!("{prefix}*");

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use osq_kernel_config::{Config, Harness};
-use osq_kernel_storage::{ChangeSnapshot, Location, read_change, validator_failing};
+use osq_kernel_storage::{read_archived_events, validator_failing};
 
 use super::changes::{list_folders, real_root};
 use super::harness::harness_lines;
@@ -50,12 +50,8 @@ pub(super) fn validator_lines(
 /// Implements: rust-doctor/doctor-validator-checks
 fn runs_line(root: &Path, config: &Config, harness: Harness) -> Option<String> {
     let real = real_root(root);
-    let snapshots: Vec<ChangeSnapshot> = list_folders(&real, config)
-        .iter()
-        .filter(|entry| entry.location == Location::Archived)
-        .filter_map(|entry| read_change(entry).ok())
-        .collect();
-    let failing = validator_failing(&snapshots)?;
+    let entries = list_folders(&real, config);
+    let failing = validator_failing(&read_archived_events(&entries))?;
     let id = leading_digits(&failing.change);
     Some(format!(
         "[fail] validator-runs: validator {} {}× in a row, last on {id}: {} — update the {} harness or change validator.model",

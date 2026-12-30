@@ -70,6 +70,31 @@ fn read_repository(scratch: &Scratch) -> (PathBuf, String) {
     (root, base)
 }
 
+/// Proves the `list_folder` rows of "State of the read repository".
+fn assert_list_folder(vcs: &impl Vcs) {
+    assert_eq!(
+        vcs.list_folder("HEAD", "").expect("list the root"),
+        ["a.txt".to_owned(), "notes".to_owned()]
+    );
+    assert_eq!(
+        vcs.list_folder("HEAD", "notes").expect("list notes"),
+        ["b.md".to_owned()]
+    );
+    assert_eq!(
+        vcs.list_folder("HEAD", "missing").expect("list missing"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        vcs.list_folder("HEAD", "a.txt").expect("list a file"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        vcs.list_folder("nope", "notes")
+            .expect("list an unknown rev"),
+        Vec::<String>::new()
+    );
+}
+
 /// Proves every read row of "State of the read repository".
 ///
 /// Covers: rust-vcs/state-of-the-read-repository
@@ -127,6 +152,7 @@ fn state_of_the_read_repository() {
     assert!(vcs.path_exists("HEAD", "notes/b.md").unwrap());
     assert!(!vcs.path_exists("HEAD", "missing").unwrap());
     assert!(!vcs.path_exists("nope", "a.txt").unwrap());
+    assert_list_folder(&vcs);
     assert_eq!(
         vcs.list_branches("osq/").unwrap(),
         ["osq/one".to_owned(), "osq/two".to_owned()]
@@ -212,6 +238,10 @@ fn directory_outside_any_repository() {
     assert_eq!(vcs.config_value("osq.example").unwrap(), None);
     assert_eq!(vcs.default_branch("main").unwrap(), "main");
     assert!(!vcs.path_exists("HEAD", "a.txt").unwrap());
+    assert_eq!(
+        vcs.list_folder("HEAD", "").expect("list the root"),
+        Vec::<String>::new()
+    );
     assert_eq!(vcs.list_branches("").unwrap(), Vec::<String>::new());
     assert_eq!(vcs.worktree_list().unwrap(), Vec::<Worktree>::new());
 }

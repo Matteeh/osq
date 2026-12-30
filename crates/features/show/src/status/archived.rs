@@ -26,8 +26,12 @@ pub(crate) fn lines(facts: &Facts) -> Result<Vec<String>, FeatureError> {
     if !facts.vcs_enabled() {
         return Ok(lines);
     }
+    let landed = facts.landed_archived()?;
     let mut not_landed = Vec::new();
     for entry in archived {
+        if landed.iter().any(|folder| folder == &entry.folder) {
+            continue;
+        }
         let found = found(entry);
         let land = facts.land(&found)?;
         if land.is_none() {

@@ -203,6 +203,22 @@ impl Facts {
             .find(|root| entry.path.starts_with(root))
     }
 
+    /// The archived folders the default branch holds, or none when git is off.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::failed`] for a git read that fails.
+    ///
+    /// Implements: rust-show/status-command
+    pub(crate) fn landed_archived(&self) -> Result<Vec<String>, FeatureError> {
+        let Some(git) = &self.git else {
+            return Ok(Vec::new());
+        };
+        git.vcs
+            .list_folder(&git.default_branch, "openspec/changes/archive")
+            .map_err(|error| failed(error.to_string()))
+    }
+
     /// The git land facts of one archived change, or none when git is off.
     ///
     /// # Errors

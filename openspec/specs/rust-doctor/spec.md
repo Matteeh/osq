@@ -536,10 +536,9 @@ none, `doctor` SHALL print the validator lines TypeScript's
 print, in that order. It prints none without a `validator` table or with
 `validator.enabled` false.
 
-1. `validator-runs`: rust-storage `validator_failing` over the snapshots
-   rust-storage `read_change` reads for the archived folders "Doctor
-   change checks" lists, in listing order, a folder whose read fails left
-   out. When it gives a record, the line is
+1. `validator-runs`: rust-storage `validator_failing` over what
+   rust-storage `read_archived_events` reads for the folders "Doctor change
+   checks" lists, in listing order. When it gives a record, the line is
    `[fail] validator-runs: validator <the outcome's text> <runs>× in a row, last on <id>: <error> — update the <the validator harness's name> harness or change validator.model`,
    where `<id>` is the record's change folder's leading digits, or the
    whole folder name when it has none. Otherwise there is no line.
