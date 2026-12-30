@@ -66,17 +66,36 @@ impl Feature for LandFeature {
         if !matches!(command, "land" | "sync" | "message") {
             return Err(FeatureError::unknown_command(command));
         }
-        if invocation.args.len() != 1 {
-            return Err(FeatureError::usage(
-                command,
-                format!("expected one change id, got {}", invocation.args.len()),
-            ));
-        }
+        let (query, publish) = parse_args(command, &invocation.args)?;
         match command {
-            "sync" => land::sync_command::run(&invocation.root, &invocation.args[0]),
-            "message" => land::message_command::run(&invocation.root, &invocation.args[0]),
-            "land" => land::run_land(&invocation.root, &invocation.args[0]).map(Output::text),
+            "sync" => land::sync_command::run(&invocation.root, query),
+            "message" => land::message_command::run(&invocation.root, query),
+            "land" => land::run_land(&invocation.root, query, publish).map(Output::text),
             _ => unreachable!("the command was validated above"),
         }
     }
+}
+
+/// Reads a command's one change id and, for `land`, its optional `--publish`.
+///
+/// Implements: rust-land/land-arguments
+fn parse_args<'a>(command: &str, args: &'a [String]) -> Result<(&'a str, bool), FeatureError> {
+    if command == "land" {
+        match args {
+            [query] => return Ok((query.as_str(), false)),
+            [query, flag] if flag == "--publish" => return Ok((query.as_str(), true)),
+            _ => return Err(usage(command, args.len())),
+        }
+    }
+    match args {
+        [query] => Ok((query.as_str(), false)),
+        _ => Err(usage(command, args.len())),
+    }
+}
+
+/// Builds the argument-count usage error for `command` with `count` arguments.
+///
+/// Implements: rust-land/land-arguments
+fn usage(command: &str, count: usize) -> FeatureError {
+    FeatureError::usage(command, format!("expected one change id, got {count}"))
 }

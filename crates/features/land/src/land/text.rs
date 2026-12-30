@@ -90,6 +90,53 @@ pub(crate) fn blocked(paths: &[String], block: bool, id: &str) -> String {
     )
 }
 
+/// The refusal when fetching the default branch from `origin` fails.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn fetch_failed(branch: &str, failure: &str) -> String {
+    format!("Could not fetch origin/{branch}; nothing was landed\n{failure}")
+}
+
+/// The refusal when `origin` changes files with uncommitted edits.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn blocked_update(branch: &str, paths: &[String]) -> String {
+    format!(
+        "Could not update {branch} to origin/{branch}, which changes files with uncommitted edits: {}; nothing was landed",
+        paths.join(", ")
+    )
+}
+
+/// The refusal when `branch` and `origin/<branch>` have diverged.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn diverged(branch: &str, change: &str) -> String {
+    format!(
+        "{branch} and origin/{branch} have diverged; nothing was landed. Merge origin/{branch} into {branch} on the server, then run osq land {change} again"
+    )
+}
+
+/// The refusal when `origin` rejects a push during the land.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn origin_moved(branch: &str, change: &str) -> String {
+    format!("origin/{branch} moved while landing; run osq land {change} again")
+}
+
+/// The line for a checkout that moved to `origin`'s default branch.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn updated(branch: &str) -> String {
+    format!("Updated {branch} to origin/{branch}\n")
+}
+
+/// The line for a commit pushed to `origin`'s default branch.
+///
+/// Implements: rust-land/land-publishes
+pub(crate) fn pushed(commit: &str, branch: &str) -> String {
+    format!("Pushed {commit} to origin/{branch}\n")
+}
+
 /// The success lines, the cleanup's line and one `Changed` line per path.
 ///
 /// Implements: rust-land/land-commit

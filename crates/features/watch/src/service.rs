@@ -15,6 +15,7 @@ pub use build::{BuildKey, build_changed, build_key};
 pub use lines::pass_lines;
 pub use log::append_watch_log;
 pub use records::{
-    record_names_pid, remove_watch_record, write_service_record, write_watcher_record,
+    record_names_pid, remove_watch_record, write_server_record, write_service_record,
+    write_watcher_record,
 };
-pub use restart::{LoopExit, Restart, next_restart};
+pub use restart::{LoopExit, Restart, Supervised, next_restart};

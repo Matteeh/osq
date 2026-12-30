@@ -97,7 +97,9 @@ impl Feature for Remote {
             if invocation.args.iter().any(|argument| argument == "block") {
                 block();
             }
-            return Err(FeatureError::failed("land", "not archived").with_stderr([LAND_LINE]));
+            if !invocation.args.iter().any(|argument| argument == "1") {
+                return Err(FeatureError::failed("land", "not archived").with_stderr([LAND_LINE]));
+            }
         }
         Ok(printed_command(invocation))
     }
@@ -464,6 +466,12 @@ fn a_command_from_another_machine() {
             "",
             "working\nland failed: not archived\n",
             1,
+        );
+        assert_command_answer(
+            &send_command(address, path, &token, "land", &["1"]),
+            "land 1|--publish\n",
+            "",
+            3,
         );
         let watch = send_command(address, path, &token, "watch", &[]);
         assert_error(&watch, 403, "not allowed: watch");

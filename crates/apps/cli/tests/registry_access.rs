@@ -44,6 +44,7 @@ fn access_of_every_command() {
         ("manual", Access::Local, vec![]),
         ("init", Access::Local, vec![]),
         ("watch", Access::Local, vec![]),
+        ("server", Access::Local, vec![]),
         ("serve", Access::Local, vec![]),
         ("mcp", Access::Local, vec![]),
         ("capability", Access::Local, vec![]),

@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use osq_kernel_config::ServerConfig;
+
 /// One project the server serves, with its path name and its root folder.
 ///
 /// Implements: rust-server/projects
@@ -23,22 +25,7 @@ impl Project {
     #[must_use]
     pub fn at(root: impl Into<PathBuf>) -> Self {
         let root = root.into();
-        let name = root.file_name().map_or_else(
-            || "project".to_owned(),
-            |part| {
-                part.to_string_lossy()
-                    .chars()
-                    .map(|character| {
-                        if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
-                        {
-                            character
-                        } else {
-                            '-'
-                        }
-                    })
-                    .collect()
-            },
-        );
+        let name = ServerConfig::default().project_name(&root);
         Self { name, root }
     }
 }

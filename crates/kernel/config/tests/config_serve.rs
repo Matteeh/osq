@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use osq_kernel_config::{ConfigError, ServeConfig, parse_config};
+use osq_kernel_config::{ConfigError, ServeConfig, ServerConfig, parse_config};
 
 /// A successful expected result with the given fields.
 fn ok(port: u16, allowed_hosts: &[&str], max_calls: u64, debounce_ms: u64) -> ServeConfig {
@@ -15,6 +15,7 @@ fn ok(port: u16, allowed_hosts: &[&str], max_calls: u64, debounce_ms: u64) -> Se
             .collect(),
         max_calls,
         event_debounce: Duration::from_millis(debounce_ms),
+        server: ServerConfig::default(),
     }
 }
 

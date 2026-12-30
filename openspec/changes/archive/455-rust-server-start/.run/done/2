@@ -1,0 +1,21 @@
+---
+scope_resolver: 2
+scope_hash: sha256:5e846d0011b9ebc3bc398bfce5e1b133a3b9a4946ee5baccc36e2b3122e5059c
+exit_code: 0
+scope_files:
+  crates/features/land/src/feature.rs: sha256:945582dcf2057516d71ad5e09659aca261eb86e9ff82f5114a4f879813539b9b
+  crates/features/land/src/land.rs: sha256:4c47685002b81943134bf80f1b3334e07f47fac0f1d2490e5faf5149c7d80af0
+  crates/features/land/src/land/after.rs: sha256:3b62e0d9b35e3d2d1b10195fcf8fe284338626d9fe629f2b4c4ff016ddb160d6
+  crates/features/land/src/land/checks.rs: sha256:b73d77ec1aca3a1a00da3e82957a79af8be8e25909ed9baddadff4604d091140
+  crates/features/land/src/land/cleanup.rs: sha256:6a8941b38d22e6824c129785a212498ee1e475c7742fcad600a2ac69fccc5e7c
+  crates/features/land/src/land/find.rs: sha256:d1e1ce720300ca5a064ef744fa97e2c8dcf04a159008a3f06d14fb1bdabf891f
+  crates/features/land/src/land/message.rs: sha256:66734596b56c0747f67f57c581a4314b7ea80e002d47ef074b63b9ae0118efe1
+  crates/features/land/src/land/message_command.rs: sha256:c405f600fb85e13a5f2843537f7583fde7f3f4dff2bf87f55e1c90cbcddf3c2b
+  crates/features/land/src/land/publish.rs: sha256:cef1f38b1133a54527c263cbe9923d32957893e52df1b3760fee8ec18ca1e788
+  crates/features/land/src/land/sync_command.rs: sha256:59bbf397d0d613dc819d85bbc7f81ff3ae824ce863098f5ef59e6a58ad4252cd
+  crates/features/land/src/land/text.rs: sha256:0633090064f2df9e51123cb302e0bed072fd6a29d901c78476101dc095ce5802
+  crates/features/land/src/land/time.rs: sha256:6717c6896afcb0a5df9ab3f3d2f44b615e98052d9d13fc0bbdbd4f12572ce351
+  crates/features/land/src/lib.rs: sha256:24609c1f62b7793e35f14047213db34e5a4d29e8ef45f33a588d09e3c67261ef
+  crates/features/land/tests/land_publish.rs: sha256:1e9ca0834e7ad1859d859bfe09066ae586c0130db5c91397383e8c08c8ee5344
+---
+2026-12-30T21:12:49.740Z

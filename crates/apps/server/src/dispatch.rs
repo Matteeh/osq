@@ -4,6 +4,7 @@
 //! Nothing here names a transport, so tests use it without a socket.
 
 use std::fmt;
+use std::path::PathBuf;
 
 use osq_core::{Access, Call, Invocation, Operation, Printed};
 use osq_kernel_loop::{OperationRun, Registry, run_command, run_operation};
@@ -11,6 +12,7 @@ use serde_json::Value;
 
 mod actions;
 mod project;
+mod server;
 mod tools;
 
 pub use actions::{Action, ActionResult};
@@ -124,6 +126,10 @@ pub struct Dispatch {
     projects: Vec<Project>,
     /// Whether other machines may run commands through this door.
     server: bool,
+    /// The server's name, or none for a local serve.
+    name: Option<String>,
+    /// The home folder the server reads its watch records under.
+    home: Option<PathBuf>,
 }
 
 impl Dispatch {
@@ -136,7 +142,20 @@ impl Dispatch {
             registry,
             projects: vec![project],
             server: false,
+            name: None,
+            home: None,
         }
+    }
+
+    /// Gives a door that says what it is: its name and its watch home folder.
+    ///
+    /// Implements: rust-server/server-document
+    #[must_use]
+    pub fn named(&self, name: impl Into<String>, home: impl Into<PathBuf>) -> Self {
+        let mut door = self.clone();
+        door.name = Some(name.into());
+        door.home = Some(home.into());
+        door
     }
 
     /// Gives a door that lets other machines run commands.
@@ -222,11 +241,11 @@ impl Dispatch {
         if !caller.may_use(command.access_of(&line.args)) {
             return Err(DispatchError::NotAllowed(line.command.clone()));
         }
-        let invocation = Invocation::new(
-            project.root.clone(),
-            line.command.clone(),
-            line.args.clone(),
-        );
+        let mut args = line.args.clone();
+        if self.server && line.command == "land" {
+            args.push("--publish".to_owned());
+        }
+        let invocation = Invocation::new(project.root.clone(), line.command.clone(), args);
         Ok(run_command(&features, &invocation).printed())
     }
 

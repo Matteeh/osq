@@ -78,6 +78,17 @@ pub enum MergeOutcome {
     },
 }
 
+/// What pushing a branch to a remote did.
+///
+/// Implements: rust-vcs/remote-branches
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Push {
+    /// The remote accepted the commit.
+    Done,
+    /// The remote's branch holds other commits.
+    Rejected,
+}
+
 /// What a fast-forward did: move HEAD, or leave it for uncommitted paths.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FastForward {
@@ -446,4 +457,27 @@ pub trait Vcs {
     ///
     /// Implements: rust-vcs/merge-writes
     fn fast_forward(&self, commit: &str) -> Result<FastForward, VcsError>;
+
+    /// Fetches `branch` from `remote` and gives its commit, changing no local
+    /// branch, tag or file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses, and [`VcsError::Spawn`]
+    /// or [`VcsError::TimedOut`] when the command cannot start or runs too
+    /// long.
+    ///
+    /// Implements: rust-vcs/remote-branches
+    fn fetch_branch(&self, remote: &str, branch: &str) -> Result<String, VcsError>;
+
+    /// Pushes `commit` to `branch` of `remote`, without forcing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses for a reason other than a
+    /// rejected branch, and [`VcsError::Spawn`] or [`VcsError::TimedOut`] when
+    /// the command cannot start or runs too long.
+    ///
+    /// Implements: rust-vcs/remote-branches
+    fn push_branch(&self, remote: &str, commit: &str, branch: &str) -> Result<Push, VcsError>;
 }

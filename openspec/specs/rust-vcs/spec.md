@@ -42,8 +42,9 @@ The commands TypeScript runs through `runCommit` are bounded by
 `timeouts.git_commit`: `commit`, `commit-tree`, and every `merge`
 command, which `merge`, `merge_abort` and `fast_forward` run. `worktree
 remove` is bounded by `timeouts.git_worktree_remove`, since a worktree may
-hold a build folder of many gigabytes. Every other command is bounded by
-`timeouts.git`. A command still running when its
+hold a build folder of many gigabytes. `fetch` and `push`, which wait
+for another machine, are bounded by `timeouts.git_remote`. Every other command
+is bounded by `timeouts.git`. A command still running when its
 limit has passed SHALL be killed and waited for, so it leaves no process
 behind, and SHALL give `VcsError::TimedOut { command, limit }`, from a read
 and from a write alike. `command` is joined as for `Spawn`, and `limit` is
@@ -1112,3 +1113,33 @@ endpoints are the folders of those entries and of the overlaps that are left.
 | `002-b` writes `z` and depends on `001`, `003-c` writes `x` and depends on `002` | nothing |
 | `001-a` has the lines `002-b old overlap x` and `003-c old overlap q`; `002-b` writes `x` and depends on `001`, `003-c` writes `z` | `003-c` for `q` with the hash `old`, `reapproved` |
 | `001-a` depends on `002`; `002-b` writes `x` and depends on `001` | `002-b`, declared |
+
+### Requirement: Remote branches
+The `Vcs` trait SHALL also hold the two calls below, which reach another
+repository, and `GitVcs` SHALL implement them through "Git command" with
+TypeScript's arguments and with `GIT_TERMINAL_PROMPT` set to `0`, so git never
+waits for a password that nobody can type. `Push` is `Done` or `Rejected`,
+exported from the crate root and deriving `Debug`, `Clone`, `Copy`, `PartialEq`
+and `Eq`.
+
+- `fetch_branch(remote, branch) -> Result<String, VcsError>`: `fetch --no-tags
+  <remote> refs/heads/<branch>`, then the commit that `rev-parse --verify
+  --quiet FETCH_HEAD` gives. No local branch, tag or file changes.
+- `push_branch(remote, commit, branch) -> Result<Push, VcsError>`: `push
+  --porcelain <remote> <commit>:refs/heads/<branch>`, with no `+` and no force
+  option. A line of its output that starts with `!` and holds `[rejected]`
+  gives `Rejected`, because the remote's branch holds other commits.
+
+Every other failure of git SHALL give `VcsError::Failed`.
+
+#### Scenario: Fetch a branch
+- **WHEN** another clone pushed a commit and a tag to a bare `origin`, and a test fetches `main`, then a branch `origin` does not have, then from a remote that does not exist
+- **THEN** it gets that commit, the local branches, tags and files are as before, and the other two give `Failed`
+
+#### Scenario: Push a branch
+- **WHEN** a test pushes the second of three commits to `main` of a bare `origin` that has the first, then a commit beside it, then the third, then a fourth that a hook of `origin` refuses, then to a remote that does not exist
+- **THEN** it gets `Done`, `Rejected` with `origin` unchanged, `Done`, `Failed` with `[remote rejected]`, and `Failed` naming the push command and git's reason
+
+#### Scenario: Remote commands that run out of time
+- **WHEN** a test fetches and pushes with the fake git slow on that command and `git_remote` set to 200 ms
+- **THEN** each gives `TimedOut` with that limit

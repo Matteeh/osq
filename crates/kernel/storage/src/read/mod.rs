@@ -39,6 +39,7 @@
 //! Implements: rust-storage/change-folder-files
 //! Implements: rust-storage/now-facts
 //! Implements: rust-storage/watch-state-records
+//! Implements: rust-storage/server-record
 //! Implements: rust-storage/validator-failing-record
 //! Implements: rust-storage/archived-events
 //! Implements: rust-storage/task-history
@@ -145,4 +146,7 @@ pub use text::{frontmatter_string, goal_section, markdown_body, timestamp_ms, ti
 pub use trees::{ChangeTree, TreeCandidate, change_trees, list_tree_changes};
 pub use validation::{ValidationRun, read_latest_validation};
 pub use validator::{ValidatorFailing, validator_failing};
-pub use watch::{ServiceRecord, WatchState, WatcherMode, WatcherRecord, read_watch_state};
+pub use watch::{
+    ServerRecord, ServiceRecord, WatchState, WatcherMode, WatcherRecord, read_server_record,
+    read_watch_state,
+};

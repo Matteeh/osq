@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use osq_core::event::DeadReason;
-use osq_feature_watch::{LoopExit, Restart, next_restart, pass_lines};
+use osq_feature_watch::{LoopExit, Restart, Supervised, next_restart, pass_lines};
 use osq_kernel_config::WatchConfig;
 use osq_kernel_loop::{
     Conflict, Holds, LaneError, LaneOutcome, LaneReport, PassReport, PassStep, ReactionFailure,
@@ -124,29 +124,55 @@ fn lines_of_an_empty_pass() {
     assert_eq!(pass_lines(&quiet_report()), Vec::<String>::new());
 }
 
-/// Asserts one restart table row's wait, next delay and line.
-fn assert_restart(
-    watch: &WatchConfig,
-    exit: &LoopExit,
+/// One row of the restart table.
+struct RestartRow {
+    /// The exit that ended the loop.
+    exit: LoopExit,
+    /// How long the loop ran.
     ran: u64,
+    /// The delay before this restart.
     delay: u64,
+    /// The wait before the next start.
     wait: u64,
+    /// The delay used after the next start.
     next: u64,
-    line: &str,
-) {
+    /// The log line describing the restart.
+    line: &'static str,
+}
+
+impl RestartRow {
+    /// Builds one restart table row.
+    fn new(exit: LoopExit, ran: u64, delay: u64, wait: u64, next: u64, line: &'static str) -> Self {
+        Self {
+            exit,
+            ran,
+            delay,
+            wait,
+            next,
+            line,
+        }
+    }
+}
+
+/// Asserts one restart table row's wait, next delay and line.
+fn assert_restart(watch: &WatchConfig, supervised: Supervised, row: &RestartRow) {
     assert_eq!(
         next_restart(
-            exit,
-            Duration::from_secs(ran),
-            Duration::from_secs(delay),
+            supervised,
+            &row.exit,
+            Duration::from_secs(row.ran),
+            Duration::from_secs(row.delay),
             watch
         ),
         Restart {
-            wait: Duration::from_secs(wait),
-            next_delay: Duration::from_secs(next),
-            line: line.to_owned(),
+            wait: Duration::from_secs(row.wait),
+            next_delay: Duration::from_secs(row.next),
+            line: row.line.to_owned(),
         },
-        "{exit:?} after {ran}s with delay {delay}s"
+        "{:?} after {}s with delay {}s",
+        row.exit,
+        row.ran,
+        row.delay
     );
 }
 
@@ -156,76 +182,101 @@ fn assert_restart(
 #[test]
 fn restart_table() {
     let watch = WatchConfig::default();
-    assert_restart(
-        &watch,
-        &LoopExit::Code(75),
-        1,
-        40,
-        0,
-        5,
-        "new osq build; restarting the loop",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Code(1),
-        1,
-        5,
-        5,
-        10,
-        "loop exited with 1; restarting in 5s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Code(1),
-        1,
-        160,
-        160,
-        300,
-        "loop exited with 1; restarting in 160s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Code(1),
-        1,
-        300,
-        300,
-        300,
-        "loop exited with 1; restarting in 300s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Code(0),
-        301,
-        160,
-        5,
-        10,
-        "loop exited with 0; restarting in 5s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Code(1),
-        300,
-        160,
-        160,
-        300,
-        "loop exited with 1; restarting in 160s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::Signal(9),
-        1,
-        5,
-        5,
-        10,
-        "loop exited with signal 9; restarting in 5s",
-    );
-    assert_restart(
-        &watch,
-        &LoopExit::NotStarted("no such file".to_owned()),
-        0,
-        5,
-        5,
-        10,
-        "loop could not start: no such file; restarting in 5s",
-    );
+    let rows = [
+        RestartRow::new(
+            LoopExit::Code(75),
+            1,
+            40,
+            0,
+            5,
+            "new osq build; restarting the loop",
+        ),
+        RestartRow::new(
+            LoopExit::Code(1),
+            1,
+            5,
+            5,
+            10,
+            "loop exited with 1; restarting in 5s",
+        ),
+        RestartRow::new(
+            LoopExit::Code(1),
+            1,
+            160,
+            160,
+            300,
+            "loop exited with 1; restarting in 160s",
+        ),
+        RestartRow::new(
+            LoopExit::Code(1),
+            1,
+            300,
+            300,
+            300,
+            "loop exited with 1; restarting in 300s",
+        ),
+        RestartRow::new(
+            LoopExit::Code(0),
+            301,
+            160,
+            5,
+            10,
+            "loop exited with 0; restarting in 5s",
+        ),
+        RestartRow::new(
+            LoopExit::Code(1),
+            300,
+            160,
+            160,
+            300,
+            "loop exited with 1; restarting in 160s",
+        ),
+        RestartRow::new(
+            LoopExit::Signal(9),
+            1,
+            5,
+            5,
+            10,
+            "loop exited with signal 9; restarting in 5s",
+        ),
+        RestartRow::new(
+            LoopExit::NotStarted("no such file".to_owned()),
+            0,
+            5,
+            5,
+            10,
+            "loop could not start: no such file; restarting in 5s",
+        ),
+    ];
+    for row in &rows {
+        assert_restart(&watch, Supervised::Loop, row);
+    }
+}
+
+/// Proves a server's restart lines say `server` where a loop's say `loop`.
+///
+/// Covers: rust-watch/restart-lines-of-a-server
+#[test]
+fn restart_lines_of_a_server() {
+    let watch = WatchConfig::default();
+    let delay = Duration::from_secs(5);
+    let rows: [(LoopExit, &str); 4] = [
+        (LoopExit::Code(75), "new osq build; restarting the server"),
+        (LoopExit::Code(1), "server exited with 1; restarting in 5s"),
+        (
+            LoopExit::Signal(9),
+            "server exited with signal 9; restarting in 5s",
+        ),
+        (
+            LoopExit::NotStarted("no such file".to_owned()),
+            "server could not start: no such file; restarting in 5s",
+        ),
+    ];
+    for (exit, line) in rows {
+        assert_eq!(
+            next_restart(Supervised::Server, &exit, Duration::ZERO, delay, &watch).line,
+            line,
+            "{exit:?}"
+        );
+    }
 }

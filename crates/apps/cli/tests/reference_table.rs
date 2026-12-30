@@ -19,7 +19,7 @@ struct Row {
 }
 
 /// The reference table of every registered command, in registry and command order.
-const TABLE: [Row; 24] = [
+const TABLE: [Row; 25] = [
     Row {
         name: "queue",
         group: CommandGroup::Plumbing,
@@ -150,6 +150,12 @@ const TABLE: [Row; 24] = [
         group: CommandGroup::SetupAndRunning,
         arguments: &[],
         options: &["--background", "--stop"],
+    },
+    Row {
+        name: "server",
+        group: CommandGroup::SetupAndRunning,
+        arguments: &["start", "stop"],
+        options: &[],
     },
     Row {
         name: "serve",

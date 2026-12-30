@@ -1064,6 +1064,7 @@ patch".
 | `allowedHosts` | `allowed_hosts: Vec<String>` | none | host names besides loopback, each `name` or `name:port` |
 | `maxCalls` | `max_calls: u64` | 8 | how many calls run at once, a positive integer |
 | `eventDebounceMs` | `event_debounce: Duration` | 100 ms | how long file changes are gathered into one event, in milliseconds, a non-negative integer |
+| `server` | `server: ServerConfig` | "Server settings" | the table `[serve.server]` |
 
 `port` and `allowedHosts` have TypeScript's names, defaults and rules, and
 `eventDebounceMs` its name and default.
@@ -1128,3 +1129,48 @@ the reason `must be a list of scope patterns`.
 | `[notices]\nrulePaths = [1]` | the same |
 | `[notices]\nrulePaths = "a"` | the same |
 | `[notices]\nshown = 1` | `UnknownKey` for `notices.shown` |
+
+### Requirement: Server settings
+`parse_config` SHALL read the `[serve.server]` table into
+`Config.serve.server`, a `ServerConfig` exported from the crate root and
+deriving `Debug`, `Clone`, `PartialEq` and `Eq`. `osq server start` runs with
+it, and `osq serve` ignores it. Its keys are read in the table's order, with
+TypeScript's names and defaults:
+
+| Key | Field | Default | Value |
+|---|---|---|---|
+| `port` | `port: u16` | 4174 | an integer from 1 through 65535 |
+| `name` | `name: Option<String>` | none, for the machine's name | a non-empty string |
+| `project` | `project: Option<String>` | none, for the folder's name | letters, digits, `.`, `_` and `-`, and neither `.` nor `..` |
+
+`project_name(root)` SHALL give the project's name in a server's paths: the
+configured one, or the root's last part as rust-server "Projects" writes it.
+There is no `buildCheckSeconds`, which TypeScript has, because the server asks
+for a new build as often as for its record.
+
+#### Scenario: Server keys
+- **WHEN** `parse_config` reads `[serve.server]` with the row's lines
+- **THEN** it returns the row's result, a row naming only what differs from the defaults:
+
+| Lines | Result |
+|---|---|
+| none, and an empty config | `port` 4174 and nothing else |
+| `port = 1`, `name = "Box one"`, `project = "a.b_c-1"` | all three |
+| `port = 65535` | `port` 65535 |
+| `port = 0`, or 65536 | `InvalidValue { key: "serve.server.port", reason: "must be an integer from 1 through 65535" }` |
+| `port = "1"` | `WrongType` with `an integer` |
+| `name = ""` | `InvalidValue` with `must be a non-empty string` |
+| `project` with `a/b`, `.` or `..` | `InvalidValue` with `must hold only letters, digits, '.', '_' and '-'` |
+| `buildCheckSeconds = 5` | `UnknownKey { key: "serve.server.buildCheckSeconds" }` |
+| `[serve]` with `server = 1` | `WrongType { key: "serve.server", expected: "a table" }` |
+
+#### Scenario: Project name in paths
+- **WHEN** `project_name` gets the row's root with no `project`, and then `/work/osq` with the project `box`
+- **THEN** it gives the row's name, and then `box`:
+
+| Root | Name |
+|---|---|
+| `/work/osq` | `osq` |
+| `/work/My appé/` | `My-app-` |
+| `/work/a.b_c-1` | `a.b_c-1` |
+| `/` | `project` |

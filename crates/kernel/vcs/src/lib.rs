@@ -17,7 +17,7 @@ pub use error::VcsError;
 pub use git::GitVcs;
 pub use git::trial_merge_form;
 pub use port::{
-    DiffStat, FastForward, Head, LineEnding, MergeOutcome, StatusEntry, TrialMergeForm, Vcs,
+    DiffStat, FastForward, Head, LineEnding, MergeOutcome, Push, StatusEntry, TrialMergeForm, Vcs,
     Worktree,
 };
 pub use project_root::{NestedRoot, project_git_root};

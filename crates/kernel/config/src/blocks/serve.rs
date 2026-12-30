@@ -6,10 +6,17 @@ use toml::{Table, Value};
 
 use crate::error::ConfigError;
 
+use super::server::{self, ServerConfig};
 use super::value;
 
 /// The `serve` keys `osq.toml` may hold, in reading order.
-const KEYS: &[&str] = &["port", "allowedHosts", "maxCalls", "eventDebounceMs"];
+const KEYS: &[&str] = &[
+    "port",
+    "allowedHosts",
+    "maxCalls",
+    "eventDebounceMs",
+    "server",
+];
 
 /// TypeScript's default for `serve.port`.
 const DEFAULT_PORT: u16 = 4173;
@@ -42,6 +49,8 @@ pub struct ServeConfig {
     pub max_calls: u64,
     /// How long file changes are gathered into one event, in milliseconds.
     pub event_debounce: Duration,
+    /// The settings `osq server` runs with.
+    pub server: ServerConfig,
 }
 
 impl Default for ServeConfig {
@@ -51,6 +60,7 @@ impl Default for ServeConfig {
             allowed_hosts: Vec::new(),
             max_calls: DEFAULT_MAX_CALLS,
             event_debounce: Duration::from_millis(DEFAULT_EVENT_DEBOUNCE_MILLIS),
+            server: ServerConfig::default(),
         }
     }
 }
@@ -64,14 +74,23 @@ impl Default for ServeConfig {
 /// Implements: rust-config/serve-settings
 pub(crate) fn read_serve(table: &Table) -> Result<ServeConfig, ConfigError> {
     value::check_keys(table, KEYS, "serve")?;
+    let port = port(table)?;
+    let allowed_hosts = allowed_hosts(table)?;
+    let max_calls = value::positive_integer(table, "serve.maxCalls")?.unwrap_or(DEFAULT_MAX_CALLS);
+    let event_debounce = value::non_negative_integer(table, "serve.eventDebounceMs")?.map_or(
+        Duration::from_millis(DEFAULT_EVENT_DEBOUNCE_MILLIS),
+        Duration::from_millis,
+    );
+    let server = match value::table(table, "serve.server")? {
+        Some(inner) => server::read_server(inner)?,
+        None => ServerConfig::default(),
+    };
     Ok(ServeConfig {
-        port: port(table)?,
-        allowed_hosts: allowed_hosts(table)?,
-        max_calls: value::positive_integer(table, "serve.maxCalls")?.unwrap_or(DEFAULT_MAX_CALLS),
-        event_debounce: value::non_negative_integer(table, "serve.eventDebounceMs")?.map_or(
-            Duration::from_millis(DEFAULT_EVENT_DEBOUNCE_MILLIS),
-            Duration::from_millis,
-        ),
+        port,
+        allowed_hosts,
+        max_calls,
+        event_debounce,
+        server,
     })
 }
 

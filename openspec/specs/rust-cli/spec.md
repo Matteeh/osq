@@ -563,7 +563,7 @@ its row, so what a server runs for another machine is decided in one table.
 | `lint` | `Plan` | none |
 | `doctor` | `Local` | none |
 | `retry` | `Human` | none |
-| `manual`, `init`, `watch`, `serve`, `mcp`, `capability` | `Local` | none |
+| `manual`, `init`, `watch`, `server`, `serve`, `mcp`, `capability` | `Local` | none |
 
 ### Requirement: Remote command line
 `run_cli_on(features, server, home, args) -> CliResult` SHALL run one command
@@ -607,3 +607,11 @@ code 1. A project's own folder is not needed, and nothing of it is read.
 #### Scenario: Server values
 - **WHEN** the binary runs `spec demo` in the project with `OSQ_SERVER` as one space, and as `box`
 - **THEN** the first runs there and exits 0, and the second exits 1 with `osq: OSQ_SERVER must look like https://<host>/p/<project>/: box`
+
+### Requirement: A server from start to stop
+The built `osq` SHALL run an osq server by itself, from `osq server start` to
+`osq server stop`, and through an installed new build.
+
+#### Scenario: A server from start to stop
+- **WHEN** a copy of the built binary runs `server start` in a project with a free `serve.server.port`, a test reads `/p/<project>/api/server`, replaces the copy with a new one, and runs `server stop`
+- **THEN** the document names the server and a loop in the background, another process answers without a new start, and after the stop, which says that both stopped, nothing answers

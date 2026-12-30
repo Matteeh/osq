@@ -4,6 +4,17 @@ use std::time::Duration;
 
 use osq_kernel_config::WatchConfig;
 
+/// Which process a supervisor keeps running.
+///
+/// Implements: rust-watch/restart-rule
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Supervised {
+    /// The watch loop.
+    Loop,
+    /// The HTTP server.
+    Server,
+}
+
 /// How a loop ended.
 ///
 /// Implements: rust-watch/restart-rule
@@ -35,11 +46,12 @@ pub struct Restart {
 /// A new build, `Code(75)`, restarts at once with the configured delay. Any
 /// other exit waits the delay so far, or the configured delay after a
 /// healthy run longer than the configured maximum, and doubles the wait up
-/// to that maximum.
+/// to that maximum. A server's lines say `server` where a loop's say `loop`.
 ///
 /// Implements: rust-watch/restart-rule
 #[must_use]
 pub fn next_restart(
+    supervised: Supervised,
     exit: &LoopExit,
     ran: Duration,
     delay: Duration,
@@ -49,7 +61,7 @@ pub fn next_restart(
         return Restart {
             wait: Duration::ZERO,
             next_delay: watch.restart_delay,
-            line: "new osq build; restarting the loop".to_owned(),
+            line: format!("new osq build; restarting the {}", name(supervised)),
         };
     }
     let wait = if ran > watch.restart_max_delay {
@@ -61,15 +73,28 @@ pub fn next_restart(
     Restart {
         wait,
         next_delay,
-        line: format!("{}; restarting in {}s", what(exit), wait.as_secs()),
+        line: format!(
+            "{}; restarting in {}s",
+            what(supervised, exit),
+            wait.as_secs()
+        ),
     }
 }
 
-/// What ended the loop, as the restart line names it.
-fn what(exit: &LoopExit) -> String {
+/// The word restart lines use for the supervised process.
+fn name(supervised: Supervised) -> &'static str {
+    match supervised {
+        Supervised::Loop => "loop",
+        Supervised::Server => "server",
+    }
+}
+
+/// What ended the supervised process, as the restart line names it.
+fn what(supervised: Supervised, exit: &LoopExit) -> String {
+    let label = name(supervised);
     match exit {
-        LoopExit::Code(code) => format!("loop exited with {code}"),
-        LoopExit::Signal(signal) => format!("loop exited with signal {signal}"),
-        LoopExit::NotStarted(text) => format!("loop could not start: {text}"),
+        LoopExit::Code(code) => format!("{label} exited with {code}"),
+        LoopExit::Signal(signal) => format!("{label} exited with signal {signal}"),
+        LoopExit::NotStarted(text) => format!("{label} could not start: {text}"),
     }
 }

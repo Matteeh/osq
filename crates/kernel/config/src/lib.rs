@@ -11,8 +11,8 @@ pub use blocks::{
     AgyConfig, AutopilotConfig, BannedWord, ClaudeConfig, CodexConfig, FormatConfig, Gates,
     LandConfig, Limits, ManualEdits, MutationConfig, OpencodeConfig, PiConfig, Planning,
     PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord, RetryConfig, ServeConfig,
-    Timeouts, TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode, VcsConfig,
-    WatchConfig, autopilot_blocker,
+    ServerConfig, Timeouts, TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode,
+    VcsConfig, WatchConfig, autopilot_blocker,
 };
 pub use config::{Config, load_config, parse_config};
 pub use error::ConfigError;

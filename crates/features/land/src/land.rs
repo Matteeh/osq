@@ -7,6 +7,7 @@ mod cleanup;
 mod find;
 mod message;
 pub(crate) mod message_command;
+mod publish;
 pub(crate) mod sync_command;
 mod text;
 mod time;
@@ -21,6 +22,7 @@ use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, sync_chan
 use osq_kernel_vcs::{FastForward, GitVcs, Vcs, Worktree, project_git_root};
 
 use find::{Located, WorktreeChange};
+use publish::Publish;
 
 /// The command every failure names.
 const LAND: &str = "land";
@@ -40,16 +42,18 @@ const LAND: &str = "land";
 /// Implements: rust-land/land-git-limits
 /// Implements: rust-land/land-after-land-command
 /// Implements: rust-land/land-after-land-retry
+/// Implements: rust-land/land-publishes
 /// Implements: rust-vcs/project-root-check
-pub(crate) fn run_land(root: &Path, query: &str) -> Result<String, FeatureError> {
+pub(crate) fn run_land(root: &Path, query: &str, publish: bool) -> Result<String, FeatureError> {
     let config = load_config(root).map_err(|error| failed(error.to_string()))?;
     let repo_root = project_git_root(root, &config).map_err(|error| failed(error.to_string()))?;
     let (timeouts, settings, limits) = (config.timeouts, config.vcs, config.limits);
-    let Some(repo_root) = repo_root else {
-        return Err(failed(text::NEEDS_GIT));
-    };
+    let repo_root = repo_root.ok_or_else(|| failed(text::NEEDS_GIT))?;
     let vcs = git_vcs(root, &timeouts);
     let default_branch = land_default_branch(&vcs, &settings, LAND)?;
+    let mut publisher = publish
+        .then(|| Publish::catch_up(&vcs, &default_branch, query))
+        .transpose()?;
     let worktrees = worktree_changes(&vcs, root, LAND)?;
     let located = locate(root, &vcs, &worktrees, &default_branch, query)?;
     let facts = land_facts(&located);
@@ -62,15 +66,21 @@ pub(crate) fn run_land(root: &Path, query: &str) -> Result<String, FeatureError>
         &default_branch,
     )?;
     if located.landed {
-        return landed_output(&repo_root, &located, &settings, &timeouts, &limits);
+        return finish_landed(
+            &vcs,
+            publisher.as_mut(),
+            &repo_root,
+            &located,
+            &settings,
+            &timeouts,
+            &limits,
+        );
     }
     let change = located
         .worktree
         .as_ref()
-        .expect("a change that has not landed sits in a worktree");
-    let facts = facts
-        .as_ref()
-        .expect("a change that has not landed sits in a worktree");
+        .expect("the change sits in a worktree");
+    let facts = facts.as_ref().expect("the change sits in a worktree");
     let synced = sync_land(
         change,
         &located.folder,
@@ -97,24 +107,84 @@ pub(crate) fn run_land(root: &Path, query: &str) -> Result<String, FeatureError>
     let commit = vcs
         .commit_tree(&tip, &base, &message, &author, &[])
         .map_err(|error| failed(error.to_string()))?;
-    match vcs.fast_forward(&commit) {
-        Ok(FastForward::Done { changed }) => finish(
-            &repo_root, &located, &settings, &timeouts, &limits, &commit, &changed,
-        ),
-        Ok(FastForward::Blocked { paths }) => {
-            let block = settings.manual_edits == ManualEdits::Block;
-            Err(failed(text::blocked(
-                &paths,
-                block,
-                text::change_id(&located.folder),
-            )))
+    if let Some(publisher) = publisher.as_mut() {
+        publisher.push_land(&vcs, &commit)?;
+    }
+    let changed = advance(
+        &vcs,
+        &commit,
+        &base,
+        &default_branch,
+        &located.folder,
+        settings.manual_edits == ManualEdits::Block,
+    )?;
+    let output = finish(
+        &repo_root, &located, &settings, &timeouts, &limits, &commit, &changed,
+    )?;
+    Ok(format!(
+        "{}{output}",
+        publisher.as_ref().map_or("", Publish::lines)
+    ))
+}
+
+/// Finishes a landed change, pushing its checkout commit when publishing.
+///
+/// # Errors
+///
+/// Returns a `Failed` error with the command `land` when the push or the
+/// landed cleanup and retry fail.
+///
+/// Implements: rust-land/land-publishes
+/// Implements: rust-land/land-lookup
+fn finish_landed(
+    vcs: &GitVcs,
+    publisher: Option<&mut Publish>,
+    repo_root: &Path,
+    located: &Located,
+    settings: &VcsConfig,
+    timeouts: &Timeouts,
+    limits: &Limits,
+) -> Result<String, FeatureError> {
+    let mut prefix = String::new();
+    if let Some(publisher) = publisher {
+        if let Some(commit) = checkout_head(vcs)? {
+            publisher.push_checkout(vcs, &commit)?;
         }
+        prefix.push_str(publisher.lines());
+    }
+    let output = landed_output(repo_root, located, settings, timeouts, limits)?;
+    Ok(format!("{prefix}{output}"))
+}
+
+/// Runs the final fast-forward, turning each outcome into paths or a stop.
+///
+/// # Errors
+///
+/// Returns a `Failed` error with the command `land` when git refuses or the
+/// fast-forward is blocked.
+///
+/// Implements: rust-land/land-commit
+fn advance(
+    vcs: &GitVcs,
+    commit: &str,
+    base: &str,
+    default_branch: &str,
+    folder: &str,
+    block: bool,
+) -> Result<Vec<String>, FeatureError> {
+    match vcs.fast_forward(commit) {
+        Ok(FastForward::Done { changed }) => Ok(changed),
+        Ok(FastForward::Blocked { paths }) => Err(failed(text::blocked(
+            &paths,
+            block,
+            text::change_id(folder),
+        ))),
         Err(error) => {
-            let head = checkout_head(&vcs)?;
-            if head.as_deref() == Some(base.as_str()) {
+            let head = checkout_head(vcs)?;
+            if head.as_deref() == Some(base) {
                 Err(failed(error.to_string()))
             } else {
-                Err(moved(&default_branch, &located.folder))
+                Err(moved(default_branch, folder))
             }
         }
     }

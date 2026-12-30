@@ -88,7 +88,10 @@ impl Dispatch {
     ) -> Result<ActionResult, DispatchError> {
         let project = self.project(project)?;
         let features = (self.registry)();
-        let (command, arguments) = action.command(change);
+        let (command, mut arguments) = action.command(change);
+        if self.server && command == "land" {
+            arguments.push("--publish".to_owned());
+        }
         let access = features
             .iter()
             .flat_map(|feature| feature.commands())

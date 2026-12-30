@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::RawPathParams;
+use axum::http::StatusCode;
 use axum::routing::get;
 use serde_json::{Map, Value};
-use tokio::sync::Mutex;
 
 use super::actions::{self, Tap};
 use super::commands::{self, Commands};
@@ -25,6 +25,7 @@ pub(crate) fn router(
     tap_proof: &Proof,
     command_proof: &Proof,
     dashboard: Dashboard,
+    turns: &[Turn],
 ) -> Router {
     let projects = dispatch.projects().to_vec();
     let operations = dispatch.operations();
@@ -37,7 +38,7 @@ pub(crate) fn router(
         if index == 0 {
             router = router.route("/api/events", stream);
         }
-        let turn: Turn = Arc::new(Mutex::new(()));
+        let turn = Arc::clone(&turns[index]);
         let tap = Tap::new(
             Arc::clone(&dispatch),
             tap_proof.clone(),
@@ -59,6 +60,7 @@ pub(crate) fn router(
             );
             router = router.route("/api/actions/{change}", actions::route(bare));
         }
+        router = mount_server_document(router, &dispatch, project, index == 0);
         if server {
             router = mount_remote(router, &dispatch, command_proof, &turn, project, index == 0);
         }
@@ -86,6 +88,37 @@ pub(crate) fn router(
     router.fallback(move |uri: axum::http::Uri| {
         let pages = pages.clone();
         async move { pages.answer(&uri) }
+    })
+}
+
+/// Mounts one project's server document path, bare too for the first.
+fn mount_server_document(
+    mut router: Router,
+    dispatch: &Arc<Dispatch>,
+    project: &crate::Project,
+    bare: bool,
+) -> Router {
+    let handler = server_document_route(Arc::clone(dispatch), project.name.clone());
+    router = router.route(&format!("/p/{}/api/server", project.name), handler.clone());
+    if bare {
+        router = router.route("/api/server", handler);
+    }
+    router
+}
+
+/// Builds the GET and HEAD handler of a project's server document.
+fn server_document_route(dispatch: Arc<Dispatch>, project: String) -> axum::routing::MethodRouter {
+    get(move || {
+        let dispatch = Arc::clone(&dispatch);
+        let project = project.clone();
+        async move {
+            let document =
+                tokio::task::spawn_blocking(move || dispatch.server_document(&project)).await;
+            match document {
+                Ok(Some(document)) => answers::json(StatusCode::OK, &document),
+                _ => answers::not_found(),
+            }
+        }
     })
 }
 

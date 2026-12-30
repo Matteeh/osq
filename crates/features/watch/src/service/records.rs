@@ -39,6 +39,31 @@ pub fn write_service_record(dir: &Path, pid: u32, started_ms: i64, log: &Path) -
     write_record(dir, "service", &record)
 }
 
+/// Writes `<dir>/server.json` for a server supervisor.
+///
+/// The object holds exactly `pid`, `startedAt`, `log` and `url`.
+///
+/// # Errors
+///
+/// Returns the error of the folder creation or of the durable write.
+///
+/// Implements: rust-watch/server-records
+pub fn write_server_record(
+    dir: &Path,
+    pid: u32,
+    started_ms: i64,
+    log: &Path,
+    url: &str,
+) -> io::Result<()> {
+    let record = json!({
+        "pid": pid,
+        "startedAt": format_utc(started_ms),
+        "log": log.to_string_lossy(),
+        "url": url,
+    });
+    write_record(dir, "server", &record)
+}
+
 /// Writes `<dir>/watcher.json` for a loop.
 ///
 /// The object holds exactly `pid`, `mode`, `version`, `commit`, `startedAt`

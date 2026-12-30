@@ -4,6 +4,7 @@
 use std::io;
 use std::net::{SocketAddr, TcpListener};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::middleware;
 use tokio::runtime::Runtime;
@@ -47,6 +48,8 @@ pub struct HttpServer {
     address: SocketAddr,
     /// The handle that announces change events to connected streams.
     announcer: Announcer,
+    /// The one write turn of each served project.
+    turns: Vec<Turn>,
     /// The runtime the server runs on, taken when it stops.
     runtime: Option<Runtime>,
 }
@@ -87,10 +90,26 @@ impl HttpServer {
             .iter()
             .map(|project| project.name.clone())
             .collect();
-        let guard = guard::Guard::new(address.port(), settings.allowed_hosts, projects, server);
+        let guard = guard::Guard::new(
+            address.port(),
+            settings.allowed_hosts,
+            projects.clone(),
+            server,
+        );
         let taps = proof::Proof::new(guard.clone(), tap_token);
         let commands = proof::Proof::new(guard.clone(), command_token);
-        let router = routes::router(dispatch, &announcer, &taps, &commands, settings.dashboard);
+        let turns: Vec<Turn> = projects
+            .iter()
+            .map(|_| Arc::new(tokio::sync::Mutex::new(())))
+            .collect();
+        let router = routes::router(
+            dispatch,
+            &announcer,
+            &taps,
+            &commands,
+            settings.dashboard,
+            &turns,
+        );
         let router = router.layer(middleware::from_fn_with_state(guard, guard::check));
         let entered = runtime.enter();
         let listener = tokio::net::TcpListener::from_std(listener)?;
@@ -101,6 +120,7 @@ impl HttpServer {
         Ok(Self {
             address,
             announcer,
+            turns,
             runtime: Some(runtime),
         })
     }
@@ -135,6 +155,27 @@ impl HttpServer {
         let _ = runtime.block_on(wait_for_signal(ready));
         runtime.shutdown_background();
     }
+
+    /// Calls `ready`, then returns after a signal or once `ended` says so.
+    ///
+    /// Asks `ended` every 500 milliseconds. Before ending it waits for each
+    /// project's turn, keeps it so no waiting command starts, and gives the
+    /// last answer 500 milliseconds to reach its client. Reads and open
+    /// streams are not waited for.
+    ///
+    /// Implements: rust-server/server-ends-between-commands
+    pub fn run_until<F, E>(mut self, ready: F, ended: E)
+    where
+        F: FnOnce(),
+        E: FnMut() -> bool,
+    {
+        let Some(runtime) = self.runtime.take() else {
+            return;
+        };
+        let turns = std::mem::take(&mut self.turns);
+        let _ = runtime.block_on(wait_until(ready, ended, &turns));
+        runtime.shutdown_background();
+    }
 }
 
 /// Listens for SIGINT and SIGTERM, calls `ready`, then waits for the first.
@@ -149,4 +190,38 @@ async fn wait_for_signal<F: FnOnce()>(ready: F) -> io::Result<()> {
         _ = terminate.recv() => {}
     }
     Ok(())
+}
+
+/// Waits for a signal or a poll of `ended`, then holds the turns for a grace.
+async fn wait_until<F, E>(ready: F, mut ended: E, turns: &[Turn]) -> io::Result<()>
+where
+    F: FnOnce(),
+    E: FnMut() -> bool,
+{
+    use tokio::signal::unix::{SignalKind, signal};
+
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    ready();
+    let mut tick = tokio::time::interval(Duration::from_millis(500));
+    loop {
+        tokio::select! {
+            _ = interrupt.recv() => break,
+            _ = terminate.recv() => break,
+            _ = tick.tick() => if ended() { break; },
+        }
+    }
+    let guards = lock_turns(turns).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    drop(guards);
+    Ok(())
+}
+
+/// Takes every project's write turn and keeps the guards.
+async fn lock_turns(turns: &[Turn]) -> Vec<tokio::sync::MutexGuard<'_, ()>> {
+    let mut guards = Vec::with_capacity(turns.len());
+    for turn in turns {
+        guards.push(turn.lock().await);
+    }
+    guards
 }

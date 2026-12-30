@@ -1,0 +1,28 @@
+---
+scope_resolver: 2
+scope_hash: sha256:77d18f338b940455e874cd67c7e4f9482359ec2d30326fe26df8955373fc010a
+exit_code: 0
+scope_files:
+  crates/apps/cli/tests/reference_table.rs: sha256:9fc073500b7a23268a2a0caa4f45b9d18d23b9699a9eb82306eaa96e4c94ae36
+  crates/apps/cli/tests/registry_access.rs: sha256:792e9dfb61792d4db016ec0a19f316c3d1841043d4c33fa801f1a30d9f3d52a2
+  crates/apps/cli/tests/server_cli.rs: sha256:b8862752eb225b09447924a42c39467ef9f2f6e8ad6949cad0eef140d86f0f66
+  crates/features/watch/src/feature.rs: sha256:7bf2a3884888db68390abfaa33351c28328ee2afe17e832a1c8830e2b1a16865
+  crates/features/watch/src/lib.rs: sha256:9a382fc9c33c5f4a327f872b8a99b76cd2c7c7911bc60814a87c63bfbf44a336
+  crates/features/watch/src/run_loop.rs: sha256:dd5d933327fada8c9186ce7010e7fd0342b2c9af113a98a1ed89a2e6c1dea796
+  crates/features/watch/src/server.rs: sha256:fb5e9bcce7689505893c9f42e4b8d1fb4f401e9e250d08d70582c5d753825b42
+  crates/features/watch/src/service.rs: sha256:aeae93e6085b592873db1932ae1917e2452550026043d58c3e696edf8abec88d
+  crates/features/watch/src/service/build.rs: sha256:944ab50ae6ec5a7e6d9029e74a6229e79a7a084b2bedd18294b33118d25676e6
+  crates/features/watch/src/service/lines.rs: sha256:672df48de1bb4cfeb853a89156e2210872bba41f83587eceabe594573819edb9
+  crates/features/watch/src/service/log.rs: sha256:edf8c803833f4721d4425acab81946a4206a0f30f1fad90c9a8b72117aeea973
+  crates/features/watch/src/service/records.rs: sha256:a1bc224dceebd5452be9c93fa2c0a2b4e2b063ac2ac2a316a6a4bd6d044432cf
+  crates/features/watch/src/service/restart.rs: sha256:ec26f75ce085299f487c40eb1d098009a8457350d97d15821dc4c9c0b5a9d6fb
+  crates/features/watch/src/service/time.rs: sha256:e4b65da78864f483bfa567b255b4f9831f20c1e5bfd031a190f58c28969aa932
+  crates/features/watch/src/start.rs: sha256:74180d6a789ce2ee3a55e2e6242d30c053c53d12f95e6100d309fb2bf653baa6
+  crates/features/watch/src/stop.rs: sha256:e03c258d63198e0eb05c024a5758c61e26acde5916200d3085e130355afd75b2
+  crates/features/watch/src/supervise.rs: sha256:3e59ea6c76b0f60f2953d25a71d88907bbf16183366d7863a47967e299549200
+  crates/features/watch/tests/fixtures/fake-server/run.sh: sha256:60c9625fc8140f6255142b3da31c41f6ca150fcafd3736a94c330436294b1837
+  crates/features/watch/tests/server_service.rs: sha256:eb9cbf5f92616e2c2842db4daefafdb133650e723ea070e04a7b1d014c839ec9
+  crates/features/watch/tests/watch_feature.rs: sha256:bd9959891a5897965179db55b2471ab65fb067fe6caf08b4a6bba0a4297e0f69
+  crates/features/watch/tests/watch_rules.rs: sha256:b832367666fa7d267b9d40940942a25a5fc57c429c0fde118371b4f579afa96d
+---
+2026-12-30T22:06:20.598Z

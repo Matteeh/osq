@@ -56,6 +56,19 @@ pub struct WatcherRecord {
     pub waiting: Option<String>,
 }
 
+/// The live server's record in a project's watch state folder.
+///
+/// Implements: rust-storage/server-record
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ServerRecord {
+    /// The server supervisor's pid.
+    pub pid: u64,
+    /// The absolute path of the server's log.
+    pub log: String,
+    /// The URL the server answers at.
+    pub url: String,
+}
+
 /// The parsed records and log location for one project.
 ///
 /// Implements: rust-storage/watch-state-records
@@ -84,6 +97,30 @@ pub fn read_watch_state(project_root: &Path, home: &Path) -> WatchState {
         log_exists: log.exists(),
         log,
     }
+}
+
+/// Reads a project's server record, counting it only while its pid lives.
+///
+/// Implements: rust-storage/server-record
+#[must_use]
+pub fn read_server_record(project_root: &Path, home: &Path) -> Option<ServerRecord> {
+    let dir = watch_state_dir(project_root, home);
+    read_server(&dir.join("server.json"))
+}
+
+/// Reads one server record, or `None` when it is unusable or dead.
+fn read_server(path: &Path) -> Option<ServerRecord> {
+    let record = read_object(path)?;
+    let pid = record.get("pid")?.as_u64()?;
+    if !is_live(pid) {
+        return None;
+    }
+    record.get("startedAt")?.as_str()?;
+    Some(ServerRecord {
+        pid,
+        log: record.get("log")?.as_str()?.to_owned(),
+        url: record.get("url")?.as_str()?.to_owned(),
+    })
 }
 
 /// Reads one service record, or `None` when it is unusable or dead.

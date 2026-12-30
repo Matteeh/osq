@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::Duration;
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{Access, Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 use osq_feature_watch::{WatchFeature, write_service_record, write_watcher_record};
 use osq_kernel_storage::{WatcherMode, watch_state_dir};
 
@@ -128,7 +128,16 @@ fn watch_feature_commands() {
             )
             .in_group(CommandGroup::SetupAndRunning)
             .with_option("--background", "run the loop as a background service")
-            .with_option("--stop", "stop the background service")
+            .with_option("--stop", "stop the background service"),
+            Command::new(
+                "server",
+                "run the dashboard for other machines, and the loop, in the background",
+                "start | stop",
+            )
+            .in_group(CommandGroup::SetupAndRunning)
+            .with_argument("start", "start the server, and the loop when none runs")
+            .with_argument("stop", "stop the server and the background loop")
+            .with_access(Access::Local)
         ]
     );
 }

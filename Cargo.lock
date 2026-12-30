@@ -1145,6 +1145,7 @@ dependencies = [
  "osq-core",
  "osq-kernel-config",
  "osq-kernel-loop",
+ "osq-kernel-storage",
  "rmcp",
  "rust-embed",
  "serde_json",

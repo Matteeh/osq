@@ -4,7 +4,7 @@ use osq_core::{FeatureError, Output};
 use osq_kernel_loop::{Clock, LaneMode, Loop, LoopSetup, PassReport, SystemClock, Wake};
 use osq_kernel_storage::{WatcherMode, read_watch_state};
 
-use crate::feature::{Setup, failed, refuse_live_record};
+use crate::feature::{Setup, refuse_live_record};
 use crate::service::{
     BuildKey, append_watch_log, build_changed, build_key, pass_lines, remove_watch_record,
     write_watcher_record,
@@ -30,7 +30,7 @@ pub(crate) fn run(setup: &Setup, mode: WatcherMode) -> Result<Output, FeatureErr
     let clock = SystemClock;
     let start = build_key(&setup.program);
     write_watcher_record(&setup.dir, pid, mode, clock.now_ms())
-        .map_err(|error| failed(error.to_string()))?;
+        .map_err(|error| setup.failed(error.to_string()))?;
     let result = drive(setup, mode, &clock, start);
     let _ = remove_watch_record(&setup.dir, "watcher", pid);
     result
@@ -43,7 +43,7 @@ fn drive(
     clock: &dyn Clock,
     start: Option<BuildKey>,
 ) -> Result<Output, FeatureError> {
-    let mut wake = Wake::watching(&setup.root).map_err(|error| failed(error.message))?;
+    let mut wake = Wake::watching(&setup.root).map_err(|error| setup.failed(error.message))?;
     let mut loop_ = Loop::new(LoopSetup {
         root: setup.root.clone(),
         registry: setup.registry,
@@ -65,7 +65,7 @@ fn drive(
         };
         loop_
             .run(&mut wake, clock, &mut until)
-            .map_err(|error| failed(error.to_string()))?;
+            .map_err(|error| setup.failed(error.to_string()))?;
     }
     match stop {
         Stop::Build => {

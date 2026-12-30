@@ -3,6 +3,7 @@
 mod history;
 mod merge;
 mod patch_and_discard;
+mod remote;
 mod run;
 mod setup;
 mod state;
@@ -16,7 +17,8 @@ use std::sync::OnceLock;
 use osq_kernel_config::Timeouts;
 
 use crate::port::{
-    DiffStat, FastForward, Head, LineEnding, MergeOutcome, StatusEntry, TrialMergeForm, Worktree,
+    DiffStat, FastForward, Head, LineEnding, MergeOutcome, Push, StatusEntry, TrialMergeForm,
+    Worktree,
 };
 use crate::{Vcs, VcsError};
 
@@ -561,5 +563,31 @@ impl Vcs for GitVcs {
     /// Implements: rust-vcs/merge-writes
     fn fast_forward(&self, commit: &str) -> Result<FastForward, VcsError> {
         merge::fast_forward(self, commit)
+    }
+
+    /// Fetches a branch from a remote and gives its commit.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses, and [`VcsError::Spawn`]
+    /// or [`VcsError::TimedOut`] when the command cannot start or runs too
+    /// long.
+    ///
+    /// Implements: rust-vcs/remote-branches
+    fn fetch_branch(&self, remote: &str, branch: &str) -> Result<String, VcsError> {
+        remote::fetch_branch(self, remote, branch)
+    }
+
+    /// Pushes a commit to a branch of a remote without forcing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Failed`] when git refuses for a reason other than a
+    /// rejected branch, and [`VcsError::Spawn`] or [`VcsError::TimedOut`] when
+    /// the command cannot start or runs too long.
+    ///
+    /// Implements: rust-vcs/remote-branches
+    fn push_branch(&self, remote: &str, commit: &str, branch: &str) -> Result<Push, VcsError> {
+        remote::push_branch(self, remote, commit, branch)
     }
 }

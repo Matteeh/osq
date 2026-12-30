@@ -9,7 +9,7 @@ use osq_core::{FeatureError, Output};
 use osq_kernel_harnesses::{ProcessRecord, process_record_alive, stop_process_group};
 use osq_kernel_storage::read_watch_state;
 
-use crate::feature::{Setup, failed};
+use crate::feature::Setup;
 use crate::service::remove_watch_record;
 
 /// Where the process table is read from.
@@ -40,7 +40,8 @@ pub(crate) fn run(setup: &Setup) -> Result<Output, FeatureError> {
     let Ok(pid) = u32::try_from(service.pid) else {
         return Ok(Output::text("osq watch is not running in the background\n"));
     };
-    remove_watch_record(&setup.dir, SERVICE, pid).map_err(|error| failed(error.to_string()))?;
+    remove_watch_record(&setup.dir, SERVICE, pid)
+        .map_err(|error| setup.failed(error.to_string()))?;
     let record = ProcessRecord {
         pid,
         pgid: pid,
@@ -62,7 +63,7 @@ pub(crate) fn run(setup: &Setup) -> Result<Output, FeatureError> {
 
 /// Whether the recorded process ends within `wait`, checked every 50
 /// milliseconds.
-fn ended_within(record: &ProcessRecord, wait: Duration) -> bool {
+pub(crate) fn ended_within(record: &ProcessRecord, wait: Duration) -> bool {
     let deadline = Instant::now() + wait;
     loop {
         if !process_record_alive(Path::new(PROC_ROOT), record) {

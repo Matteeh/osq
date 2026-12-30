@@ -12,6 +12,7 @@ pub(crate) mod pi;
 pub(crate) mod planning;
 pub(crate) mod retry;
 pub(crate) mod serve;
+pub(crate) mod server;
 pub(crate) mod timeouts;
 pub(crate) mod traceability;
 pub(crate) mod value;
@@ -29,6 +30,7 @@ pub use pi::PiConfig;
 pub use planning::{Planning, PlanningDisclosures, PlanningHistory, PlanningPrice, PlanningRecord};
 pub use retry::RetryConfig;
 pub use serve::ServeConfig;
+pub use server::ServerConfig;
 pub use timeouts::Timeouts;
 pub use traceability::{
     MutationConfig, TraceabilityCapabilities, TraceabilityConfig, TraceabilityMode,

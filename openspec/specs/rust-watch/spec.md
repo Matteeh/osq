@@ -140,9 +140,11 @@ section 6).
 - **THEN** both keys are none, and `build_changed` gives false
 
 ### Requirement: Restart rule
-`next_restart(exit: &LoopExit, ran: Duration, delay: Duration, watch:
+`next_restart(supervised: Supervised, exit: &LoopExit, ran: Duration, delay: Duration, watch:
 &WatchConfig) -> Restart` in `osq-feature-watch` SHALL decide, with no IO,
 what the supervisor does after its loop ends, as ADR 012 section 1 says.
+`Supervised` SHALL be `Loop` or `Server`, exported from the crate root, and a
+server's lines say `server` where the ones below say `loop`.
 `LoopExit` SHALL be `Code(i32)`, `Signal(i32)` or `NotStarted(String)`, a
 loop that could not be started with the error's text, and `Restart` SHALL
 hold `wait: Duration`, `next_delay: Duration` and `line: String`; both
@@ -159,7 +161,7 @@ derive `Debug`, `Clone`, `PartialEq` and `Eq`.
   could not start: <text>`.
 
 #### Scenario: Restart table
-- **WHEN** `next_restart` runs with the default `WatchConfig`, whose restart delay is 5 seconds and maximum 300 seconds, and the row's exit, run time and delay
+- **WHEN** `next_restart` runs for a `Loop` with the default `WatchConfig`, whose restart delay is 5 seconds and maximum 300 seconds, and the row's exit, run time and delay
 - **THEN** it gives the row's wait, next delay and line:
 
 | Exit | Ran | Delay | Wait | Next delay | Line |
@@ -173,9 +175,14 @@ derive `Debug`, `Clone`, `PartialEq` and `Eq`.
 | `Signal(9)` | 1 s | 5 s | 5 s | 10 s | `loop exited with signal 9; restarting in 5s` |
 | `NotStarted("no such file")` | 0 s | 5 s | 5 s | 10 s | `loop could not start: no such file; restarting in 5s` |
 
+#### Scenario: Restart lines of a server
+- **WHEN** `next_restart` runs for a `Server` with `Code(75)`, `Code(1)`, `Signal(9)` and `NotStarted("no such file")`, and the delay 5 seconds
+- **THEN** the lines are `new osq build; restarting the server`, `server exited with 1; restarting in 5s`, `server exited with signal 9; restarting in 5s` and `server could not start: no such file; restarting in 5s`
+
 ### Requirement: Watch command
 `WatchFeature` in `osq-feature-watch` SHALL implement core's `Feature`
-with the name `watch` and one command, `watch`, in the group
+with the name `watch` and two commands, "Server command" and `watch`, which comes
+first, in the group
 `CommandGroup::SetupAndRunning`, whose summary is `run the loop that runs
 approved changes` and whose usage is `[--background | --stop]`, with the
 options `--background`, described `run the loop as a background service`,
@@ -231,7 +238,7 @@ Rust loop refuse each other too.
 
 #### Scenario: Watch feature commands
 - **WHEN** a test reads the name and commands of `WatchFeature::new` with a registry that gives no feature
-- **THEN** the name is `watch` and the commands are one `Command` named `watch` in the group `SetupAndRunning` with the summary `run the loop that runs approved changes`, the usage `[--background | --stop]` and the options `--background` and `--stop` with their descriptions
+- **THEN** the name is `watch` and the commands are the one of "Server command" after a `Command` named `watch` in the group `SetupAndRunning` with the summary `run the loop that runs approved changes`, the usage `[--background | --stop]` and the options `--background` and `--stop` with their descriptions
 
 #### Scenario: Watch argument errors
 - **WHEN** the feature, with a scratch home, runs `watch` with the row's arguments on a new empty scratch folder
@@ -441,3 +448,78 @@ so it also works after a project's folder changed.
 |---|---|---|
 | ignores `TERM`, and ends once `service.json` is gone, after writing the file `saw-stop` | `[watch]\nstopWaitSeconds = 5` | `osq watch stopped (pid <pid>)\n`, in under 3 seconds, with `saw-stop` written |
 | waits in a counted `sleep` loop of at most 10 seconds and never reads the record | `[watch]\nstopWaitSeconds = 1` and `[timeouts]\nharnessKillGracePeriodMs = 300` | `osq watch did not stop within 1s and was stopped by signal (pid <pid>)\n` |
+
+### Requirement: Server command
+`WatchFeature` SHALL also list the command `server`, in the group
+`CommandGroup::SetupAndRunning`, with the access `Local`, the summary `run the
+dashboard for other machines, and the loop, in the background`, the usage
+`start | stop`, and the arguments `start`, described `start the server, and the
+loop when none runs`, and `stop`, described `stop the server and the background
+loop`.
+
+It SHALL take one argument: `start` is "Server start", `stop` is "Server stop",
+and `--supervisor`, which is in neither the usage nor the arguments, is "Server
+supervisor". Anything else SHALL fail with
+`FeatureError::usage("server", "expected start or stop")` before it reads or
+writes anything. The home, the config, the project and the program are read and
+refused as "Watch command" says, and every failure names the command `server`.
+
+#### Scenario: Server arguments
+- **WHEN** `server` runs with no argument, `restart`, `start stop` or `start x`, and then with `start`, in a project whose config does not parse
+- **THEN** the first four give `usage of server: expected start or stop`, and the last fails with a text that starts with `server failed: `
+
+### Requirement: Server records
+`write_server_record(dir, pid, started_ms, log, url)` SHALL write `server.json`
+as "Watch records" writes the others, with exactly the keys `pid`, `startedAt`,
+`log` and `url`, so TypeScript's server and Rust's refuse each other.
+`record_names_pid` and `remove_watch_record` take the name `server` too.
+
+#### Scenario: Written server record
+- **WHEN** a test writes a record with the pid 7, the time 1793872800000, the log `/l/server.log` and the address `http://u/`
+- **THEN** `server.json` is `{"log":"/l/server.log","pid":7,"startedAt":"2026-11-05T10:00:00.000Z","url":"http://u/"}` and a newline
+
+### Requirement: Server start
+`server start` SHALL refuse a live server, read with rust-storage "Server
+record", with `osq server is already running (pid <pid>). Log: <log>. Stop it
+with osq server stop`, and a port it cannot listen on with `cannot listen on
+127.0.0.1:<port>: <error>`, so that a start never says it runs when another
+program has the port. Then, only when the project has neither a live service nor
+a live watcher, it SHALL do what `watch --background` does.
+
+Then it SHALL start the program with `server --supervisor`, as "Background
+start" starts the watch service's, with `server.log` in the watch state folder
+as its log, or fail with `cannot start the server: <error>`. The output SHALL be
+the watch service's line, when it was started, and `osq server is running in the
+background (pid <pid>) at http://127.0.0.1:<port>/p/<project>/. Log: <log>`. It
+writes no record.
+
+#### Scenario: Server starts
+- **WHEN** `server start` runs with a fake program in a project with no record, with a live watcher and with a live service
+- **THEN** the first starts `watch --supervisor` and `server --supervisor` and prints both lines, with the project's address, and the server's output goes to `server.log`; the others start only `server --supervisor` and print only its line
+
+#### Scenario: Server start refused
+- **WHEN** `server start` runs with a live server, with another program on the port, and with a program that does not exist
+- **THEN** each fails with its text, and nothing started
+
+### Requirement: Server stop
+`server stop` SHALL remove the live server's record, and wait up to
+`watch.stopWaitSeconds` for its supervisor to end. It prints `osq server stopped
+(pid <pid>)`, or `osq server is stopping after its running action (pid <pid>)`
+when it has not ended by then, and never sends it a signal, so no command is cut
+off. With no live server it prints `osq server is not running`. Then it SHALL do
+what `watch --stop` does and print that line.
+
+#### Scenario: Server stops
+- **WHEN** `server stop` runs with no server, with a stand-in that ends when the record is gone, and with one that works longer than the wait
+- **THEN** each prints its line and then that osq watch is not running in the background, the record is gone, and both stand-ins end by themselves
+
+### Requirement: Server supervisor
+`server --supervisor` SHALL write its `server.json` and then keep one
+`serve --server` running as "Watch supervisor" keeps the loop, with the record
+`server`, the log `server.log`, and lines for a `Server`. When its record no
+longer names it, it SHALL wait for the server to end by itself instead of
+killing it: the server reads the same record.
+
+#### Scenario: Server supervisor waits for its server
+- **WHEN** the supervisor runs a fake server that ends with 75 the first time, and the second time works for half a second after the record is gone, and a test removes the record
+- **THEN** the log has the new build's line for the server, the record named the supervisor and the address, and the supervisor returns only after the server ended by itself

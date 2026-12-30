@@ -1,0 +1,1882 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 8fb8c008b..f5bbe214d 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1145,6 +1145,7 @@ dependencies = [
+  "osq-core",
+  "osq-kernel-config",
+  "osq-kernel-loop",
++ "osq-kernel-storage",
+  "rmcp",
+  "rust-embed",
+  "serde_json",
+diff --git a/Cargo.toml b/Cargo.toml
+index 32504883d..e6852e467 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -80,7 +80,7 @@ osq-server = { path = "crates/apps/server" }
+ serde = { version = "1", features = ["derive"] }
+ axum = { version = "0.8", default-features = false, features = ["http1", "tokio"] }
+ rmcp = { version = "3.17", default-features = false, features = ["server", "transport-io"] }
+-tokio = { version = "1", default-features = false, features = ["net", "rt-multi-thread", "signal", "sync"] }
++tokio = { version = "1", default-features = false, features = ["net", "rt-multi-thread", "signal", "sync", "time"] }
+ futures-util = { version = "0.3", default-features = false }
+ getrandom = "0.4"
+ rust-embed = "8"
+diff --git a/crates/apps/server/Cargo.toml b/crates/apps/server/Cargo.toml
+index cd6ca67fb..6c0167a70 100644
+--- a/crates/apps/server/Cargo.toml
++++ b/crates/apps/server/Cargo.toml
+@@ -14,6 +14,7 @@ workspace = true
+ osq-core.workspace = true
+ osq-kernel-config.workspace = true
+ osq-kernel-loop.workspace = true
++osq-kernel-storage.workspace = true
+ axum.workspace = true
+ futures-util.workspace = true
+ getrandom.workspace = true
+diff --git a/crates/apps/server/src/dispatch.rs b/crates/apps/server/src/dispatch.rs
+index 05ec9bb5f..187d6fda6 100644
+--- a/crates/apps/server/src/dispatch.rs
++++ b/crates/apps/server/src/dispatch.rs
+@@ -4,6 +4,7 @@
+ //! Nothing here names a transport, so tests use it without a socket.
+ 
+ use std::fmt;
++use std::path::PathBuf;
+ 
+ use osq_core::{Access, Call, Invocation, Operation, Printed};
+ use osq_kernel_loop::{OperationRun, Registry, run_command, run_operation};
+@@ -11,6 +12,7 @@ use serde_json::Value;
+ 
+ mod actions;
+ mod project;
++mod server;
+ mod tools;
+ 
+ pub use actions::{Action, ActionResult};
+@@ -124,6 +126,10 @@ pub struct Dispatch {
+     projects: Vec<Project>,
+     /// Whether other machines may run commands through this door.
+     server: bool,
++    /// The server's name, or none for a local serve.
++    name: Option<String>,
++    /// The home folder the server reads its watch records under.
++    home: Option<PathBuf>,
+ }
+ 
+ impl Dispatch {
+@@ -136,9 +142,22 @@ impl Dispatch {
+             registry,
+             projects: vec![project],
+             server: false,
++            name: None,
++            home: None,
+         }
+     }
+ 
++    /// Gives a door that says what it is: its name and its watch home folder.
++    ///
++    /// Implements: rust-server/server-document
++    #[must_use]
++    pub fn named(&self, name: impl Into<String>, home: impl Into<PathBuf>) -> Self {
++        let mut door = self.clone();
++        door.name = Some(name.into());
++        door.home = Some(home.into());
++        door
++    }
++
+     /// Gives a door that lets other machines run commands.
+     ///
+     /// Implements: rust-server/forwarded-commands
+@@ -222,11 +241,11 @@ impl Dispatch {
+         if !caller.may_use(command.access_of(&line.args)) {
+             return Err(DispatchError::NotAllowed(line.command.clone()));
+         }
+-        let invocation = Invocation::new(
+-            project.root.clone(),
+-            line.command.clone(),
+-            line.args.clone(),
+-        );
++        let mut args = line.args.clone();
++        if self.server && line.command == "land" {
++            args.push("--publish".to_owned());
++        }
++        let invocation = Invocation::new(project.root.clone(), line.command.clone(), args);
+         Ok(run_command(&features, &invocation).printed())
+     }
+ 
+diff --git a/crates/apps/server/src/dispatch/actions.rs b/crates/apps/server/src/dispatch/actions.rs
+index 04b47228d..32912662b 100644
+--- a/crates/apps/server/src/dispatch/actions.rs
++++ b/crates/apps/server/src/dispatch/actions.rs
+@@ -88,7 +88,10 @@ impl Dispatch {
+     ) -> Result<ActionResult, DispatchError> {
+         let project = self.project(project)?;
+         let features = (self.registry)();
+-        let (command, arguments) = action.command(change);
++        let (command, mut arguments) = action.command(change);
++        if self.server && command == "land" {
++            arguments.push("--publish".to_owned());
++        }
+         let access = features
+             .iter()
+             .flat_map(|feature| feature.commands())
+diff --git a/crates/apps/server/src/dispatch/project.rs b/crates/apps/server/src/dispatch/project.rs
+index 258e53736..92b77ebcc 100644
+--- a/crates/apps/server/src/dispatch/project.rs
++++ b/crates/apps/server/src/dispatch/project.rs
+@@ -2,6 +2,8 @@
+ 
+ use std::path::PathBuf;
+ 
++use osq_kernel_config::ServerConfig;
++
+ /// One project the server serves, with its path name and its root folder.
+ ///
+ /// Implements: rust-server/projects
+@@ -23,22 +25,7 @@ impl Project {
+     #[must_use]
+     pub fn at(root: impl Into<PathBuf>) -> Self {
+         let root = root.into();
+-        let name = root.file_name().map_or_else(
+-            || "project".to_owned(),
+-            |part| {
+-                part.to_string_lossy()
+-                    .chars()
+-                    .map(|character| {
+-                        if character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-')
+-                        {
+-                            character
+-                        } else {
+-                            '-'
+-                        }
+-                    })
+-                    .collect()
+-            },
+-        );
++        let name = ServerConfig::default().project_name(&root);
+         Self { name, root }
+     }
+ }
+diff --git a/crates/apps/server/src/dispatch/server.rs b/crates/apps/server/src/dispatch/server.rs
+new file mode 100644
+index 000000000..e5021a67d
+--- /dev/null
++++ b/crates/apps/server/src/dispatch/server.rs
+@@ -0,0 +1,66 @@
++//! The server document: what an osq server says about itself and its records.
++
++use osq_kernel_storage::{ServiceRecord, WatcherMode, WatcherRecord, read_watch_state};
++use serde_json::{Value, json};
++
++use super::Dispatch;
++
++impl Dispatch {
++    /// Builds the server document for one served project.
++    ///
++    /// Gives none for a dispatch with no name and for a project it does not
++    /// serve. Reads the watch records again on every call.
++    ///
++    /// Implements: rust-server/server-document
++    #[must_use]
++    pub fn server_document(&self, project: &str) -> Option<Value> {
++        let name = self.name.as_deref()?;
++        let project = self.project(project).ok()?;
++        let home = self.home.as_deref()?;
++        let state = read_watch_state(&project.root, home);
++        Some(json!({
++            "name": name,
++            "project": &project.name,
++            "path": format!("/p/{}/", project.name),
++            "service": service_document(state.service),
++            "watcher": watcher_document(state.watcher),
++            "log": state.log.to_string_lossy().into_owned(),
++        }))
++    }
++}
++
++/// Builds the JSON document of a live service record, or null.
++///
++/// Implements: rust-server/server-document
++#[must_use]
++fn service_document(record: Option<ServiceRecord>) -> Value {
++    match record {
++        Some(record) => json!({
++            "pid": record.pid,
++            "startedAt": record.started_at,
++            "log": record.log,
++        }),
++        None => Value::Null,
++    }
++}
++
++/// Builds the JSON document of a live watcher record, or null.
++///
++/// Implements: rust-server/server-document
++#[must_use]
++fn watcher_document(record: Option<WatcherRecord>) -> Value {
++    match record {
++        Some(record) => json!({
++            "pid": record.pid,
++            "mode": match record.mode {
++                WatcherMode::Background => "background",
++                WatcherMode::Terminal => "terminal",
++            },
++            "version": record.version,
++            "commit": record.commit,
++            "startedAt": record.started_at,
++            "waiting": record.waiting,
++        }),
++        None => Value::Null,
++    }
++}
+diff --git a/crates/apps/server/src/http.rs b/crates/apps/server/src/http.rs
+index 5687995a1..f054c59c7 100644
+--- a/crates/apps/server/src/http.rs
++++ b/crates/apps/server/src/http.rs
+@@ -4,6 +4,7 @@
+ use std::io;
+ use std::net::{SocketAddr, TcpListener};
+ use std::sync::Arc;
++use std::time::Duration;
+ 
+ use axum::middleware;
+ use tokio::runtime::Runtime;
+@@ -47,6 +48,8 @@ pub struct HttpServer {
+     address: SocketAddr,
+     /// The handle that announces change events to connected streams.
+     announcer: Announcer,
++    /// The one write turn of each served project.
++    turns: Vec<Turn>,
+     /// The runtime the server runs on, taken when it stops.
+     runtime: Option<Runtime>,
+ }
+@@ -87,10 +90,26 @@ impl HttpServer {
+             .iter()
+             .map(|project| project.name.clone())
+             .collect();
+-        let guard = guard::Guard::new(address.port(), settings.allowed_hosts, projects, server);
++        let guard = guard::Guard::new(
++            address.port(),
++            settings.allowed_hosts,
++            projects.clone(),
++            server,
++        );
+         let taps = proof::Proof::new(guard.clone(), tap_token);
+         let commands = proof::Proof::new(guard.clone(), command_token);
+-        let router = routes::router(dispatch, &announcer, &taps, &commands, settings.dashboard);
++        let turns: Vec<Turn> = projects
++            .iter()
++            .map(|_| Arc::new(tokio::sync::Mutex::new(())))
++            .collect();
++        let router = routes::router(
++            dispatch,
++            &announcer,
++            &taps,
++            &commands,
++            settings.dashboard,
++            &turns,
++        );
+         let router = router.layer(middleware::from_fn_with_state(guard, guard::check));
+         let entered = runtime.enter();
+         let listener = tokio::net::TcpListener::from_std(listener)?;
+@@ -101,6 +120,7 @@ impl HttpServer {
+         Ok(Self {
+             address,
+             announcer,
++            turns,
+             runtime: Some(runtime),
+         })
+     }
+@@ -135,6 +155,27 @@ impl HttpServer {
+         let _ = runtime.block_on(wait_for_signal(ready));
+         runtime.shutdown_background();
+     }
++
++    /// Calls `ready`, then returns after a signal or once `ended` says so.
++    ///
++    /// Asks `ended` every 500 milliseconds. Before ending it waits for each
++    /// project's turn, keeps it so no waiting command starts, and gives the
++    /// last answer 500 milliseconds to reach its client. Reads and open
++    /// streams are not waited for.
++    ///
++    /// Implements: rust-server/server-ends-between-commands
++    pub fn run_until<F, E>(mut self, ready: F, ended: E)
++    where
++        F: FnOnce(),
++        E: FnMut() -> bool,
++    {
++        let Some(runtime) = self.runtime.take() else {
++            return;
++        };
++        let turns = std::mem::take(&mut self.turns);
++        let _ = runtime.block_on(wait_until(ready, ended, &turns));
++        runtime.shutdown_background();
++    }
+ }
+ 
+ /// Listens for SIGINT and SIGTERM, calls `ready`, then waits for the first.
+@@ -150,3 +191,37 @@ async fn wait_for_signal<F: FnOnce()>(ready: F) -> io::Result<()> {
+     }
+     Ok(())
+ }
++
++/// Waits for a signal or a poll of `ended`, then holds the turns for a grace.
++async fn wait_until<F, E>(ready: F, mut ended: E, turns: &[Turn]) -> io::Result<()>
++where
++    F: FnOnce(),
++    E: FnMut() -> bool,
++{
++    use tokio::signal::unix::{SignalKind, signal};
++
++    let mut interrupt = signal(SignalKind::interrupt())?;
++    let mut terminate = signal(SignalKind::terminate())?;
++    ready();
++    let mut tick = tokio::time::interval(Duration::from_millis(500));
++    loop {
++        tokio::select! {
++            _ = interrupt.recv() => break,
++            _ = terminate.recv() => break,
++            _ = tick.tick() => if ended() { break; },
++        }
++    }
++    let guards = lock_turns(turns).await;
++    tokio::time::sleep(Duration::from_millis(500)).await;
++    drop(guards);
++    Ok(())
++}
++
++/// Takes every project's write turn and keeps the guards.
++async fn lock_turns(turns: &[Turn]) -> Vec<tokio::sync::MutexGuard<'_, ()>> {
++    let mut guards = Vec::with_capacity(turns.len());
++    for turn in turns {
++        guards.push(turn.lock().await);
++    }
++    guards
++}
+diff --git a/crates/apps/server/src/http/routes.rs b/crates/apps/server/src/http/routes.rs
+index 986fdab4b..f8ecaafb8 100644
+--- a/crates/apps/server/src/http/routes.rs
++++ b/crates/apps/server/src/http/routes.rs
+@@ -5,9 +5,9 @@ use std::sync::Arc;
+ 
+ use axum::Router;
+ use axum::extract::RawPathParams;
++use axum::http::StatusCode;
+ use axum::routing::get;
+ use serde_json::{Map, Value};
+-use tokio::sync::Mutex;
+ 
+ use super::actions::{self, Tap};
+ use super::commands::{self, Commands};
+@@ -25,6 +25,7 @@ pub(crate) fn router(
+     tap_proof: &Proof,
+     command_proof: &Proof,
+     dashboard: Dashboard,
++    turns: &[Turn],
+ ) -> Router {
+     let projects = dispatch.projects().to_vec();
+     let operations = dispatch.operations();
+@@ -37,7 +38,7 @@ pub(crate) fn router(
+         if index == 0 {
+             router = router.route("/api/events", stream);
+         }
+-        let turn: Turn = Arc::new(Mutex::new(()));
++        let turn = Arc::clone(&turns[index]);
+         let tap = Tap::new(
+             Arc::clone(&dispatch),
+             tap_proof.clone(),
+@@ -59,6 +60,7 @@ pub(crate) fn router(
+             );
+             router = router.route("/api/actions/{change}", actions::route(bare));
+         }
++        router = mount_server_document(router, &dispatch, project, index == 0);
+         if server {
+             router = mount_remote(router, &dispatch, command_proof, &turn, project, index == 0);
+         }
+@@ -89,6 +91,37 @@ pub(crate) fn router(
+     })
+ }
+ 
++/// Mounts one project's server document path, bare too for the first.
++fn mount_server_document(
++    mut router: Router,
++    dispatch: &Arc<Dispatch>,
++    project: &crate::Project,
++    bare: bool,
++) -> Router {
++    let handler = server_document_route(Arc::clone(dispatch), project.name.clone());
++    router = router.route(&format!("/p/{}/api/server", project.name), handler.clone());
++    if bare {
++        router = router.route("/api/server", handler);
++    }
++    router
++}
++
++/// Builds the GET and HEAD handler of a project's server document.
++fn server_document_route(dispatch: Arc<Dispatch>, project: String) -> axum::routing::MethodRouter {
++    get(move || {
++        let dispatch = Arc::clone(&dispatch);
++        let project = project.clone();
++        async move {
++            let document =
++                tokio::task::spawn_blocking(move || dispatch.server_document(&project)).await;
++            match document {
++                Ok(Some(document)) => answers::json(StatusCode::OK, &document),
++                _ => answers::not_found(),
++            }
++        }
++    })
++}
++
+ /// Mounts one project's commands and files paths, bare too for the first.
+ fn mount_remote(
+     mut router: Router,
+diff --git a/crates/apps/server/src/serve.rs b/crates/apps/server/src/serve.rs
+index a523ca5eb..2690f7af4 100644
+--- a/crates/apps/server/src/serve.rs
++++ b/crates/apps/server/src/serve.rs
+@@ -1,12 +1,16 @@
+ //! The serve feature: reads `--port`, reads the config, binds loopback and
+ //! answers HTTP until a signal (ADR 034 section 1).
+ 
++use std::cell::Cell;
+ use std::io::Write;
+-use std::net::TcpListener;
++use std::net::{SocketAddr, TcpListener};
++use std::path::{Path, PathBuf};
++use std::time::SystemTime;
+ 
+ use osq_core::{Access, Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+-use osq_kernel_config::load_config;
+-use osq_kernel_loop::Registry;
++use osq_kernel_config::{Config, load_config};
++use osq_kernel_loop::{NewsStop, Registry};
++use osq_kernel_storage::read_server_record;
+ 
+ use crate::dashboard::Dashboard;
+ use crate::dispatch::{Dispatch, Project};
+@@ -19,6 +23,17 @@ const EXPECTED_USAGE: &str = "expected [--port <port>]";
+ /// The usage text when a port is not in 0 through 65535.
+ const MUST_BE_PORT: &str = "the port must be an integer from 0 through 65535";
+ 
++/// The exit code that asks the supervisor for a new build.
++const NEW_BUILD_CODE: i32 = 75;
++
++/// How `serve` runs: locally on a port, or as an osq server.
++enum Mode {
++    /// Answer on loopback for this machine.
++    Local(Option<u16>),
++    /// Answer as an osq server for other machines.
++    Server,
++}
++
+ /// The serve feature: starts the project's HTTP server on loopback.
+ ///
+ /// Implements: rust-server/serve-command
+@@ -38,7 +53,7 @@ impl ServeFeature {
+ 
+     /// Runs `serve` after reading its optional port and the project's config.
+     fn serve(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
+-        let port = read_port(&invocation.args)?;
++        let mode = read_args(&invocation.args)?;
+         let config = load_config(&invocation.root).map_err(|error| failed(error.to_string()))?;
+         if !invocation.root.join("openspec").is_dir() {
+             return Err(failed(format!(
+@@ -46,34 +61,71 @@ impl ServeFeature {
+                 invocation.root.display()
+             )));
+         }
++        match mode {
++            Mode::Local(port) => self.serve_local(invocation, &config, port),
++            Mode::Server => self.serve_server(invocation, &config),
++        }
++    }
++
++    /// Serves this machine until a signal.
++    fn serve_local(
++        &self,
++        invocation: &Invocation,
++        config: &Config,
++        port: Option<u16>,
++    ) -> Result<Output, FeatureError> {
+         let port = port.unwrap_or(config.serve.port);
+-        let listener = TcpListener::bind(("127.0.0.1", port))
+-            .map_err(|error| failed(format!("cannot listen on 127.0.0.1:{port}: {error}")))?;
++        let listener = bind(port)?;
+         let dispatch = Dispatch::new(self.registry, Project::at(invocation.root.clone()));
+-        let settings = HttpSettings {
+-            allowed_hosts: config.serve.allowed_hosts.clone(),
+-            max_calls: config.serve.max_calls,
+-            dashboard: Dashboard::built(),
+-        };
+-        let server = HttpServer::start(listener, dispatch, settings)
+-            .map_err(|error| failed(error.to_string()))?;
+-        let stop =
+-            watch::start(&invocation.root, &config, server.announcer()).map_err(|error| {
+-                failed(format!(
+-                    "cannot watch {}: {}",
+-                    error.path.display(),
+-                    error.message
+-                ))
+-            })?;
++        let server = start_http(listener, dispatch, config)?;
++        let stop = start_watch(invocation, config, &server)?;
+         let address = server.address();
+-        server.run_until_signal(|| {
+-            let mut stdout = std::io::stdout();
+-            let _ = writeln!(stdout, "http://127.0.0.1:{}/", address.port());
+-            let _ = stdout.flush();
+-        });
++        server.run_until_signal(|| print_address(address));
+         stop.stop();
+         Ok(Output::text(""))
+     }
++
++    /// Serves as an osq server until its record is gone or a new build lands.
++    fn serve_server(
++        &self,
++        invocation: &Invocation,
++        config: &Config,
++    ) -> Result<Output, FeatureError> {
++        let home = std::env::var_os("HOME")
++            .map(PathBuf::from)
++            .ok_or_else(|| failed("HOME is not set"))?;
++        let program = ProgramFile::capture();
++        let listener = bind(config.serve.server.port)?;
++        let name = config
++            .serve
++            .server
++            .name
++            .clone()
++            .unwrap_or_else(machine_name);
++        let project = Project {
++            name: config.serve.server.project_name(&invocation.root),
++            root: invocation.root.clone(),
++        };
++        let dispatch = Dispatch::new(self.registry, project)
++            .as_server()
++            .named(name, &home);
++        let server = start_http(listener, dispatch, config)?;
++        let stop = start_watch(invocation, config, &server)?;
++        let address = server.address();
++        let code = Cell::new(0);
++        server.run_until(
++            || print_address(address),
++            || match end_server(&invocation.root, &home, &program) {
++                Some(end) => {
++                    code.set(end);
++                    true
++                }
++                None => false,
++            },
++        );
++        stop.stop();
++        Ok(Output::with_code("", code.get()))
++    }
+ }
+ 
+ impl Feature for ServeFeature {
+@@ -116,18 +168,127 @@ impl Feature for ServeFeature {
+     }
+ }
+ 
+-/// Reads none or `--port` and a port in 0 through 65535.
+-fn read_port(args: &[String]) -> Result<Option<u16>, FeatureError> {
++/// Reads none, `--port` and a port, or `--server` alone.
++fn read_args(args: &[String]) -> Result<Mode, FeatureError> {
+     match args {
+-        [] => Ok(None),
++        [] => Ok(Mode::Local(None)),
++        [flag] if flag == "--server" => Ok(Mode::Server),
+         [flag, value] if flag == "--port" => value
+             .parse::<u16>()
+-            .map(Some)
++            .map(|port| Mode::Local(Some(port)))
+             .map_err(|_| FeatureError::usage("serve", MUST_BE_PORT)),
+         _ => Err(FeatureError::usage("serve", EXPECTED_USAGE)),
+     }
+ }
+ 
++/// Binds loopback on `port`, or gives the serve failure.
++fn bind(port: u16) -> Result<TcpListener, FeatureError> {
++    TcpListener::bind(("127.0.0.1", port))
++        .map_err(|error| failed(format!("cannot listen on 127.0.0.1:{port}: {error}")))
++}
++
++/// Starts the HTTP server over the listener and the config's settings.
++fn start_http(
++    listener: TcpListener,
++    dispatch: Dispatch,
++    config: &Config,
++) -> Result<HttpServer, FeatureError> {
++    let settings = HttpSettings {
++        allowed_hosts: config.serve.allowed_hosts.clone(),
++        max_calls: config.serve.max_calls,
++        dashboard: Dashboard::built(),
++    };
++    HttpServer::start(listener, dispatch, settings).map_err(|error| failed(error.to_string()))
++}
++
++/// Starts the project watch and gives its stop handle.
++fn start_watch(
++    invocation: &Invocation,
++    config: &Config,
++    server: &HttpServer,
++) -> Result<NewsStop, FeatureError> {
++    watch::start(&invocation.root, config, server.announcer()).map_err(|error| {
++        failed(format!(
++            "cannot watch {}: {}",
++            error.path.display(),
++            error.message
++        ))
++    })
++}
++
++/// Prints the loopback address the server answers on.
++fn print_address(address: SocketAddr) {
++    let mut stdout = std::io::stdout();
++    let _ = writeln!(stdout, "http://127.0.0.1:{}/", address.port());
++    let _ = stdout.flush();
++}
++
++/// The machine's name as `/proc/sys/kernel/hostname` has it.
++fn machine_name() -> String {
++    std::fs::read_to_string("/proc/sys/kernel/hostname")
++        .map(|name| name.trim().to_owned())
++        .unwrap_or_default()
++}
++
++/// Why a server ends, or none while it should keep going.
++fn end_server(root: &Path, home: &Path, program: &ProgramFile) -> Option<i32> {
++    if read_server_record(root, home).is_none() {
++        return Some(0);
++    }
++    if program.changed() {
++        return Some(NEW_BUILD_CODE);
++    }
++    None
++}
++
++/// The program file's size and modified time at one moment.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++struct Stamp {
++    /// The file's size in bytes.
++    size: u64,
++    /// The file's modified time, when the filesystem gives one.
++    modified: Option<SystemTime>,
++}
++
++/// The running program's file and the stamp it had when the server started.
++struct ProgramFile {
++    /// The program's path, when the system names one.
++    path: Option<PathBuf>,
++    /// The stamp the program had at the start.
++    stamp: Option<Stamp>,
++}
++
++impl ProgramFile {
++    /// Reads the current program's path and stamp.
++    fn capture() -> Self {
++        let path = std::env::current_exe().ok();
++        let stamp = path.as_deref().and_then(read_stamp);
++        Self { path, stamp }
++    }
++
++    /// Whether the program's file has another size or modified time.
++    ///
++    /// A file that is missing for a moment is no new build.
++    fn changed(&self) -> bool {
++        let (Some(path), Some(before)) = (&self.path, self.stamp) else {
++            return false;
++        };
++        let Some(after) = read_stamp(path) else {
++            return false;
++        };
++        after.size != before.size || after.modified != before.modified
++    }
++}
++
++/// Reads a file's size and modified time, or none when it is missing.
++fn read_stamp(path: &Path) -> Option<Stamp> {
++    let metadata = std::fs::metadata(path).ok()?;
++    Some(Stamp {
++        size: metadata.len(),
++        modified: metadata.modified().ok(),
++    })
++}
++
+ /// Builds the one failure a serve step gives.
+ fn failed(message: impl Into<String>) -> FeatureError {
+     FeatureError::failed("serve", message)
+diff --git a/crates/apps/server/tests/remote.rs b/crates/apps/server/tests/remote.rs
+index fc600acf0..fe5534f49 100644
+--- a/crates/apps/server/tests/remote.rs
++++ b/crates/apps/server/tests/remote.rs
+@@ -97,7 +97,9 @@ impl Feature for Remote {
+             if invocation.args.iter().any(|argument| argument == "block") {
+                 block();
+             }
+-            return Err(FeatureError::failed("land", "not archived").with_stderr([LAND_LINE]));
++            if !invocation.args.iter().any(|argument| argument == "1") {
++                return Err(FeatureError::failed("land", "not archived").with_stderr([LAND_LINE]));
++            }
+         }
+         Ok(printed_command(invocation))
+     }
+@@ -465,6 +467,12 @@ fn a_command_from_another_machine() {
+             "working\nland failed: not archived\n",
+             1,
+         );
++        assert_command_answer(
++            &send_command(address, path, &token, "land", &["1"]),
++            "land 1|--publish\n",
++            "",
++            3,
++        );
+         let watch = send_command(address, path, &token, "watch", &[]);
+         assert_error(&watch, 403, "not allowed: watch");
+         let local = send_command(address, path, &token, "status", &["--local"]);
+diff --git a/crates/apps/server/tests/server_mode.rs b/crates/apps/server/tests/server_mode.rs
+new file mode 100644
+index 000000000..57fe5921a
+--- /dev/null
++++ b/crates/apps/server/tests/server_mode.rs
+@@ -0,0 +1,409 @@
++//! Proves the server document, the server's published land and a server that
++//! ends between commands, without a child process.
++
++mod client;
++
++use std::fs;
++use std::net::{SocketAddr, TcpListener, TcpStream};
++use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Arc, Mutex, mpsc};
++use std::thread;
++use std::time::{Duration, Instant};
++
++use osq_core::{Access, Command, Feature, FeatureError, Invocation, Output};
++use osq_kernel_storage::watch_state_dir;
++use osq_server::{
++    Action, Caller, CommandLine, Dashboard, Dispatch, HttpServer, HttpSettings, Project,
++};
++use serde_json::{Value, json};
++
++use client::Response;
++
++/// How long a test waits for a channel or an exit.
++const WAIT: Duration = Duration::from_secs(5);
++
++/// Sends once when the slow command starts.
++static SLOW_STARTED: Mutex<Option<mpsc::Sender<()>>> = Mutex::new(None);
++/// Releases the slow command; a timeout lets it end on its own.
++static SLOW_RELEASE: Mutex<Option<mpsc::Receiver<()>>> = Mutex::new(None);
++
++/// A feature with no operations or commands.
++struct Empty;
++
++/// The registry that offers no feature work.
++fn empty_registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(Empty)]
++}
++
++impl Feature for Empty {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "empty"
++    }
++
++    /// The feature lists no commands.
++    fn commands(&self) -> Vec<Command> {
++        Vec::new()
++    }
++
++    /// The feature runs no commands.
++    fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
++        Err(FeatureError::unknown_command(invocation.command.clone()))
++    }
++}
++
++/// A feature that prints the command and arguments it receives.
++struct Commands;
++
++/// The registry that offers the printing feature.
++fn commands_registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(Commands)]
++}
++
++impl Feature for Commands {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "commands"
++    }
++
++    /// The commands the land and tap tests use.
++    fn commands(&self) -> Vec<Command> {
++        vec![
++            Command::new("land", "lands", "<id>").with_access(Access::Human),
++            Command::new("retry", "retries", "<id> <target>").with_access(Access::Human),
++            Command::new("status", "prints status", "").with_access(Access::Human),
++        ]
++    }
++
++    /// Prints the command name and its arguments separated by spaces.
++    fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
++        let mut text = invocation.command.clone();
++        for argument in &invocation.args {
++            text.push(' ');
++            text.push_str(argument);
++        }
++        text.push('\n');
++        Ok(Output::text(text))
++    }
++}
++
++/// A feature whose `slow` command waits until the test releases it.
++struct Slow;
++
++/// The registry that offers the slow feature.
++fn slow_registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(Slow)]
++}
++
++impl Feature for Slow {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "slow"
++    }
++
++    /// The one slow command the end test forwards.
++    fn commands(&self) -> Vec<Command> {
++        vec![Command::new("slow", "waits", "").with_access(Access::Human)]
++    }
++
++    /// Signals its start, waits for release, then prints its name.
++    fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
++        if invocation.command == "slow" {
++            if let Some(sender) = SLOW_STARTED
++                .lock()
++                .expect("the started lock is held")
++                .take()
++            {
++                let _ = sender.send(());
++            }
++            if let Some(receiver) = SLOW_RELEASE
++                .lock()
++                .expect("the release lock is held")
++                .take()
++            {
++                let _ = receiver.recv_timeout(WAIT);
++            }
++        }
++        Ok(Output::text(format!("{}\n", invocation.command)))
++    }
++}
++
++/// Creates a scratch project root named `box` and a scratch home.
++fn scratch(name: &str) -> (PathBuf, PathBuf) {
++    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("server_mode")
++        .join(name);
++    let _ = fs::remove_dir_all(&base);
++    let root = base.join("box");
++    let home = base.join("home");
++    fs::create_dir_all(&root).expect("the project root is created");
++    fs::create_dir_all(&home).expect("the home is created");
++    (root, home)
++}
++
++/// Writes one watch record file, creating its folder.
++fn write_record(dir: &Path, file: &str, text: &str) {
++    fs::create_dir_all(dir).expect("the watch state folder is created");
++    fs::write(dir.join(file), text).expect("the record is written");
++}
++
++/// Starts a server on an ephemeral loopback port.
++fn start(dispatch: Dispatch) -> (HttpServer, SocketAddr) {
++    let listener = TcpListener::bind("127.0.0.1:0").expect("the test binds loopback");
++    let settings = HttpSettings {
++        allowed_hosts: Vec::new(),
++        max_calls: 8,
++        dashboard: Dashboard::default(),
++    };
++    let server = HttpServer::start(listener, dispatch, settings).expect("the server starts");
++    let address = server.address();
++    (server, address)
++}
++
++/// The server's own loopback host header value.
++fn own_host(address: SocketAddr) -> String {
++    format!("127.0.0.1:{}", address.port())
++}
++
++/// The server's own origin header value.
++fn own_origin(address: SocketAddr) -> String {
++    format!("http://{}", own_host(address))
++}
++
++/// Sends a GET with the server's own Host.
++fn get(address: SocketAddr, path: &str) -> Response {
++    let host = own_host(address);
++    client::request(address, "GET", path, &[("Host", &host)])
++}
++
++/// Sends a POST command line with a valid write proof.
++fn post_command(address: SocketAddr, token: &str, body: &str) -> Response {
++    let host = own_host(address);
++    let origin = own_origin(address);
++    let text = format!(
++        "POST /api/commands HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\nContent-Type: application/json\r\nX-Osq-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
++        body.len()
++    );
++    client::send(address, &text)
++}
++
++/// Reads one JSON response body.
++fn json_body(response: &Response) -> Value {
++    assert_eq!(
++        response.header("content-type"),
++        Some("application/json; charset=utf-8")
++    );
++    assert_eq!(response.header("cache-control"), Some("no-store"));
++    serde_json::from_str(&response.body).expect("the answer is JSON")
++}
++
++/// Asserts both server document paths answer one project's expected document.
++fn assert_document(address: SocketAddr, expected: &Value) {
++    for path in ["/api/server", "/p/box/api/server"] {
++        let response = get(address, path);
++        assert_eq!(response.status, 200, "{path}");
++        assert_eq!(json_body(&response), *expected, "{path}");
++    }
++}
++
++/// Proves both server document paths answer only a named dispatch, freshly.
++///
++/// Covers: rust-server/what-a-server-says-about-itself
++#[test]
++fn what_a_server_says_about_itself() {
++    let (root, home) = scratch("document");
++    let unnamed = Dispatch::new(empty_registry, Project::at(&root));
++    assert!(unnamed.server_document("box").is_none());
++    let (_server, address) = start(unnamed);
++    for path in ["/api/server", "/p/box/api/server"] {
++        let response = get(address, path);
++        assert_eq!(response.status, 404, "{path}");
++        assert_eq!(json_body(&response), json!({"error": "not found"}));
++    }
++
++    let named = Dispatch::new(empty_registry, Project::at(&root)).named("Box one", &home);
++    assert!(named.server_document("other").is_none());
++    let (root, home) = scratch("document_named");
++    let named = Dispatch::new(empty_registry, Project::at(&root)).named("Box one", &home);
++    let (_server, address) = start(named);
++    let dir = watch_state_dir(&root, &home);
++    let log = dir.join("watch.log").to_string_lossy().into_owned();
++    let no_records = json!({
++        "name": "Box one",
++        "project": "box",
++        "path": "/p/box/",
++        "service": null,
++        "watcher": null,
++        "log": log,
++    });
++    assert_document(address, &no_records);
++
++    let pid = std::process::id();
++    write_record(
++        &dir,
++        "service.json",
++        &format!(r#"{{"pid":{pid},"startedAt":"s","log":"l"}}"#),
++    );
++    write_record(
++        &dir,
++        "watcher.json",
++        &format!(
++            r#"{{"pid":{pid},"mode":"background","version":"0.3.0","commit":"abc1234","startedAt":"s","waiting":"osq build is stale"}}"#
++        ),
++    );
++    let with_records = json!({
++        "name": "Box one",
++        "project": "box",
++        "path": "/p/box/",
++        "service": {"pid": pid, "startedAt": "s", "log": "l"},
++        "watcher": {
++            "pid": pid,
++            "mode": "background",
++            "version": "0.3.0",
++            "commit": "abc1234",
++            "startedAt": "s",
++            "waiting": "osq build is stale",
++        },
++        "log": log,
++    });
++    assert_document(address, &with_records);
++
++    fs::remove_file(dir.join("service.json")).expect("the service record is removed");
++    write_record(
++        &dir,
++        "watcher.json",
++        &format!(
++            r#"{{"pid":{pid},"mode":"terminal","version":"0.3.0","commit":"abc1234","startedAt":"s","waiting":"waiting for a person"}}"#
++        ),
++    );
++    let terminal = json!({
++        "name": "Box one",
++        "project": "box",
++        "path": "/p/box/",
++        "service": null,
++        "watcher": {
++            "pid": pid,
++            "mode": "terminal",
++            "version": "0.3.0",
++            "commit": "abc1234",
++            "startedAt": "s",
++            "waiting": "waiting for a person",
++        },
++        "log": log,
++    });
++    assert_document(address, &terminal);
++}
++
++/// Proves only a server dispatch adds `--publish` to its two lands.
++///
++/// Covers: rust-server/a-server-s-land-publishes
++#[test]
++fn a_server_s_land_publishes() {
++    let plain = Dispatch::new(commands_registry, Project::at("/work/box"));
++    let server = plain.as_server();
++    let land = Action::Land;
++    let retry = Action::Retry {
++        target: "2".to_owned(),
++    };
++    let landed = |dispatch: &Dispatch, action: &Action| {
++        dispatch
++            .act(Caller::Person, "box", "1", action)
++            .expect("the tap runs")
++            .stdout
++    };
++    assert_eq!(landed(&plain, &land), "land 1\n");
++    assert_eq!(landed(&server, &land), "land 1 --publish\n");
++    assert_eq!(landed(&plain, &retry), "retry 1 2\n");
++    assert_eq!(landed(&server, &retry), "retry 1 2\n");
++
++    let land_line = CommandLine::new("land", vec!["1".to_owned()]);
++    let forwarded = |dispatch: &Dispatch, line: &CommandLine| {
++        dispatch
++            .forward(Caller::Person, "box", line)
++            .expect("the command runs")
++            .stdout
++    };
++    assert_eq!(forwarded(&plain, &land_line), "land 1\n");
++    assert_eq!(forwarded(&server, &land_line), "land 1 --publish\n");
++    let status = CommandLine::new("status", vec!["1".to_owned()]);
++    assert_eq!(forwarded(&plain, &status), "status 1\n");
++    assert_eq!(forwarded(&server, &status), "status 1\n");
++}
++
++/// Waits until connections to an ended server are refused.
++fn waits_until_nothing_answers(address: SocketAddr) {
++    let deadline = Instant::now() + WAIT;
++    loop {
++        if TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_err() {
++            return;
++        }
++        assert!(
++            Instant::now() < deadline,
++            "the server still answers after it ended"
++        );
++        thread::sleep(Duration::from_millis(20));
++    }
++}
++
++/// Proves `run_until` waits for a running command, then gives its answer time.
++///
++/// Covers: rust-server/a-server-ends-between-commands
++#[test]
++fn a_server_ends_between_commands() {
++    let dispatch = Dispatch::new(slow_registry, Project::at("/work/box")).as_server();
++    let (server, address) = start(dispatch);
++    let token_response = get(address, "/api/commands");
++    assert_eq!(token_response.status, 200, "{}", token_response.body);
++    let token = json_body(&token_response)["token"]
++        .as_str()
++        .expect("the commands document carries a token")
++        .to_owned();
++
++    let (started_tx, started_rx) = mpsc::channel();
++    let (release_tx, release_rx) = mpsc::channel();
++    *SLOW_STARTED.lock().expect("the started lock is held") = Some(started_tx);
++    *SLOW_RELEASE.lock().expect("the release lock is held") = Some(release_rx);
++    let body = json!({"command": "slow", "args": []}).to_string();
++    let client_token = token.clone();
++    let command = thread::spawn(move || post_command(address, &client_token, &body));
++    started_rx
++        .recv_timeout(WAIT)
++        .expect("the slow command starts");
++
++    let (ready_tx, ready_rx) = mpsc::channel();
++    let (done_tx, done_rx) = mpsc::channel();
++    let ended = Arc::new(AtomicBool::new(false));
++    let flag = Arc::clone(&ended);
++    let serving = thread::spawn(move || {
++        server.run_until(
++            || {
++                let _ = ready_tx.send(());
++            },
++            || flag.load(Ordering::SeqCst),
++        );
++        let _ = done_tx.send(());
++    });
++    ready_rx
++        .recv_timeout(WAIT)
++        .expect("the server start to run");
++
++    ended.store(true, Ordering::SeqCst);
++    thread::sleep(Duration::from_millis(1200));
++    assert!(
++        done_rx.try_recv().is_err(),
++        "the server waited for the running command"
++    );
++    release_tx.send(()).expect("the slow command is released");
++    let answer = command.join().expect("the command client ends");
++    assert_eq!(answer.status, 200, "{}", answer.body);
++    assert_eq!(
++        json_body(&answer),
++        json!({"stdout": "slow\n", "stderr": "", "exitCode": 0})
++    );
++    done_rx
++        .recv_timeout(WAIT)
++        .expect("the server ends after the grace period");
++    serving.join().expect("the server thread ends");
++    waits_until_nothing_answers(address);
++}
+diff --git a/crates/apps/server/tests/server_worker.rs b/crates/apps/server/tests/server_worker.rs
+new file mode 100644
+index 000000000..680791ccd
+--- /dev/null
++++ b/crates/apps/server/tests/server_worker.rs
+@@ -0,0 +1,380 @@
++//! Proves `serve --server` answers as its site, ends when its record goes and
++//! ends with code 75 when its program file is replaced by a new build.
++
++mod client;
++
++use std::fs;
++use std::io::{BufRead, BufReader};
++use std::net::{SocketAddr, TcpListener};
++use std::path::{Path, PathBuf};
++use std::process::{Child, Command, ExitStatus, Stdio};
++use std::sync::mpsc::{self, Receiver};
++use std::thread::{self, JoinHandle};
++use std::time::{Duration, Instant, SystemTime};
++
++use osq_core::{Feature, FeatureError, Invocation, Output};
++use osq_kernel_storage::watch_state_dir;
++use osq_server::ServeFeature;
++use serde_json::{Value, json};
++
++/// The env var that makes `server_worker` run `serve --server` as a child.
++const WORKER_ROOT: &str = "OSQ_SERVER_WORKER_ROOT";
++
++/// How long a worker waits before ending itself.
++const WORKER_LIFETIME: Duration = Duration::from_secs(20);
++
++/// How long a test waits for an answer or an exit.
++const WAIT: Duration = Duration::from_secs(10);
++
++/// How long the exit wait sleeps between checks.
++const POLL: Duration = Duration::from_millis(20);
++
++/// A feature with no operations or commands.
++struct Empty;
++
++/// The registry that offers no feature work.
++fn empty_registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(Empty)]
++}
++
++impl Feature for Empty {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "empty"
++    }
++
++    /// The feature lists no commands.
++    fn commands(&self) -> Vec<osq_core::Command> {
++        Vec::new()
++    }
++
++    /// The feature runs no commands.
++    fn run(&self, invocation: &Invocation) -> Result<Output, FeatureError> {
++        Err(FeatureError::unknown_command(invocation.command.clone()))
++    }
++}
++
++/// Runs `serve --server` in this test process when the env var names a root.
++///
++/// Covers: rust-server/server-mode-ends
++#[test]
++fn server_worker() {
++    let Some(root) = std::env::var_os(WORKER_ROOT) else {
++        return;
++    };
++    let _ = thread::spawn(|| {
++        thread::sleep(WORKER_LIFETIME);
++        std::process::exit(2);
++    });
++    let feature = ServeFeature::new(empty_registry);
++    let result = feature.run(&Invocation::new(
++        PathBuf::from(root),
++        "serve",
++        vec!["--server".to_owned()],
++    ));
++    let code = match result {
++        Ok(output) => output.code,
++        Err(_) => 1,
++    };
++    std::process::exit(code);
++}
++
++/// Picks a free loopback port by binding an ephemeral listener and dropping it.
++fn free_port() -> u16 {
++    let listener = TcpListener::bind("127.0.0.1:0").expect("the test binds loopback");
++    listener
++        .local_addr()
++        .expect("the listener has an address")
++        .port()
++}
++
++/// Creates a scratch project, home and executable copy of this test binary.
++fn fixture(name: &str, extra: &str) -> (PathBuf, PathBuf, PathBuf, u16) {
++    let base = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("server_worker")
++        .join(name);
++    let _ = fs::remove_dir_all(&base);
++    let root = base.join("box");
++    let home = base.join("home");
++    fs::create_dir_all(root.join("openspec")).expect("the openspec folder is created");
++    fs::create_dir_all(&home).expect("the home is created");
++    let port = free_port();
++    fs::write(
++        root.join("osq.toml"),
++        format!("[serve.server]\nport = {port}\n{extra}"),
++    )
++    .expect("the config is written");
++    let current = std::env::current_exe().expect("the test binary names itself");
++    let program = base.join("osq");
++    fs::copy(&current, &program).expect("the test binary is copied");
++    let permissions = fs::metadata(&current)
++        .expect("the test binary has metadata")
++        .permissions();
++    fs::set_permissions(&program, permissions).expect("the copy is executable");
++    (root, home, program, port)
++}
++
++/// Writes a live `server.json` naming this test process.
++fn write_server_record(root: &Path, home: &Path) {
++    let dir = watch_state_dir(root, home);
++    fs::create_dir_all(&dir).expect("the watch state folder is created");
++    let pid = std::process::id();
++    let record = format!(
++        r#"{{"pid":{pid},"startedAt":"2026-12-30T00:00:00.000Z","log":"/l/server.log","url":"http://127.0.0.1:1/p/box/"}}"#
++    );
++    fs::write(dir.join("server.json"), record).expect("the server record is written");
++}
++
++/// Starts the copied test binary as the server worker on a root.
++fn spawn_worker(
++    program: &Path,
++    root: &Path,
++    home: &Path,
++) -> (Child, Receiver<String>, JoinHandle<()>) {
++    let mut child = Command::new(program)
++        .args(["--exact", "server_worker", "--nocapture"])
++        .env(WORKER_ROOT, root)
++        .env("HOME", home)
++        .stdout(Stdio::piped())
++        .spawn()
++        .expect("the worker starts");
++    let stdout = child.stdout.take().expect("the worker has piped output");
++    let (sender, receiver) = mpsc::channel();
++    let reader = thread::spawn(move || {
++        for line in BufReader::new(stdout).lines() {
++            let Ok(line) = line else {
++                break;
++            };
++            if sender.send(line).is_err() {
++                break;
++            }
++        }
++    });
++    (child, receiver, reader)
++}
++
++/// Waits for the worker to print its loopback address.
++fn wait_for_address(receiver: &Receiver<String>) -> SocketAddr {
++    let deadline = Instant::now() + WAIT;
++    loop {
++        let remaining = deadline.saturating_duration_since(Instant::now());
++        assert!(!remaining.is_zero(), "the worker printed no address");
++        let line = receiver
++            .recv_timeout(remaining)
++            .expect("the worker prints its address");
++        let Some(start) = line.find("http://") else {
++            continue;
++        };
++        let rest = &line[start + "http://".len()..];
++        let host = rest.split_whitespace().next().unwrap_or(rest);
++        if let Ok(address) = host.trim_end_matches('/').parse::<SocketAddr>() {
++            return address;
++        }
++    }
++}
++
++/// Waits for a child to exit, killing it if it does not end in time.
++fn wait_for_exit(child: &mut Child) -> ExitStatus {
++    let deadline = Instant::now() + WAIT;
++    loop {
++        if let Some(status) = child.try_wait().expect("the child can be checked") {
++            return status;
++        }
++        if Instant::now() >= deadline {
++            let _ = child.kill();
++            panic!("the worker did not end");
++        }
++        thread::sleep(POLL);
++    }
++}
++
++/// Reads one JSON document from a loopback path with the server's own Host.
++fn get_json(address: SocketAddr, path: &str) -> Value {
++    let host = format!("127.0.0.1:{}", address.port());
++    let response = client::request(address, "GET", path, &[("Host", &host)]);
++    assert_eq!(response.status, 200, "{path}: {}", response.body);
++    assert_eq!(
++        response.header("content-type"),
++        Some("application/json; charset=utf-8")
++    );
++    assert_eq!(response.header("cache-control"), Some("no-store"));
++    serde_json::from_str(&response.body).expect("the answer is JSON")
++}
++
++/// The machine's name as `/proc/sys/kernel/hostname` has it.
++fn machine_name() -> String {
++    fs::read_to_string("/proc/sys/kernel/hostname")
++        .expect("the hostname file is readable")
++        .trim()
++        .to_owned()
++}
++
++/// Asserts the commands path answers a fresh 64-hex-digit write token.
++fn assert_command_token(address: SocketAddr) {
++    let document = get_json(address, "/api/commands");
++    let token = document["token"]
++        .as_str()
++        .expect("the commands document carries a token");
++    assert_eq!(token.len(), 64);
++    assert!(
++        token
++            .chars()
++            .all(|character| character.is_ascii_digit() || ('a'..='f').contains(&character))
++    );
++}
++
++/// Replaces the copied program with one byte more, keeping its modified time.
++fn replace_program(program: &Path, modified: SystemTime) {
++    let mut bytes = fs::read(program).expect("the copy is readable");
++    bytes.push(0);
++    let replacement = program.with_extension("new");
++    fs::write(&replacement, bytes).expect("the replacement is written");
++    let permissions = fs::metadata(program)
++        .expect("the copy has metadata")
++        .permissions();
++    fs::set_permissions(&replacement, permissions).expect("the replacement is executable");
++    let file = fs::File::options()
++        .write(true)
++        .open(&replacement)
++        .expect("the replacement opens");
++    file.set_modified(modified)
++        .expect("the replacement keeps its modified time");
++    drop(file);
++    fs::rename(&replacement, program).expect("the replacement takes the copy's name");
++}
++
++/// Proves server mode runs with its record and ends with 0 when it goes.
++fn record_run() {
++    let (root, home, program, port) = fixture("record", "");
++    write_server_record(&root, &home);
++    let (mut child, receiver, reader) = spawn_worker(&program, &root, &home);
++    let address = wait_for_address(&receiver);
++    assert_eq!(address.port(), port);
++    let log = watch_state_dir(&root, &home)
++        .join("watch.log")
++        .to_string_lossy()
++        .into_owned();
++    assert_eq!(
++        get_json(address, "/p/box/api/server"),
++        json!({
++            "name": machine_name(),
++            "project": "box",
++            "path": "/p/box/",
++            "service": null,
++            "watcher": null,
++            "log": log,
++        })
++    );
++    assert_command_token(address);
++    thread::sleep(Duration::from_millis(800));
++    assert!(
++        child
++            .try_wait()
++            .expect("the worker can be checked")
++            .is_none(),
++        "the server runs on while its record is there"
++    );
++    fs::remove_file(watch_state_dir(&root, &home).join("server.json"))
++        .expect("the server record is removed");
++    let status = wait_for_exit(&mut child);
++    reader.join().expect("the output reader ends");
++    assert_eq!(status.code(), Some(0), "the worker ended with {status:?}");
++}
++
++/// Proves server mode uses its configured site and ends with 75 on a new size.
++fn size_run() {
++    let (root, home, program, port) =
++        fixture("size", "name = \"Box one\"\nproject = \"my-project\"\n");
++    write_server_record(&root, &home);
++    let (mut child, receiver, reader) = spawn_worker(&program, &root, &home);
++    let address = wait_for_address(&receiver);
++    assert_eq!(address.port(), port);
++    let log = watch_state_dir(&root, &home)
++        .join("watch.log")
++        .to_string_lossy()
++        .into_owned();
++    assert_eq!(
++        get_json(address, "/p/my-project/api/server"),
++        json!({
++            "name": "Box one",
++            "project": "my-project",
++            "path": "/p/my-project/",
++            "service": null,
++            "watcher": null,
++            "log": log,
++        })
++    );
++    assert_command_token(address);
++    let before = fs::metadata(&program).expect("the copy has metadata");
++    let modified = before.modified().expect("the copy has a modified time");
++    replace_program(&program, modified);
++    let after = fs::metadata(&program).expect("the replacement has metadata");
++    assert_eq!(after.len(), before.len() + 1);
++    assert_eq!(after.modified().expect("modified time"), modified);
++    let status = wait_for_exit(&mut child);
++    reader.join().expect("the output reader ends");
++    assert_eq!(status.code(), Some(75), "the worker ended with {status:?}");
++}
++
++/// Proves a missing program is no build and a new modified time is code 75.
++fn time_run() {
++    let (root, home, program, _port) = fixture("time", "");
++    write_server_record(&root, &home);
++    let (mut child, receiver, reader) = spawn_worker(&program, &root, &home);
++    let address = wait_for_address(&receiver);
++    assert_command_token(address);
++    let before = fs::metadata(&program).expect("the copy has metadata");
++    let modified = before.modified().expect("the copy has a modified time");
++    let bytes = fs::read(&program).expect("the copy is readable");
++    fs::remove_file(&program).expect("the copy is removed");
++    thread::sleep(Duration::from_millis(1200));
++    assert!(
++        child
++            .try_wait()
++            .expect("the worker can be checked")
++            .is_none(),
++        "a missing program is no new build"
++    );
++    let restored = program.with_extension("restored");
++    fs::write(&restored, bytes).expect("the copy is restored");
++    fs::set_permissions(&restored, before.permissions()).expect("the copy is executable");
++    let file = fs::File::options()
++        .write(true)
++        .open(&restored)
++        .expect("the restored copy opens");
++    file.set_modified(modified)
++        .expect("the restored copy keeps its modified time");
++    drop(file);
++    fs::rename(&restored, &program).expect("the restored copy takes its name");
++    let stamp = fs::metadata(&program).expect("the copy has metadata");
++    assert_eq!(stamp.len(), before.len());
++    assert_eq!(stamp.modified().expect("modified time"), modified);
++    thread::sleep(Duration::from_millis(700));
++    assert!(
++        child
++            .try_wait()
++            .expect("the worker can be checked")
++            .is_none(),
++        "the same stamp is no new build"
++    );
++    let later = modified + Duration::from_secs(2);
++    let file = fs::File::options()
++        .write(true)
++        .open(&program)
++        .expect("the restored copy opens");
++    file.set_modified(later).expect("the modified time is set");
++    drop(file);
++    let status = wait_for_exit(&mut child);
++    reader.join().expect("the output reader ends");
++    assert_eq!(status.code(), Some(75), "the worker ended with {status:?}");
++}
++
++/// Proves server mode answers as its site and ends for its record or a build.
++///
++/// Covers: rust-server/server-mode-ends
++#[test]
++fn server_mode_ends() {
++    record_run();
++    size_run();
++    time_run();
++}
+diff --git a/openspec/changes/455-rust-server-start/.run/dead/3.md b/openspec/changes/455-rust-server-start/.run/dead/3.md
+new file mode 100644
+index 000000000..944ca254e
+--- /dev/null
++++ b/openspec/changes/455-rust-server-start/.run/dead/3.md
+@@ -0,0 +1,47 @@
++---
++reason: change_verify_red
++command: "sh scripts/verify-rust.sh"
++exit_code: 100
++---
++Change-level verification failed after task verification passed.
++
++    running 1 test
++    test follow_resets_the_stall_clock_for_every_line ... FAILED
++
++    failures:
++
++    failures:
++        follow_resets_the_stall_clock_for_every_line
++
++    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.09s
++
++  stderr ───
++
++    thread 'follow_resets_the_stall_clock_for_every_line' (398801) panicked at crates/kernel/harnesses/tests/process_follow.rs:426:5:
++    assertion `left == right` failed
++      left: ["tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick", "tick"]
++     right: ["tick", "tick", "tick", "tick"]
++    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
++
++  Cancelling due to test failure: 15 tests still running
++        PASS [   0.021s] (1167/2004) osq-kernel-harnesses::process_stop a_gone_record_is_not_signalled
++        PASS [  10.404s] (1168/2004) osq-feature-show::change_document actions_equal_typescript
++        PASS [   7.538s] (1169/2004) osq-feature-show::show_land show_land_lines_equal_typescript
++        PASS [   1.249s] (1170/2004) osq-kernel-harnesses::process_groups a_group_dies_with_its_program
++        PASS [   0.820s] (1171/2004) osq-kernel-harnesses::process_runner stderr_folder_and_stop_timing
++        PASS [   1.610s] (1172/2004) osq-kernel-harnesses::process_follow follow_limits
++        PASS [   2.737s] (1173/2004) osq-kernel-harnesses::pi_harness_run pi_tasks_with_a_fake_pi
++        PASS [   0.893s] (1174/2004) osq-kernel-harnesses::process_runner stop_grace_precedes_kill
++        PASS [   2.390s] (1175/2004) osq-kernel-harnesses::pi_preflight preflight_with_a_fake_pi
++        PASS [   1.477s] (1176/2004) osq-kernel-harnesses::process_runner stdout_stays_open_for_the_grace_after_exit
++        PASS [   1.120s] (1177/2004) osq-kernel-harnesses::process_stall stall_and_timeout_keep_the_one_that_passed_first
++        PASS [   2.086s] (1178/2004) osq-kernel-harnesses::process_records record_while_running
++        PASS [   3.630s] (1179/2004) osq-kernel-harnesses::pi_output pi_writes_to_files
++        PASS [   2.208s] (1180/2004) osq-kernel-harnesses::process_runner runs_of_small_scripts
++        PASS [   3.599s] (1181/2004) osq-kernel-harnesses::process_stall stalls_by_output
++────────────
++     Summary [  63.559s] 1181/2004 tests run: 1180 passed, 1 failed, 0 skipped
++        FAIL [   1.092s] (1166/2004) osq-kernel-harnesses::process_follow follow_resets_the_stall_clock_for_every_line
++warning: 823/2004 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)
++error: test run failed
++Full output: .run/logs/change-3.log
+diff --git a/openspec/changes/455-rust-server-start/.run/events/3.jsonl b/openspec/changes/455-rust-server-start/.run/events/3.jsonl
+new file mode 100644
+index 000000000..7f5741691
+--- /dev/null
++++ b/openspec/changes/455-rust-server-start/.run/events/3.jsonl
+@@ -0,0 +1,246 @@
++{"data":{"command":"cargo test -p osq-server --test server_mode --test server_worker --test remote --test serve_command","exitCode":101,"expected":"red","log":".run/logs/3-1.log","mismatch":false,"output":"error: no test target named `server_mode` in `osq-server` package\nhelp: available test targets:\n    acts\n    dashboard\n    dispatch\n    events\n    http\n    mcp\n    remote\n    serve_command\n    serve_events\n    taps\n    tools\n","phase":"pre_spawn","task":"3"},"timestamp":"2026-12-30T21:12:51.898Z","type":"verify_ran"}
++{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-30T21:12:51.985Z","type":"started"}
++{"data":{"summary":"openspec/changes/455-rust-server-start/proposal.md","tool":"read"},"timestamp":"2026-12-30T21:33:01.643Z","type":"tool"}
++{"data":{"summary":"openspec/changes/455-rust-server-start/tasks/3.md","tool":"read"},"timestamp":"2026-12-30T21:33:01.662Z","type":"tool"}
++{"data":{"summary":"openspec/changes/455-rust-server-start/specs/rust-server/spec.md","tool":"read"},"timestamp":"2026-12-30T21:33:01.686Z","type":"tool"}
++{"data":{"cachedTokens":768,"candidateTokens":135,"cost":0.0029528040000000003,"promptTokens":19054,"reasoningTokens":19,"totalTokens":19189},"timestamp":"2026-12-30T21:33:01.694Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/serve.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.739Z","type":"tool"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.754Z","type":"tool"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.770Z","type":"tool"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.791Z","type":"tool"}
++{"data":{"summary":"crates/apps/server/src/dispatch/actions.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.812Z","type":"tool"}
++{"data":{"summary":"crates/apps/server/src/dispatch/project.rs","tool":"read"},"timestamp":"2026-12-30T21:33:01.850Z","type":"tool"}
++{"data":{"cachedTokens":19968,"candidateTokens":224,"cost":0.0008343539999999999,"promptTokens":4171,"reasoningTokens":24,"totalTokens":4395},"timestamp":"2026-12-30T21:33:01.868Z","type":"tokens"}
++{"data":{"summary":"{\"code\":\"const r = await Promise.all([\\n  tools.glob ? null ","tool":"execute"},"timestamp":"2026-12-30T21:33:01.890Z","type":"tool"}
++{"data":{"cachedTokens":24320,"candidateTokens":57,"cost":0.00153051,"promptTokens":9149,"reasoningTokens":85,"totalTokens":9206},"timestamp":"2026-12-30T21:33:01.921Z","type":"tokens"}
++{"data":{"summary":"ls openspec/changes/455-rust-server-start/tasks/ && cat open","tool":"shell"},"timestamp":"2026-12-30T21:33:01.935Z","type":"tool"}
++{"data":{"summary":"ls crates/apps/server/tests crates/apps/server/src crates/ap","tool":"shell"},"timestamp":"2026-12-30T21:33:01.957Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/tests/server_mode.rs 2>/dev/null; cat","tool":"shell"},"timestamp":"2026-12-30T21:33:01.978Z","type":"tool"}
++{"data":{"cachedTokens":33280,"candidateTokens":248,"cost":0.00031254,"promptTokens":342,"reasoningTokens":21,"totalTokens":590},"timestamp":"2026-12-30T21:33:01.996Z","type":"tokens"}
++{"data":{"summary":"cat crates/apps/server/src/lib.rs; cat crates/apps/server/sr","tool":"shell"},"timestamp":"2026-12-30T21:33:02.015Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/src/http/actions.rs; cat crates/apps/","tool":"shell"},"timestamp":"2026-12-30T21:33:02.035Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/src/http/pages.rs; cat crates/apps/se","tool":"shell"},"timestamp":"2026-12-30T21:33:02.057Z","type":"tool"}
++{"data":{"cachedTokens":33536,"candidateTokens":226,"cost":0.002209458,"promptTokens":12963,"reasoningTokens":48,"totalTokens":13189},"timestamp":"2026-12-30T21:33:02.083Z","type":"tokens"}
++{"data":{"summary":"cat crates/kernel/config/src/blocks/server.rs 2>/dev/null; c","tool":"shell"},"timestamp":"2026-12-30T21:33:02.130Z","type":"tool"}
++{"data":{"summary":"cat openspec/changes/455-rust-server-start/specs/rust-storag","tool":"shell"},"timestamp":"2026-12-30T21:33:02.148Z","type":"tool"}
++{"data":{"summary":"cat crates/features/watch/src/lib.rs; ls crates/features/wat","tool":"shell"},"timestamp":"2026-12-30T21:33:02.180Z","type":"tool"}
++{"data":{"cachedTokens":46592,"candidateTokens":253,"cost":0.002093676,"promptTokens":11730,"reasoningTokens":71,"totalTokens":11983},"timestamp":"2026-12-30T21:33:02.202Z","type":"tokens"}
++{"data":{"summary":"cat openspec/changes/455-rust-server-start/tasks/4.md","tool":"shell"},"timestamp":"2026-12-30T21:33:02.237Z","type":"tool"}
++{"data":{"summary":"cat openspec/changes/455-rust-server-start/specs/rust-land/s","tool":"shell"},"timestamp":"2026-12-30T21:33:02.257Z","type":"tool"}
++{"data":{"summary":"cat crates/kernel/vcs/src/port.rs; ls crates/kernel/vcs/src/","tool":"shell"},"timestamp":"2026-12-30T21:33:02.282Z","type":"tool"}
++{"data":{"cachedTokens":58624,"candidateTokens":248,"cost":0.001320822,"promptTokens":6181,"reasoningTokens":115,"totalTokens":6429},"timestamp":"2026-12-30T21:33:02.308Z","type":"tokens"}
++{"data":{"summary":"osq spec rust-storage \"Watch state records\" 2>/dev/null || g","tool":"shell"},"timestamp":"2026-12-30T21:33:02.355Z","type":"tool"}
++{"data":{"summary":"grep -rn \"serverDocument\\|watch_state\\|startedAt.*log.*url\\|","tool":"shell"},"timestamp":"2026-12-30T21:33:02.380Z","type":"tool"}
++{"data":{"summary":"grep -rn \"api/server\" src tests crates --include=*.ts --incl","tool":"shell"},"timestamp":"2026-12-30T21:33:02.411Z","type":"tool"}
++{"data":{"cachedTokens":65024,"candidateTokens":192,"cost":0.002247222,"promptTokens":10433,"reasoningTokens":620,"totalTokens":10625},"timestamp":"2026-12-30T21:33:02.437Z","type":"tokens"}
++{"data":{"summary":"cat src/core/web/web-site.ts; sed -n '1,260p' src/core/web/w","tool":"shell"},"timestamp":"2026-12-30T21:33:02.459Z","type":"tool"}
++{"data":{"summary":"sed -n '130,270p' tests/web-site.test.ts; cat src/core/run/w","tool":"shell"},"timestamp":"2026-12-30T21:33:02.482Z","type":"tool"}
++{"data":{"summary":"grep -rn \"serverDocument\\|server_document\\|api/server\" tests","tool":"shell"},"timestamp":"2026-12-30T21:33:02.511Z","type":"tool"}
++{"data":{"cachedTokens":76032,"candidateTokens":186,"cost":0.000621246,"promptTokens":1781,"reasoningTokens":24,"totalTokens":1967},"timestamp":"2026-12-30T21:33:02.539Z","type":"tokens"}
++{"data":{"summary":"grep -n \"land\" crates/apps/server/tests/remote.rs","tool":"shell"},"timestamp":"2026-12-30T21:33:02.566Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/tests/http.rs | sed -n '1,220p'; cat ","tool":"shell"},"timestamp":"2026-12-30T21:33:02.594Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/tests/offers/mod.rs 2>/dev/null; ls c","tool":"shell"},"timestamp":"2026-12-30T21:33:02.605Z","type":"tool"}
++{"data":{"cachedTokens":77824,"candidateTokens":188,"cost":0.002841672,"promptTokens":8424,"reasoningTokens":2053,"totalTokens":8612},"timestamp":"2026-12-30T21:33:02.619Z","type":"tokens"}
++{"data":{"summary":"wc -l crates/apps/server/tests/remote.rs; grep -n \"Remote::\\","tool":"shell"},"timestamp":"2026-12-30T21:33:02.643Z","type":"tool"}
++{"data":{"summary":"ls openspec/changes/455-rust-server-start/.run/results 2>/de","tool":"shell"},"timestamp":"2026-12-30T21:33:02.652Z","type":"tool"}
++{"data":{"summary":"grep -rn \"named\\|server_document\\|run_until\\|--server\\|publi","tool":"shell"},"timestamp":"2026-12-30T21:33:02.682Z","type":"tool"}
++{"data":{"cachedTokens":88320,"candidateTokens":258,"cost":0.00178221,"promptTokens":6791,"reasoningTokens":573,"totalTokens":7049},"timestamp":"2026-12-30T21:33:02.705Z","type":"tokens"}
++{"data":{"summary":"sed -n '330,727p' crates/apps/server/tests/remote.rs","tool":"shell"},"timestamp":"2026-12-30T21:33:02.746Z","type":"tool"}
++{"data":{"cachedTokens":95744,"candidateTokens":55,"cost":0.000718782,"promptTokens":1849,"reasoningTokens":202,"totalTokens":1904},"timestamp":"2026-12-30T21:33:02.778Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"land 1\" crates/apps/server/tests crates --include=","tool":"shell"},"timestamp":"2026-12-30T21:33:02.818Z","type":"tool"}
++{"data":{"cachedTokens":97536,"candidateTokens":86,"cost":0.001070808,"promptTokens":4364,"reasoningTokens":120,"totalTokens":4450},"timestamp":"2026-12-30T21:33:02.859Z","type":"tokens"}
++{"data":{"summary":"sed -n '1,320p' src/cli/server.ts","tool":"shell"},"timestamp":"2026-12-30T21:33:02.885Z","type":"tool"}
++{"data":{"summary":"grep -rn \"HOME is not set\\|serve --server\\|--server\\|writeSe","tool":"shell"},"timestamp":"2026-12-30T21:33:02.911Z","type":"tool"}
++{"data":{"summary":"grep -rn \"startServer\\|serveCommand\\|runServe\\|serve(\" src/c","tool":"shell"},"timestamp":"2026-12-30T21:33:02.934Z","type":"tool"}
++{"data":{"cachedTokens":101888,"candidateTokens":188,"cost":0.0026671139999999995,"promptTokens":471,"reasoningTokens":3630,"totalTokens":659},"timestamp":"2026-12-30T21:33:02.950Z","type":"tokens"}
++{"data":{"summary":"cat src/cli/server-worker.ts; cat src/cli/serve.ts","tool":"shell"},"timestamp":"2026-12-30T21:33:02.973Z","type":"tool"}
++{"data":{"summary":"cat openspec/specs/rust-server/spec.md | sed -n '1,220p'; os","tool":"shell"},"timestamp":"2026-12-30T21:33:02.986Z","type":"tool"}
++{"data":{"cachedTokens":102144,"candidateTokens":117,"cost":0.001375632,"promptTokens":6576,"reasoningTokens":21,"totalTokens":6693},"timestamp":"2026-12-30T21:33:03.025Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"pub struct Output\\|with_code\\|struct Invocation\\|e","tool":"shell"},"timestamp":"2026-12-30T21:33:03.043Z","type":"tool"}
++{"data":{"summary":"grep -rn \"pub struct Output\\|impl Output\\|exit_code\\|with_co","tool":"shell"},"timestamp":"2026-12-30T21:33:03.069Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/tests/dispatch.rs | sed -n '1,160p'; ","tool":"shell"},"timestamp":"2026-12-30T21:33:03.082Z","type":"tool"}
++{"data":{"cachedTokens":108800,"candidateTokens":227,"cost":0.0027171,"promptTokens":7154,"reasoningTokens":1969,"totalTokens":7381},"timestamp":"2026-12-30T21:33:03.117Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"land\" crates/apps/server/tests/remote.rs | cat; se","tool":"shell"},"timestamp":"2026-12-30T21:33:03.135Z","type":"tool"}
++{"data":{"summary":"grep -rn \"remote\" openspec/changes/archive/*/proposal.md 2>/","tool":"shell"},"timestamp":"2026-12-30T21:33:03.222Z","type":"tool"}
++{"data":{"summary":"ls openspec/changes; ls openspec/changes/archive | tail -20;","tool":"shell"},"timestamp":"2026-12-30T21:33:03.238Z","type":"tool"}
++{"data":{"cachedTokens":118016,"candidateTokens":228,"cost":0.003891498,"promptTokens":6335,"reasoningTokens":4084,"totalTokens":6563},"timestamp":"2026-12-30T21:33:03.263Z","type":"tokens"}
++{"data":{"summary":"ls openspec/changes/archive/452-rust-server-forward; grep -r","tool":"shell"},"timestamp":"2026-12-30T21:33:03.354Z","type":"tool"}
++{"data":{"cachedTokens":128512,"candidateTokens":82,"cost":0.001116636,"promptTokens":4326,"reasoningTokens":55,"totalTokens":4408},"timestamp":"2026-12-30T21:33:03.377Z","type":"tokens"}
++{"data":{"summary":"find crates -name \"remote.rs\" -print; grep -rn \"land 1\" crat","tool":"shell"},"timestamp":"2026-12-30T21:33:03.396Z","type":"tool"}
++{"data":{"cachedTokens":132864,"candidateTokens":107,"cost":0.001639542,"promptTokens":5141,"reasoningTokens":676,"totalTokens":5248},"timestamp":"2026-12-30T21:33:03.419Z","type":"tokens"}
++{"data":{"summary":"sed -n '1,360p' crates/apps/server/tests/acts.rs; sed -n '34","tool":"shell"},"timestamp":"2026-12-30T21:33:03.447Z","type":"tool"}
++{"data":{"summary":"grep -rn \"as_server\\|named\" crates/apps/server/tests --inclu","tool":"shell"},"timestamp":"2026-12-30T21:33:03.483Z","type":"tool"}
++{"data":{"cachedTokens":138752,"candidateTokens":123,"cost":0.0005652060000000001,"promptTokens":145,"reasoningTokens":89,"totalTokens":268},"timestamp":"2026-12-30T21:33:03.511Z","type":"tokens"}
++{"data":{"summary":"cat openspec/changes/archive/452-rust-server-forward/tasks/6","tool":"shell"},"timestamp":"2026-12-30T21:33:03.532Z","type":"tool"}
++{"data":{"cachedTokens":139008,"candidateTokens":110,"cost":0.001123824,"promptTokens":3324,"reasoningTokens":237,"totalTokens":3434},"timestamp":"2026-12-30T21:33:03.553Z","type":"tokens"}
++{"data":{"summary":"cat crates/apps/server/src/http/commands.rs | sed -n '1,160p","tool":"shell"},"timestamp":"2026-12-30T21:33:03.580Z","type":"tool"}
++{"data":{"summary":"grep -rn \"write_service_record\\|write_watcher_record\\|write_","tool":"shell"},"timestamp":"2026-12-30T21:33:03.598Z","type":"tool"}
++{"data":{"summary":"cat crates/apps/server/Cargo.toml; grep -rn \"tokio\" Cargo.to","tool":"shell"},"timestamp":"2026-12-30T21:33:03.618Z","type":"tool"}
++{"data":{"cachedTokens":142592,"candidateTokens":273,"cost":0.002674626,"promptTokens":1387,"reasoningTokens":3125,"totalTokens":1660},"timestamp":"2026-12-30T21:33:03.646Z","type":"tokens"}
++{"data":{"summary":"sed -n '1,160p' tests/line-budget.test.ts; sed -n '1,160p' t","tool":"shell"},"timestamp":"2026-12-30T21:33:03.667Z","type":"tool"}
++{"data":{"cachedTokens":147200,"candidateTokens":69,"cost":0.0040722,"promptTokens":3536,"reasoningTokens":5098,"totalTokens":3605},"timestamp":"2026-12-30T21:33:03.695Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"/proc/sys/kernel/hostname\\|hostname\" crates --incl","tool":"shell"},"timestamp":"2026-12-30T21:33:03.723Z","type":"tool"}
++{"data":{"cachedTokens":154368,"candidateTokens":78,"cost":0.004872504,"promptTokens":3736,"reasoningTokens":6337,"totalTokens":3814},"timestamp":"2026-12-30T21:33:03.752Z","type":"tokens"}
++{"data":{"summary":"xxd /proc/sys/kernel/hostname | head","tool":"shell"},"timestamp":"2026-12-30T21:33:03.773Z","type":"tool"}
++{"data":{"cachedTokens":164352,"candidateTokens":49,"cost":0.000560106,"promptTokens":187,"reasoningTokens":16,"totalTokens":236},"timestamp":"2026-12-30T21:33:03.791Z","type":"tokens"}
++{"data":{"summary":"grep -n \"pub trait Feature\" -A 100 crates/core/src/feature.r","tool":"shell"},"timestamp":"2026-12-30T21:33:03.807Z","type":"tool"}
++{"data":{"cachedTokens":164352,"candidateTokens":87,"cost":0.005029356,"promptTokens":302,"reasoningTokens":7398,"totalTokens":389},"timestamp":"2026-12-30T21:33:03.827Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"Covers:.*s-\" crates --include=*.rs | head -20; gre","tool":"shell"},"timestamp":"2026-12-30T21:33:03.860Z","type":"tool"}
++{"data":{"cachedTokens":172032,"candidateTokens":94,"cost":0.001003596,"promptTokens":1214,"reasoningTokens":415,"totalTokens":1308},"timestamp":"2026-12-30T21:33:03.891Z","type":"tokens"}
++{"data":{"summary":"sed -n '1,260p' scripts/verify-rust.sh","tool":"shell"},"timestamp":"2026-12-30T21:33:03.908Z","type":"tool"}
++{"data":{"cachedTokens":173568,"candidateTokens":51,"cost":0.000686004,"promptTokens":806,"reasoningTokens":23,"totalTokens":857},"timestamp":"2026-12-30T21:33:03.932Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"OSQ_CHANGE\" scripts .config .cargo crates --includ","tool":"shell"},"timestamp":"2026-12-30T21:33:03.950Z","type":"tool"}
++{"data":{"cachedTokens":174336,"candidateTokens":80,"cost":0.000830508,"promptTokens":1494,"reasoningTokens":59,"totalTokens":1574},"timestamp":"2026-12-30T21:33:03.970Z","type":"tokens"}
++{"data":{"summary":"grep -rn \"### Scenario: .*'\" openspec/specs | head -20; grep","tool":"shell"},"timestamp":"2026-12-30T21:33:03.989Z","type":"tool"}
++{"data":{"cachedTokens":175872,"candidateTokens":78,"cost":0.0034905659999999996,"promptTokens":18849,"reasoningTokens":148,"totalTokens":18927},"timestamp":"2026-12-30T21:33:04.063Z","type":"tokens"}
++{"data":{"summary":"Cargo.toml","tool":"edit"},"timestamp":"2026-12-30T21:33:04.099Z","type":"tool"}
++{"data":{"path":"Cargo.toml"},"timestamp":"2026-12-30T21:33:04.126Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/Cargo.toml","tool":"edit"},"timestamp":"2026-12-30T21:33:04.144Z","type":"tool"}
++{"data":{"path":"crates/apps/server/Cargo.toml"},"timestamp":"2026-12-30T21:33:04.169Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch/project.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.189Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch/project.rs"},"timestamp":"2026-12-30T21:33:04.213Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch/project.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.234Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch/project.rs"},"timestamp":"2026-12-30T21:33:04.257Z","type":"file_changed"}
++{"data":{"cachedTokens":194816,"candidateTokens":642,"cost":0.001562148,"promptTokens":1506,"reasoningTokens":611,"totalTokens":2148},"timestamp":"2026-12-30T21:33:04.283Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.311Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-30T21:33:04.333Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch/actions.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.355Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch/actions.rs"},"timestamp":"2026-12-30T21:33:04.378Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.404Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-30T21:33:04.427Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.452Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-30T21:33:04.477Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.497Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-30T21:33:04.516Z","type":"file_changed"}
++{"data":{"cachedTokens":197376,"candidateTokens":1106,"cost":0.001328778,"promptTokens":287,"reasoningTokens":50,"totalTokens":1393},"timestamp":"2026-12-30T21:33:04.538Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/dispatch/server.rs","tool":"write"},"timestamp":"2026-12-30T21:33:04.624Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch/server.rs"},"timestamp":"2026-12-30T21:33:04.645Z","type":"file_changed"}
++{"data":{"cachedTokens":198656,"candidateTokens":606,"cost":0.001238118,"promptTokens":273,"reasoningTokens":396,"totalTokens":879},"timestamp":"2026-12-30T21:33:04.666Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/dispatch/server.rs","tool":"write"},"timestamp":"2026-12-30T21:33:04.688Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch/server.rs"},"timestamp":"2026-12-30T21:33:04.710Z","type":"file_changed"}
++{"data":{"cachedTokens":199680,"candidateTokens":585,"cost":0.0011882399999999997,"promptTokens":276,"reasoningTokens":328,"totalTokens":861},"timestamp":"2026-12-30T21:33:04.733Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.761Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:04.780Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.803Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:04.822Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.844Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:04.866Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.885Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:04.906Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.926Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:04.967Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:04.996Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http.rs"},"timestamp":"2026-12-30T21:33:05.018Z","type":"file_changed"}
++{"data":{"cachedTokens":200704,"candidateTokens":1771,"cost":0.002095962,"promptTokens":191,"reasoningTokens":671,"totalTokens":1962},"timestamp":"2026-12-30T21:33:05.045Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:05.069Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:05.091Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:05.119Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:05.141Z","type":"file_changed"}
++{"data":{"cachedTokens":203264,"candidateTokens":1476,"cost":0.001632792,"promptTokens":196,"reasoningTokens":180,"totalTokens":1672},"timestamp":"2026-12-30T21:33:05.162Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/serve.rs","tool":"write"},"timestamp":"2026-12-30T21:33:05.185Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/serve.rs"},"timestamp":"2026-12-30T21:33:05.205Z","type":"file_changed"}
++{"data":{"cachedTokens":204800,"candidateTokens":2506,"cost":0.0033574499999999997,"promptTokens":363,"reasoningTokens":1975,"totalTokens":2869},"timestamp":"2026-12-30T21:33:05.226Z","type":"tokens"}
++{"data":{"summary":"grep -n \"name = \\\"osq-server\\\"\" -A 30 Cargo.lock","tool":"shell"},"timestamp":"2026-12-30T21:33:05.246Z","type":"tool"}
++{"data":{"cachedTokens":209408,"candidateTokens":57,"cost":0.0008155740000000001,"promptTokens":261,"reasoningTokens":190,"totalTokens":318},"timestamp":"2026-12-30T21:33:05.268Z","type":"tokens"}
++{"data":{"summary":"grep -rln \"Cargo.lock\" openspec/changes/archive/*/.run/resul","tool":"shell"},"timestamp":"2026-12-30T21:33:05.288Z","type":"tool"}
++{"data":{"cachedTokens":209664,"candidateTokens":97,"cost":0.001026492,"promptTokens":626,"reasoningTokens":409,"totalTokens":723},"timestamp":"2026-12-30T21:33:05.305Z","type":"tokens"}
++{"data":{"summary":"grep -n \"Cargo.lock\" openspec/changes/archive/210-rust-stora","tool":"shell"},"timestamp":"2026-12-30T21:33:05.322Z","type":"tool"}
++{"data":{"cachedTokens":210688,"candidateTokens":130,"cost":0.000806814,"promptTokens":553,"reasoningTokens":23,"totalTokens":683},"timestamp":"2026-12-30T21:33:05.341Z","type":"tokens"}
++{"data":{"summary":"cargo check -p osq-server --all-targets","tool":"shell"},"timestamp":"2026-12-30T21:33:05.364Z","type":"tool"}
++{"data":{"cachedTokens":211200,"candidateTokens":66,"cost":0.0014505,"promptTokens":2138,"reasoningTokens":761,"totalTokens":2204},"timestamp":"2026-12-30T21:33:05.381Z","type":"tokens"}
++{"data":{"summary":"cargo test -p osq-server --test serve_command --test remote","tool":"shell"},"timestamp":"2026-12-30T21:33:05.396Z","type":"tool"}
++{"data":{"cachedTokens":214016,"candidateTokens":69,"cost":0.000780198,"promptTokens":433,"reasoningTokens":53,"totalTokens":502},"timestamp":"2026-12-30T21:33:05.414Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/server_mode.rs","tool":"write"},"timestamp":"2026-12-30T21:33:05.432Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_mode.rs"},"timestamp":"2026-12-30T21:33:05.447Z","type":"file_changed"}
++{"data":{"cachedTokens":214528,"candidateTokens":3830,"cost":0.004953534,"promptTokens":961,"reasoningTokens":3113,"totalTokens":4791},"timestamp":"2026-12-30T21:33:05.465Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/server_worker.rs","tool":"write"},"timestamp":"2026-12-30T21:33:05.486Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_worker.rs"},"timestamp":"2026-12-30T21:33:05.502Z","type":"file_changed"}
++{"data":{"cachedTokens":222208,"candidateTokens":2808,"cost":0.004746174,"promptTokens":249,"reasoningTokens":3929,"totalTokens":3057},"timestamp":"2026-12-30T21:33:05.521Z","type":"tokens"}
++{"data":{"summary":"cargo test -p osq-server --test server_mode --test server_wo","tool":"shell"},"timestamp":"2026-12-30T21:33:05.540Z","type":"tool"}
++{"data":{"cachedTokens":228864,"candidateTokens":75,"cost":0.000791592,"promptTokens":356,"reasoningTokens":11,"totalTokens":431},"timestamp":"2026-12-30T21:33:05.560Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/remote.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:05.577Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/remote.rs"},"timestamp":"2026-12-30T21:33:05.594Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/tests/remote.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:05.612Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/remote.rs"},"timestamp":"2026-12-30T21:33:05.640Z","type":"file_changed"}
++{"data":{"cachedTokens":229120,"candidateTokens":504,"cost":0.00310356,"promptTokens":436,"reasoningTokens":3414,"totalTokens":940},"timestamp":"2026-12-30T21:33:05.692Z","type":"tokens"}
++{"data":{"summary":"cargo test -p osq-server --test server_mode --test server_wo","tool":"shell"},"timestamp":"2026-12-30T21:33:05.741Z","type":"tool"}
++{"data":{"cachedTokens":229376,"candidateTokens":78,"cost":0.0013608780000000005,"promptTokens":4145,"reasoningTokens":7,"totalTokens":4223},"timestamp":"2026-12-30T21:33:05.876Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/remote.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:05.898Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/remote.rs"},"timestamp":"2026-12-30T21:33:05.921Z","type":"file_changed"}
++{"data":{"cachedTokens":233472,"candidateTokens":170,"cost":0.001002366,"promptTokens":513,"reasoningTokens":205,"totalTokens":683},"timestamp":"2026-12-30T21:33:05.938Z","type":"tokens"}
++{"data":{"summary":"cargo test -p osq-server --test remote","tool":"shell"},"timestamp":"2026-12-30T21:33:05.957Z","type":"tool"}
++{"data":{"cachedTokens":234240,"candidateTokens":65,"cost":0.0008006700000000001,"promptTokens":145,"reasoningTokens":62,"totalTokens":210},"timestamp":"2026-12-30T21:33:05.979Z","type":"tokens"}
++{"data":{"summary":"cargo fmt --all && cargo clippy -p osq-server --all-targets ","tool":"shell"},"timestamp":"2026-12-30T21:33:06.234Z","type":"tool"}
++{"data":{"cachedTokens":234496,"candidateTokens":79,"cost":0.0008024880000000001,"promptTokens":212,"reasoningTokens":33,"totalTokens":291},"timestamp":"2026-12-30T21:33:06.304Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.331Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:06.345Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.361Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:06.375Z","type":"file_changed"}
++{"data":{"summary":"cargo fmt --all && cargo clippy -p osq-server --all-targets ","tool":"shell"},"timestamp":"2026-12-30T21:33:06.390Z","type":"tool"}
++{"data":{"cachedTokens":234496,"candidateTokens":289,"cost":0.0010535880000000005,"promptTokens":954,"reasoningTokens":56,"totalTokens":1243},"timestamp":"2026-12-30T21:33:06.403Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/server_mode.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.419Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_mode.rs"},"timestamp":"2026-12-30T21:33:06.434Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/tests/server_mode.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.450Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_mode.rs"},"timestamp":"2026-12-30T21:33:06.464Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/tests/server_mode.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.484Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_mode.rs"},"timestamp":"2026-12-30T21:33:06.502Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/tests/server_mode.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.518Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_mode.rs"},"timestamp":"2026-12-30T21:33:06.533Z","type":"file_changed"}
++{"data":{"summary":"cargo fmt --all && cargo clippy -p osq-server --all-targets ","tool":"shell"},"timestamp":"2026-12-30T21:33:06.549Z","type":"tool"}
++{"data":{"cachedTokens":235264,"candidateTokens":989,"cost":0.001552542,"promptTokens":781,"reasoningTokens":227,"totalTokens":1770},"timestamp":"2026-12-30T21:33:06.565Z","type":"tokens"}
++{"data":{"summary":"ls -la openspec/changes/455-rust-server-start/.run 2>/dev/nu","tool":"shell"},"timestamp":"2026-12-30T21:33:06.581Z","type":"tool"}
++{"data":{"cachedTokens":237056,"candidateTokens":94,"cost":0.001056768,"promptTokens":364,"reasoningTokens":391,"totalTokens":458},"timestamp":"2026-12-30T21:33:06.596Z","type":"tokens"}
++{"data":{"summary":"OSQ_CHANGE=openspec/changes/455-rust-server-start sh scripts","tool":"shell"},"timestamp":"2026-12-30T21:33:06.615Z","type":"tool"}
++{"data":{"cachedTokens":237824,"candidateTokens":76,"cost":0.001100922,"promptTokens":459,"reasoningTokens":455,"totalTokens":535},"timestamp":"2026-12-30T21:33:06.633Z","type":"tokens"}
++{"data":{"summary":"cargo mutants -p osq-server -f crates/apps/server/src/http.r","tool":"shell"},"timestamp":"2026-12-30T21:33:06.647Z","type":"tool"}
++{"data":{"cachedTokens":238592,"candidateTokens":82,"cost":0.005410326,"promptTokens":17925,"reasoningTokens":3261,"totalTokens":18007},"timestamp":"2026-12-30T21:33:06.664Z","type":"tokens"}
++{"data":{"summary":"for f in crates/apps/server/src/dispatch.rs crates/apps/serv","tool":"shell"},"timestamp":"2026-12-30T21:33:06.680Z","type":"tool"}
++{"data":{"cachedTokens":259840,"candidateTokens":145,"cost":0.00097287,"promptTokens":429,"reasoningTokens":70,"totalTokens":574},"timestamp":"2026-12-30T21:33:06.695Z","type":"tokens"}
++{"data":{"summary":"grep -n \"impl Default for Dispatch\" -R crates/apps/server/sr","tool":"shell"},"timestamp":"2026-12-30T21:33:06.709Z","type":"tool"}
++{"data":{"cachedTokens":260096,"candidateTokens":72,"cost":0.001844838,"promptTokens":3125,"reasoningTokens":921,"totalTokens":3197},"timestamp":"2026-12-30T21:33:06.731Z","type":"tokens"}
++{"data":{"summary":"grep -rn 'Operation::new(\"server\"\\|at_path(\"server\"\\|\"server","tool":"shell"},"timestamp":"2026-12-30T21:33:06.749Z","type":"tool"}
++{"data":{"cachedTokens":263936,"candidateTokens":73,"cost":0.002452308,"promptTokens":354,"reasoningTokens":2606,"totalTokens":427},"timestamp":"2026-12-30T21:33:06.764Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.782Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:06.804Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/dispatch.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.829Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/dispatch.rs"},"timestamp":"2026-12-30T21:33:06.851Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/src/http/routes.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.874Z","type":"tool"}
++{"data":{"path":"crates/apps/server/src/http/routes.rs"},"timestamp":"2026-12-30T21:33:06.894Z","type":"file_changed"}
++{"data":{"cachedTokens":266752,"candidateTokens":397,"cost":0.001578156,"promptTokens":230,"reasoningTokens":842,"totalTokens":627},"timestamp":"2026-12-30T21:33:06.912Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/server_worker.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.931Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_worker.rs"},"timestamp":"2026-12-30T21:33:06.959Z","type":"file_changed"}
++{"data":{"summary":"crates/apps/server/tests/server_worker.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:06.976Z","type":"tool"}
++{"data":{"cachedTokens":268032,"candidateTokens":2440,"cost":0.003013446,"promptTokens":257,"reasoningTokens":1178,"totalTokens":2697},"timestamp":"2026-12-30T21:33:06.991Z","type":"tokens"}
++{"data":{"summary":"sed -n '220,380p' crates/apps/server/tests/server_worker.rs","tool":"shell"},"timestamp":"2026-12-30T21:33:07.010Z","type":"tool"}
++{"data":{"cachedTokens":271616,"candidateTokens":56,"cost":0.000921498,"promptTokens":371,"reasoningTokens":29,"totalTokens":427},"timestamp":"2026-12-30T21:33:07.030Z","type":"tokens"}
++{"data":{"summary":"crates/apps/server/tests/server_worker.rs","tool":"edit"},"timestamp":"2026-12-30T21:33:07.050Z","type":"tool"}
++{"data":{"path":"crates/apps/server/tests/server_worker.rs"},"timestamp":"2026-12-30T21:33:07.070Z","type":"file_changed"}
++{"data":{"cachedTokens":271872,"candidateTokens":2322,"cost":0.002362716,"promptTokens":990,"reasoningTokens":9,"totalTokens":3312},"timestamp":"2026-12-30T21:33:07.099Z","type":"tokens"}
++{"data":{"summary":"cargo fmt --all && cargo clippy -p osq-server --all-targets ","tool":"shell"},"timestamp":"2026-12-30T21:33:07.117Z","type":"tool"}
++{"data":{"cachedTokens":274944,"candidateTokens":96,"cost":0.000943482,"promptTokens":275,"reasoningTokens":33,"totalTokens":371},"timestamp":"2026-12-30T21:33:07.137Z","type":"tokens"}
++{"data":{"summary":"cargo mutants --help | grep -n -A2 -E \"file|in-diff|package\"","tool":"shell"},"timestamp":"2026-12-30T21:33:07.152Z","type":"tool"}
++{"data":{"cachedTokens":275200,"candidateTokens":63,"cost":0.0009639,"promptTokens":358,"reasoningTokens":78,"totalTokens":421},"timestamp":"2026-12-30T21:33:07.167Z","type":"tokens"}
++{"data":{"summary":"cargo mutants -p osq-server -f crates/apps/server/src/dispat","tool":"shell"},"timestamp":"2026-12-30T21:33:07.187Z","type":"tool"}
++{"data":{"cachedTokens":275456,"candidateTokens":155,"cost":0.0011529180000000002,"promptTokens":777,"reasoningTokens":195,"totalTokens":932},"timestamp":"2026-12-30T21:33:07.206Z","type":"tokens"}
++{"data":{"summary":"cat .cargo/mutants.toml 2>/dev/null; cat .cargo/config.toml ","tool":"shell"},"timestamp":"2026-12-30T21:33:07.241Z","type":"tool"}
++{"data":{"cachedTokens":276224,"candidateTokens":69,"cost":0.001018872,"promptTokens":372,"reasoningTokens":155,"totalTokens":441},"timestamp":"2026-12-30T21:33:07.254Z","type":"tokens"}
++{"data":{"summary":"cargo mutants --help | sed -n '230,300p'; cat /home/mathias/","tool":"shell"},"timestamp":"2026-12-30T21:33:07.271Z","type":"tool"}
++{"data":{"cachedTokens":276480,"candidateTokens":73,"cost":0.00107634,"promptTokens":466,"reasoningTokens":222,"totalTokens":539},"timestamp":"2026-12-30T21:33:07.286Z","type":"tokens"}
++{"data":{"summary":"rm -rf /tmp/opencode/mutants-server && cargo mutants -p osq-","tool":"shell"},"timestamp":"2026-12-30T21:33:07.302Z","type":"tool"}
++{"data":{"cachedTokens":276992,"candidateTokens":171,"cost":0.0012925259999999998,"promptTokens":669,"reasoningTokens":431,"totalTokens":840},"timestamp":"2026-12-30T21:33:07.317Z","type":"tokens"}
++{"data":{"summary":"cargo test -p osq-server --test server_mode --test server_wo","tool":"shell"},"timestamp":"2026-12-30T21:33:07.334Z","type":"tool"}
++{"data":{"cachedTokens":278016,"candidateTokens":78,"cost":0.001234548,"promptTokens":310,"reasoningTokens":512,"totalTokens":388},"timestamp":"2026-12-30T21:33:07.351Z","type":"tokens"}
++{"data":{"summary":"OSQ_CHANGE=openspec/changes/455-rust-server-start sh scripts","tool":"shell"},"timestamp":"2026-12-30T21:33:07.381Z","type":"tool"}
++{"data":{"cachedTokens":278784,"candidateTokens":119,"cost":0.001057302,"promptTokens":605,"reasoningTokens":98,"totalTokens":724},"timestamp":"2026-12-30T21:33:07.402Z","type":"tokens"}
++{"data":{"summary":"grep -n \"name = \\\"osq-server\\\"\" -A 16 Cargo.lock","tool":"shell"},"timestamp":"2026-12-30T21:33:07.441Z","type":"tool"}
++{"data":{"cachedTokens":279552,"candidateTokens":57,"cost":0.001264206,"promptTokens":281,"reasoningTokens":582,"totalTokens":338},"timestamp":"2026-12-30T21:33:07.465Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/455-rust-server-start/.run/results/3.md","tool":"write"},"timestamp":"2026-12-30T21:33:07.480Z","type":"tool"}
++{"data":{"path":"openspec/changes/455-rust-server-start/.run/results/3.md"},"timestamp":"2026-12-30T21:33:07.537Z","type":"file_changed"}
++{"data":{"cachedTokens":279808,"candidateTokens":731,"cost":0.001406874,"promptTokens":815,"reasoningTokens":11,"totalTokens":1546},"timestamp":"2026-12-30T21:33:07.612Z","type":"tokens"}
++{"data":{"text":"Implemented task 3 and wrote the result file.\n\n- Added the server document dispatch module and HTTP routes.\n- Added server-only `--publish` for taps and forwarded lands.\n- Added per-project turns and `HttpServer::run_until`.\n- Added `serve --server` with record and new-build ending behavior.\n- Updated config/storage wiring, Cargo manifests/lock, and tests.\n- Task verify and full `verify-rust.sh` pass; cargo-mutants on the changed server files reported 77 caught, 28 unviable, 0 missed."},"timestamp":"2026-12-30T21:33:07.633Z","type":"text"}
++{"data":{"cachedTokens":287482,"candidateTokens":130,"cost":0.001966527999999995,"promptTokens":824,"reasoningTokens":102,"totalTokens":954},"timestamp":"2026-12-30T21:33:07.649Z","type":"tokens"}
++{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-30T21:33:07.665Z","type":"exited"}
++{"data":{"command":"rustfmt --edition 2024 'crates/apps/server/src/dispatch.rs' 'crates/apps/server/src/dispatch/actions.rs' 'crates/apps/server/src/dispatch/project.rs' 'crates/apps/server/src/dispatch/server.rs' 'crates/apps/server/src/http.rs' 'crates/apps/server/src/http/routes.rs' 'crates/apps/server/src/serve.rs' 'crates/apps/server/tests/remote.rs' 'crates/apps/server/tests/server_mode.rs' 'crates/apps/server/tests/server_worker.rs'","duration":0,"exitCode":0,"files":["crates/apps/server/src/dispatch.rs","crates/apps/server/src/dispatch/actions.rs","crates/apps/server/src/dispatch/project.rs","crates/apps/server/src/dispatch/server.rs","crates/apps/server/src/http.rs","crates/apps/server/src/http/routes.rs","crates/apps/server/src/serve.rs","crates/apps/server/tests/remote.rs","crates/apps/server/tests/server_mode.rs","crates/apps/server/tests/server_worker.rs"],"timedOut":false},"timestamp":"2026-12-30T21:33:08.730Z","type":"format_ran"}
++{"data":{"added":[{"file":"crates/apps/server/Cargo.toml","name":"osq-kernel-storage"}]},"timestamp":"2026-12-30T21:33:08.748Z","type":"dependencies_added"}
++{"data":{"command":"cargo test -p osq-server --test server_mode --test server_worker --test remote --test serve_command","exitCode":0,"log":".run/logs/3-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s\n     Running tests/remote.rs (target/debug/deps/remote-9d42b49861df133b)\n\nrunning 6 tests\ntest forwarding_callers ... ok\ntest plan_files_from_another_machine ... ok\ntest no_commands_from_osq_serve ... ok\ntest a_command_from_another_machine ... ok\ntest refused_remote_writes ... ok\ntest one_write_at_a_time ... ok\n\ntest result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s\n\n     Running tests/serve_command.rs (target/debug/deps/serve_command-5d427a52853f02c6)\n\nrunning 4 tests\ntest serve_worker ... ok\ntest serve_command_data ... ok\ntest serve_refusals ... ok\ntest serving_until_a_signal ... ok\n\ntest result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s\n\n     Running tests/server_mode.rs (target/debug/deps/server_mode-dff12549663d3703)\n\nrunning 3 tests\ntest a_server_s_land_publishes ... ok\ntest what_a_server_says_about_itself ... ok\ntest a_server_ends_between_commands ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s\n\n     Running tests/server_worker.rs (target/debug/deps/server_worker-e11155355e169750)\n\nrunning 2 tests\ntest server_worker ... ok\ntest server_mode_ends ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.31s\n\n","task":"3"},"timestamp":"2026-12-30T21:33:16.368Z","type":"verify_ran"}
++{"data":{"reason":"change_verify_red","task":"3"},"timestamp":"2026-12-30T21:34:28.418Z","type":"dead"}
+diff --git a/openspec/changes/455-rust-server-start/.run/events/change.jsonl b/openspec/changes/455-rust-server-start/.run/events/change.jsonl
+new file mode 100644
+index 000000000..8c85a81b5
+--- /dev/null
++++ b/openspec/changes/455-rust-server-start/.run/events/change.jsonl
+@@ -0,0 +1,3 @@
++{"data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"log":".run/logs/change-1.log","output":"test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_server\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: OSQ_DIFF is not set\nmutation check not run: OSQ_DIFF is not set"},"timestamp":"2026-12-30T21:04:24.484Z","type":"verify_ran"}
++{"data":{"command":"sh scripts/verify-rust.sh","exitCode":0,"log":".run/logs/change-2.log","output":"test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_runners\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_specs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_storage\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_sync\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_kernel_vcs\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Doc-tests osq_server\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\nOpenSpec parity not run: OSQ_DIFF is not set\nmutation check not run: OSQ_DIFF is not set"},"timestamp":"2026-12-30T21:12:49.711Z","type":"verify_ran"}
++{"data":{"command":"sh scripts/verify-rust.sh","exitCode":100,"log":".run/logs/change-3.log","output":"\n    running 1 test\n    test follow_resets_the_stall_clock_for_every_line ... FAILED\n\n    failures:\n\n    failures:\n        follow_resets_the_stall_clock_for_every_line\n\n    test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 5 filtered out; finished in 1.09s\n\n  stderr ───\n\n    thread 'follow_resets_the_stall_clock_for_every_line' (398801) panicked at crates/kernel/harnesses/tests/process_follow.rs:426:5:\n    assertion `left == right` failed\n      left: [\"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\", \"tick\"]\n     right: [\"tick\", \"tick\", \"tick\", \"tick\"]\n    note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\n\n  Cancelling due to test failure: 15 tests still running\n        PASS [   0.021s] (1167/2004) osq-kernel-harnesses::process_stop a_gone_record_is_not_signalled\n        PASS [  10.404s] (1168/2004) osq-feature-show::change_document actions_equal_typescript\n        PASS [   7.538s] (1169/2004) osq-feature-show::show_land show_land_lines_equal_typescript\n        PASS [   1.249s] (1170/2004) osq-kernel-harnesses::process_groups a_group_dies_with_its_program\n        PASS [   0.820s] (1171/2004) osq-kernel-harnesses::process_runner stderr_folder_and_stop_timing\n        PASS [   1.610s] (1172/2004) osq-kernel-harnesses::process_follow follow_limits\n        PASS [   2.737s] (1173/2004) osq-kernel-harnesses::pi_harness_run pi_tasks_with_a_fake_pi\n        PASS [   0.893s] (1174/2004) osq-kernel-harnesses::process_runner stop_grace_precedes_kill\n        PASS [   2.390s] (1175/2004) osq-kernel-harnesses::pi_preflight preflight_with_a_fake_pi\n        PASS [   1.477s] (1176/2004) osq-kernel-harnesses::process_runner stdout_stays_open_for_the_grace_after_exit\n        PASS [   1.120s] (1177/2004) osq-kernel-harnesses::process_stall stall_and_timeout_keep_the_one_that_passed_first\n        PASS [   2.086s] (1178/2004) osq-kernel-harnesses::process_records record_while_running\n        PASS [   3.630s] (1179/2004) osq-kernel-harnesses::pi_output pi_writes_to_files\n        PASS [   2.208s] (1180/2004) osq-kernel-harnesses::process_runner runs_of_small_scripts\n        PASS [   3.599s] (1181/2004) osq-kernel-harnesses::process_stall stalls_by_output\n────────────\n     Summary [  63.559s] 1181/2004 tests run: 1180 passed, 1 failed, 0 skipped\n        FAIL [   1.092s] (1166/2004) osq-kernel-harnesses::process_follow follow_resets_the_stall_clock_for_every_line\nwarning: 823/2004 tests were not run due to test failure (run with --no-fail-fast to run all tests, or run with --max-fail)\nerror: test run failed"},"timestamp":"2026-12-30T21:34:28.357Z","type":"verify_ran"}
+diff --git a/openspec/changes/455-rust-server-start/.run/results/3.md b/openspec/changes/455-rust-server-start/.run/results/3.md
+new file mode 100644
+index 000000000..d998fc939
+--- /dev/null
++++ b/openspec/changes/455-rust-server-start/.run/results/3.md
+@@ -0,0 +1,21 @@
++## Changed
++
++- Added `Dispatch::named` and the server document in a new `dispatch/server.rs` module, serializing the server name, project, path, service and watcher records with TypeScript's keys, and the watch log path; it reads the records on every call and gives none without a name or for an unserved project.
++- Mounted the server document on `/api/server` and `/p/<project>/api/server` (404 when no name or no such project).
++- Made taps and forwarded `land` commands append `--publish` after their arguments on a server dispatch, and nowhere else.
++- Made `Project::at` name the project through `ServerConfig::project_name`, and server mode name projects through the configured `serve.server.project_name`.
++- Made `HttpServer` own one write turn per project, pass the turns to the router, and added `run_until(ready, ended)`: it polls `ended` every 500 ms, waits for and holds every project turn, gives the last answer 500 ms, then shuts down without waiting for reads or streams. `run_until_signal` is unchanged.
++- Added `serve --server`: it requires `HOME`, uses `serve.server.port`, `serve.server.name`/machine hostname and `project_name`, runs an `as_server()` named dispatch with the project watch, prints the loopback address, and ends with code 0 when `read_server_record` is gone or 75 when the program's file has another size or modified time (missing for a moment is no new build).
++- Added tokio's `time` feature to the workspace and `osq-kernel-storage` to `osq-server`; updated `Cargo.lock`.
++- Added `server_mode.rs` proving "What a server says about itself", "A server's land publishes" and "A server ends between commands", and `server_worker.rs` proving "Server mode ends" (including missing program, size-only and time-only changes).
++- Added the `land 1|--publish` row to `remote.rs`.
++
++## Deviated
++
++- `Cargo.lock` was updated though it is not listed in the task scope, because adding the storage dependency requires it for the proposal's `--locked` verify.
++
++## Missing context
++
++- `remote.rs` had no preexisting row expecting `land 1`, so I added the `land 1|--publish` row and let the test feature print `land` rows that carry change `1`.
++
++Touched: Cargo.toml, Cargo.lock, crates/apps/server/Cargo.toml, crates/apps/server/src/dispatch.rs, crates/apps/server/src/dispatch/actions.rs, crates/apps/server/src/dispatch/project.rs, crates/apps/server/src/dispatch/server.rs, crates/apps/server/src/http.rs, crates/apps/server/src/http/routes.rs, crates/apps/server/src/serve.rs, crates/apps/server/tests/server_mode.rs, crates/apps/server/tests/server_worker.rs, crates/apps/server/tests/remote.rs
