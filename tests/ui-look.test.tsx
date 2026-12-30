@@ -93,7 +93,7 @@ async function readLook(): Promise<{ button: Declarations; card: Rule | undefine
   const rules = await readRules(LOOK_PATH);
   return {
     button: effective(rules, 'button'),
-    card: rules.find((rule) => rule.selector.includes('.home-group,')),
+    card: rules.find((rule) => rule.selector.includes('.report-figure,')),
   };
 }
 

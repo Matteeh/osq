@@ -1,0 +1,31 @@
+diff --git a/packages/ui/package.json b/packages/ui/package.json
+index 16c6ec292..1643947d6 100644
+--- a/packages/ui/package.json
++++ b/packages/ui/package.json
+@@ -8,7 +8,8 @@
+   },
+   "scripts": {
+     "typecheck": "tsc --noEmit -p tsconfig.json",
+-    "build": "vite build"
++    "build": "vite build",
++    "dev": "vite"
+   },
+   "devDependencies": {
+     "@types/node": "^24.13.6",
+diff --git a/packages/ui/vite.config.ts b/packages/ui/vite.config.ts
+index 9ea09d78c..1612a3b55 100644
+--- a/packages/ui/vite.config.ts
++++ b/packages/ui/vite.config.ts
+@@ -1,4 +1,5 @@
+ import { defineConfig } from 'vite';
++import { devProxy } from './dev-proxy.js';
+ 
+ export default defineConfig({
+   // Relative asset URLs so a static snapshot works from any host or subpath.
+@@ -7,4 +8,6 @@ export default defineConfig({
+     outDir: 'dist',
+     emptyOutDir: true,
+   },
++  // Only for `vite dev`: the page is served live, its documents by `osq serve`.
++  server: { proxy: devProxy(process.env.OSQ_DEV_SERVER) },
+ });

@@ -10,6 +10,7 @@ import { createHashRouter } from './router.js';
 import { createServerStatusClient, resolveApiBase } from './server/index.js';
 import './change/review.css';
 import './docs/docs.css';
+import './home/home.css';
 import './server/server.css';
 import './styles.css';
 

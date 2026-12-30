@@ -173,10 +173,10 @@ describe('dashboard data base', () => {
     assert.deepEqual(calls, ['/p/osq/api/report', '/p/osq/api/graph']);
 
     await data.load({ name: 'home' });
-    assert.equal(calls[2], '/p/osq/api/inbox');
+    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph']);
 
     await data.load({ name: 'change', folderKey: '010-active-change' });
-    assert.equal(calls[3], '/p/osq/api/changes/010-active-change');
+    assert.equal(calls[4], '/p/osq/api/changes/010-active-change');
 
     assert.equal(FakeEventSource.instances[0]?.url, '/p/osq/api/events');
     assert.ok(calls.every((url) => !url.includes('api/server')));
@@ -184,12 +184,15 @@ describe('dashboard data base', () => {
 
   it('keeps the loopback /api paths and never asks for api/server', async () => {
     FakeEventSource.instances.length = 0;
-    const { calls, fetch } = recordingFetch({ '/api/inbox': EMPTY_INBOX });
+    const { calls, fetch } = recordingFetch({
+      '/api/inbox': EMPTY_INBOX,
+      '/api/graph': { capabilities: [], changes: [], edges: [] },
+    });
     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
 
     await data.load({ name: 'home' });
 
-    assert.deepEqual(calls, ['/api/inbox']);
+    assert.deepEqual(calls, ['/api/inbox', '/api/graph']);
     assert.equal(FakeEventSource.instances[0]?.url, '/api/events');
     assert.ok(calls.every((url) => !url.includes('api/server')));
   });

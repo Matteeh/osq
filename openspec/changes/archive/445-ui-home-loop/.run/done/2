@@ -1,0 +1,33 @@
+---
+scope_resolver: 2
+scope_hash: sha256:18ffe8fe9d3adcb6ed8f91bfe00ebec176866d04343ac4d7598762726e3293dc
+exit_code: 0
+scope_files:
+  packages/ui/src/app.tsx: sha256:31bb847cc84c0d258a7ed9d4f0324fed552f51adb2ce8c3758524c80ac2f2ae9
+  packages/ui/src/changes/list-model.ts: sha256:b840c049fd07cf71ac0c8b2a800d18f60a5ccfb3d30e490041431007f12f0daf
+  packages/ui/src/contracts.ts: sha256:038a7dfe592d12718d2c83836173974df0f0587191b89ef89eb1b89857ee5844
+  packages/ui/src/data-guards.ts: sha256:d2145fa7a36b442c66dd75b723ab9aa6b6911519a7831bff5baf1e79aa9f6dbf
+  packages/ui/src/data.ts: sha256:b267b1beb7a2975c3cc6687fffcb57703a30f0f086199a4ea3280d8763d2b71b
+  packages/ui/src/format.ts: sha256:a8d111249e06c79b964538a1aa3064dc14f1fc047f3ca1da9c14db6eef1e2855
+  packages/ui/src/home/HomeView.tsx: sha256:10f8b5d54f383b4b94d838b009f030b3eb0e4799a43008c6a4eaedf97ae06ceb
+  packages/ui/src/home/LandedGroup.tsx: sha256:ca4317292e7e106a9d3bc609799dfefc29caf13501b0a614b120f8dcbf38225d
+  packages/ui/src/home/NeedsYouGroup.tsx: sha256:46d33e3ef096dda5b27c774d0c42725ddc34aeb9498e06def2c32d280f32c691
+  packages/ui/src/home/RunningGroup.tsx: sha256:3a3fbcb16f5a36522df2d5ada76164504d0724a5775e1e8aabe219c15498d71d
+  packages/ui/src/home/format.ts: sha256:4893026025e9e4ad26200ba81aaf7d706d6d8672f1364f93873d808d4fb9b374
+  packages/ui/src/home/home.css: sha256:9124aa0e3dc1affd0087b4643dec38888187a87ed41238ff10e61d8fee8d1d2f
+  packages/ui/src/home/index.ts: sha256:86e82610e1a48d533fbb6366cd57df00c6197e01efd551aed2d9234f79b55c79
+  packages/ui/src/home/labels.ts: sha256:1042a1dbf5913203da7fdcb122425e9a9d50ddc3ccd5168c9b5881483d28fe7a
+  packages/ui/src/home/loop-model.ts: sha256:96f11621a3276a15d39279d9ccd2e55a7bcdcec543c3ea120e01f0ec84b26960
+  packages/ui/src/home/needs-you-model.ts: sha256:12a1a3975c8b3b42404958a2c3a1138234151338640b19e24d4036341e13ceea
+  packages/ui/src/look.css: sha256:daebd715a2cc63f34f91a6129818c20f9beb7377dd6809bcb52036dfaa1857ce
+  packages/ui/src/main.tsx: sha256:2959af8632196fed31b87087da3e031bcf1febe1c7ba86dbc86b7963a113702b
+  packages/ui/src/router.ts: sha256:d40b3efc560eb973541f1d08f64aa884c37f845b541bf232bdbbcc12c5721257
+  packages/ui/src/status.tsx: sha256:d34d3bcbd23dc94eab030560eaf3ccf7033f0cc64182174246739b8a56ea2479
+  packages/ui/src/styles.css: sha256:c2fc914d0c4e2bf890e22985e07a571c96baeab113967a0e459660e8d7f5a470
+  tests/ui-home-loop.test.tsx: sha256:e37f7b6cf0c64b07525cff6268c98194677167fd49c879bee39402dd8419539e
+  tests/ui-home-paused.test.tsx: sha256:889a64ddaabc5f8cdf23718adcafe4aea46173ce9ab2cec96e8efe1216679fbd
+  tests/ui-home.test.tsx: sha256:5355b139d2196728b53a34db475328e54b1f47ee346a92b02bd4d750ae30b293
+  tests/ui-look.test.tsx: sha256:0fe8988b88d18a5c66043b9403db165aace59ee15baf34fabcb076c1b21bc85c
+  tests/ui-server.test.tsx: sha256:7f1f5b068a4ab7e87e28d6c182c550e37ebe9026372a46d2269f4dca23e18bd4
+---
+2026-12-30T18:28:55.385Z

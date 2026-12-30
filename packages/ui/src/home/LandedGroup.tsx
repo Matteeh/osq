@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { Inbox } from '../contracts.js';
 import type { Route } from '../router.js';
 import { routeToHash } from '../router.js';
+import { formatTime } from './format.js';
 
 type LandedItem = Inbox['landed'][number];
 
@@ -14,7 +15,9 @@ export interface LandedGroupProps {
 export function LandedGroup({ items, onNavigate }: LandedGroupProps): ReactElement {
   return (
     <section className="home-group home-landed" aria-labelledby="home-landed-title">
-      <h2 id="home-landed-title">Landed since last look</h2>
+      <h2 id="home-landed-title" className="osq-heading">
+        Landed since last look
+      </h2>
       {items.length === 0 ? (
         <p className="state state-empty">Nothing landed since your last look.</p>
       ) : (
@@ -32,7 +35,7 @@ export function LandedGroup({ items, onNavigate }: LandedGroupProps): ReactEleme
                 >
                   {item.change.id}: {item.change.title}
                 </a>
-                <span className="home-archived"> — archived {item.archivedAt}</span>
+                <span className="home-archived"> — archived {formatTime(item.archivedAt)}</span>
               </li>
             );
           })}

@@ -9,6 +9,7 @@ import {
   Chip,
   Item,
   LockedCheck,
+  LoopPicture,
   More,
   OpenNotice,
   Panel,
@@ -20,9 +21,10 @@ import {
   TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
-import { c, columns, links, team, touches } from './sample.js';
+import { c, columns, links, loop, team, touches } from './sample.js';
 
 const no = () => {};
+const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
 
 /** What the app is made of: changes, the picture, agents and the side panel. */
 export function Pieces() {
@@ -141,6 +143,12 @@ export function Pieces() {
             selected
             onOpen={no}
           />
+        </div>
+      </Section>
+      <Section title="The loop" note="Every open change, on the step it is at.">
+        <LoopPicture label="A busy loop" steps={loop} moreHref="#all" />
+        <div className="frame phone">
+          <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
         </div>
       </Section>
       <Section title="Agents">

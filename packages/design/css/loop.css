@@ -1,0 +1,173 @@
+/* The loop: six steps in a ring. It sizes to its own box, not to the window. */
+.osq-loop {
+  container-type: inline-size;
+}
+.osq-loop > ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s6);
+  margin: 0 0 var(--s4);
+  padding: 0;
+  list-style: none;
+}
+.osq-loop-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-height: 150px;
+  padding: var(--s3);
+  border: 1px solid var(--edge);
+  border-radius: var(--r3);
+  background: var(--surface);
+}
+.osq-loop-step.yours {
+  border: 2px solid var(--accent);
+}
+.osq-loop-step.crowded {
+  border-color: var(--red-fg);
+}
+.osq-loop-step.crowded > .osq-note {
+  color: var(--red-fg);
+  font-weight: 600;
+}
+.osq-loop-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+.osq-loop-pile {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  max-width: 76px;
+  padding-top: var(--s1);
+}
+.osq-loop-pile i {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-radius: 3px;
+  color: var(--muted);
+}
+.osq-loop-pile .waits {
+  background: currentColor;
+}
+.osq-loop-pile .blue {
+  color: var(--blue-fg);
+}
+.osq-loop-pile .red {
+  color: var(--red-fg);
+}
+.osq-loop-pile .green {
+  color: var(--green-fg);
+}
+.osq-loop-pile .accent {
+  color: var(--accent);
+}
+
+.osq-loop-item {
+  display: block;
+  min-height: var(--tap);
+  padding: 7px 10px;
+  border-radius: var(--r2);
+  background: var(--pill);
+  color: var(--pill-fg);
+  font-size: var(--t1);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.osq-loop-item:hover {
+  color: var(--fg);
+  text-decoration: underline;
+}
+.osq-loop-item b,
+.osq-loop-item span {
+  display: block;
+}
+.osq-loop-item b {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: 600;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.osq-loop-item.blue {
+  background: var(--blue);
+  color: var(--blue-fg);
+}
+.osq-loop-item.red {
+  background: var(--red);
+  color: var(--red-fg);
+}
+.osq-loop-item.green {
+  background: var(--green);
+  color: var(--green-fg);
+}
+.osq-loop-item.accent {
+  background: var(--accent-soft);
+  color: var(--accent-soft-fg);
+}
+.osq-loop-item.more {
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* The arrow to the next step lies in the gap. Right is as drawn; the others turn it. */
+.osq-loop-step::after {
+  content: "";
+  position: absolute;
+  top: 28px;
+  left: calc(100% + 5px);
+  width: 30px;
+  height: 14px;
+  background: var(--accent);
+  clip-path: polygon(0 40%, 19px 40%, 19px 0, 100% 50%, 19px 100%, 19px 60%, 0 60%);
+}
+@container (min-width: 641px) {
+  .osq-loop-step:nth-child(4) {
+    grid-area: 2 / 3;
+  }
+  .osq-loop-step:nth-child(5) {
+    grid-area: 2 / 2;
+  }
+  .osq-loop-step:nth-child(6) {
+    grid-area: 2 / 1;
+  }
+  .osq-loop-step:nth-child(4)::after,
+  .osq-loop-step:nth-child(5)::after {
+    right: calc(100% + 5px);
+    left: auto;
+    transform: rotate(180deg);
+  }
+  .osq-loop-step:nth-child(3)::after {
+    top: calc(100% + 13px);
+    left: calc(50% - 15px);
+    transform: rotate(90deg);
+  }
+  .osq-loop-step:nth-child(6)::after {
+    top: auto;
+    bottom: calc(100% + 13px);
+    left: calc(50% - 15px);
+    transform: rotate(-90deg);
+  }
+}
+@container (max-width: 640px) {
+  .osq-loop > ol {
+    grid-template-columns: 1fr;
+  }
+  .osq-loop-step {
+    min-height: 0;
+  }
+  .osq-loop-step::after {
+    top: calc(100% + 13px);
+    left: calc(50% - 15px);
+    transform: rotate(90deg);
+  }
+  .osq-loop-step:last-child::after {
+    display: none;
+  }
+}

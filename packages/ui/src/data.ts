@@ -1,5 +1,6 @@
 import type { DocsSite } from './contracts.js';
 import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
+import { isChange, isDocs, isGraph, isInbox, isObject, isReport } from './data-guards.js';
 import type { Route } from './router.js';
 
 /** The minimal response contract the data layer needs from `fetch`. */
@@ -67,35 +68,6 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: nu
 const EVENTS_PATH = '/api/events';
 const DOCS_ROUTE_NAMES = new Set(['docs', 'docs-capability', 'docs-adr']);
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-const isReport = (value: unknown): value is MetricsReport =>
-  isObject(value) && isObject(value.specs) && isObject(value.history) && isObject(value.tokens);
-
-const isGraph = (value: unknown): value is WebGraph =>
-  isObject(value) &&
-  Array.isArray(value.capabilities) &&
-  Array.isArray(value.changes) &&
-  Array.isArray(value.edges);
-
-const isInbox = (value: unknown): value is Inbox =>
-  isObject(value) &&
-  Array.isArray(value.needsYou) &&
-  Array.isArray(value.running) &&
-  Array.isArray(value.landed);
-
-const isChange = (value: unknown): value is WebChange =>
-  isObject(value) && typeof value.folderKey === 'string' && Array.isArray(value.tasks);
-
-const isDocs = (value: unknown): value is DocsSite =>
-  isObject(value) &&
-  'version' in value &&
-  Array.isArray(value.groups) &&
-  Array.isArray(value.capabilities) &&
-  Array.isArray(value.adrs);
-
 /** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
 export function parseChangedIds(data: string): number[] | null {
   let parsed: unknown;
@@ -131,6 +103,7 @@ function resolveEventSource(options: DashboardDataOptions): EventSourceConstruct
  * fetched same-origin and refreshed through one event source.
  *
  * @scenario web-inspection: Docs routes
+ * @scenario web-inspection: Home loads its list first
  * @adr 013
  */
 export function createDashboardData(options: DashboardDataOptions = {}): DashboardData {
@@ -198,6 +171,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     return getDocs().then((docs) => ({ docs }));
   }
 
+  /** The list of what needs a person comes first; the slower graph for the picture follows. */
+  async function loadHome(next: Route): Promise<DashboardSnapshot> {
+    const first = await run(() => loadRoute(next));
+    if (route !== next) return first;
+    return run(() => getGraph().then((graph) => ({ graph })));
+  }
+
   async function loadReport(): Promise<Partial<DashboardSnapshot>> {
     const [report, graph] = await Promise.all([getReport(), getGraph()]);
     return { report, graph };
@@ -229,7 +209,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     inline: inline !== null,
     load(next) {
       route = next;
-      return run(() => loadRoute(next));
+      return next.name === 'home' ? loadHome(next) : run(() => loadRoute(next));
     },
     snapshot: () => snapshot,
     subscribe(listener) {

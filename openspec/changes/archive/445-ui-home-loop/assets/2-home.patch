@@ -1,0 +1,400 @@
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 16d8b4f08..6a7df1ec5 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -72,7 +72,7 @@ function HomeRoute({
+   if (documents.inbox === null) {
+     return <EmptyState>No inbox is available yet.</EmptyState>;
+   }
+-  return <HomeView inbox={documents.inbox} onNavigate={onNavigate} />;
++  return <HomeView inbox={documents.inbox} graph={documents.graph} onNavigate={onNavigate} />;
+ }
+ 
+ function ChangesRoute({
+diff --git a/packages/ui/src/changes/list-model.ts b/packages/ui/src/changes/list-model.ts
+index a0be37b62..6666220db 100644
+--- a/packages/ui/src/changes/list-model.ts
++++ b/packages/ui/src/changes/list-model.ts
+@@ -20,8 +20,8 @@ type WebChangeNode = WebGraph['changes'][number];
+ /** Which changes the list shows. */
+ export type ChangeFilter = 'open' | 'landed' | 'rejected' | 'all';
+ 
+-/** The graph sends no next step for an archived change that has landed. */
+-function nodeState(node: WebChangeNode): ChangePageState {
++/** The state of a graph node. The graph sends no next step for an archived change that has landed. */
++export function nodeState(node: WebChangeNode): ChangePageState {
+   if (node.state === 'archived' && !node.nextStep) return 'landed';
+   return changeState({
+     location: node.state,
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index 2972fff91..f77b856a9 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -1,5 +1,6 @@
+ import type { DocsSite } from './contracts.js';
+ import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
++import { isChange, isDocs, isGraph, isInbox, isObject, isReport } from './data-guards.js';
+ import type { Route } from './router.js';
+ 
+ /** The minimal response contract the data layer needs from `fetch`. */
+@@ -67,35 +68,6 @@ const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: nu
+ const EVENTS_PATH = '/api/events';
+ const DOCS_ROUTE_NAMES = new Set(['docs', 'docs-capability', 'docs-adr']);
+ 
+-function isObject(value: unknown): value is Record<string, unknown> {
+-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+-}
+-
+-const isReport = (value: unknown): value is MetricsReport =>
+-  isObject(value) && isObject(value.specs) && isObject(value.history) && isObject(value.tokens);
+-
+-const isGraph = (value: unknown): value is WebGraph =>
+-  isObject(value) &&
+-  Array.isArray(value.capabilities) &&
+-  Array.isArray(value.changes) &&
+-  Array.isArray(value.edges);
+-
+-const isInbox = (value: unknown): value is Inbox =>
+-  isObject(value) &&
+-  Array.isArray(value.needsYou) &&
+-  Array.isArray(value.running) &&
+-  Array.isArray(value.landed);
+-
+-const isChange = (value: unknown): value is WebChange =>
+-  isObject(value) && typeof value.folderKey === 'string' && Array.isArray(value.tasks);
+-
+-const isDocs = (value: unknown): value is DocsSite =>
+-  isObject(value) &&
+-  'version' in value &&
+-  Array.isArray(value.groups) &&
+-  Array.isArray(value.capabilities) &&
+-  Array.isArray(value.adrs);
+-
+ /** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
+ export function parseChangedIds(data: string): number[] | null {
+   let parsed: unknown;
+@@ -131,6 +103,7 @@ function resolveEventSource(options: DashboardDataOptions): EventSourceConstruct
+  * fetched same-origin and refreshed through one event source.
+  *
+  * @scenario web-inspection: Docs routes
++ * @scenario web-inspection: Home loads its list first
+  * @adr 013
+  */
+ export function createDashboardData(options: DashboardDataOptions = {}): DashboardData {
+@@ -198,6 +171,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     return getDocs().then((docs) => ({ docs }));
+   }
+ 
++  /** The list of what needs a person comes first; the slower graph for the picture follows. */
++  async function loadHome(next: Route): Promise<DashboardSnapshot> {
++    const first = await run(() => loadRoute(next));
++    if (route !== next) return first;
++    return run(() => getGraph().then((graph) => ({ graph })));
++  }
++
+   async function loadReport(): Promise<Partial<DashboardSnapshot>> {
+     const [report, graph] = await Promise.all([getReport(), getGraph()]);
+     return { report, graph };
+@@ -229,7 +209,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     inline: inline !== null,
+     load(next) {
+       route = next;
+-      return run(() => loadRoute(next));
++      return next.name === 'home' ? loadHome(next) : run(() => loadRoute(next));
+     },
+     snapshot: () => snapshot,
+     subscribe(listener) {
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index b2ff14fdb..826e3a292 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -1,24 +1,53 @@
+ import type { ReactElement } from 'react';
+-import type { Inbox } from '../contracts.js';
+-import type { Route } from '../router.js';
++import { LoopPicture } from '../../../design/react/loop.js';
++import type { Inbox, WebGraph } from '../contracts.js';
++import { CHANGES_ROUTE, type Route, routeToHash } from '../router.js';
+ import { LandedGroup } from './LandedGroup.js';
+ import { NeedsYouGroup } from './NeedsYouGroup.js';
+ import { RunningGroup } from './RunningGroup.js';
++import { loopSteps } from './loop-model.js';
+ 
+ export interface HomeViewProps {
+   readonly inbox: Inbox;
++  /** Null until it has loaded; the list does not wait for it. */
++  readonly graph?: WebGraph | null;
+   readonly onNavigate: (route: Route) => void;
+ }
+ 
++function Loop({ graph }: { readonly graph: WebGraph | null }): ReactElement {
++  return (
++    <section className="home-loop" aria-labelledby="home-loop-title">
++      <h2 id="home-loop-title" className="osq-heading">
++        Where every change is
++      </h2>
++      {graph === null ? (
++        <p className="osq-note">The picture is on its way.</p>
++      ) : (
++        <LoopPicture
++          label="The loop"
++          steps={loopSteps(graph.changes)}
++          moreHref={routeToHash(CHANGES_ROUTE)}
++        />
++      )}
++    </section>
++  );
++}
++
+ /**
+- * The home route: the inbox's three groups, each with its own heading, in the
+- * same order and from the same projection as the CLI inbox.
++ * The home route: what needs a person first, then the loop with every open
++ * change on it, then what runs and what landed. The three lists come from the
++ * same projection as the CLI inbox.
++ *
++ * @scenario web-inspection: Home in order
++ * @scenario web-inspection: Home before the picture
++ * @adr 020
++ * @adr 036
+  */
+-export function HomeView({ inbox, onNavigate }: HomeViewProps): ReactElement {
++export function HomeView({ inbox, graph = null, onNavigate }: HomeViewProps): ReactElement {
+   return (
+-    <section className="view home-view" aria-labelledby="home-view-title">
+-      <h2 id="home-view-title">Home</h2>
++    <section className="view home-view osq" aria-label="Home">
+       <NeedsYouGroup items={inbox.needsYou} onNavigate={onNavigate} />
++      <Loop graph={graph} />
+       <RunningGroup items={inbox.running} onNavigate={onNavigate} />
+       <LandedGroup items={inbox.landed} onNavigate={onNavigate} />
+     </section>
+diff --git a/packages/ui/src/home/LandedGroup.tsx b/packages/ui/src/home/LandedGroup.tsx
+index a62ff73a8..e2b3f2e1e 100644
+--- a/packages/ui/src/home/LandedGroup.tsx
++++ b/packages/ui/src/home/LandedGroup.tsx
+@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
+ import type { Inbox } from '../contracts.js';
+ import type { Route } from '../router.js';
+ import { routeToHash } from '../router.js';
++import { formatTime } from './format.js';
+ 
+ type LandedItem = Inbox['landed'][number];
+ 
+@@ -14,7 +15,9 @@ export interface LandedGroupProps {
+ export function LandedGroup({ items, onNavigate }: LandedGroupProps): ReactElement {
+   return (
+     <section className="home-group home-landed" aria-labelledby="home-landed-title">
+-      <h2 id="home-landed-title">Landed since last look</h2>
++      <h2 id="home-landed-title" className="osq-heading">
++        Landed since last look
++      </h2>
+       {items.length === 0 ? (
+         <p className="state state-empty">Nothing landed since your last look.</p>
+       ) : (
+@@ -32,7 +35,7 @@ export function LandedGroup({ items, onNavigate }: LandedGroupProps): ReactEleme
+                 >
+                   {item.change.id}: {item.change.title}
+                 </a>
+-                <span className="home-archived"> — archived {item.archivedAt}</span>
++                <span className="home-archived"> — archived {formatTime(item.archivedAt)}</span>
+               </li>
+             );
+           })}
+diff --git a/packages/ui/src/home/NeedsYouGroup.tsx b/packages/ui/src/home/NeedsYouGroup.tsx
+index 679ddb14f..8361fc9bc 100644
+--- a/packages/ui/src/home/NeedsYouGroup.tsx
++++ b/packages/ui/src/home/NeedsYouGroup.tsx
+@@ -38,7 +38,9 @@ function kindLead(kind: NeedsYouItem['kind']): string | null {
+ export function NeedsYouGroup({ items, onNavigate }: NeedsYouGroupProps): ReactElement {
+   return (
+     <section className="home-group home-needs-you" aria-labelledby="home-needs-you-title">
+-      <h2 id="home-needs-you-title">Needs you</h2>
++      <h2 id="home-needs-you-title" className="osq-heading">
++        Needs you
++      </h2>
+       {items.length === 0 ? (
+         <p className="state state-empty">Nothing needs your attention.</p>
+       ) : (
+diff --git a/packages/ui/src/home/RunningGroup.tsx b/packages/ui/src/home/RunningGroup.tsx
+index 05441d028..a6207ac71 100644
+--- a/packages/ui/src/home/RunningGroup.tsx
++++ b/packages/ui/src/home/RunningGroup.tsx
+@@ -4,6 +4,7 @@ import type { Inbox } from '../contracts.js';
+ import type { Route } from '../router.js';
+ import { routeToHash } from '../router.js';
+ import { StatusBadge } from '../status.js';
++import { formatTime } from './format.js';
+ 
+ type RunningItem = Inbox['running'][number];
+ 
+@@ -12,14 +13,6 @@ export interface RunningGroupProps {
+   readonly onNavigate: (route: Route) => void;
+ }
+ 
+-/** Format a pause time from its ISO string, as `YYYY-MM-DD HH:MM UTC`. */
+-function formatPausedUntil(iso: string): string {
+-  const date = new Date(iso);
+-  const pad = (value: number): string => String(value).padStart(2, '0');
+-  const day = `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+-  return `${day} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())} UTC`;
+-}
+-
+ /**
+  * The home view's running group: task identity and server-derived elapsed time,
+  * or the pause time for a paused item.
+@@ -29,7 +22,9 @@ function formatPausedUntil(iso: string): string {
+ export function RunningGroup({ items, onNavigate }: RunningGroupProps): ReactElement {
+   return (
+     <section className="home-group home-running" aria-labelledby="home-running-title">
+-      <h2 id="home-running-title">Running</h2>
++      <h2 id="home-running-title" className="osq-heading">
++        Running
++      </h2>
+       {items.length === 0 ? (
+         <p className="state state-empty">Nothing is running.</p>
+       ) : (
+@@ -38,7 +33,7 @@ export function RunningGroup({ items, onNavigate }: RunningGroupProps): ReactEle
+             const route: Route = { name: 'change', folderKey: item.change.id };
+             const timing =
+               'pausedUntil' in item
+-                ? `paused until ${formatPausedUntil(item.pausedUntil)}`
++                ? `paused until ${formatTime(item.pausedUntil)}`
+                 : `${formatSeconds(item.elapsedSeconds)} elapsed`;
+             return (
+               <li key={`${item.change.id}-${item.task.number}-${index}`}>
+diff --git a/packages/ui/src/home/index.ts b/packages/ui/src/home/index.ts
+index 9235551fe..43f85a9be 100644
+--- a/packages/ui/src/home/index.ts
++++ b/packages/ui/src/home/index.ts
+@@ -2,4 +2,5 @@ export { HomeView, type HomeViewProps } from './HomeView.js';
+ export { NeedsYouGroup, type NeedsYouGroupProps } from './NeedsYouGroup.js';
+ export { RunningGroup, type RunningGroupProps } from './RunningGroup.js';
+ export { LandedGroup, type LandedGroupProps } from './LandedGroup.js';
++export { loopSteps, loopStepOf, type LoopStepId } from './loop-model.js';
+ export { needsYouKindLabel } from './labels.js';
+diff --git a/packages/ui/src/look.css b/packages/ui/src/look.css
+index fc6f36f42..955afa925 100644
+--- a/packages/ui/src/look.css
++++ b/packages/ui/src/look.css
+@@ -62,34 +62,17 @@ button:disabled {
+ }
+ 
+ /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+-:where(.home-group, .report-figure, .service-panel, .graph-capability) {
++:where(.report-figure, .service-panel, .graph-capability) {
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--surface);
+ }
+ 
+-.home-group,
+ .report-figure {
+   margin: 1rem 0 0;
+   padding: 1rem;
+ }
+ 
+-.home-group > h2 {
+-  margin: 0 0 0.5rem;
+-}
+-
+-.home-list {
+-  margin: 0;
+-  padding: 0;
+-  list-style: none;
+-}
+-
+-.home-list > li {
+-  padding: 0.6rem 0;
+-  border-top: 1px solid var(--line);
+-  overflow-wrap: anywhere;
+-}
+-
+ .status-dot {
+   display: inline-block;
+   flex: none;
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index a1256db35..583033c7a 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -10,6 +10,7 @@ import { createHashRouter } from './router.js';
+ import { createServerStatusClient, resolveApiBase } from './server/index.js';
+ import './change/review.css';
+ import './docs/docs.css';
++import './home/home.css';
+ import './server/server.css';
+ import './styles.css';
+ 
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index bc20e7524..32a7b628b 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -6,6 +6,7 @@
+ @import "../../design/css/controls.css";
+ @import "../../design/css/show.css";
+ @import "../../design/css/read.css";
++@import "../../design/css/loop.css";
+ @import "../../design/css/shell.css";
+ 
+ :root {
+diff --git a/tests/ui-home.test.tsx b/tests/ui-home.test.tsx
+index cf69a9333..389af09cb 100644
+--- a/tests/ui-home.test.tsx
++++ b/tests/ui-home.test.tsx
+@@ -112,7 +112,7 @@ describe('home view', () => {
+ 
+     const html = render(inbox);
+     assert.match(html, /Landed since last look/);
+-    assert.match(html, /archived 2026-02-01T00:00:00.000Z/);
++    assert.match(html, /archived 2026-02-01 00:00 UTC/);
+     assert.match(html, /href="#\/changes\/002"/);
+   });
+ 
+diff --git a/tests/ui-look.test.tsx b/tests/ui-look.test.tsx
+index 9042aa7aa..996b63084 100644
+--- a/tests/ui-look.test.tsx
++++ b/tests/ui-look.test.tsx
+@@ -93,7 +93,7 @@ async function readLook(): Promise<{ button: Declarations; card: Rule | undefine
+   const rules = await readRules(LOOK_PATH);
+   return {
+     button: effective(rules, 'button'),
+-    card: rules.find((rule) => rule.selector.includes('.home-group,')),
++    card: rules.find((rule) => rule.selector.includes('.report-figure,')),
+   };
+ }
+ 
+diff --git a/tests/ui-server.test.tsx b/tests/ui-server.test.tsx
+index 5b74805fb..7ee018715 100644
+--- a/tests/ui-server.test.tsx
++++ b/tests/ui-server.test.tsx
+@@ -173,10 +173,10 @@ describe('dashboard data base', () => {
+     assert.deepEqual(calls, ['/p/osq/api/report', '/p/osq/api/graph']);
+ 
+     await data.load({ name: 'home' });
+-    assert.equal(calls[2], '/p/osq/api/inbox');
++    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph']);
+ 
+     await data.load({ name: 'change', folderKey: '010-active-change' });
+-    assert.equal(calls[3], '/p/osq/api/changes/010-active-change');
++    assert.equal(calls[4], '/p/osq/api/changes/010-active-change');
+ 
+     assert.equal(FakeEventSource.instances[0]?.url, '/p/osq/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+@@ -184,12 +184,15 @@ describe('dashboard data base', () => {
+ 
+   it('keeps the loopback /api paths and never asks for api/server', async () => {
+     FakeEventSource.instances.length = 0;
+-    const { calls, fetch } = recordingFetch({ '/api/inbox': EMPTY_INBOX });
++    const { calls, fetch } = recordingFetch({
++      '/api/inbox': EMPTY_INBOX,
++      '/api/graph': { capabilities: [], changes: [], edges: [] },
++    });
+     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
+ 
+     await data.load({ name: 'home' });
+ 
+-    assert.deepEqual(calls, ['/api/inbox']);
++    assert.deepEqual(calls, ['/api/inbox', '/api/graph']);
+     assert.equal(FakeEventSource.instances[0]?.url, '/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+   });

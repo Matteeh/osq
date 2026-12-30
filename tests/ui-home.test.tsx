@@ -112,7 +112,7 @@ describe('home view', () => {
 
     const html = render(inbox);
     assert.match(html, /Landed since last look/);
-    assert.match(html, /archived 2026-02-01T00:00:00.000Z/);
+    assert.match(html, /archived 2026-02-01 00:00 UTC/);
     assert.match(html, /href="#\/changes\/002"/);
   });
 

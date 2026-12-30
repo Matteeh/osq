@@ -1,6 +1,8 @@
 import type {
   AgentSummary,
   ChangeSummary,
+  LoopChange,
+  LoopStep,
   Page,
   PartLink,
   PictureColumn,
@@ -150,5 +152,38 @@ export const team: AgentSummary[] = [
     job: 'Checks code and tests against the spec',
     may: 'comments only',
     workingOn: '422',
+  },
+];
+
+const at = (change: ChangeSummary, waits?: boolean): LoopChange => ({
+  id: change.id,
+  number: change.number,
+  title: change.title,
+  status: change.status,
+  tone: change.tone,
+  href: `#${change.id}`,
+  waits,
+});
+
+/** A busy loop: every state a change can be drawn in, and one crowded step. */
+export const loop: LoopStep[] = [
+  { id: 'idea', name: 'Idea', note: 'You say what you want', changes: [] },
+  { id: 'plan', name: 'Plan', note: 'An agent writes the plan', changes: [at(c.wait)] },
+  {
+    id: 'approve',
+    name: 'Approve',
+    note: 'You read the plan and say yes',
+    yours: true,
+    changes: [at(c.plan, true)],
+  },
+  { id: 'build', name: 'Build', note: 'One task at a time', changes: [at(c.build)] },
+  { id: 'check', name: 'Check', note: 'The whole change is tested', changes: [at(c.stuck, true)] },
+  {
+    id: 'land',
+    name: 'Land',
+    note: 'You put it into the project',
+    yours: true,
+    crowded: 'Crowded: 4 wait for you',
+    changes: [1, 2, 3, 4].map((n) => ({ ...at(c.land, true), id: `land-${n}` })),
   },
 ];

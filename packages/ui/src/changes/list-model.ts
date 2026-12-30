@@ -20,8 +20,8 @@ type WebChangeNode = WebGraph['changes'][number];
 /** Which changes the list shows. */
 export type ChangeFilter = 'open' | 'landed' | 'rejected' | 'all';
 
-/** The graph sends no next step for an archived change that has landed. */
-function nodeState(node: WebChangeNode): ChangePageState {
+/** The state of a graph node. The graph sends no next step for an archived change that has landed. */
+export function nodeState(node: WebChangeNode): ChangePageState {
   if (node.state === 'archived' && !node.nextStep) return 'landed';
   return changeState({
     location: node.state,

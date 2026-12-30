@@ -38,7 +38,9 @@ function kindLead(kind: NeedsYouItem['kind']): string | null {
 export function NeedsYouGroup({ items, onNavigate }: NeedsYouGroupProps): ReactElement {
   return (
     <section className="home-group home-needs-you" aria-labelledby="home-needs-you-title">
-      <h2 id="home-needs-you-title">Needs you</h2>
+      <h2 id="home-needs-you-title" className="osq-heading">
+        Needs you
+      </h2>
       {items.length === 0 ? (
         <p className="state state-empty">Nothing needs your attention.</p>
       ) : (

@@ -1,0 +1,109 @@
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index a1ce136e..be3faa0c 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -9,6 +9,7 @@ import {
+   Chip,
+   Item,
+   LockedCheck,
++  LoopPicture,
+   More,
+   OpenNotice,
+   Panel,
+@@ -20,9 +21,10 @@ import {
+   TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+-import { c, columns, links, team, touches } from './sample.js';
++import { c, columns, links, loop, team, touches } from './sample.js';
+ 
+ const no = () => {};
++const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
+ 
+ /** What the app is made of: changes, the picture, agents and the side panel. */
+ export function Pieces() {
+@@ -143,6 +145,12 @@ export function Pieces() {
+           />
+         </div>
+       </Section>
++      <Section title="The loop" note="Every open change, on the step it is at.">
++        <LoopPicture label="A busy loop" steps={loop} moreHref="#all" />
++        <div className="frame phone">
++          <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
++        </div>
++      </Section>
+       <Section title="Agents">
+         <div className="cards">
+           {team.map((a) => (
+diff --git a/packages/design/gallery/sample.ts b/packages/design/gallery/sample.ts
+index 5268185a..7635041e 100644
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -1,6 +1,8 @@
+ import type {
+   AgentSummary,
+   ChangeSummary,
++  LoopChange,
++  LoopStep,
+   Page,
+   PartLink,
+   PictureColumn,
+@@ -152,3 +154,36 @@ export const team: AgentSummary[] = [
+     workingOn: '422',
+   },
+ ];
++
++const at = (change: ChangeSummary, waits?: boolean): LoopChange => ({
++  id: change.id,
++  number: change.number,
++  title: change.title,
++  status: change.status,
++  tone: change.tone,
++  href: `#${change.id}`,
++  waits,
++});
++
++/** A busy loop: every state a change can be drawn in, and one crowded step. */
++export const loop: LoopStep[] = [
++  { id: 'idea', name: 'Idea', note: 'You say what you want', changes: [] },
++  { id: 'plan', name: 'Plan', note: 'An agent writes the plan', changes: [at(c.wait)] },
++  {
++    id: 'approve',
++    name: 'Approve',
++    note: 'You read the plan and say yes',
++    yours: true,
++    changes: [at(c.plan, true)],
++  },
++  { id: 'build', name: 'Build', note: 'One task at a time', changes: [at(c.build)] },
++  { id: 'check', name: 'Check', note: 'The whole change is tested', changes: [at(c.stuck, true)] },
++  {
++    id: 'land',
++    name: 'Land',
++    note: 'You put it into the project',
++    yours: true,
++    crowded: 'Crowded: 4 wait for you',
++    changes: [1, 2, 3, 4].map((n) => ({ ...at(c.land, true), id: `land-${n}` })),
++  },
++];
+diff --git a/packages/design/index.css b/packages/design/index.css
+index 36134006..bc859696 100644
+--- a/packages/design/index.css
++++ b/packages/design/index.css
+@@ -8,4 +8,5 @@
+ @import "./css/read.css";
+ @import "./css/agent.css";
+ @import "./css/picture.css";
++@import "./css/loop.css";
+ @import "./css/shell.css";
+diff --git a/packages/design/react/index.ts b/packages/design/react/index.ts
+index 51e43e57..721cd284 100644
+--- a/packages/design/react/index.ts
++++ b/packages/design/react/index.ts
+@@ -2,6 +2,7 @@ export * from './agent.js';
+ export * from './basics.js';
+ export * from './change.js';
+ export * from './form.js';
++export * from './loop.js';
+ export * from './menu.js';
+ export * from './picture.js';
+ export * from './picture-model.js';

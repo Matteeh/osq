@@ -62,32 +62,15 @@ button:disabled {
 }
 
 /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
-:where(.home-group, .report-figure, .service-panel, .graph-capability) {
+:where(.report-figure, .service-panel, .graph-capability) {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
 }
 
-.home-group,
 .report-figure {
   margin: 1rem 0 0;
   padding: 1rem;
-}
-
-.home-group > h2 {
-  margin: 0 0 0.5rem;
-}
-
-.home-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.home-list > li {
-  padding: 0.6rem 0;
-  border-top: 1px solid var(--line);
-  overflow-wrap: anywhere;
 }
 
 .status-dot {
