@@ -571,7 +571,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "osq-cli"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-feature-approve",
@@ -598,7 +598,7 @@ dependencies = [
 
 [[package]]
 name = "osq-core"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "proptest",
  "serde",
@@ -608,7 +608,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-approve"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -623,7 +623,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-archive"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -639,7 +639,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-capability"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -650,7 +650,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-doctor"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -662,7 +662,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-inbox"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -674,7 +674,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-init"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -684,7 +684,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-land"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-lint"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -715,7 +715,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-manual"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -728,14 +728,14 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-metaloop"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
 ]
 
 [[package]]
 name = "osq-feature-plan"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -751,7 +751,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-report"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -762,7 +762,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-retry"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -777,7 +777,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-run"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -794,7 +794,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-show"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -808,7 +808,7 @@ dependencies = [
 
 [[package]]
 name = "osq-feature-watch"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -820,7 +820,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-agents"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "serde_json",
@@ -829,7 +829,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-config"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "toml",
@@ -837,7 +837,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-harnesses"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -848,7 +848,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-linter"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-specs",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-loop"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "notify",
  "osq-core",
@@ -873,14 +873,14 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-runners"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
 ]
 
 [[package]]
 name = "osq-kernel-specs"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "serde",
@@ -891,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-storage"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-specs",
@@ -905,7 +905,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-sync"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -918,7 +918,7 @@ dependencies = [
 
 [[package]]
 name = "osq-kernel-vcs"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "osq-core",
  "osq-kernel-config",
@@ -928,7 +928,7 @@ dependencies = [
 
 [[package]]
 name = "osq-server"
-version = "0.0.0"
+version = "0.4.0"
 dependencies = [
  "axum",
  "osq-core",

@@ -24,8 +24,12 @@ fn doctor_feature_commands() {
     assert_eq!(
         feature.commands(),
         vec![
-            Command::new("doctor", "check the configuration and the pi harness", "")
-                .in_group(CommandGroup::Inspection),
+            Command::new(
+                "doctor",
+                "check the configuration, the tools osq runs and the changes",
+                "",
+            )
+            .in_group(CommandGroup::Inspection),
         ]
     );
 }

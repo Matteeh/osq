@@ -23,6 +23,9 @@ pub(super) fn planning_prices_line(root: &Path, config: &Config) -> Option<Strin
             continue;
         }
         for model in planning_token_models(&entry.path) {
+            if model == "<synthetic>" {
+                continue;
+            }
             if !config.planning.prices.contains_key(&model) {
                 models.insert(model);
             }

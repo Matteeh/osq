@@ -80,6 +80,20 @@ const ROWS: &[Row] = &[
             "[warn] planning-prices: planning cost stays unreported for say \"hi\"; add planning.prices[\"say \\\"hi\\\"\"]",
         ),
     },
+    Row {
+        name: "synthetic-and-model",
+        prices: "",
+        plans: &[("001-a", &["<synthetic>"]), ("archive/002-b", &["m"])],
+        expected: Some(
+            "[warn] planning-prices: planning cost stays unreported for m; add planning.prices[\"m\"]",
+        ),
+    },
+    Row {
+        name: "synthetic-only",
+        prices: "",
+        plans: &[("001-a", &["<synthetic>"])],
+        expected: None,
+    },
 ];
 
 /// A fresh scratch folder named after the row, with its old contents removed.

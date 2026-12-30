@@ -207,6 +207,51 @@ fn help_from_the_features_data() {
     }
 }
 
+/// Proves every row of "Version and help words", and that a later `help` is an
+/// argument rather than the help word.
+///
+/// Covers: rust-cli/version-and-help-words
+#[test]
+fn version_and_help_words() {
+    let registry = two_features();
+    let version = format!("{}\n", env!("CARGO_PKG_VERSION"));
+    let cases: [(&[&str], &str, &str, i32); 4] = [
+        (&["--version"], &version, "", 0),
+        (&["-V"], &version, "", 0),
+        (&["help"], TOP_HELP, "", 0),
+        (&["version"], "", "unknown command: version\n", 1),
+    ];
+    for (arguments, stdout, stderr, code) in cases {
+        let result = run_cli(&registry, Path::new("/project"), &args(arguments));
+        assert_eq!(
+            result,
+            CliResult {
+                stdout: stdout.to_owned(),
+                stderr: stderr.to_owned(),
+                code,
+            },
+            "{arguments:?}"
+        );
+    }
+    assert_ne!(env!("CARGO_PKG_VERSION"), "0.0.0");
+    let show = TestFeature::one("show", "show", "<id>", "shows one", "shown");
+    let show_registry: Vec<Box<dyn Feature>> = vec![Box::new(show)];
+    let shown = run_cli(
+        &show_registry,
+        Path::new("/project"),
+        &args(&["show", "help"]),
+    );
+    assert_eq!(
+        shown,
+        CliResult {
+            stdout: "shown".to_owned(),
+            stderr: String::new(),
+            code: 0,
+        },
+        "a later help is dispatched as an argument"
+    );
+}
+
 /// Proves that the top-level help lists each registered command once, in order.
 ///
 /// Covers: rust-cli/help-lists-every-registered-command

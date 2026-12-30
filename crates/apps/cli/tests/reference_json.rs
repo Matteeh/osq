@@ -75,13 +75,13 @@ fn expected() -> Value {
     })
 }
 
-/// Proves both arguments rows of "Reference JSON from the features' data".
+/// Proves every arguments row of "Reference JSON from the features' data".
 ///
 /// Covers: rust-cli/reference-json-from-the-features-data
 #[test]
 fn reference_json_from_the_features_data() {
     let registry = two_features();
-    for arguments in [["--help", "--json"], ["-h", "--json"]] {
+    for arguments in [["--help", "--json"], ["-h", "--json"], ["help", "--json"]] {
         let args: Vec<String> = arguments.iter().map(|value| (*value).to_owned()).collect();
         let result = run_cli(&registry, Path::new("/project"), &args);
         assert_eq!(result.code, 0, "{arguments:?}");

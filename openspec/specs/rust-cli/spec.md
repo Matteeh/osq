@@ -52,9 +52,13 @@ is not in it.
 CliResult` in `osq-cli` SHALL run one command line, `args` without the
 program name, and return its `stdout`, `stderr` and `code`, writing nothing.
 No arguments, or `--json` alone, dispatch `inbox` with those arguments like
-a named command. `--help` or `-h` first gives the top-level help and second
-that command's help, both with code 0; anything else dispatches by its first
-argument.
+a named command. `help`, `--help` or `-h` first gives the top-level help, and
+`--help` or `-h` second gives that command's help, both with code 0.
+`--version` or `-V` first gives the `osq-cli` package version and `\n` with
+code 0. Anything else dispatches by its first argument. Every crate takes its
+version from `[workspace.package]` in the workspace's `Cargo.toml`, so the
+version osq prints is the one its commits, its `started` events and the
+watcher's record hold.
 
 #### Scenario: Help from the features' data
 - **WHEN** `run_cli` runs with two test features, `alpha` listing `one` with usage `<id>` and summary `does one`, then `beta` listing `two` with an empty usage and summary `does two`, and the row's arguments
@@ -94,6 +98,17 @@ argument.
 |---|
 | none |
 | `--json` |
+
+#### Scenario: Version and help words
+- **WHEN** `run_cli` runs with the two test features of "Help from the features' data" and the row's arguments
+- **THEN** it returns the row's stdout, stderr and code, where `<version>` is `osq-cli`'s package version, which is not `0.0.0`, and `<help>` is the stdout `--help` gives:
+
+| Arguments | Stdout | Stderr | Code |
+|---|---|---|---|
+| `--version` | `<version>\n` | empty | 0 |
+| `-V` | `<version>\n` | empty | 0 |
+| `help` | `<help>` | empty | 0 |
+| `version` | empty | `unknown command: version\n` | 1 |
 
 ### Requirement: CLI help
 The top-level help SHALL be `Usage: osq <command> [args]`, a blank line,
@@ -239,7 +254,7 @@ stderr the `Failed` error's display and a newline, and its code 1.
 | `src/delta.js` | 1, stdout empty | `regressed/change.md` with `reason: sync_conflict` and the message of rust-approve "Conflicts no task owns stop for planning", no `regressed/change.1.md`, `events/change.jsonl` holding no `retry` line, `done/1`, `done/2` and `done/3` |
 
 ### Requirement: CLI reference JSON
-When `run_cli`'s arguments are exactly `--help` or `-h` followed by
+When `run_cli`'s arguments are exactly `--help`, `-h` or `help` followed by
 `--json`, it SHALL return code 0, an empty stderr, and on stdout one JSON
 object and `\n`: `version`, the `osq-cli` package version, and `commands`,
 one object for each `Command` the features list, in registry and
@@ -257,6 +272,7 @@ the command's order. The text help and this document read the same
 |---|
 | `--help`, `--json` |
 | `-h`, `--json` |
+| `help`, `--json` |
 
 ### Requirement: CLI reference table
 The registered features' commands SHALL carry the group, arguments and

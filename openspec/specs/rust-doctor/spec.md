@@ -18,15 +18,15 @@ manifest, its source, its tests and their fixtures.
 `osq-feature-doctor` SHALL expose one public item, `DoctorFeature`, a unit
 struct that implements core's `Feature` and derives `Clone`, `Copy`,
 `Debug` and `Default`. Its `name()` is `doctor`, and its `commands()` is
-one command with the name `doctor`, the summary `check the configuration
-and the pi harness` and the usage `` (empty). The crate depends on
+one command with the name `doctor`, the summary
+`check the configuration, the tools osq runs and the changes` and the usage `` (empty). The crate depends on
 `osq-core`, `osq-kernel-config`, `osq-kernel-harnesses`,
 `osq-kernel-specs`, `osq-kernel-storage` and `osq-kernel-vcs`, and on no
 feature crate.
 
 #### Scenario: Doctor feature commands
 - **WHEN** a test reads `DoctorFeature`'s name and commands
-- **THEN** the name is `doctor`, and the commands are exactly one, with the name `doctor`, the summary `check the configuration and the pi harness` and an empty usage
+- **THEN** the name is `doctor`, and the commands are exactly one, with the name `doctor`, the summary `check the configuration, the tools osq runs and the changes` and an empty usage
 
 ### Requirement: Doctor arguments
 `DoctorFeature::run` SHALL return `FeatureError::unknown_command` with the
@@ -506,7 +506,9 @@ After the `languages` line, or after the git lines when there is none,
 Its folders are the active and archived change folders "Doctor change
 checks" lists, rejected folders left out. The unpriced models are the
 models rust-storage `planning_token_models` gives for any of those folders
-that are not keys of `planning.prices`, each once, sorted by bytes. With
+that are not keys of `planning.prices`, each once, sorted by bytes.
+`<synthetic>`, which Claude Code writes for a message no model made, is never
+one of them. With
 none `doctor` prints no `planning-prices` line. Otherwise it is
 `[warn] planning-prices: planning cost stays unreported for <models joined by ", ">; add <keys joined by ", ">`,
 where each model's key is `planning.prices[<the model as a JSON string>]`.
@@ -524,6 +526,8 @@ where each model's key is `planning.prices[<the model as a JSON string>]`.
 | none | `rejected/003-c`: `T(s1, m-c)` | none |
 | none | `001-a`: `T(s1, m)`; `archive/002-b`: `T(s2, m)` | `[warn] planning-prices: planning cost stays unreported for m; add planning.prices["m"]` |
 | none | `001-a`: `T(s1, say "hi")` | `[warn] planning-prices: planning cost stays unreported for say "hi"; add planning.prices["say \"hi\""]` |
+| none | `001-a`: `T(s1, <synthetic>)`; `archive/002-b`: `T(s2, m)` | `[warn] planning-prices: planning cost stays unreported for m; add planning.prices["m"]` |
+| none | `001-a`: `T(s1, <synthetic>)` | none |
 
 ### Requirement: Doctor validator checks
 After the `planning-prices` line, or the line before it when there is

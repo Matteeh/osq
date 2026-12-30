@@ -18,14 +18,18 @@ impl Feature for DoctorFeature {
         "doctor"
     }
 
-    /// The feature's one command, `doctor`, which checks the configuration and
-    /// the pi harness.
+    /// The feature's one command, `doctor`, which checks the configuration, the
+    /// tools osq runs and the changes.
     ///
     /// Implements: rust-doctor/doctor-command
     fn commands(&self) -> Vec<Command> {
         vec![
-            Command::new("doctor", "check the configuration and the pi harness", "")
-                .in_group(CommandGroup::Inspection),
+            Command::new(
+                "doctor",
+                "check the configuration, the tools osq runs and the changes",
+                "",
+            )
+            .in_group(CommandGroup::Inspection),
         ]
     }
 

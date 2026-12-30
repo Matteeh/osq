@@ -73,10 +73,11 @@ pub fn features() -> Vec<Box<dyn Feature>> {
 /// Runs one command line, `args` without the program name.
 ///
 /// No arguments, or `--json` alone, run the inbox as the named `inbox`
-/// command would. A help flag first gives the top-level help; a help flag
-/// second gives the named command's help. `--help --json` or `-h --json` give
-/// the reference document instead. Anything else is dispatched to the first
-/// feature that lists the command.
+/// command would. `--version` or `-V` first prints the package version. `help`,
+/// `--help` or `-h` first gives the top-level help; `--help` or `-h` second
+/// gives the named command's help. `help --json`, `--help --json` or `-h --json`
+/// give the reference document instead. Anything else is dispatched to the
+/// first feature that lists the command.
 ///
 /// # Panics
 ///
@@ -94,11 +95,16 @@ pub fn run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) -> C
     let (first, rest) = args
         .split_first()
         .expect("a command line that is not bare names its command");
-    if args.len() == 2 && is_help(first) && args.get(1).is_some_and(|argument| argument == "--json")
+    if is_version(first) {
+        return help(&format!("{}\n", env!("CARGO_PKG_VERSION")));
+    }
+    if args.len() == 2
+        && is_top_help(first)
+        && args.get(1).is_some_and(|argument| argument == "--json")
     {
         return help(&format!("{}\n", reference::json(features)));
     }
-    if is_help(first) {
+    if is_top_help(first) {
         return help(&top_help(features));
     }
     if args.get(1).is_some_and(|argument| is_help(argument))
@@ -207,6 +213,16 @@ fn usage_suffix(usage: &str) -> String {
 /// Whether an argument asks for help.
 fn is_help(argument: &str) -> bool {
     argument == "--help" || argument == "-h"
+}
+
+/// Whether a first argument asks for the top-level help.
+fn is_top_help(argument: &str) -> bool {
+    argument == "help" || is_help(argument)
+}
+
+/// Whether an argument asks for the package version.
+fn is_version(argument: &str) -> bool {
+    argument == "--version" || argument == "-V"
 }
 
 /// The command a bare command line runs, or `None` when it names a command.
