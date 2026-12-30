@@ -1,0 +1,213 @@
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 8ebbdc9ed..fce79d761 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -14,6 +14,7 @@ import { ReportView } from './report/index.js';
+ import type { Route } from './router.js';
+ import { routeToHash } from './router.js';
+ import { ServerHeader, ServicePanel } from './server/index.js';
++import { type SystemPick, SystemView } from './system/index.js';
+ 
+ export interface AppProps {
+   readonly route: Route;
+@@ -70,6 +71,20 @@ function ReportRoute({
+   return <ReportView report={documents.report} graph={documents.graph} />;
+ }
+ 
++function SystemRoute({
++  documents,
++  pick,
++  onPick,
++}: {
++  readonly documents: DashboardSnapshot;
++  readonly pick: SystemPick;
++  readonly onPick: (pick: SystemPick) => void;
++}): ReactElement {
++  const { docs, graph } = documents;
++  if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
++  return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
++}
++
+ function DocsRoute({
+   documents,
+   route,
+@@ -124,6 +139,8 @@ type ScreenProps = Omit<AppProps, 'loading'> & {
+   readonly onFilter: (filter: ChangeFilter) => void;
+   readonly find: string;
+   readonly onFind: (find: string) => void;
++  readonly pick: SystemPick;
++  readonly onPick: (pick: SystemPick) => void;
+ };
+ 
+ /** The one screen a route opens. */
+@@ -139,6 +156,8 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+       );
+     case 'changes':
+       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
++    case 'system':
++      return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
+     case 'report':
+       return <ReportRoute documents={documents} />;
+     case 'change':
+@@ -168,6 +187,7 @@ export function App(props: AppProps): ReactElement {
+   const { route, documents, loading, error, onRefresh, server } = props;
+   const [filter, setFilter] = useState<ChangeFilter>('open');
+   const [find, setFind] = useState('');
++  const [pick, setPick] = useState<SystemPick>({ layer: 'now', decision: null });
+   const waitingForFirst = loading && !screenReady(route, documents);
+   return (
+     <AppShell
+@@ -190,7 +210,15 @@ export function App(props: AppProps): ReactElement {
+         <p className="state">Loading…</p>
+       ) : (
+         <ScreenGuard key={routeToHash(route)} documents={documents} onRetry={onRefresh}>
+-          <Screen {...props} filter={filter} onFilter={setFilter} find={find} onFind={setFind} />
++          <Screen
++            {...props}
++            filter={filter}
++            onFilter={setFilter}
++            find={find}
++            onFind={setFind}
++            pick={pick}
++            onPick={setPick}
++          />
+         </ScreenGuard>
+       )}
+     </AppShell>
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index a2fd8618f..988e8e5ff 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -66,7 +66,7 @@ export interface DashboardData {
+ 
+ const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
+ const EVENTS_PATH = '/api/events';
+-const DOCS_ROUTE_NAMES = new Set(['docs', 'docs-capability', 'docs-adr']);
++const DOCS_ROUTE_NAMES = new Set(['system', 'docs', 'docs-capability', 'docs-adr']);
+ 
+ /** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
+ export function parseChangedIds(data: string): number[] | null {
+@@ -165,6 +165,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
+     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
+     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
++    if (next.name === 'system') return loadSystem();
+     if (next.name === 'report') return loadReport();
+     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
+     return getDocs().then((docs) => ({ docs }));
+@@ -177,6 +178,11 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     return run(() => getGraph().then((graph) => ({ graph })));
+   }
+ 
++  async function loadSystem(): Promise<Partial<DashboardSnapshot>> {
++    const [docs, graph] = await Promise.all([getDocs(), getGraph()]);
++    return { docs, graph };
++  }
++
+   async function loadReport(): Promise<Partial<DashboardSnapshot>> {
+     const [report, graph] = await Promise.all([getReport(), getGraph()]);
+     return { report, graph };
+diff --git a/packages/ui/src/frame/frame-model.ts b/packages/ui/src/frame/frame-model.ts
+index 604103334..f77fe1f79 100644
+--- a/packages/ui/src/frame/frame-model.ts
++++ b/packages/ui/src/frame/frame-model.ts
+@@ -4,11 +4,12 @@ import { type Route, routeToHash } from '../router.js';
+ 
+ /** The frame model: which menu entry, title and documents belong to a route. No I/O, no React. */
+ 
+-type MenuId = 'home' | 'changes' | 'report' | 'docs';
++type MenuId = 'home' | 'changes' | 'system' | 'report' | 'docs';
+ 
+ const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
+   { id: 'home', label: 'Home', icon: 'home' },
+   { id: 'changes', label: 'Changes', icon: 'list' },
++  { id: 'system', label: 'System', icon: 'logic' },
+   { id: 'report', label: 'Report', icon: 'chart' },
+   { id: 'docs', label: 'Docs', icon: 'book' },
+ ];
+@@ -65,6 +66,8 @@ export function screenReady(route: Route, documents: DashboardSnapshot): boolean
+     case 'changes':
+       if (route.name === 'change') return documents.change?.folderKey === route.folderKey;
+       return documents.graph !== null;
++    case 'system':
++      return Boolean(documents.docs) && documents.graph !== null;
+     case 'report':
+       return documents.report !== null && documents.graph !== null;
+     case 'docs':
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index 5e27e433c..382901cf3 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -15,6 +15,7 @@ import './frame/frame.css';
+ import './home/home.css';
+ import './report/report.css';
+ import './server/server.css';
++import './system/system.css';
+ import './styles.css';
+ 
+ const EMPTY: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
+diff --git a/packages/ui/src/router.ts b/packages/ui/src/router.ts
+index 85be1f3d1..8c2d14418 100644
+--- a/packages/ui/src/router.ts
++++ b/packages/ui/src/router.ts
+@@ -2,6 +2,7 @@
+ export type Route =
+   | { readonly name: 'home' }
+   | { readonly name: 'changes' }
++  | { readonly name: 'system' }
+   | { readonly name: 'report' }
+   | { readonly name: 'docs' }
+   | { readonly name: 'docs-capability'; readonly capability: string }
+@@ -10,6 +11,7 @@ export type Route =
+ 
+ export const HOME_ROUTE: Route = { name: 'home' };
+ export const CHANGES_ROUTE: Route = { name: 'changes' };
++export const SYSTEM_ROUTE: Route = { name: 'system' };
+ export const REPORT_ROUTE: Route = { name: 'report' };
+ export const DOCS_ROUTE: Route = { name: 'docs' };
+ 
+@@ -29,6 +31,7 @@ const HASH_PREFIX = '#';
+ export function routeToHash(route: Route): string {
+   if (route.name === 'home') return `${HASH_PREFIX}/`;
+   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
++  if (route.name === 'system') return `${HASH_PREFIX}/system`;
+   if (route.name === 'report') return `${HASH_PREFIX}/report`;
+   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
+   if (route.name === 'docs-capability') {
+@@ -67,6 +70,7 @@ export function parseHash(hash: string): Route | null {
+   if (raw === '' || raw === '/') return HOME_ROUTE;
+   if (!raw.startsWith('/')) return null;
+   if (raw === CHANGES_PATH) return CHANGES_ROUTE;
++  if (raw === '/system') return SYSTEM_ROUTE;
+   if (raw === '/report') return REPORT_ROUTE;
+   if (raw === DOCS_PATH) return DOCS_ROUTE;
+   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {
+diff --git a/tests/ui-frame.test.tsx b/tests/ui-frame.test.tsx
+index 608922889..503736757 100644
+--- a/tests/ui-frame.test.tsx
++++ b/tests/ui-frame.test.tsx
+@@ -38,13 +38,14 @@ scenario(
+   async ({ run, then }) => {
+     const pages = run(4);
+     await then(
+-      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report` and `Docs` at `#/docs`, in that order',
++      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `System` at `#/system`, `Report` at `#/report` and `Docs` at `#/docs`, in that order',
+       () =>
+         assert.deepEqual(
+           pages.map(({ label, href }) => [label, href]),
+           [
+             ['Home', '#/'],
+             ['Changes', '#/changes'],
++            ['System', '#/system'],
+             ['Report', '#/report'],
+             ['Docs', '#/docs'],
+           ],
+@@ -53,7 +54,7 @@ scenario(
+     await then('only `Home` carries the 4', () =>
+       assert.deepEqual(
+         pages.map((page) => page.waiting),
+-        [4, undefined, undefined, undefined],
++        [4, undefined, undefined, undefined, undefined],
+       ),
+     );
+   },

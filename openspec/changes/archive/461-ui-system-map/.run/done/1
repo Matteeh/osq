@@ -1,0 +1,25 @@
+---
+scope_resolver: 2
+scope_hash: sha256:61f19021a9383c39d2bce1a24ecdc28bb7c7290931ae5f9bf352a25fcef90e42
+exit_code: 0
+scope_files:
+  packages/ui/src/app.tsx: sha256:a6beeba21b231cf19e1ae2f3562f4337f391664d3d381ab9e6472009f81734e0
+  packages/ui/src/contracts.ts: sha256:038a7dfe592d12718d2c83836173974df0f0587191b89ef89eb1b89857ee5844
+  packages/ui/src/data-guards.ts: sha256:d2145fa7a36b442c66dd75b723ab9aa6b6911519a7831bff5baf1e79aa9f6dbf
+  packages/ui/src/data.ts: sha256:bc3500fa27b23952987d69d5eeb77a2a4ce73e034cf4c1cf7f0579a270eb696e
+  packages/ui/src/format.ts: sha256:a8d111249e06c79b964538a1aa3064dc14f1fc047f3ca1da9c14db6eef1e2855
+  packages/ui/src/frame/ScreenGuard.tsx: sha256:f489e434682aa5e27846be8158b59eb06696742f9eb468b31b13dea9dc656af3
+  packages/ui/src/frame/frame-model.ts: sha256:ff2e6709644ee9d368bbe0dc1564a710ff2189c62ec841dbdc812fbf4a656396
+  packages/ui/src/frame/frame.css: sha256:3606a1aca01f79b8dca7568caf39e65fd62eebb851eb82245954ae507088407d
+  packages/ui/src/frame/index.ts: sha256:c443621427d6ffb947efb733ca74950e02106e253091213b357bbf53da0df650
+  packages/ui/src/main.tsx: sha256:7d9118f6d6e9182441af14229af8a77b25834a8e423aa6445c4621f3dde83056
+  packages/ui/src/router.ts: sha256:039c4eb0016258ed8d9578cb175a50cc4d82927bc63113676e967e48101a62a8
+  packages/ui/src/status.tsx: sha256:d34d3bcbd23dc94eab030560eaf3ccf7033f0cc64182174246739b8a56ea2479
+  packages/ui/src/system/SystemView.tsx: sha256:3cb3886eb02d61771d11e9f8abc5faf627b08089a145a3629a4c58248defc556
+  packages/ui/src/system/index.ts: sha256:108a6f77cf03c3a75e6fd7169c4441d460529f2256d1e9a3181c95dd97f1eac8
+  packages/ui/src/system/system-model.ts: sha256:f014bbd4298e8d3785b88bea0dad8f4e80bee4f18f9ef64ce4988309530aec13
+  packages/ui/src/system/system.css: sha256:05d4e447c551c2886806bf7cc428f3e19a79797ac3e708d96aac8cb4f91112e4
+  tests/ui-frame.test.tsx: sha256:a3ccaad629ed31f2aa3dd9c6825d4e56132d4a3c368238300f82105622471dcc
+  tests/ui-system.test.tsx: sha256:3eb7809c641b793b9afc4229d423fce73e137684df3e731ac54d680db71cd8cb
+---
+2026-12-30T22:29:53.675Z

@@ -1,0 +1,57 @@
+/* Boxes of one width, and small groups next to each other when they fit. */
+.system-groups,
+.system-parts {
+  display: flex;
+  flex-wrap: wrap;
+}
+.system-groups {
+  gap: var(--s4);
+}
+.system-parts {
+  gap: var(--s2);
+}
+.system-parts > .system-part {
+  width: 210px;
+}
+.system-part {
+  padding: var(--s3);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.system-part:hover {
+  border-color: var(--accent);
+}
+.system-part small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+/* A thick edge and bold words, so the mark does not hang on colour. */
+.system-part.marked {
+  box-shadow: inset 4px 0 var(--accent);
+}
+.system-part.marked small {
+  color: var(--fg);
+  font-weight: 600;
+}
+.system-part.faded {
+  border-style: dashed;
+  background: none;
+}
+.system-part.faded b {
+  color: var(--muted);
+  font-weight: 400;
+}
+/* Two boxes next to each other on a phone. */
+@media (max-width: 560px) {
+  .system-groups > * {
+    width: 100%;
+  }
+  .system-parts > .system-part {
+    width: calc((100% - var(--s2)) / 2);
+    padding: var(--s2);
+  }
+}
+.system-decision {
+  max-width: 420px;
+}

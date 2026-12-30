@@ -2,6 +2,7 @@
 export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'changes' }
+  | { readonly name: 'system' }
   | { readonly name: 'report' }
   | { readonly name: 'docs' }
   | { readonly name: 'docs-capability'; readonly capability: string }
@@ -10,6 +11,7 @@ export type Route =
 
 export const HOME_ROUTE: Route = { name: 'home' };
 export const CHANGES_ROUTE: Route = { name: 'changes' };
+export const SYSTEM_ROUTE: Route = { name: 'system' };
 export const REPORT_ROUTE: Route = { name: 'report' };
 export const DOCS_ROUTE: Route = { name: 'docs' };
 
@@ -29,6 +31,7 @@ const HASH_PREFIX = '#';
 export function routeToHash(route: Route): string {
   if (route.name === 'home') return `${HASH_PREFIX}/`;
   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
+  if (route.name === 'system') return `${HASH_PREFIX}/system`;
   if (route.name === 'report') return `${HASH_PREFIX}/report`;
   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
   if (route.name === 'docs-capability') {
@@ -67,6 +70,7 @@ export function parseHash(hash: string): Route | null {
   if (raw === '' || raw === '/') return HOME_ROUTE;
   if (!raw.startsWith('/')) return null;
   if (raw === CHANGES_PATH) return CHANGES_ROUTE;
+  if (raw === '/system') return SYSTEM_ROUTE;
   if (raw === '/report') return REPORT_ROUTE;
   if (raw === DOCS_PATH) return DOCS_ROUTE;
   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {

@@ -15,6 +15,7 @@ import './frame/frame.css';
 import './home/home.css';
 import './report/report.css';
 import './server/server.css';
+import './system/system.css';
 import './styles.css';
 
 const EMPTY: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };

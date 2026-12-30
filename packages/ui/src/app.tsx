@@ -14,6 +14,7 @@ import { ReportView } from './report/index.js';
 import type { Route } from './router.js';
 import { routeToHash } from './router.js';
 import { ServerHeader, ServicePanel } from './server/index.js';
+import { type SystemPick, SystemView } from './system/index.js';
 
 export interface AppProps {
   readonly route: Route;
@@ -70,6 +71,20 @@ function ReportRoute({
   return <ReportView report={documents.report} graph={documents.graph} />;
 }
 
+function SystemRoute({
+  documents,
+  pick,
+  onPick,
+}: {
+  readonly documents: DashboardSnapshot;
+  readonly pick: SystemPick;
+  readonly onPick: (pick: SystemPick) => void;
+}): ReactElement {
+  const { docs, graph } = documents;
+  if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
+  return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
+}
+
 function DocsRoute({
   documents,
   route,
@@ -124,6 +139,8 @@ type ScreenProps = Omit<AppProps, 'loading'> & {
   readonly onFilter: (filter: ChangeFilter) => void;
   readonly find: string;
   readonly onFind: (find: string) => void;
+  readonly pick: SystemPick;
+  readonly onPick: (pick: SystemPick) => void;
 };
 
 /** The one screen a route opens. */
@@ -139,6 +156,8 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
       );
     case 'changes':
       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
+    case 'system':
+      return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
     case 'report':
       return <ReportRoute documents={documents} />;
     case 'change':
@@ -168,6 +187,7 @@ export function App(props: AppProps): ReactElement {
   const { route, documents, loading, error, onRefresh, server } = props;
   const [filter, setFilter] = useState<ChangeFilter>('open');
   const [find, setFind] = useState('');
+  const [pick, setPick] = useState<SystemPick>({ layer: 'now', decision: null });
   const waitingForFirst = loading && !screenReady(route, documents);
   return (
     <AppShell
@@ -190,7 +210,15 @@ export function App(props: AppProps): ReactElement {
         <p className="state">Loading…</p>
       ) : (
         <ScreenGuard key={routeToHash(route)} documents={documents} onRetry={onRefresh}>
-          <Screen {...props} filter={filter} onFilter={setFilter} find={find} onFind={setFind} />
+          <Screen
+            {...props}
+            filter={filter}
+            onFilter={setFilter}
+            find={find}
+            onFind={setFind}
+            pick={pick}
+            onPick={setPick}
+          />
         </ScreenGuard>
       )}
     </AppShell>

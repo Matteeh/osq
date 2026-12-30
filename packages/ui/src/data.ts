@@ -66,7 +66,7 @@ export interface DashboardData {
 
 const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
 const EVENTS_PATH = '/api/events';
-const DOCS_ROUTE_NAMES = new Set(['docs', 'docs-capability', 'docs-adr']);
+const DOCS_ROUTE_NAMES = new Set(['system', 'docs', 'docs-capability', 'docs-adr']);
 
 /** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
 export function parseChangedIds(data: string): number[] | null {
@@ -165,6 +165,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
+    if (next.name === 'system') return loadSystem();
     if (next.name === 'report') return loadReport();
     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
     return getDocs().then((docs) => ({ docs }));
@@ -175,6 +176,11 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     const first = await run(() => loadRoute(next));
     if (route !== next) return first;
     return run(() => getGraph().then((graph) => ({ graph })));
+  }
+
+  async function loadSystem(): Promise<Partial<DashboardSnapshot>> {
+    const [docs, graph] = await Promise.all([getDocs(), getGraph()]);
+    return { docs, graph };
   }
 
   async function loadReport(): Promise<Partial<DashboardSnapshot>> {
