@@ -159,7 +159,7 @@ fn run_json(scratch: &Scratch) -> Value {
     serde_json::from_slice(&output.stdout).expect("the binary prints JSON")
 }
 
-/// Proves the registry's only served operation is the inbox at its path.
+/// Proves the registry's served operations and their paths.
 ///
 /// Covers: rust-cli/operations-of-the-registry
 #[test]
@@ -178,7 +178,13 @@ fn operations_of_the_registry() {
             )
         })
         .collect();
-    assert_eq!(rows, [("inbox", Access::Read, Some("inbox"))]);
+    assert_eq!(
+        rows,
+        [
+            ("inbox", Access::Read, Some("inbox")),
+            ("change", Access::Read, Some("changes/{change}")),
+        ]
+    );
 }
 
 /// Proves `serve --port 0` answers the inbox like `--json` does.
@@ -204,4 +210,26 @@ fn the_served_inbox() {
             .any(|item| item["change"]["id"] == json!("001")),
         "change 001 waits in needsYou: {needs_you:?}"
     );
+}
+
+/// Proves the server answers one change's document and refuses an unknown id.
+///
+/// Covers: rust-cli/the-served-change
+#[test]
+fn the_served_change() {
+    let scratch = scratch("serve_cli_the_served_change");
+    let mut server = ServerProcess::start(&scratch);
+    let address = server.address();
+    let answer = get(address, &format!("/p/{PROJECT}/api/changes/1"));
+    assert_eq!(answer.status, 200, "the change route answers");
+    let document: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
+    assert_eq!(document["folderKey"], json!("001-first"));
+    assert_eq!(document["id"], json!(1));
+    assert_eq!(document["slug"], json!("first"));
+    assert_eq!(document["title"], json!("The first change"));
+    assert_eq!(document["nextStep"]["state"], json!("ready-for-approval"));
+    let missing = get(address, &format!("/p/{PROJECT}/api/changes/099"));
+    drop(server);
+    assert_eq!(missing.status, 404, "an unknown change is refused");
+    assert_eq!(missing.body, r#"{"error":"Change \"099\" was not found"}"#);
 }

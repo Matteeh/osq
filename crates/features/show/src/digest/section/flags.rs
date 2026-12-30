@@ -98,6 +98,11 @@ pub(crate) fn flags(change: &Change, digest: &Digest) -> Vec<Flag> {
     flags
 }
 
+/// Resolves a task's scope entries as TypeScript's scope resolver does.
+pub(crate) fn resolved_scope(root: &Path, scope: &[String]) -> Vec<String> {
+    paths::resolved(root, scope)
+}
+
 /// Reads the proposal's verify command and decisions section, or empty text.
 fn proposal(change: &Change) -> Proposal {
     let proposal = change.path.join("proposal.md");

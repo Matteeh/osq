@@ -78,9 +78,19 @@ impl NextStep {
         )
     }
 
-    /// The next step of a change that runs now.
-    pub(crate) fn running(id: &str) -> Self {
-        Self::new("running", None, Some(format!("osq show {id}")))
+    /// The next step of an active change whose planner runs now.
+    pub(crate) fn planning(id: &str, since: &str) -> Self {
+        Self::new(
+            "planning",
+            Some(format!("since {since}")),
+            Some(format!("osq show {id}")),
+        )
+    }
+
+    /// The next step of a change that runs now, paused until the given time.
+    pub(crate) fn running(id: &str, paused_until: Option<&str>) -> Self {
+        let detail = paused_until.map(|until| format!("paused until {until}"));
+        Self::new("running", detail, Some(format!("osq show {id}")))
     }
 
     /// The next step of a landed, archived change.

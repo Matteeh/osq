@@ -28,6 +28,11 @@ impl Event {
         timestamp_ms(self.timestamp.as_deref()?)
     }
 
+    /// The event's timestamp text as written, or `None` without one.
+    pub(crate) fn timestamp_text(&self) -> Option<&str> {
+        self.timestamp.as_deref()
+    }
+
     /// A data member's raw JSON value, or `None` without one.
     pub(crate) fn raw(&self, key: &str) -> Option<&Value> {
         self.data.as_ref()?.get(key)

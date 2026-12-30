@@ -1,0 +1,93 @@
+{
+  "folderKey": "004-dead",
+  "id": 4,
+  "slug": "dead",
+  "title": "Beta formats the count",
+  "state": "active",
+  "location": "active",
+  "planner": null,
+  "brief": null,
+  "goal": "Beta formats the count with commas.",
+  "review": null,
+  "land": null,
+  "nextStep": {
+    "state": "dead",
+    "command": "osq retry 004 1",
+    "detail": null
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 004-dead.\nRead <base>/checkout/openspec/changes/004-dead/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [
+    "002"
+  ],
+  "reads": [],
+  "writes": [],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When beta formats, it adds commas",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "A thousand prints as 1,000."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "dead",
+      "attempts": 1,
+      "reason": "verify_red",
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 1
+      },
+      "recertifications": [],
+      "result": "## Changed\n\n- Beta formats with commas.\n\n## Deviated\n\n- Used a regular expression instead of Intl.\n\n## Missing context\n\nNone\n\n## Outside scope\n\n- `src/alpha.ts` returns a string.\n\nTouched: src/beta.ts"
+    },
+    {
+      "taskNumber": "2",
+      "title": "When beta formats a negative count, it keeps the sign",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "Minus a thousand prints as -1,000."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

@@ -4,6 +4,7 @@ mod dependency;
 mod human;
 mod next;
 pub(crate) mod placeholder;
+mod records;
 mod steering;
 
 use std::fs;
@@ -222,6 +223,7 @@ pub(crate) fn read(
         land,
         folder,
     );
+    let records = records::read(folder);
     let next = next_step(&NextInput {
         location: found.location,
         id: &id,
@@ -235,6 +237,8 @@ pub(crate) fn read(
         steering,
         circle: facts.circle(&found.folder),
         archive,
+        planning_since: records.planning_since.as_deref(),
+        paused_until: records.paused_until.as_deref(),
     });
     Ok(Change {
         id,
@@ -643,6 +647,10 @@ struct NextInput<'a> {
     circle: Option<&'a StackCircle>,
     /// The archive state that overrides the next step, when there is one.
     archive: ArchiveState,
+    /// When a live planner started, as people read it.
+    planning_since: Option<&'a str>,
+    /// When a holding usage pause ends, as people read it.
+    paused_until: Option<&'a str>,
 }
 
 /// A marker that an approved change has an active steering trigger.
@@ -668,6 +676,9 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
         });
     }
     if !input.approved {
+        if let Some(since) = input.planning_since {
+            return Some(NextStep::planning(input.id, since));
+        }
         return Some(unapproved_next(input));
     }
     if let Some(steering) = input.steering {
@@ -695,7 +706,7 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
     if input.archive == ArchiveState::Stopped {
         return Some(NextStep::archive_stopped(input.id));
     }
-    Some(NextStep::running(input.id))
+    Some(NextStep::running(input.id, input.paused_until))
 }
 
 /// The next step of a change that has no approval seal.

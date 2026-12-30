@@ -50,6 +50,17 @@ pub struct PauseRecord {
     pub error: Option<String>,
 }
 
+impl PauseRecord {
+    /// The milliseconds of `until` when that time is later than `now_ms`.
+    ///
+    /// Implements: rust-storage/pause-end
+    #[must_use]
+    pub fn ends_after(&self, now_ms: i64) -> Option<i64> {
+        let until_ms = timestamp_ms(&self.until)?;
+        (until_ms > now_ms).then_some(until_ms)
+    }
+}
+
 /// One `openspec/.run/autopilot-stop.md` record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AutopilotStop {

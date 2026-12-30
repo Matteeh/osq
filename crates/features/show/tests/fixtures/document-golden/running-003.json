@@ -1,0 +1,61 @@
+{
+  "folderKey": "003-running",
+  "id": 3,
+  "slug": "running",
+  "title": "Alpha logs each call",
+  "state": "active",
+  "location": "active",
+  "planner": null,
+  "brief": null,
+  "goal": "Alpha logs each call.",
+  "review": null,
+  "land": null,
+  "nextStep": {
+    "state": "running",
+    "command": "osq show 003",
+    "detail": null
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 003-running.\nRead <base>/checkout/openspec/changes/003-running/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [],
+  "reads": [],
+  "writes": [],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When alpha is called, it logs the call",
+      "declaredScope": [
+        "src/alpha.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/alpha.ts",
+          "absolutePath": "<base>/checkout/src/alpha.ts"
+        }
+      ],
+      "acceptance": [
+        "Each call writes one log line."
+      ],
+      "verify": "node --test tests/alpha.test.ts",
+      "state": "running",
+      "attempts": 1,
+      "reason": null,
+      "runningStart": "2025-10-02T09:00:00.000Z",
+      "runningElapsedSeconds": 31546800,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 1
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

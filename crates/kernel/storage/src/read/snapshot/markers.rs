@@ -60,7 +60,7 @@ pub(super) fn read_task_markers(folder: &Path, task: &str) -> TaskMarkers {
     TaskMarkers {
         dead: read_halt_marker(&run.join("dead").join(format!("{task}.md"))),
         regressed: read_halt_marker(&run.join("regressed").join(format!("{task}.md"))),
-        lock: read_running_lock(&run.join("running").join(format!("{task}.pid"))),
+        lock: read_running_lock(folder, task),
         blocked: read_blocked(&run.join("results").join(format!("{task}.md"))),
     }
 }
@@ -118,8 +118,16 @@ fn bool_field(data: &Hash, key: &str) -> bool {
     )
 }
 
-/// Reads a lock file into its pid and start time, or `None` when it does not read.
-fn read_running_lock(path: &Path) -> Option<RunningLock> {
+/// Reads one task's lock file, or `None` when it does not read.
+///
+/// Implements: rust-storage/change-document-facts
+/// Implements: rust-storage/marker-facts
+#[must_use]
+pub fn read_running_lock(folder: &Path, task: &str) -> Option<RunningLock> {
+    let path = folder
+        .join(".run")
+        .join("running")
+        .join(format!("{task}.pid"));
     let text = fs::read_to_string(path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let object = value.as_object()?;

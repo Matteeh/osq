@@ -19,6 +19,7 @@ pub(crate) mod stream;
 mod verify_codes;
 
 pub use dependencies::{DependencyPair, read_dependencies_added};
+pub(crate) use sizes::duration_ms;
 pub use sizes::{ScopeResolver, TaskSize, read_task_sizes};
 
 /// The attempts, verify runs, retries, costs and scope regressions of one task stream.

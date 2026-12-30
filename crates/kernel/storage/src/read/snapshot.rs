@@ -21,7 +21,7 @@ use super::results::read_disclosures;
 use super::{ChangeEntry, Location, StorageError, TaskDisclosure};
 use events::read_events;
 use folder::{approved_at, read_manifest, read_planner, read_proposal, read_task_files};
-pub use markers::{HaltMarker, RunningLock, TaskMarkers};
+pub use markers::{HaltMarker, RunningLock, TaskMarkers, read_running_lock};
 pub use outcomes::TaskOutcomeFacts;
 pub use records::{LinkEntry, ManifestNotices, Notice, PlanRecord};
 use records::{manifest_notices, plan_records};

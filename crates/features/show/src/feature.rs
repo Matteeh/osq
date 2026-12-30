@@ -1,8 +1,11 @@
 //! The show feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Access, Call, Command, CommandGroup, Feature, FeatureError, Invocation, Operation, Output,
+    Reply,
+};
 
-use crate::{facts, json, lookup, model, spec, status, text};
+use crate::{document, facts, json, lookup, model, spec, status, text};
 
 /// The show feature: a unit struct with no state (ADR 028).
 ///
@@ -46,6 +49,42 @@ impl Feature for ShowFeature {
             )
             .in_group(CommandGroup::Inspection),
         ]
+    }
+
+    /// The single `change` operation.
+    ///
+    /// Implements: rust-show/change-operation
+    fn operations(&self) -> Vec<Operation> {
+        vec![
+            Operation::new(
+                "change",
+                "One change: its plan, tasks, next step, and review or landing facts",
+            )
+            .with_access(Access::Read)
+            .at_path("changes/{change}")
+            .with_input("change", "the change's id or full folder name"),
+        ]
+    }
+
+    /// Answers the `change` operation with the named change's document.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::unknown_operation`] for another operation,
+    /// [`FeatureError::usage`] without a text `change` input,
+    /// [`FeatureError::not_found`] or [`FeatureError::conflict`] when the
+    /// selector matches no change or several, and [`FeatureError::failed`]
+    /// when the change cannot be read.
+    ///
+    /// Implements: rust-show/change-operation
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        if call.operation != "change" {
+            return Err(FeatureError::unknown_operation(call.operation.as_str()));
+        }
+        let Some(selector) = call.input.get("change").and_then(serde_json::Value::as_str) else {
+            return Err(FeatureError::usage("change", "expected a change"));
+        };
+        document::change(&call.root, selector).map(Reply::json)
     }
 
     /// Runs `show`, `spec` or `status`, refusing every other command.

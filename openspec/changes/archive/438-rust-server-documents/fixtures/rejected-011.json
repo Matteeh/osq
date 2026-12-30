@@ -1,0 +1,57 @@
+{
+  "folderKey": "011-rejected",
+  "id": 11,
+  "slug": "rejected",
+  "title": "Alpha counts twice",
+  "state": "rejected",
+  "location": "rejected",
+  "planner": null,
+  "brief": null,
+  "goal": "Alpha counts every call twice. Nobody wanted that. It was rejected.",
+  "review": null,
+  "land": null,
+  "nextStep": null,
+  "planHandoff": null,
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": {
+    "reason": "Nobody wants double counting.",
+    "timestamp": "2026-10-06T09:00:00.000Z"
+  },
+  "dependsOn": [],
+  "reads": [],
+  "writes": [],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When alpha is called, it counts twice",
+      "declaredScope": [
+        "src/alpha.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/alpha.ts",
+          "absolutePath": "<base>/checkout/src/alpha.ts"
+        }
+      ],
+      "acceptance": [
+        "One call counts two."
+      ],
+      "verify": "node --test tests/alpha.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

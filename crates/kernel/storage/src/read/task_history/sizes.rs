@@ -161,7 +161,7 @@ fn observe_attempts(events: &[Event]) -> (u64, bool) {
 }
 
 /// The summed measures start-to-end durations, or `None` without a pair.
-fn duration_ms(events: &[Event]) -> Option<i64> {
+pub(crate) fn duration_ms(events: &[Event]) -> Option<i64> {
     let mut open_start = None;
     let mut total = 0;
     let mut measured = false;

@@ -111,7 +111,7 @@ fn path(path: &Path) -> Value {
 
 /// The location word TypeScript prints.
 /// Implements: rust-show/show-json
-fn location(location: Location) -> &'static str {
+pub(crate) fn location(location: Location) -> &'static str {
     match location {
         Location::Active => "active",
         Location::Archived => "archived",
@@ -121,7 +121,7 @@ fn location(location: Location) -> &'static str {
 
 /// The lowercase status word one task or change prints.
 /// Implements: rust-show/show-json
-pub(super) fn task_status(status: osq_core::TaskStatus) -> &'static str {
+pub(crate) fn task_status(status: osq_core::TaskStatus) -> &'static str {
     match status {
         osq_core::TaskStatus::Pending => "pending",
         osq_core::TaskStatus::Running => "running",

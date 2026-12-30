@@ -1,0 +1,64 @@
+{
+  "folderKey": "006-blocked",
+  "id": 6,
+  "slug": "blocked",
+  "title": "Beta waits for formatting",
+  "state": "active",
+  "location": "active",
+  "planner": null,
+  "brief": null,
+  "goal": "Beta uses the formatted count.",
+  "review": null,
+  "land": null,
+  "nextStep": {
+    "state": "blocked",
+    "command": "osq show 004",
+    "detail": "waiting for 004"
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 006-blocked.\nRead <base>/checkout/openspec/changes/006-blocked/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [
+    "004",
+    "010"
+  ],
+  "reads": [],
+  "writes": [],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When beta prints, it uses the formatter",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "Beta calls the formatter."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

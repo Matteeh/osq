@@ -440,10 +440,15 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | Operation | Access | Path |
 |---|---|---|
 | `inbox` | `Read` | `inbox` |
+| `change` | `Read` | `changes/{change}` |
 
 #### Scenario: The served inbox
 - **WHEN** the built binary runs `serve --port 0` in a project folder named `box` whose change `001-first` waits for approval, with a home of its own, and a client reads the address it prints and gets `/p/box/api/inbox`
 - **THEN** the answer is 200 with the document that the binary's `--json` prints right after in the same folder and home, and the change `001` is in its `needsYou`
+
+#### Scenario: The served change
+- **WHEN** the built binary serves the project of "The served inbox" and a client gets `/p/box/api/changes/1` and `/p/box/api/changes/099`
+- **THEN** the first answer is 200 with the document of `001-first`, whose next step is `ready-for-approval`, and the second is 404 with `{"error":"Change \"099\" was not found"}`
 
 ### Requirement: Overview commands
 `osq status`, `osq inbox`, `osq inbox --json`, the bare `osq` and `osq --json`

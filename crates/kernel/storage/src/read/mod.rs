@@ -54,11 +54,15 @@
 //! Implements: rust-storage/plan-run-record
 //! Implements: rust-storage/stack-circles
 //! Implements: rust-storage/failed-archive-record
+//! Implements: rust-storage/change-document-facts
+//! Implements: rust-storage/timestamp-text
+//! Implements: rust-storage/pause-end
 
 mod archived_events;
 mod autopilot;
 mod change_files;
 mod coverage;
+mod document;
 mod error;
 mod fixes;
 mod land;
@@ -94,6 +98,7 @@ pub use change_files::{ChangeFiles, DoneMarker, LockFile, read_change_files};
 pub use coverage::{
     CapabilitySidecars, TaskEventFile, read_capability_sidecars, read_task_event_files,
 };
+pub use document::{Rejection, read_measured_ms, read_planner, read_rejection};
 pub use error::StorageError;
 pub use fixes::read_change_fixes;
 pub use land::{LandFacts, LandTask, read_land_facts};
@@ -121,14 +126,14 @@ pub use sections::{ResultSections, parse_result_sections};
 pub use snapshot::{
     CapabilityDelta, ChangeSnapshot, DeadAttempt, EventFacts, HaltMarker, LinkEntry,
     ManifestNotices, Notice, PlanRecord, RunningLock, TableEvent, TaskFile, TaskMarkers,
-    TaskOutcomeFacts, read_archive, read_change, read_history,
+    TaskOutcomeFacts, read_archive, read_change, read_history, read_running_lock,
 };
 pub use stack_circles::read_stack_circles;
 pub use task_history::{
     DependencyPair, PreSpawnHistory, RetryGroup, ScopeHistory, ScopeResolver, StartCount,
     TaskHistory, TaskSize, read_dependencies_added, read_task_history, read_task_sizes,
 };
-pub use text::{frontmatter_string, goal_section, markdown_body, timestamp_ms};
+pub use text::{frontmatter_string, goal_section, markdown_body, timestamp_ms, timestamp_text};
 pub use trees::{ChangeTree, TreeCandidate, change_trees, list_tree_changes};
 pub use validation::{ValidationRun, read_latest_validation};
 pub use validator::{ValidatorFailing, validator_failing};

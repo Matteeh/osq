@@ -23,6 +23,16 @@ pub(crate) struct Built {
     pub(crate) flags: Vec<Flag>,
 }
 
+/// Resolves a task's scope entries to project-relative file paths.
+pub(crate) fn resolved_scope(root: &Path, scope: &[String]) -> Vec<String> {
+    flags::resolved_scope(root, scope)
+}
+
+/// The digest's text as `show` prints it, without its `Flag:` lines.
+pub(crate) fn text(digest: &Digest) -> String {
+    format::lines(digest).join("\n")
+}
+
 /// The approval digest and `Flag:` lines, or none for an approved change.
 pub(crate) fn lines(change: &Change) -> Vec<String> {
     let Some(built) = build(change) else {

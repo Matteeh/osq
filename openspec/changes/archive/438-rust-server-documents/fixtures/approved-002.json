@@ -1,0 +1,100 @@
+{
+  "folderKey": "002-approved",
+  "id": 2,
+  "slug": "approved",
+  "title": "Beta prints the count",
+  "state": "active",
+  "location": "active",
+  "planner": null,
+  "brief": null,
+  "goal": "Beta prints alpha's count.",
+  "review": null,
+  "land": null,
+  "nextStep": {
+    "state": "running",
+    "command": "osq show 002",
+    "detail": null
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 002-approved.\nRead <base>/checkout/openspec/changes/002-approved/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [],
+  "reads": [
+    "alpha"
+  ],
+  "writes": [
+    "beta"
+  ],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When beta runs, it prints the count",
+      "declaredScope": [
+        "src/beta.ts",
+        "tests/beta.test.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        },
+        {
+          "relativePath": "tests/beta.test.ts",
+          "absolutePath": null
+        }
+      ],
+      "acceptance": [
+        "Beta prints the count."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "done",
+      "attempts": 1,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 1
+      },
+      "recertifications": [],
+      "result": "## Changed\n\n- Beta prints the count.\n\nTouched: src/beta.ts, tests/beta.test.ts"
+    },
+    {
+      "taskNumber": "2",
+      "title": "When beta prints, it adds a newline",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "The printed count ends with a newline."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

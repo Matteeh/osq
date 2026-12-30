@@ -1,0 +1,221 @@
+{
+  "folderKey": "010-archived",
+  "id": 10,
+  "slug": "archived",
+  "title": "Beta reads alpha's count",
+  "state": "archived",
+  "location": "archived",
+  "planner": null,
+  "brief": null,
+  "goal": "Beta reads alpha's count through the alpha module.",
+  "review": null,
+  "land": {
+    "folderName": "010-archived",
+    "landed": false,
+    "defaultBranch": "main",
+    "mainCommits": 2,
+    "gates": [
+      {
+        "kind": "task",
+        "task": "1",
+        "command": "node --test tests/beta.test.ts",
+        "outcome": "passed",
+        "exitCode": 0,
+        "durationSeconds": 0.6,
+        "timestamp": "2026-10-05T09:06:00.000Z",
+        "findings": null
+      },
+      {
+        "kind": "task",
+        "task": "2",
+        "command": "node --test tests/beta.test.ts",
+        "outcome": "passed",
+        "exitCode": 0,
+        "durationSeconds": 12.5,
+        "timestamp": "2026-10-05T09:15:00.000Z",
+        "findings": null
+      },
+      {
+        "kind": "verify",
+        "task": null,
+        "command": "node --test tests/beta.test.ts",
+        "outcome": "passed",
+        "exitCode": 0,
+        "durationSeconds": 3.2,
+        "timestamp": "2026-10-05T09:20:00.000Z",
+        "findings": null
+      },
+      {
+        "kind": "check",
+        "task": null,
+        "command": "node scripts/check.mjs",
+        "outcome": "failed",
+        "exitCode": 2,
+        "durationSeconds": 0.4,
+        "timestamp": "2026-10-05T09:21:00.000Z",
+        "findings": null
+      },
+      {
+        "kind": "validator",
+        "task": null,
+        "command": "claude/claude-opus-5-5",
+        "outcome": "validated",
+        "exitCode": 0,
+        "durationSeconds": 42.6,
+        "timestamp": "2026-10-05T09:25:00.000Z",
+        "findings": 1
+      }
+    ],
+    "diff": {
+      "files": 1,
+      "added": 1,
+      "removed": 0
+    },
+    "capabilities": [
+      {
+        "name": "beta",
+        "added": [
+          "Beta caches"
+        ],
+        "modified": [
+          "Beta reads"
+        ],
+        "removed": [],
+        "renamed": []
+      }
+    ],
+    "disclosures": [
+      {
+        "task": "2",
+        "deviated": "- The cache lives in a module variable.",
+        "outsideScope": null
+      }
+    ],
+    "halt": null,
+    "lastSync": null,
+    "lastSyncStop": null
+  },
+  "nextStep": {
+    "state": "archived",
+    "command": "osq land 010",
+    "detail": "not landed"
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 010-archived.\nRead <base>/worktree/openspec/changes/archive/010-archived/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [],
+  "reads": [
+    "alpha"
+  ],
+  "writes": [
+    "beta"
+  ],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When beta runs, it reads alpha's count",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "Beta reads the count from alpha."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "done",
+      "attempts": 1,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 1
+      },
+      "recertifications": [
+        {
+          "taskNumber": "1",
+          "timestamp": "2026-10-05T09:30:00.000Z",
+          "outcome": "passed",
+          "actor": "human",
+          "differingPaths": [
+            "src/beta.ts"
+          ],
+          "attribution": [
+            {
+              "path": "src/beta.ts",
+              "attribution": "2"
+            },
+            {
+              "path": "src/extra.ts",
+              "attribution": "ambiguous"
+            }
+          ],
+          "verify": "node --test tests/beta.test.ts",
+          "exitCode": 0,
+          "timedOut": false
+        },
+        {
+          "taskNumber": "1",
+          "timestamp": null,
+          "outcome": null,
+          "actor": "human",
+          "differingPaths": [
+            "src/zeta.ts"
+          ],
+          "attribution": [
+            {
+              "path": "src/zeta.ts",
+              "attribution": "unknown"
+            }
+          ],
+          "verify": null,
+          "exitCode": null,
+          "timedOut": null
+        }
+      ],
+      "result": null
+    },
+    {
+      "taskNumber": "2",
+      "title": "When beta reads twice, it caches the count",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "The second read uses the cache."
+      ],
+      "verify": "node --test tests/beta.test.ts",
+      "state": "done",
+      "attempts": 1,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 1
+      },
+      "recertifications": [],
+      "result": "## Changed\n\n- Beta caches the count.\n\n## Deviated\n\n- The cache lives in a module variable.\n\nTouched: src/beta.ts"
+    }
+  ]
+}
