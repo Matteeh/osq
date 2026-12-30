@@ -101,7 +101,7 @@ pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, Fea
     let mut prompt = start.prompt.to_owned();
     if !adopt {
         scope::prepare_output(start.folder, start.task)?;
-        let snapshot = scope::snapshot(start.root)?;
+        let snapshot = scope::snapshot(start.root, &start.config.timeouts)?;
         scope::write_before(start.folder, start.task, &snapshot)?;
         prompt = restore::prompt(start, &snapshot)?;
     }

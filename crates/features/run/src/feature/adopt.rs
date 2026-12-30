@@ -10,7 +10,8 @@ use osq_kernel_harnesses::ProcessFiles;
 use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::ChangeEntry;
 
-use super::{dead, ended, run as run_parts, scope, start, text};
+use super::run::{self as run_parts, RunError};
+use super::{dead, ended, scope, start, text};
 
 /// Everything an adopting run needs while its task's lock is held.
 pub(crate) struct Adopt<'a> {
@@ -37,7 +38,7 @@ pub(crate) struct Adopt<'a> {
 /// records.
 ///
 /// Implements: rust-run/task-adoption
-pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, FeatureError> {
+pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, RunError> {
     let Adopt {
         root,
         entry,
@@ -47,11 +48,13 @@ pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, FeatureError> {
         started_at,
     } = *adopt;
     if let Some(ending) = ended::ending(&entry.path, task) {
-        ended::finish(root, entry, task, config, commits, ending)?;
+        if let Err(error) = ended::finish(root, entry, task, config, commits, ending) {
+            return Err(RunError::keeping(entry, task, error));
+        }
         return match ending {
             ended::Ending::Done => Ok(text::done(task, &entry.folder)),
             ended::Ending::Dead(reason) => {
-                Err(failed(text::died(task, &entry.folder, reason.as_str())))
+                Err(failed(text::died(task, &entry.folder, reason.as_str())).into())
             }
         };
     }

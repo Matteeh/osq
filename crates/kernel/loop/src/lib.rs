@@ -21,8 +21,8 @@ pub use delivery::{CommandRun, OperationRun, ReactionFailure, run_command, run_o
 pub use land::{ArchivedChange, land_candidates};
 pub use news::{ChangeNews, NewsStop, NewsTiming};
 pub use pass::{
-    Clock, LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep, Registry,
-    SystemClock, wake_after,
+    Clock, LaneError, LaneMode, LaneOutcome, LaneReport, Loop, LoopSetup, PassReport, PassStep,
+    Registry, SystemClock, wake_after,
 };
 pub use pass_input::{
     Conflict, HeldPause, Holds, PassChange, PassChanges, PassError, find_conflicts, pass_changes,

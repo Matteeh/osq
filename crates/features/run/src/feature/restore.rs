@@ -121,7 +121,7 @@ fn changes_after(
     start: &Start<'_>,
     before: &scope::Snapshot,
 ) -> Result<Vec<ChangedPath>, FeatureError> {
-    let after = scope::snapshot(start.root)?;
+    let after = scope::snapshot(start.root, &start.config.timeouts)?;
     Ok(scope::changed(before, &after))
 }
 

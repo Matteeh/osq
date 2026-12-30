@@ -37,6 +37,17 @@ pub enum LaneOutcome {
     Failed(String),
 }
 
+/// One command error a lane reports.
+///
+/// Implements: rust-loop/lanes
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LaneError {
+    /// The task whose command gave the error.
+    pub task: String,
+    /// The error's display text.
+    pub message: String,
+}
+
 /// One lane's report to the loop.
 ///
 /// Implements: rust-loop/lanes
@@ -44,6 +55,8 @@ pub enum LaneOutcome {
 pub struct LaneReport {
     /// The change folder's name.
     pub folder: String,
+    /// The errors its run commands gave, in order.
+    pub errors: Vec<LaneError>,
     /// What the lane's commands gave.
     pub outcome: LaneOutcome,
 }

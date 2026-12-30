@@ -8,7 +8,7 @@ use std::thread::{self, JoinHandle};
 use osq_core::Invocation;
 use osq_kernel_config::load_config;
 
-use super::report::{LaneMode, LaneOutcome, LaneReport, Registry};
+use super::report::{LaneError, LaneMode, LaneOutcome, LaneReport, Registry};
 use super::time::now_ms;
 use crate::delivery::run_command;
 use crate::pass_input::{PassChange, pass_changes, read_holds};
@@ -45,13 +45,17 @@ pub(crate) fn spawn(job: LaneJob) -> std::io::Result<JoinHandle<()>> {
 
 /// Runs a lane's body, catching a panic and sending exactly one report.
 fn run(job: &LaneJob) {
-    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job.execute()))
-        .map_or_else(
-            |payload| LaneOutcome::Failed(panic_text(payload.as_ref())),
-            |()| LaneOutcome::Finished,
-        );
+    let mut errors = Vec::new();
+    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        job.execute(&mut errors);
+    }))
+    .map_or_else(
+        |payload| LaneOutcome::Failed(panic_text(payload.as_ref())),
+        |()| LaneOutcome::Finished,
+    );
     let _ = job.sender.send(LaneReport {
         folder: job.folder.clone(),
+        errors,
         outcome,
     });
 }
@@ -69,7 +73,7 @@ impl LaneJob {
     /// Runs the change's commands, one at a time, as its mode says.
     ///
     /// Implements: rust-loop/lanes
-    fn execute(&self) {
+    fn execute(&self, errors: &mut Vec<LaneError>) {
         let features = (self.registry)();
         let Some(mut task) = self.first_task.clone().or_else(|| self.next_task()) else {
             return;
@@ -80,7 +84,12 @@ impl LaneJob {
                 "run",
                 vec![self.id.clone(), task.clone()],
             );
-            let _ = run_command(&features, &invocation);
+            if let Err(error) = run_command(&features, &invocation).result {
+                errors.push(LaneError {
+                    task: task.clone(),
+                    message: error.to_string(),
+                });
+            }
             if self.mode == LaneMode::OneTask {
                 return;
             }

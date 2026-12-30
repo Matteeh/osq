@@ -42,6 +42,7 @@ fn run(job: &CutJob) {
         .unwrap_or_else(|payload| LaneOutcome::Failed(panic_text(payload.as_ref())));
     let _ = job.sender.send(LaneReport {
         folder: job.folder.clone(),
+        errors: Vec::new(),
         outcome,
     });
 }

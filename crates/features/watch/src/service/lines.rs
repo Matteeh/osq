@@ -15,6 +15,9 @@ pub fn pass_lines(report: &PassReport) -> Vec<String> {
     let mut lines = Vec::new();
     for lane in &report.lanes {
         let folder = &lane.folder;
+        for error in &lane.errors {
+            lines.push(format!("{folder} task {}: {}", error.task, error.message));
+        }
         lines.push(match &lane.outcome {
             LaneOutcome::Finished => format!("lane finished: {folder}"),
             LaneOutcome::Failed(message) => format!("lane failed: {folder}: {message}"),

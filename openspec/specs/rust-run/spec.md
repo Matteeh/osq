@@ -224,7 +224,18 @@ rust-core `parse_change_id` refuses the id, the `ChangeIdError`'s display.
 Once the refusals pass, `run` SHALL create `.run/running/<task>.pid`
 holding `{"pid":<process id>,"startedAt":<epoch ms>}` only when the file
 does not exist, as TypeScript's `acquireLock` does, and SHALL remove it
-when the run ends, whatever the outcome.
+when the run ends, unless the run keeps the task.
+
+A run keeps the task when it gives an error after the harness exited while
+the task has no `.run/dead/<task>.md` and the change no
+`.run/regressed/change.md`: a git command passed its limit, for example. It
+then leaves the lock and the task's output files as they are, writes no
+marker, and gives the error. The next `run` of the task takes the lock over
+and finishes the task from its files, without starting the harness again.
+Every other ending removes the lock: a done or dead task, a halted change, and
+an error before the harness exited or when it never started. A kept lock still
+ages as "Lock reaping" of rust-loop says, so a task whose end never succeeds
+dies as `timeout`.
 
 When the file exists, `run` SHALL take the lock over only when the task is
 adoptable: the lock reads as that object, its `pid` is this process's own
@@ -249,6 +260,19 @@ already running`, changing nothing.
 | `{"pid":<the pid of a program the test runs>,"startedAt":<now>}` | an empty file |
 | `{"pid":<a pid that has exited>,"startedAt":<now>}` | missing |
 | `not json` | an empty file |
+
+#### Scenario: Slow git keeps a finished task
+- **WHEN** a test builds the repository "Worktree run finds its tree" builds with `gitSeconds = 3` under `[timeouts]` and `core.fsmonitor` naming a script that sleeps 8 seconds once, when the row's file exists in the worktree, then runs task 1 twice
+- **THEN** the first run fails with a message that holds `status`, `.run/running/1.pid` and `.run/output/1.jsonl` stay, and `.run/done/1` exists as the row says; the second run gives `Task 1 of 001-a done\n`; `.run/events/1.jsonl` holds one `started`, one `exited` and one `done` line; the lock and the output file are gone; `.run/regressed` does not exist; and the branch `osq/001-a` gained a commit:
+
+| Slow once this exists | `.run/done/1` after the first run |
+|---|---|
+| `.run/results/1.md` | no |
+| `.run/done/1` | yes |
+
+#### Scenario: Refused commit lets go
+- **WHEN** a test runs task 1 as "Verified task commit fails" does
+- **THEN** `.run/regressed/change.md` exists, and `.run/running/1.pid` and `.run/output/1.jsonl` do not
 
 ### Requirement: Run approval check
 Before it starts the executor, `run` SHALL compare the trimmed
@@ -291,7 +315,8 @@ during the start. A usage limit pauses it as "Run usage pause" says.
 - **THEN** `.run/events/1.jsonl` holds a `started` event with the harness `pi` and attempt 1, then an `exited` event with exit code 3; `crash` dies as `crashed`, and `crash-after-result` has an `exit_continued` event after `exited` and is done
 
 ### Requirement: Run scope audit
-`run` SHALL read git status before and after the start, hash each listed
+`run` SHALL read git status before and after the start, with a `GitVcs` that
+has the config's `timeouts`, hash each listed
 file, and audit, with core's `audit_scope`, each path whose code or hash
 changed. The test folders are `tests` and `benches` beside the nearest
 `Cargo.toml` of each path, and the lock rules are Rust's and TypeScript's.
@@ -912,8 +937,8 @@ file hash or `null`. After pi exits, the scope audit SHALL read its before
 snapshot back from that file, so a run that started the task and a run that
 adopted it audit the same way.
 
-When the run ends, whatever the outcome, it SHALL remove the task's
-`.jsonl`, `.stderr`, `.exit` and `.before.json` output files before it
+When the run ends without keeping the task (rust-run "Run lock"), it SHALL
+remove the task's `.jsonl`, `.stderr`, `.exit` and `.before.json` output files before it
 removes the lock, and the reaped lock reaction (rust-run "Reaped lock")
 SHALL remove them before it removes a lock. So `.run/output/<task>.jsonl`
 exists only while a started task has not ended, which is what makes its
@@ -976,7 +1001,8 @@ every other task the adopting run:
    with both verifies run anew, the done record and, in a worktree, the
    verified task commit.
 
-It SHALL end as any run ends: the output files and the lock are removed.
+It SHALL end as any run ends: the output files and the lock are removed,
+unless it keeps the task again, as "Run lock" says.
 
 #### Scenario: Adopted task finishes
 - **WHEN** a test starts `run` of task 1 in a child process with the committed fake pi `adopt-pi` in its `slow` mode, which appends a line to `<root>.runs` beside the project, prints one pi `message_end` line, waits 1.5 seconds in a counted `sleep` loop and then writes `src/a.txt` and the result; kills the child with `SIGKILL` once `.run/running/1.process.json` exists; and then runs task 1 again in its own process

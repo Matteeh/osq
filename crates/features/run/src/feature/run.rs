@@ -15,8 +15,8 @@ use osq_kernel_specs::{TaskFile, read_task_file};
 use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
 
 use super::{
-    adopt, audit, commit, dead, done, format, lock, pre_spawn, refusals, scope, start, sync, text,
-    verdict, worktree,
+    adopt, audit, commit, dead, done, ended, format, lock, pre_spawn, refusals, scope, start, sync,
+    text, verdict, worktree,
 };
 use crate::prompt::{PriorAttempt, executor_prompt};
 
@@ -49,9 +49,78 @@ pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, Featu
         }),
         lock::Acquired::Busy => return Err(failed(text::already_running(task, &entry.folder))),
     };
-    scope::remove_output(&entry.path, task);
-    lock::release(&entry.path, task);
-    outcome
+    match outcome {
+        Ok(output) => {
+            scope::remove_output(&entry.path, task);
+            lock::release(&entry.path, task);
+            Ok(output)
+        }
+        Err(failure) => {
+            if !failure.keeps() {
+                scope::remove_output(&entry.path, task);
+                lock::release(&entry.path, task);
+            }
+            Err(failure.into_error())
+        }
+    }
+}
+
+/// An error from a run while its lock is held, and whether the task stays.
+pub(crate) struct RunError {
+    /// The failure the run gives.
+    error: FeatureError,
+    /// Whether the lock and output files stay for a later run.
+    keep: bool,
+}
+
+impl RunError {
+    /// Wraps a failure that keeps the task when no marker forbids it.
+    ///
+    /// Implements: rust-run/run-lock
+    pub(crate) fn keeping(entry: &ChangeEntry, task: &str, error: FeatureError) -> Self {
+        let dead = matches!(
+            ended::ending(&entry.path, task),
+            Some(ended::Ending::Dead(_))
+        );
+        let regressed = entry
+            .path
+            .join(".run")
+            .join("regressed")
+            .join("change.md")
+            .exists();
+        Self {
+            error,
+            keep: !dead && !regressed,
+        }
+    }
+
+    /// Whether the run keeps the lock and output files.
+    fn keeps(&self) -> bool {
+        self.keep
+    }
+
+    /// Unwraps the failure the caller gives.
+    fn into_error(self) -> FeatureError {
+        self.error
+    }
+}
+
+impl From<FeatureError> for RunError {
+    /// Keeps nothing, so each `?` before the harness exits stays as it is.
+    fn from(error: FeatureError) -> Self {
+        Self { error, keep: false }
+    }
+}
+
+/// Wraps a `finish` failure, keeping the task only when the harness exited.
+///
+/// Implements: rust-run/run-lock
+fn finish_error(entry: &ChangeEntry, task: &str, exited: bool, error: FeatureError) -> RunError {
+    if exited {
+        RunError::keeping(entry, task, error)
+    } else {
+        RunError::from(error)
+    }
 }
 
 /// Runs everything that happens while the task's lock is held.
@@ -75,7 +144,7 @@ fn after_lock(
     task: &str,
     config: &Config,
     commits: bool,
-) -> Result<String, FeatureError> {
+) -> Result<String, RunError> {
     let death = dead::Death {
         root,
         config,
@@ -161,7 +230,20 @@ pub(crate) struct Finish<'a> {
 /// Implements: rust-run/done-record
 /// Implements: rust-run/verified-task-commit
 /// Implements: rust-run/task-output-files
-pub(crate) fn finish(finish: Finish<'_>) -> Result<String, FeatureError> {
+pub(crate) fn finish(finish: Finish<'_>) -> Result<String, RunError> {
+    let exited = finish.started.exit.is_some();
+    let entry = finish.entry;
+    let task = finish.task;
+    finish_after_start(finish).map_err(|error| finish_error(entry, task, exited, error))
+}
+
+/// Runs the steps a finished task takes after its start, without the keep decision.
+///
+/// # Errors
+///
+/// Returns a `Failed` error for a death, a scope violation, a denied dependency,
+/// a failed verify and a commit git refused.
+fn finish_after_start(finish: Finish<'_>) -> Result<String, FeatureError> {
     let Finish {
         root,
         entry,
@@ -173,7 +255,7 @@ pub(crate) fn finish(finish: Finish<'_>) -> Result<String, FeatureError> {
         before,
         started,
     } = finish;
-    let after = scope::snapshot(root)?;
+    let after = scope::snapshot(root, &config.timeouts)?;
     let wrote_result = result_written(entry, task, started.started_ms);
     if let Some(exit) = started.exit {
         if exit.timed_out || exit.code != 0 {

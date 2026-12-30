@@ -7,8 +7,8 @@ use osq_core::event::DeadReason;
 use osq_feature_watch::{LoopExit, Restart, next_restart, pass_lines};
 use osq_kernel_config::WatchConfig;
 use osq_kernel_loop::{
-    Conflict, Holds, LaneOutcome, LaneReport, PassReport, PassStep, ReactionFailure, ReapedLock,
-    StoppedGroup, WorktreeOutcome, WorktreeRebuild,
+    Conflict, Holds, LaneError, LaneOutcome, LaneReport, PassReport, PassStep, ReactionFailure,
+    ReapedLock, StoppedGroup, WorktreeOutcome, WorktreeRebuild,
 };
 
 /// An empty set of holds, so a report can name its other fields.
@@ -54,10 +54,15 @@ fn lines_of_a_pass() {
         lanes: vec![
             LaneReport {
                 folder: "001-a".to_owned(),
+                errors: vec![LaneError {
+                    task: "1".to_owned(),
+                    message: "run failed: no".to_owned(),
+                }],
                 outcome: LaneOutcome::Finished,
             },
             LaneReport {
                 folder: "002-b".to_owned(),
+                errors: Vec::new(),
                 outcome: LaneOutcome::Failed("boom".to_owned()),
             },
         ],
@@ -97,6 +102,7 @@ fn lines_of_a_pass() {
     assert_eq!(
         pass_lines(&report),
         vec![
+            "001-a task 1: run failed: no".to_owned(),
             "lane finished: 001-a".to_owned(),
             "lane failed: 002-b: boom".to_owned(),
             "reaped lock: 003-c task 2 (crashed)".to_owned(),

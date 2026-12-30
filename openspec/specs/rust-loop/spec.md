@@ -501,7 +501,10 @@ command, the change's next task is some and differs from the task just
 run, and `read_holds` with the current time does not hold starts.
 
 A lane SHALL send exactly one `LaneReport` over the loop's channel, holding
-the change's `folder` and an outcome: `LaneOutcome::Finished` when its
+the change's `folder`, its `errors` and an outcome. `errors` is one
+`LaneError` for each of its `run` commands that gave an error, in order, with
+the command's `task` and the error's display as `message`; the land, cut and
+autopilot lanes give none. The outcome is `LaneOutcome::Finished` when its
 commands returned, whatever their results, since what happened is in the
 change's files, or `LaneOutcome::Failed` holding the panic's message, or
 `lane panicked` when it holds no text, when its body panicked. A panic SHALL
@@ -523,6 +526,10 @@ fail only that lane.
 #### Scenario: Panicking lane
 - **WHEN** a test runs two lanes, one for `001-a` whose `run` feature panics with `boom`, one for `002-b` whose `run` feature writes `.run/done/1`
 - **THEN** `001-a`'s lane reports `Failed` with a message holding `boom`, `002-b`'s reports `Finished` with `.run/done/1` written, and the test's thread does not panic
+
+#### Scenario: Failed adoption waits one poll
+- **WHEN** a test runs passes at `N`, `N` plus 1, 20.999, 21 and 22 seconds, waiting for the lanes after each, on a root with `pollSeconds = 20` under `[watch]` and an approved `001-a` with one task whose lock is adoptable, with a `run` feature that fails with `git is slow` until the test removes `.run/slow` after the third pass, and marks the task done from then on
+- **THEN** the first pass starts `001-a`; the second gives its lane as `Finished` with one error, task `1` and `run failed: git is slow`, starts nothing and names `001-a` in `busy`; the third starts nothing; the fourth starts `001-a`; the fifth gives its lane with no error; and `run` was called twice
 
 ### Requirement: Loop pass
 `Loop::new(setup: LoopSetup) -> Loop` in `osq-kernel-loop` SHALL build the
@@ -549,7 +556,10 @@ else:
    task and no live lane, leave the change in `busy` when its
    `.run/running/<next task>.pid` exists, so a task another process runs or
    a reaped lock is never started again, unless this pass's `reap_change`
-   listed that task in the change's `adoptable`; otherwise try its change
+   listed that task in the change's `adoptable` and one `watch.poll` has
+   passed since the pass that took the change's last lane report, when that
+   report held an error, so a task whose end keeps failing is tried once a
+   poll and not in a hot loop; otherwise try its change
    lock with rust-loop "Change lock" `WhenBusy::Skip` and a `command` holder
    of this process. A `Skipped` lock leaves the change for the next pass and
    never waits; a held lock is dropped at once and a lane starts for the

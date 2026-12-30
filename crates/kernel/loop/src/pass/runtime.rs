@@ -51,6 +51,9 @@ pub struct Loop {
     landing: Option<String>,
     /// The last worktree display this loop reported, keyed by change folder.
     reported_worktrees: BTreeMap<String, String>,
+    /// The earliest time each change may adopt a lock again after its last
+    /// lane reported an error, keyed by change folder.
+    adoption_wait: BTreeMap<String, i64>,
 }
 
 /// The two commits a land was tried on.
@@ -79,6 +82,7 @@ impl Loop {
             tried_lands: BTreeMap::new(),
             landing: None,
             reported_worktrees: BTreeMap::new(),
+            adoption_wait: BTreeMap::new(),
         }
     }
 
@@ -97,6 +101,7 @@ impl Loop {
         steps.push(PassStep::Housekeeping);
         let taken = self.take_lanes();
         let config = load_config(&self.root).map_err(PassError::Config)?;
+        self.note_adoption_waits(&taken, now_ms, config.watch.poll);
         let home = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
         let rebuilds = rebuild_worktrees(&self.root, &config, &home)?;
         let worktrees = reported(&mut self.reported_worktrees, rebuilds);
@@ -123,7 +128,7 @@ impl Loop {
         let (mut started, busy) = if holds.starts_held() {
             (Vec::new(), Vec::new())
         } else {
-            self.schedule(&changes, &reap.adoptable)?
+            self.schedule(&changes, &reap.adoptable, now_ms)?
         };
         self.start_land(&config, &mut started)?;
         self.start_cuts(&config, &mut started)?;
@@ -188,12 +193,27 @@ impl Loop {
         }
     }
 
+    /// Sets or clears when each change may next adopt a lock, from the lane
+    /// reports this pass took.
+    fn note_adoption_waits(&mut self, reports: &[LaneReport], now_ms: i64, poll: Duration) {
+        let poll_ms = i64::try_from(poll.as_millis()).unwrap_or(i64::MAX);
+        for report in reports {
+            if report.errors.is_empty() {
+                self.adoption_wait.remove(&report.folder);
+            } else {
+                self.adoption_wait
+                    .insert(report.folder.clone(), now_ms.saturating_add(poll_ms));
+            }
+        }
+    }
+
     /// Starts a lane for each change the schedule may run, giving a lane
     /// started for an adoptable task that task as its first.
     fn schedule(
         &mut self,
         changes: &PassChanges,
         adoptable: &[AdoptableLock],
+        now_ms: i64,
     ) -> Result<(Vec<String>, Vec<String>), PassError> {
         let mut started = Vec::new();
         let mut busy = Vec::new();
@@ -214,6 +234,15 @@ impl Loop {
             let waiting = running.exists();
             let adopted = waiting && is_adoptable(adoptable, &change.folder, &next_task);
             if waiting && !adopted {
+                busy.push(change.folder.clone());
+                continue;
+            }
+            if adopted
+                && self
+                    .adoption_wait
+                    .get(&change.folder)
+                    .is_some_and(|earliest| now_ms < *earliest)
+            {
                 busy.push(change.folder.clone());
                 continue;
             }

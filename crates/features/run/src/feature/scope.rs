@@ -8,6 +8,7 @@ use osq_core::FeatureError;
 use osq_core::event::DeadReason;
 use osq_core::scope::audit_scope;
 use osq_core::scope::{ChangedPath, DisallowReason, Disallowed, LockRule, PathChange, ScopeAudit};
+use osq_kernel_config::Timeouts;
 use osq_kernel_specs::TaskFile;
 use osq_kernel_storage::{ChangeEntry, write_durable};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
@@ -157,8 +158,9 @@ fn snapshot_from_json(value: &serde_json::Value) -> Option<Snapshot> {
 /// Returns a `Failed` error when git status cannot be read.
 ///
 /// Implements: rust-run/run-scope-audit
-pub(crate) fn snapshot(root: &Path) -> Result<Snapshot, FeatureError> {
+pub(crate) fn snapshot(root: &Path, timeouts: &Timeouts) -> Result<Snapshot, FeatureError> {
     let entries = GitVcs::new(root)
+        .with_timeouts(timeouts)
         .status()
         .map_err(|error| failed(error.to_string()))?;
     let mut snapshot = BTreeMap::new();
