@@ -5,8 +5,8 @@
 
 use std::fmt;
 
-use osq_core::{Access, Call, Operation};
-use osq_kernel_loop::{OperationRun, Registry, run_operation};
+use osq_core::{Access, Call, Invocation, Operation, Printed};
+use osq_kernel_loop::{OperationRun, Registry, run_command, run_operation};
 use serde_json::Value;
 
 mod actions;
@@ -60,6 +60,31 @@ pub struct Request {
     pub input: Value,
 }
 
+/// A command's name and its arguments as someone typed them on another
+/// machine.
+///
+/// Implements: rust-server/forwarded-commands
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommandLine {
+    /// The command's name.
+    pub command: String,
+    /// The command's arguments, in order.
+    pub args: Vec<String>,
+}
+
+impl CommandLine {
+    /// Builds a command line from its command name and arguments.
+    ///
+    /// Implements: rust-server/forwarded-commands
+    #[must_use]
+    pub fn new(command: impl Into<String>, args: Vec<String>) -> Self {
+        Self {
+            command: command.into(),
+            args,
+        }
+    }
+}
+
 /// Why dispatch refused a request before any feature's call ran.
 ///
 /// Implements: rust-server/dispatch
@@ -97,6 +122,8 @@ pub struct Dispatch {
     registry: Registry,
     /// The projects the server serves, one entry today (ADR 034 section 12).
     projects: Vec<Project>,
+    /// Whether other machines may run commands through this door.
+    server: bool,
 }
 
 impl Dispatch {
@@ -108,7 +135,26 @@ impl Dispatch {
         Self {
             registry,
             projects: vec![project],
+            server: false,
         }
+    }
+
+    /// Gives a door that lets other machines run commands.
+    ///
+    /// Implements: rust-server/forwarded-commands
+    #[must_use]
+    pub fn as_server(&self) -> Self {
+        let mut door = self.clone();
+        door.server = true;
+        door
+    }
+
+    /// Whether this door lets other machines run commands.
+    ///
+    /// Implements: rust-server/forwarded-commands
+    #[must_use]
+    pub fn is_server(&self) -> bool {
+        self.server
     }
 
     /// Finds the served project with this name.
@@ -149,6 +195,52 @@ impl Dispatch {
             request.input.clone(),
         );
         Ok(run_operation(&features, &call))
+    }
+
+    /// Runs one command line from another machine through the loop kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`DispatchError::UnknownProject`], [`DispatchError::UnknownOperation`]
+    /// or [`DispatchError::NotAllowed`] when the command is refused before any
+    /// feature runs.
+    ///
+    /// Implements: rust-server/forwarded-commands
+    pub fn forward(
+        &self,
+        caller: Caller,
+        project: &str,
+        line: &CommandLine,
+    ) -> Result<Printed, DispatchError> {
+        let project = self.project(project)?;
+        let features = (self.registry)();
+        let command = features
+            .iter()
+            .flat_map(|feature| feature.commands())
+            .find(|listed| listed.name == line.command)
+            .ok_or_else(|| DispatchError::UnknownOperation(line.command.clone()))?;
+        if !caller.may_use(command.access_of(&line.args)) {
+            return Err(DispatchError::NotAllowed(line.command.clone()));
+        }
+        let invocation = Invocation::new(
+            project.root.clone(),
+            line.command.clone(),
+            line.args.clone(),
+        );
+        Ok(run_command(&features, &invocation).printed())
+    }
+
+    /// Whether one forwarded command line only reads.
+    ///
+    /// Implements: rust-server/forwarded-commands
+    #[must_use]
+    pub fn only_reads(&self, line: &CommandLine) -> bool {
+        let features = (self.registry)();
+        features
+            .iter()
+            .flat_map(|feature| feature.commands())
+            .find(|listed| listed.name == line.command)
+            .is_some_and(|command| command.access_of(&line.args) == Access::Read)
     }
 
     /// The projects the server serves.

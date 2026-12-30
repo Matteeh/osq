@@ -1563,8 +1563,9 @@ be the text of "Plan handoff" with the next step `unapproved`, and with
 - **THEN** the prompt holds `# Change: 009 - 009-bare`, `Change ID: 009`, `Change Folder: 009-bare`, no dependencies, and the brief
 
 ### Requirement: Plan file operations
-The plan feature SHALL offer five operations on the files of one change that
-waits for approval, each marked as a tool and without a path. Each takes a
+The plan feature SHALL offer five operations on one file or on the list of files
+of a change that waits for approval, each marked as a tool and without a path,
+before those of "Plan file set operations". Each takes a
 `change`, the change's id or full folder name, and answers with a text:
 
 | Operation | Access | Further inputs | Answer |
@@ -1594,7 +1595,7 @@ changes no file:
 
 #### Scenario: Plan file operation data
 - **WHEN** a test reads the operations of `PlanFeature::new()`
-- **THEN** they are the five of the first table, in that order, each a tool with the access and inputs of its row and no path
+- **THEN** the first five are those of the first table, in that order, each a tool with the access and inputs of its row and no path
 
 #### Scenario: Plan files of a change that waits
 - **WHEN** `write_file` writes `hå` to `tasks/1.md` of `001-demo`, and `list_files`, `read_file`, `delete_file` and `read_file` again run for it by the ids `001` and `1`
@@ -1618,3 +1619,36 @@ changes no file:
 #### Scenario: Plan files of a change in a worktree
 - **WHEN** `read_file` runs in a git project for a change that sits approved in a worktree only
 - **THEN** it gives `change 005-away is approved; only an unapproved change's files move`
+
+### Requirement: Plan file set operations
+The plan feature SHALL offer two more operations, which move every file of a
+change that waits for approval at once. They have no path and are no tools:
+
+| Operation | Access | Inputs | Answer |
+|---|---|---|---|
+| `read_files` | `Read` | `change` | `{"folder": <name>, "files": {<path>: <text>}}` |
+| `replace_files` | `Plan` | `change`, `files` | `{"folder": <name>, "files": <count>}` |
+
+They SHALL reach files only through rust-storage "Plan file sets", and find the
+change and refuse as "Plan file operations" does. A `files` that is not an
+object of texts SHALL give a `usage` error, `files must be an object of path to
+text`.
+
+#### Scenario: Plan file set data
+- **WHEN** a test reads the operations of `PlanFeature::new()`
+- **THEN** both are there with the access and inputs of their row, no path and no tool
+
+#### Scenario: A plan read and replaced
+- **WHEN** a test reads the files of `001-a` by the id `1`, replaces them by its folder name with one other file, and reads them again
+- **THEN** it gets the two files, then `{"folder":"001-a","files":1}`, then that one file, and the change's `.run/manifest.json` is still there
+
+#### Scenario: Refused plan file sets
+- **WHEN** a test makes the row's call in a project where `002-b` is approved
+- **THEN** it gives the row's error, and no file changes:
+
+| Call | Error ends with |
+|---|---|
+| `read_files` with no change | `change must be a string` |
+| `read_files` or `replace_files` for `2` | `change 002-b is approved; only an unapproved change's files move` |
+| `replace_files` with no `files`, a list, or a number as a text | `files must be an object of path to text` |
+| `replace_files` with the path `../x` | `path outside the change folder: ../x` |

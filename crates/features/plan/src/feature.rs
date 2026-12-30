@@ -67,7 +67,10 @@ impl Feature for PlanFeature {
     fn commands(&self) -> Vec<Command> {
         vec![
             Command::new("queue", "print the read-only brief queue projection", "[approve]")
-                .in_group(CommandGroup::Plumbing),
+                .in_group(CommandGroup::Plumbing)
+                .with_access(Access::Read)
+                .with_local_argument("approve")
+                .with_local_argument("--autopilot"),
             Command::new(
                 "plan",
                 "prepare a change and hand off its opening prompt to your planning tool",
@@ -90,6 +93,7 @@ impl Feature for PlanFeature {
             )
             .with_option("--brief <file>", "brief file path or - for stdin")
             .with_access(Access::Plan)
+            .with_local_argument("--brief")
             .as_tool(
                 CommandTool::new("Prepare a change and hand off to your planning tool")
                     .with_input("change", "the change's id or full folder name"),
@@ -97,20 +101,23 @@ impl Feature for PlanFeature {
         ]
     }
 
-    /// The five plan file operations on a change that waits for approval.
+    /// The plan file operations and file set operations on a change that waits
+    /// for approval.
     ///
     /// Implements: rust-plan/plan-file-operations
+    /// Implements: rust-plan/plan-file-set-operations
     fn operations(&self) -> Vec<Operation> {
         files::operations()
     }
 
-    /// Answers one of the five plan file operations.
+    /// Answers one of the plan file operations or file set operations.
     ///
     /// # Errors
     ///
     /// Returns the refusals "Plan file operations" gives.
     ///
     /// Implements: rust-plan/plan-file-operations
+    /// Implements: rust-plan/plan-file-set-operations
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
         files::call(call)
     }

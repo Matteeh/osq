@@ -33,7 +33,8 @@ impl Feature for ShowFeature {
             )
             .in_group(CommandGroup::Inspection)
             .with_argument("<id>", "the change's id or full folder name")
-            .with_option("--json", "print change details and digest as JSON"),
+            .with_option("--json", "print change details and digest as JSON")
+            .with_access(Access::Read),
             Command::new(
                 "spec",
                 "list living capabilities and their requirements, or print one requirement",
@@ -55,7 +56,8 @@ impl Feature for ShowFeature {
                 "show status overview of change folders and tasks",
                 "",
             )
-            .in_group(CommandGroup::Inspection),
+            .in_group(CommandGroup::Inspection)
+            .with_access(Access::Read),
         ]
     }
 

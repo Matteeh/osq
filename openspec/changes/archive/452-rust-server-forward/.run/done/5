@@ -1,0 +1,19 @@
+---
+scope_resolver: 2
+scope_hash: sha256:9bbc12931163880700041691a9334cb0ffae49aeb8893c01ce11df2a2704ab9f
+exit_code: 0
+scope_files:
+  Cargo.toml: sha256:6e86f97b74c6fc23b8cfb0f1655c21b59688db730ce08e4866db05c58583bdc1
+  crates/apps/cli/Cargo.toml: sha256:9e460d362bdba1988062952726009d243bc8badb43fe98965e999b0adc444523
+  crates/apps/cli/src/lib.rs: sha256:336b3dcb1973959cfd5af22871367161da196f6d2fccaf7009f9a74327a8cef1
+  crates/apps/cli/src/main.rs: sha256:a6cb0d54bebb84fc5837ab7ef92cbb502a43e2dc7257c91488fcb794fe2a8b03
+  crates/apps/cli/src/reference.rs: sha256:2fae839e020e4d1686647efee949cd3c394c3ff89782c4ba9b4005ea5d78418b
+  crates/apps/cli/tests/remote_cli.rs: sha256:d1ce377ef9939acc7fea896a0967b006797138d67f6e1b4a57d619298d3b9d84
+  crates/kernel/remote/Cargo.toml: sha256:48ebf92977b58df77ed98a7ecf39a306e9eda5506264cca56fec3e459cb81e3f
+  crates/kernel/remote/src/client.rs: sha256:39a2b23a3d2e9be720e33cda568220217388ab4c0f4b7f0791e675c9f8f16ac1
+  crates/kernel/remote/src/copy.rs: sha256:a7d29ea1a65ae8d5f7a550f9358409cfeaf4d94dfadc119d20709e7fdf78be2d
+  crates/kernel/remote/src/lib.rs: sha256:515854f5267861ca126337c7751087b2326b5c1b9daced6ffc7b2dabd5a34d0d
+  crates/kernel/remote/src/server.rs: sha256:3b90b7d8724ffb85b72d50d09925cda08cd245db955875429b82cf2f1447013e
+  crates/kernel/remote/tests/remote.rs: sha256:8fd6e5eb1f0155efcfd78c12c421f358d38cf51198628fd23b5c15a447e44225
+---
+2026-12-30T20:49:54.261Z

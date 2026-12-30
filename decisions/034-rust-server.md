@@ -22,6 +22,9 @@ checks:
   - crates/apps/server/tests/taps.rs
   - crates/apps/server/tests/dashboard.rs
   - tests/install-osq-script.test.ts
+  - crates/apps/server/tests/remote.rs
+  - crates/apps/cli/tests/remote_cli.rs
+  - crates/apps/cli/tests/registry_access.rs
 ---
 # 034. Rust server
 
@@ -195,7 +198,7 @@ by config. The runtime starts only for the commands that serve, so
   commands marked for MCP. No tool is written twice. The nine tools of ADR 015
   keep their names, and a command's tool returns the text the CLI prints.
 - `osq mcp` over stdio comes first. With a server configured it refuses to
-  start, until Rust commands can reach a server.
+  start, because it would serve the wrong project.
 - MCP over HTTP is the same module mounted at `/p/<project>/mcp`, behind the
   same host and origin guard, in its own later change. On the private network
   it gives an AI client less than the forwarded CLI already can. A server the
@@ -227,12 +230,15 @@ Protection carries over from ADR 013:
 - the host must be loopback or in `serve.allowedHosts`, on every request;
 - a write also needs an allowed `Origin`, a JSON body, and the token the
   server makes at each start and hands out only behind the host check;
-- one tap runs at a time per project, and a second gets 409.
+- one write runs at a time per project: a second tap gets 409, and a
+  second forwarded command waits.
 
-Forwarded commands keep ADR 014's request and NDJSON answer. A Rust feature
-returns its output when it ends, so in the first version the output arrives
-then, with empty output lines in between that keep the connection open. Two
-writers never share a change, because the change's own lock decides that
+A forwarded command is its name and its arguments as typed, and its answer is
+one JSON document with both streams and the exit code, when the command ends.
+This replaces ADR 014's request and NDJSON answer. The human decided on
+2026-12-30 that only Rust `osq` talks to the Rust server, so both ends change
+together. The paths exist only on an osq server, never for `osq serve`.
+Two writers never share a change, because the change's own lock decides that
 (ADR 031), not the server.
 
 ### 10. The dashboard is inside the binary
@@ -310,6 +316,10 @@ over several machines waits for it.
 - `crates/apps/server/tests/dashboard.rs` and
   `tests/install-osq-script.test.ts` prove that the server shows the dashboard
   it was built with, and that osq is not installed without one.
+- `crates/apps/server/tests/remote.rs`, `crates/apps/cli/tests/remote_cli.rs` and
+  `registry_access.rs` there prove which commands a server runs for another
+  machine, that they run through `run_command` one write at a time, and that they
+  print what they print in the project.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
@@ -318,7 +328,6 @@ to this ADR's `checks`:
 | --- | --- |
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
 | A file change reaches a connected browser | `rust-server-events` |
-| A forwarded command runs `run_command` | `rust-server-forward` |
 
 ## Consequences
 

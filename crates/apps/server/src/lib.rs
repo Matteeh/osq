@@ -12,7 +12,8 @@ mod watch;
 pub use connect::McpFeature;
 pub use dashboard::Dashboard;
 pub use dispatch::{
-    Action, ActionResult, Caller, Dispatch, DispatchError, Project, Request, Tool, ToolAnswer,
+    Action, ActionResult, Caller, CommandLine, Dispatch, DispatchError, Project, Request, Tool,
+    ToolAnswer,
 };
 pub use http::{Announcer, HttpServer, HttpSettings};
 pub use mcp::McpServer;

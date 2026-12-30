@@ -16,15 +16,23 @@ pub(crate) struct Guard {
     allowed_hosts: Vec<String>,
     /// The served project names, for recognizing a tap path.
     projects: Vec<String>,
+    /// Whether the server runs commands for other machines.
+    commands: bool,
 }
 
 impl Guard {
     /// Builds the guard for a bound port, configured hosts and served projects.
-    pub(crate) fn new(port: u16, allowed_hosts: Vec<String>, projects: Vec<String>) -> Self {
+    pub(crate) fn new(
+        port: u16,
+        allowed_hosts: Vec<String>,
+        projects: Vec<String>,
+        commands: bool,
+    ) -> Self {
         Self {
             port,
             allowed_hosts,
             projects,
+            commands,
         }
     }
 
@@ -86,17 +94,48 @@ impl Guard {
         }
     }
 
+    /// Whether a path has exactly one change selector below a base path.
+    fn one_segment(path: &str, base: &str) -> bool {
+        path.strip_prefix(base)
+            .is_some_and(|change| !change.is_empty() && !change.contains('/'))
+    }
+
     /// Whether the path is one of the tap paths "Taps over HTTP" names.
     fn tap_path(&self, path: &str) -> bool {
-        let one_segment = |base: &str| {
-            path.strip_prefix(base)
-                .is_some_and(|change| !change.is_empty() && !change.contains('/'))
-        };
-        one_segment("/api/actions/")
+        Self::one_segment(path, "/api/actions/")
             || self
                 .projects
                 .iter()
-                .any(|project| one_segment(&format!("/p/{project}/api/actions/")))
+                .any(|project| Self::one_segment(path, &format!("/p/{project}/api/actions/")))
+    }
+
+    /// Whether the path is one of the commands paths.
+    fn commands_path(&self, path: &str) -> bool {
+        path == "/api/commands"
+            || self
+                .projects
+                .iter()
+                .any(|project| path == format!("/p/{project}/api/commands"))
+    }
+
+    /// Whether the path is one of the plan files paths.
+    fn files_path(&self, path: &str) -> bool {
+        Self::one_segment(path, "/api/files/")
+            || self
+                .projects
+                .iter()
+                .any(|project| Self::one_segment(path, &format!("/p/{project}/api/files/")))
+    }
+
+    /// The method a write path takes, if this path is one.
+    fn write_method(&self, path: &str) -> Option<&'static str> {
+        if self.tap_path(path) || self.commands && self.commands_path(path) {
+            return Some("POST");
+        }
+        if self.commands && self.files_path(path) {
+            return Some("PUT");
+        }
+        None
     }
 }
 
@@ -105,11 +144,18 @@ pub(crate) async fn check(State(guard): State<Guard>, request: Request, next: Ne
     if !guard.allows(request.headers()) {
         return answers::error(StatusCode::FORBIDDEN, "request refused");
     }
-    let tap = guard.tap_path(request.uri().path());
+    let path = request.uri().path();
+    let write = guard.write_method(path);
     let method = request.method();
     let read = method == Method::GET || method == Method::HEAD;
-    if !(read || method == Method::POST && tap) {
-        return answers::method_not_allowed(tap);
+    let allowed = read
+        || match write {
+            Some("POST") => method == Method::POST,
+            Some("PUT") => method == Method::PUT,
+            _ => false,
+        };
+    if !allowed {
+        return answers::method_not_allowed(write);
     }
     next.run(request).await
 }

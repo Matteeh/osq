@@ -4,7 +4,9 @@ use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{EventKind, Feature, FeatureError, Invocation, Output, Reaction, parse_event_line};
+use osq_core::{
+    EventKind, Feature, FeatureError, Invocation, Output, Printed, Reaction, parse_event_line,
+};
 use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor};
 
 use super::changes::delivered_changes;
@@ -23,6 +25,49 @@ pub struct CommandRun {
     pub failures: Vec<ReactionFailure>,
     /// Delivery warnings, in the order they happened.
     pub warnings: Vec<String>,
+}
+
+impl CommandRun {
+    /// What osq prints for this run: the command's output or error, then
+    /// delivery warnings and failures on stderr, with a failure making the
+    /// exit code 1.
+    ///
+    /// Implements: rust-loop/printed-run
+    #[must_use]
+    pub fn printed(self) -> Printed {
+        let (stdout, mut stderr, mut code) = match self.result {
+            Ok(output) => (output.text, stderr_text(&output.stderr), output.code),
+            Err(error) => (
+                String::new(),
+                format!("{}{error}\n", stderr_text(error.stderr())),
+                1,
+            ),
+        };
+        for warning in &self.warnings {
+            stderr.push_str(warning);
+            stderr.push('\n');
+        }
+        for failure in &self.failures {
+            stderr.push_str(&failure.to_string());
+            stderr.push('\n');
+            code = 1;
+        }
+        Printed {
+            stdout,
+            stderr,
+            code,
+        }
+    }
+}
+
+/// The text of stderr lines, each followed by its newline.
+fn stderr_text(lines: &[String]) -> String {
+    let mut text = String::new();
+    for line in lines {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
 }
 
 /// Delivery's failures and warnings, in the order they happened.

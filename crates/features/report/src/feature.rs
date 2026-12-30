@@ -30,7 +30,8 @@ impl Feature for ReportFeature {
                 "[--json]",
             )
             .in_group(CommandGroup::Inspection)
-            .with_option("--json", "output report as raw JSON"),
+            .with_option("--json", "output report as raw JSON")
+            .with_access(Access::Read),
             Command::new(
                 "query",
                 "run one read-only SELECT over the osq history tables",

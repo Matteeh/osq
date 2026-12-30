@@ -7,24 +7,28 @@ use axum::Router;
 use axum::extract::RawPathParams;
 use axum::routing::get;
 use serde_json::{Map, Value};
+use tokio::sync::Mutex;
 
-use super::actions::{self, Tap, TapSlot, Token};
-use super::guard::Guard;
+use super::actions::{self, Tap};
+use super::commands::{self, Commands};
+use super::files::{self, Files};
 use super::pages::Pages;
-use super::{answers, events};
+use super::proof::Proof;
+use super::{Turn, answers, events};
 use crate::{Announcer, Dashboard, Dispatch};
 
 /// Builds the router with one route per operation path, the event streams,
-/// the taps and the dashboard fallback.
+/// the taps, the remote paths and the dashboard fallback.
 pub(crate) fn router(
     dispatch: Dispatch,
     announcer: &Announcer,
-    token: &Token,
-    guard: &Guard,
+    tap_proof: &Proof,
+    command_proof: &Proof,
     dashboard: Dashboard,
 ) -> Router {
     let projects = dispatch.projects().to_vec();
     let operations = dispatch.operations();
+    let server = dispatch.is_server();
     let dispatch = Arc::new(dispatch);
     let mut router = Router::new();
     for (index, project) in projects.iter().enumerate() {
@@ -33,30 +37,30 @@ pub(crate) fn router(
         if index == 0 {
             router = router.route("/api/events", stream);
         }
-        let slot = TapSlot::new();
-        let prefixed_prefix = format!("/p/{}/api/actions/", project.name);
-        let prefixed = actions::route(Tap::new(
+        let turn: Turn = Arc::new(Mutex::new(()));
+        let tap = Tap::new(
             Arc::clone(&dispatch),
-            token.clone(),
-            slot.clone(),
+            tap_proof.clone(),
+            Arc::clone(&turn),
             project.name.clone(),
-            prefixed_prefix,
-            guard.clone(),
-        ));
+            format!("/p/{}/api/actions/", project.name),
+        );
         router = router.route(
             &format!("/p/{}/api/actions/{{change}}", project.name),
-            prefixed,
+            actions::route(tap),
         );
         if index == 0 {
-            let bare = actions::route(Tap::new(
+            let bare = Tap::new(
                 Arc::clone(&dispatch),
-                token.clone(),
-                slot,
+                tap_proof.clone(),
+                Arc::clone(&turn),
                 project.name.clone(),
                 "/api/actions/".to_owned(),
-                guard.clone(),
-            ));
-            router = router.route("/api/actions/{change}", bare);
+            );
+            router = router.route("/api/actions/{change}", actions::route(bare));
+        }
+        if server {
+            router = mount_remote(router, &dispatch, command_proof, &turn, project, index == 0);
         }
         for operation in &operations {
             let Some(path) = &operation.path else {
@@ -83,6 +87,56 @@ pub(crate) fn router(
         let pages = pages.clone();
         async move { pages.answer(&uri) }
     })
+}
+
+/// Mounts one project's commands and files paths, bare too for the first.
+fn mount_remote(
+    mut router: Router,
+    dispatch: &Arc<Dispatch>,
+    proof: &Proof,
+    turn: &Turn,
+    project: &crate::Project,
+    bare: bool,
+) -> Router {
+    let prefixed_commands = Commands::new(
+        Arc::clone(dispatch),
+        proof.clone(),
+        Arc::clone(turn),
+        project.name.clone(),
+    );
+    router = router.route(
+        &format!("/p/{}/api/commands", project.name),
+        commands::route(prefixed_commands),
+    );
+    let prefixed_files = Files::new(
+        Arc::clone(dispatch),
+        proof.clone(),
+        Arc::clone(turn),
+        project.name.clone(),
+        format!("/p/{}/api/files/", project.name),
+    );
+    router = router.route(
+        &format!("/p/{}/api/files/{{change}}", project.name),
+        files::route(prefixed_files),
+    );
+    if bare {
+        let bare_commands = Commands::new(
+            Arc::clone(dispatch),
+            proof.clone(),
+            Arc::clone(turn),
+            project.name.clone(),
+        );
+        router = router.route("/api/commands", commands::route(bare_commands));
+        let bare_files = Files::new(
+            Arc::clone(dispatch),
+            proof.clone(),
+            Arc::clone(turn),
+            project.name.clone(),
+            "/api/files/".to_owned(),
+        );
+        router = router.route("/api/files/{change}", files::route(bare_files));
+    }
+    router
 }
 
 /// Builds the GET and HEAD handler that calls one operation of one project.

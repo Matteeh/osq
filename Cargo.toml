@@ -15,6 +15,7 @@ members = [
     "crates/kernel/loop",
     "crates/kernel/config",
     "crates/kernel/sync",
+    "crates/kernel/remote",
     "crates/features/plan",
     "crates/features/approve",
     "crates/features/run",
@@ -57,6 +58,7 @@ osq-kernel-agents = { path = "crates/kernel/agents" }
 osq-kernel-loop = { path = "crates/kernel/loop" }
 osq-kernel-config = { path = "crates/kernel/config" }
 osq-kernel-sync = { path = "crates/kernel/sync" }
+osq-kernel-remote = { path = "crates/kernel/remote" }
 osq-feature-plan = { path = "crates/features/plan" }
 osq-feature-approve = { path = "crates/features/approve" }
 osq-feature-run = { path = "crates/features/run" }
@@ -91,6 +93,7 @@ proc-macro2 = { version = "1", features = ["span-locations"] }
 proptest = "1"
 toml = { version = "1", default-features = false, features = ["parse", "std", "serde"] }
 notify = "8.2.1"
+ureq = { version = "3", default-features = false, features = ["rustls"] }
 
 # Line tables keep test binaries small while a backtrace still names file and line.
 [profile.dev]

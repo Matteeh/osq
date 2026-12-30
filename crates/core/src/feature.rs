@@ -110,6 +110,9 @@ pub struct Command {
     pub options: Vec<CommandOption>,
     /// Who may use the command through a server.
     pub access: Access,
+    /// The arguments that keep one call of the command on the machine it was
+    /// typed on.
+    pub local_arguments: Vec<String>,
     /// What the command is when an AI client may call it as a tool.
     pub tool: Option<CommandTool>,
 }
@@ -136,6 +139,7 @@ impl Command {
             arguments: Vec::new(),
             options: Vec::new(),
             access: Access::default(),
+            local_arguments: Vec::new(),
             tool: None,
         }
     }
@@ -147,6 +151,31 @@ impl Command {
     pub fn with_access(mut self, access: Access) -> Self {
         self.access = access;
         self
+    }
+
+    /// Adds an argument that keeps a call of the command local.
+    ///
+    /// Implements: rust-core/local-arguments
+    #[must_use]
+    pub fn with_local_argument(mut self, argument: impl Into<String>) -> Self {
+        self.local_arguments.push(argument.into());
+        self
+    }
+
+    /// The access of one call with these arguments: [`Access::Local`] when one
+    /// of them equals a local argument, and the command's access otherwise.
+    ///
+    /// Implements: rust-core/local-arguments
+    #[must_use]
+    pub fn access_of(&self, args: &[String]) -> Access {
+        if args
+            .iter()
+            .any(|argument| self.local_arguments.contains(argument))
+        {
+            Access::Local
+        } else {
+            self.access
+        }
     }
 
     /// Sets the command's help group.
@@ -308,6 +337,19 @@ impl Output {
         self.stderr = lines.into_iter().map(Into::into).collect();
         self
     }
+}
+
+/// What a command line prints: its stdout, its stderr and its exit code.
+///
+/// Implements: rust-core/printed
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Printed {
+    /// The text to write to stdout.
+    pub stdout: String,
+    /// The text to write to stderr.
+    pub stderr: String,
+    /// The process exit code.
+    pub code: i32,
 }
 
 /// Why a command did not produce output.

@@ -40,7 +40,10 @@ fn plan_feature_commands() {
             "print the read-only brief queue projection",
             "[approve]",
         )
-        .in_group(CommandGroup::Plumbing),
+        .in_group(CommandGroup::Plumbing)
+        .with_access(Access::Read)
+        .with_local_argument("approve")
+        .with_local_argument("--autopilot"),
         "the queue command"
     );
     assert_eq!(
@@ -67,6 +70,7 @@ fn plan_feature_commands() {
         )
         .with_option("--brief <file>", "brief file path or - for stdin")
         .with_access(Access::Plan)
+        .with_local_argument("--brief")
         .as_tool(
             CommandTool::new("Prepare a change and hand off to your planning tool")
                 .with_input("change", "the change's id or full folder name"),

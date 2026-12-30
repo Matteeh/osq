@@ -16,7 +16,7 @@ pub use model::{
 };
 pub use plan_files::{
     PlanFileError, awaits_approval, delete_plan_file, list_plan_files, read_plan_file,
-    write_plan_file,
+    read_plan_files, replace_plan_files, write_plan_file,
 };
 pub use query::tables::{HISTORY_TABLES, HistoryTable};
 pub use query::{HistoryQueryError, HistoryRows, HistoryValue, query_history};

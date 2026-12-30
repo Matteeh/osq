@@ -1,5 +1,6 @@
 //! The plan files of one change folder: listing, reading, writing and deleting.
 
+use std::collections::BTreeMap;
 use std::fmt;
 use std::fs;
 use std::io;
@@ -102,6 +103,51 @@ pub fn write_plan_file(folder: &Path, path: &str, text: &str) -> Result<(), Plan
 pub fn delete_plan_file(folder: &Path, path: &str) -> Result<(), PlanFileError> {
     let target = resolve_plan_file(folder, path)?;
     fs::remove_file(target).map_err(|error| io_error(path, error))
+}
+
+/// Reads every plan file of `folder`, by its path.
+///
+/// # Errors
+///
+/// Returns the failure of listing the folder or reading one of its files.
+///
+/// Implements: rust-storage/plan-file-sets
+pub fn read_plan_files(folder: &Path) -> Result<BTreeMap<String, String>, PlanFileError> {
+    let paths = list_plan_files(folder)?;
+    let mut files = BTreeMap::new();
+    for path in paths {
+        let text = read_plan_file(folder, &path)?;
+        files.insert(path, text);
+    }
+    Ok(files)
+}
+
+/// Makes the plan of `folder` exactly `files`, writing them all before deleting
+/// the ones `files` leaves out.
+///
+/// # Errors
+///
+/// Returns `Outside` for any refused path before anything is written, and the
+/// file system failure of reading, writing or deleting a file otherwise.
+///
+/// Implements: rust-storage/plan-file-sets
+pub fn replace_plan_files(
+    folder: &Path,
+    files: &BTreeMap<String, String>,
+) -> Result<(), PlanFileError> {
+    for path in files.keys() {
+        resolve_plan_file(folder, path)?;
+    }
+    let existing = list_plan_files(folder)?;
+    for (path, text) in files {
+        write_plan_file(folder, path, text)?;
+    }
+    for path in existing {
+        if !files.contains_key(&path) {
+            delete_plan_file(folder, &path)?;
+        }
+    }
+    Ok(())
 }
 
 /// Says whether `folder` has no `.run/approved`.

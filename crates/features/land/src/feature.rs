@@ -37,14 +37,16 @@ impl Feature for LandFeature {
                 "<id>",
             )
             .in_group(CommandGroup::Plumbing)
-            .with_argument("<id>", "the change's id or full folder name"),
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_access(Access::Human),
             Command::new(
                 "message",
                 "print an archived change's land commit message",
                 "<id>",
             )
             .in_group(CommandGroup::Plumbing)
-            .with_argument("<id>", "the change's id or full folder name"),
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_access(Access::Read),
         ]
     }
 

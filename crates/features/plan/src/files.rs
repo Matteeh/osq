@@ -1,14 +1,16 @@
-//! The five plan file operations on a change that waits for approval.
+//! The plan file operations on a change that waits for approval.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use osq_core::{Access, Call, FeatureError, Operation, Reply};
 use osq_kernel_config::load_config;
 use osq_kernel_storage::{
     ChangeEntry, Location, PlanFileError, awaits_approval, delete_plan_file, find_change,
-    list_changes, list_plan_files, list_tree_changes, read_plan_file, write_plan_file,
+    list_changes, list_plan_files, list_tree_changes, read_plan_file, read_plan_files,
+    replace_plan_files, write_plan_file,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::trees;
 
@@ -22,10 +24,14 @@ const TEXT: &str = "the text to write";
 const OLD_TEXT: &str = "the text to replace";
 /// The description of the `new_text` input.
 const NEW_TEXT: &str = "the replacement text";
+/// The description of the `files` input.
+const FILES: &str = "the files to keep, by path to text";
 
-/// The five operations, each marked as a tool and without a path.
+/// The five operations, each marked as a tool and without a path, then the two
+/// set operations, which are no tools.
 ///
 /// Implements: rust-plan/plan-file-operations
+/// Implements: rust-plan/plan-file-set-operations
 pub(crate) fn operations() -> Vec<Operation> {
     vec![
         Operation::new("list_files", "List every file in a change folder")
@@ -58,10 +64,17 @@ pub(crate) fn operations() -> Vec<Operation> {
             .with_input("change", CHANGE)
             .with_input("path", PATH)
             .as_tool(),
+        Operation::new("read_files", "Read every file in a change folder")
+            .with_access(Access::Read)
+            .with_input("change", CHANGE),
+        Operation::new("replace_files", "Replace every file in a change folder")
+            .with_access(Access::Plan)
+            .with_input("change", CHANGE)
+            .with_input("files", FILES),
     ]
 }
 
-/// Answers one of the five operations, refusing an unknown one.
+/// Answers one of the operations, refusing an unknown one.
 ///
 /// # Errors
 ///
@@ -70,6 +83,7 @@ pub(crate) fn operations() -> Vec<Operation> {
 /// change, an unmatched change, or a refused file operation.
 ///
 /// Implements: rust-plan/plan-file-operations
+/// Implements: rust-plan/plan-file-set-operations
 pub(crate) fn call(call: &Call) -> Result<Reply, FeatureError> {
     match call.operation.as_str() {
         "list_files" => list_files(call),
@@ -77,6 +91,8 @@ pub(crate) fn call(call: &Call) -> Result<Reply, FeatureError> {
         "write_file" => write_file(call),
         "edit_file" => edit_file(call),
         "delete_file" => delete_file(call),
+        "read_files" => read_files(call),
+        "replace_files" => replace_files(call),
         _ => Err(FeatureError::unknown_operation(call.operation.as_str())),
     }
 }
@@ -87,7 +103,7 @@ pub(crate) fn call(call: &Call) -> Result<Reply, FeatureError> {
 fn list_files(call: &Call) -> Result<Reply, FeatureError> {
     let change = string(call, "change")?;
     let folder = resolve(&call.root, &call.operation, change)?;
-    let files = list_plan_files(&folder).map_err(|error| storage_error(&error))?;
+    let files = list_plan_files(&folder.path).map_err(|error| storage_error(&error))?;
     Ok(text_reply(files.join("\n")))
 }
 
@@ -98,7 +114,7 @@ fn read_file(call: &Call) -> Result<Reply, FeatureError> {
     let change = string(call, "change")?;
     let path = string(call, "path")?;
     let folder = resolve(&call.root, &call.operation, change)?;
-    let text = read_plan_file(&folder, path).map_err(|error| storage_error(&error))?;
+    let text = read_plan_file(&folder.path, path).map_err(|error| storage_error(&error))?;
     Ok(text_reply(text))
 }
 
@@ -110,7 +126,7 @@ fn write_file(call: &Call) -> Result<Reply, FeatureError> {
     let path = string(call, "path")?;
     let text = string(call, "text")?;
     let folder = resolve(&call.root, &call.operation, change)?;
-    write_plan_file(&folder, path, text).map_err(|error| storage_error(&error))?;
+    write_plan_file(&folder.path, path, text).map_err(|error| storage_error(&error))?;
     Ok(text_reply(format!("wrote {path} ({} bytes)", text.len())))
 }
 
@@ -129,7 +145,7 @@ fn edit_file(call: &Call) -> Result<Reply, FeatureError> {
         ));
     }
     let folder = resolve(&call.root, &call.operation, change)?;
-    let text = read_plan_file(&folder, path).map_err(|error| storage_error(&error))?;
+    let text = read_plan_file(&folder.path, path).map_err(|error| storage_error(&error))?;
     let count = text.matches(old_text).count();
     if count == 0 {
         return Err(FeatureError::conflict(format!(
@@ -142,7 +158,7 @@ fn edit_file(call: &Call) -> Result<Reply, FeatureError> {
         )));
     }
     let updated = text.replacen(old_text, new_text, 1);
-    write_plan_file(&folder, path, &updated).map_err(|error| storage_error(&error))?;
+    write_plan_file(&folder.path, path, &updated).map_err(|error| storage_error(&error))?;
     Ok(text_reply(format!("edited {path}")))
 }
 
@@ -153,8 +169,54 @@ fn delete_file(call: &Call) -> Result<Reply, FeatureError> {
     let change = string(call, "change")?;
     let path = string(call, "path")?;
     let folder = resolve(&call.root, &call.operation, change)?;
-    delete_plan_file(&folder, path).map_err(|error| storage_error(&error))?;
+    delete_plan_file(&folder.path, path).map_err(|error| storage_error(&error))?;
     Ok(text_reply(format!("deleted {path}")))
+}
+
+/// Reads every plan file of one change folder, with the folder's name.
+///
+/// Implements: rust-plan/plan-file-set-operations
+fn read_files(call: &Call) -> Result<Reply, FeatureError> {
+    let change = string(call, "change")?;
+    let folder = resolve(&call.root, &call.operation, change)?;
+    let files = read_plan_files(&folder.path).map_err(|error| storage_error(&error))?;
+    Ok(Reply::json(json!({"folder": folder.name, "files": files})))
+}
+
+/// Replaces every plan file of one change folder and answers their count.
+///
+/// Implements: rust-plan/plan-file-set-operations
+fn replace_files(call: &Call) -> Result<Reply, FeatureError> {
+    let change = string(call, "change")?;
+    let files = files_input(call)?;
+    let folder = resolve(&call.root, &call.operation, change)?;
+    replace_plan_files(&folder.path, &files).map_err(|error| storage_error(&error))?;
+    Ok(Reply::json(
+        json!({"folder": folder.name, "files": files.len()}),
+    ))
+}
+
+/// Reads the `files` input as an object of path to text, or refuses it.
+///
+/// Implements: rust-plan/plan-file-set-operations
+fn files_input(call: &Call) -> Result<BTreeMap<String, String>, FeatureError> {
+    let Some(object) = call.input.get("files").and_then(Value::as_object) else {
+        return Err(FeatureError::usage(
+            call.operation.as_str(),
+            "files must be an object of path to text",
+        ));
+    };
+    let mut files = BTreeMap::new();
+    for (path, value) in object {
+        let Some(text) = value.as_str() else {
+            return Err(FeatureError::usage(
+                call.operation.as_str(),
+                "files must be an object of path to text",
+            ));
+        };
+        files.insert(path.clone(), text.to_owned());
+    }
+    Ok(files)
 }
 
 /// Reads one named input as a string, or refuses with a usage error.
@@ -184,10 +246,18 @@ fn storage_error(error: &PlanFileError) -> FeatureError {
     }
 }
 
+/// A resolved change folder: its path and its own folder name.
+struct Resolved {
+    /// Where the change folder sits.
+    path: PathBuf,
+    /// The folder's own name, such as `001-demo`.
+    name: String,
+}
+
 /// Finds the change folder a selector names, refusing an approved or archived one.
 ///
 /// Implements: rust-plan/plan-file-operations
-fn resolve(root: &Path, operation: &str, selector: &str) -> Result<PathBuf, FeatureError> {
+fn resolve(root: &Path, operation: &str, selector: &str) -> Result<Resolved, FeatureError> {
     let entries = list_changes(root);
     let active_error = match find_change(&entries, selector, false, &[Location::Active]) {
         Ok(entry) => return ready(entry),
@@ -215,9 +285,12 @@ fn resolve(root: &Path, operation: &str, selector: &str) -> Result<PathBuf, Feat
 /// Gives a found active change's folder when it waits for approval.
 ///
 /// Implements: rust-plan/plan-file-operations
-fn ready(entry: &ChangeEntry) -> Result<PathBuf, FeatureError> {
+fn ready(entry: &ChangeEntry) -> Result<Resolved, FeatureError> {
     if awaits_approval(&entry.path) {
-        Ok(entry.path.clone())
+        Ok(Resolved {
+            path: entry.path.clone(),
+            name: entry.folder.clone(),
+        })
     } else {
         Err(approved(&entry.folder))
     }

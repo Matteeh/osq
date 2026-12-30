@@ -28,11 +28,11 @@ pub(crate) fn error(status: StatusCode, message: &str) -> Response {
 }
 
 /// Answers a refused method with 405 and its `Allow` header.
-pub(crate) fn method_not_allowed(tap: bool) -> Response {
-    let allow = if tap {
-        HeaderValue::from_static("GET, HEAD, POST")
-    } else {
-        HeaderValue::from_static("GET, HEAD")
+pub(crate) fn method_not_allowed(write: Option<&str>) -> Response {
+    let allow = match write {
+        Some("POST") => HeaderValue::from_static("GET, HEAD, POST"),
+        Some("PUT") => HeaderValue::from_static("GET, HEAD, PUT"),
+        _ => HeaderValue::from_static("GET, HEAD"),
     };
     let mut response = error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
     response.headers_mut().insert(header::ALLOW, allow);

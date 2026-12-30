@@ -123,10 +123,11 @@ order:
    equal to an entry of `allowed_hosts`. Otherwise the answer is 403 with
    `{"error":"request refused"}`, for a read too, so a page of another site
    cannot read a project through a name it controls.
-2. The method is GET or HEAD, or POST on a path of "Taps over HTTP".
-   Otherwise the answer is 405 with `{"error":"method not allowed"}` and
-   `Allow: GET, HEAD`, or `Allow: GET, HEAD, POST` on a path of "Taps over
-   HTTP".
+2. The method is GET or HEAD, or the one that the path below `/api/` or
+   `/p/<project>/api/` takes for a write: POST for `actions/<change>`, and on a
+   server that runs commands for other machines also POST for `commands` and PUT
+   for `files/<change>`. Otherwise the answer is 405 with `{"error":"method not
+   allowed"}` and an `Allow` that names GET, HEAD and that method.
 
 #### Scenario: Hosts a request may name
 - **WHEN** a server on port `<port>` with the allowed hosts `box.example.ts.net` and `box.lan:8443` gets a GET of a path it answers, with the row's `Host` headers, and then a POST with the host `evil.example`
@@ -522,8 +523,9 @@ Warnings, and then the failures of the features that react, SHALL follow in
 - **THEN** the first gives the code 1, no stdout, `one\ntwo\n` as stderr and the error `land failed: not archived`, and the others `NotAllowed("land")` twice, the command's result, `UnknownProject("other")` and `UnknownOperation("land")`
 
 ### Requirement: Write token
-Each `HttpServer` SHALL make one token when it starts: 32 bytes from the
-operating system's random source, as 64 hex digits. It SHALL be kept in memory
+Each `HttpServer` SHALL make one token for taps when it starts, and another for
+"Commands from another machine" when it runs them: 32 bytes from the
+operating system's random source, as 64 hex digits. Each SHALL be kept in memory
 only, and SHALL never be logged or written to a file.
 
 #### Scenario: A token for each start
@@ -546,7 +548,8 @@ POST runs one tap as `Caller::Person`. The checks come in this order:
    `\` or NUL, and does not start with `-`, so no path reaches an option.
    Otherwise the answer is 400 with `{"error":"unsafe change selector"}`, for
    GET too.
-3. No other tap runs on the project, else 409 with `{"error":"another action
+3. No other tap runs on the project, and no write of "Commands from another
+   machine", else 409 with `{"error":"another action
    is running"}`. The request SHALL not wait.
 4. The body reads as "Tap bodies" says.
 
@@ -573,13 +576,14 @@ refused body and a panic SHALL free the project for the next tap.
 - **THEN** the second gets 409, the first 200, and the last three 400, 500 with `the call stopped`, and 200
 
 ### Requirement: Write proof
-A POST SHALL prove that it comes from osq's own page with all three of these:
+A write SHALL prove that it comes from osq's own page, or from an osq that read
+the token, with all three of these:
 
 - exactly one `Origin` header, which is `http://` or `https://` followed by a
   host that "Request guard" allows;
 - a `Content-Type` whose media type is `application/json`, in any case and with
   any parameters;
-- an `X-Osq-Token` header equal to the "Write token", compared in a time that
+- an `X-Osq-Token` header equal to the "Write token" of its path, compared in a time that
   says nothing about where the two differ.
 
 It SHALL be checked before the body is read.
@@ -697,3 +701,77 @@ dashboard can be named.
 #### Scenario: A program without its dashboard
 - **WHEN** a server with an empty `Dashboard` gets `/`, `/p/box/`, `/assets/index-JvbK_tRa.js` and an operation's path
 - **THEN** the first two are 200 with an HTML page that holds `<code>pnpm build</code>`, the third is 404 and the last one 200
+
+### Requirement: Forwarded commands
+`CommandLine` in `osq-server` SHALL be a command's name and its arguments as
+someone typed them on another machine. `Dispatch::forward(caller, project,
+line) -> Result<Printed, DispatchError>` SHALL run it on the project through
+rust-loop `run_command` and give the run's `printed()`. It SHALL refuse, before
+any feature runs, a project not served, a command no feature lists, and a
+caller who may not use rust-core `access_of` for the arguments.
+`only_reads(line)` SHALL say whether that access is `Read`.
+
+`Dispatch::as_server()` SHALL give a dispatch that lets other machines run
+commands, and `is_server()` say whether it does. `Dispatch::new` does not, and
+neither does `osq serve`.
+
+#### Scenario: Forwarding callers
+- **WHEN** each caller forwards a command of each access level, without a socket
+- **THEN** a visitor runs only `Read`, a planner also `Plan`, a person also `Human`, and nobody `Local`; the rest is `NotAllowed` with the command's name; only the `Read` one only reads; and the project `other` is `UnknownProject`
+
+### Requirement: Commands from another machine
+A server over a dispatch that `is_server()` SHALL answer
+`/p/<project>/api/commands` for its project and `/api/commands` for the first one. GET SHALL give
+`{"token": <token>}`, the second "Write token", and refuse a foreign `Origin` as
+"Taps over HTTP" does.
+
+POST SHALL need the "Write proof" and a body of at most 1 MiB,
+`{"command": <text>, "args": [<text>]}`. It SHALL run that command line as
+`Caller::Person` and answer 200 with `stdout`, `stderr` and `exitCode` when the
+command ends, whatever its code. The connection SHALL stay open until then, and
+the command SHALL run on when the client goes away.
+
+A command line that only reads SHALL run at once. Every other one SHALL wait
+for its turn. A project has one turn to write, which commands, uploaded plan
+files and taps share, so two of them never run at the same time.
+
+#### Scenario: A command from another machine
+- **WHEN** a client sends the row's command line to both paths, over a feature that prints its command and arguments with the code 3
+- **THEN** each gets the row's answer:
+
+| Command line | Answer |
+|---|---|
+| `status` | 200, `status \n`, code 3 |
+| `plan` with `a b` and an empty argument | 200, `plan a b\|\n`, code 3 |
+| `land`, which fails after a line on stderr | 200, no stdout, the line and `land failed: not archived\n`, code 1 |
+| `watch`, a `Local` command | 403 `not allowed: watch` |
+| `status` with a local argument | 403 `not allowed: status` |
+| `nope` | 404 `unknown operation: nope` |
+| `land`, which panics | 500 `the call stopped` |
+| `land` after that | 200 |
+
+#### Scenario: Refused remote writes
+- **WHEN** a client sends a body that is not JSON, a list, or an object with no `command`, no `args`, a number as the command, a text as `args` or a number in them; then a command and an upload with a wrong token; then a GET of both endpoints with a foreign `Origin`; then another method
+- **THEN** the bodies get 400 with `body is not valid JSON`, `body must be a JSON object` and `body must be {"command": "<name>", "args": ["<text>"]}`; the wrong tokens 403 with `write request refused`; the foreign reads 403 with `request refused`; and the methods 405 with the `Allow` of "Request guard"
+
+#### Scenario: One write at a time
+- **WHEN** a forwarded `land` runs until the test lets it go on, and a `status`, a `plan`, an upload of plan files and a tap come
+- **THEN** `status` ends at once, the tap gets 409, and the other two end with 200, but only after `land`
+
+#### Scenario: No commands from osq serve
+- **WHEN** a server over a dispatch that is no server gets a GET, a POST and a PUT of `/api/commands` and `/p/box/api/files/1`
+- **THEN** each GET is 404, and the others are 405 with `Allow: GET, HEAD`
+
+### Requirement: Plan files from another machine
+A server over a dispatch that `is_server()` SHALL answer
+`/p/<project>/api/files/{change}` for its project and `/api/files/{change}` for
+the first one. GET SHALL answer the operation `read_files` for the change as a
+visitor, and refuse a foreign `Origin`. PUT SHALL need the "Write proof" and a
+JSON object as its body, and answer the operation `replace_files` as a planner,
+with the path's change and the body's `files` and nothing else from the body.
+It waits for its turn as a command does. An unsafe change is refused as "Taps
+over HTTP" says. No other path of the server writes a file.
+
+#### Scenario: Plan files from another machine
+- **WHEN** a client reads and replaces the files of the change `1`, with a body that also holds `change` as `2` and another member, then replaces those of `9`, which the feature refuses as approved, then names `..%2Fx` and `-p`
+- **THEN** the feature gets `{"change":"1"}` and then `{"change":"1","files":{...}}`, and the answers are 200, 200, 409 with the feature's text, and 400 with `unsafe change selector`

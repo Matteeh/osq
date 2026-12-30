@@ -178,11 +178,12 @@ change it names. A stream with nothing to show is empty.
 - **THEN** stdout is `made`, stderr is `watch passed over byte 0 of change.jsonl in 001-a: line is not one JSON object\n`, and the code is 0
 
 ### Requirement: CLI entry point
-The `osq` binary's `main` SHALL call `run_cli` with `features()`, the
-process's current directory as the root and the process's arguments after
-the program name, write the result's stdout and stderr to the process's
+The `osq` binary's `main` SHALL call `run_cli` with `features()`, the process's current directory as the root and the process's arguments after
+the program name, or, when `OSQ_SERVER` names a server, "Remote command line"
+with the folder `HOME` names, write the result's stdout and stderr to the process's
 stdout and stderr, and exit with its code. An argument that is not valid
-UTF-8, or a current directory that cannot be read, SHALL print a one-line
+UTF-8, a current directory that cannot be read, or an `OSQ_SERVER` that rust-remote
+"Server address" refuses, SHALL print a one-line
 error to stderr and exit 1.
 
 #### Scenario: Binary exit code
@@ -455,6 +456,8 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `write_file` | `Plan` | none |
 | `edit_file` | `Plan` | none |
 | `delete_file` | `Plan` | none |
+| `read_files` | `Read` | none |
+| `replace_files` | `Plan` | none |
 | `inbox` | `Read` | `inbox` |
 | `report` | `Read` | `report` |
 | `change` | `Read` | `changes/{change}` |
@@ -540,3 +543,67 @@ as a tool, even by its name.
 #### Scenario: A planning session
 - **WHEN** the built `osq mcp` runs in a project whose change `001-demo` holds a `brief.md`, and gets, all before any answer, the handshake and calls of `plan`, `read_file` of `plan-prompt.md`, `write_file` and `read_file` of `tasks/1.md`, `write_file` of `../x.md` and `lint`, and stdin closes
 - **THEN** every line on stdout is JSON, each request has one answer, the prompt and the task read back as written, `../x.md` fails and is not written, `lint` reports the unfinished plan, and the command ends with code 0
+
+### Requirement: Command access
+Every command of `features()` SHALL have the access and the local arguments of
+its row, so what a server runs for another machine is decided in one table.
+
+#### Scenario: Access of every command
+- **WHEN** a test reads the commands of `features()`
+- **THEN** they are exactly these, in this order:
+
+| Command | Access | Local arguments |
+|---|---|---|
+| `queue` | `Read` | `approve`, `--autopilot` |
+| `plan` | `Plan` | `--brief` |
+| `approve`, `reject` | `Human` | none |
+| `run`, `archive` | `Local` | none |
+| `land`, `sync` | `Human` | none |
+| `message`, `inbox`, `report`, `query`, `show`, `spec`, `status` | `Read` | none |
+| `lint` | `Plan` | none |
+| `doctor` | `Local` | none |
+| `retry` | `Human` | none |
+| `manual`, `init`, `watch`, `serve`, `mcp`, `capability` | `Local` | none |
+
+### Requirement: Remote command line
+`run_cli_on(features, server, home, args) -> CliResult` SHALL run one command
+line on the server through rust-remote "Remote command", and give what it
+printed. It reads the line as "Command line result" does. Help, the version and
+the reference document come from this program, and so does the refusal of a name
+no feature lists. An error of rust-remote SHALL be one line on stderr with the
+code 1. A project's own folder is not needed, and nothing of it is read.
+
+#### Scenario: Same output from another machine
+- **WHEN** a server over a dispatch `as_server()` runs over `features()` and a project, and the built binary runs in an empty folder with `OSQ_SERVER` naming it and the row's arguments
+- **THEN** its stdout, stderr and exit code are those of `run_cli` in the project itself:
+
+| Arguments |
+|---|
+| none |
+| `--json` |
+| `status` |
+| `show`, `1` |
+| `show`, `404` |
+| `spec`, `demo` |
+| `queue` |
+| `query`, `SELECT 1 AS one` |
+| `approve` |
+
+#### Scenario: Plan from another machine
+- **WHEN** the binary there runs `plan 1`, someone adds a delta to the copy and deletes its `brief.md`, and the binary runs `lint 001-sum`
+- **THEN** the first prints the handoff with the copy's path and no path of the server, and the copy holds the server's `plan-prompt.md`; after the second, the server's change has the delta and no `brief.md`, and its output is that of `lint` in the project itself
+
+#### Scenario: Local command with a server
+- **WHEN** the binary there runs the row's arguments
+- **THEN** it prints nothing on stdout, the row's text on stderr, and exits 1, and `plan --help` prints the help of `plan`:
+
+| Arguments | Stderr |
+|---|---|
+| `watch`, `serve` or `mcp` | `osq <command> runs only locally; unset OSQ_SERVER to run it here, or run it on the server` |
+| `queue`, `approve` | `osq queue approve` and the same |
+| `plan`, `x`, `--brief`, `b.md` | `osq plan --brief` and the same |
+| `nope` | `unknown command: nope` |
+
+#### Scenario: Server values
+- **WHEN** the binary runs `spec demo` in the project with `OSQ_SERVER` as one space, and as `box`
+- **THEN** the first runs there and exits 0, and the second exits 1 with `osq: OSQ_SERVER must look like https://<host>/p/<project>/: box`

@@ -8,7 +8,7 @@ mod reference;
 
 use std::path::Path;
 
-use osq_core::{Command, Feature, Invocation};
+use osq_core::{Command, Feature, FeatureError, Invocation, Printed};
 use osq_feature_approve::ApproveFeature;
 use osq_feature_archive::ArchiveFeature;
 use osq_feature_capability::CapabilityFeature;
@@ -25,6 +25,7 @@ use osq_feature_retry::RetryFeature;
 use osq_feature_run::RunFeature;
 use osq_feature_show::ShowFeature;
 use osq_feature_watch::WatchFeature;
+use osq_kernel_remote::Server;
 use osq_server::{McpFeature, ServeFeature};
 
 /// The first line of the top-level help.
@@ -36,15 +37,7 @@ const TOP_HINT: &str = "Run osq with no command first: it shows what needs you."
 /// The result of running one command line.
 ///
 /// Implements: rust-cli/command-line-result
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CliResult {
-    /// The text to write to stdout.
-    pub stdout: String,
-    /// The text to write to stderr.
-    pub stderr: String,
-    /// The process exit code.
-    pub code: i32,
-}
+pub type CliResult = Printed;
 
 /// Every feature crate that implements `Feature`, in registry order.
 ///
@@ -92,30 +85,91 @@ pub fn features() -> Vec<Box<dyn Feature>> {
 /// Implements: rust-cli/command-dispatch
 #[must_use]
 pub fn run_cli(features: &[Box<dyn Feature>], root: &Path, args: &[String]) -> CliResult {
+    match decide(features, args) {
+        Decision::Print(result) => result,
+        Decision::Dispatch { name, args } => dispatch(features, root, name, args),
+    }
+}
+
+/// Runs one command line on `server`, the folder `home` holds its copies in.
+///
+/// Help, the version, the reference document and the refusal of an unknown
+/// command come from this program. Every other command line goes to the server
+/// through rust-remote.
+///
+/// Implements: rust-cli/remote-command-line
+#[must_use]
+pub fn run_cli_on(
+    features: &[Box<dyn Feature>],
+    server: &Server,
+    home: &Path,
+    args: &[String],
+) -> CliResult {
+    match decide(features, args) {
+        Decision::Print(result) => result,
+        Decision::Dispatch { name, args } => {
+            let Some(command) = find_command(features, name) else {
+                return failure(&format!("{}\n", FeatureError::unknown_command(name)));
+            };
+            match osq_kernel_remote::run(server, home, &command, args) {
+                Ok(printed) => printed,
+                Err(error) => failure(&format!("{error}\n")),
+            }
+        }
+    }
+}
+
+/// What a command line decided before dispatch.
+enum Decision<'a> {
+    /// A result this program prints without running a feature.
+    Print(CliResult),
+    /// One command to run with its arguments.
+    Dispatch {
+        /// The command's name.
+        name: &'a str,
+        /// The arguments after the command's name.
+        args: &'a [String],
+    },
+}
+
+/// Decides what a command line asks for before any feature runs.
+fn decide<'a>(features: &[Box<dyn Feature>], args: &'a [String]) -> Decision<'a> {
     if let Some(name) = bare_command(args) {
-        return dispatch(features, root, name, args);
+        return Decision::Dispatch { name, args };
     }
     let (first, rest) = args
         .split_first()
         .expect("a command line that is not bare names its command");
     if is_version(first) {
-        return help(&format!("{}\n", env!("CARGO_PKG_VERSION")));
+        return Decision::Print(help(&format!("{}\n", env!("CARGO_PKG_VERSION"))));
     }
     if args.len() == 2
         && is_top_help(first)
         && args.get(1).is_some_and(|argument| argument == "--json")
     {
-        return help(&format!("{}\n", reference::json(features)));
+        return Decision::Print(help(&format!("{}\n", reference::json(features))));
     }
     if is_top_help(first) {
-        return help(&top_help(features));
+        return Decision::Print(help(&top_help(features)));
     }
     if args.get(1).is_some_and(|argument| is_help(argument))
         && let Some(command) = find_command(features, first)
     {
-        return help(&command_help(&command));
+        return Decision::Print(help(&command_help(&command)));
     }
-    dispatch(features, root, first, rest)
+    Decision::Dispatch {
+        name: first,
+        args: rest,
+    }
+}
+
+/// A failed result with `stderr` on stderr and the code 1.
+fn failure(stderr: &str) -> CliResult {
+    CliResult {
+        stdout: String::new(),
+        stderr: stderr.to_owned(),
+        code: 1,
+    }
 }
 
 /// A successful result with help text on stdout.
@@ -130,39 +184,7 @@ fn help(text: &str) -> CliResult {
 /// Runs one command through the loop's entry point and prints its reports.
 fn dispatch(features: &[Box<dyn Feature>], root: &Path, name: &str, args: &[String]) -> CliResult {
     let invocation = Invocation::new(root, name, args.to_vec());
-    let run = osq_kernel_loop::run_command(features, &invocation);
-    let (stdout, mut stderr, mut code) = match run.result {
-        Ok(output) => (output.text, stderr_text(&output.stderr), output.code),
-        Err(error) => (
-            String::new(),
-            format!("{}{error}\n", stderr_text(error.stderr())),
-            1,
-        ),
-    };
-    for warning in &run.warnings {
-        stderr.push_str(warning);
-        stderr.push('\n');
-    }
-    for failure in &run.failures {
-        stderr.push_str(&failure.to_string());
-        stderr.push('\n');
-        code = 1;
-    }
-    CliResult {
-        stdout,
-        stderr,
-        code,
-    }
-}
-
-/// The text of stderr lines, each followed by its newline.
-fn stderr_text(lines: &[String]) -> String {
-    let mut text = String::new();
-    for line in lines {
-        text.push_str(line);
-        text.push('\n');
-    }
-    text
+    osq_kernel_loop::run_command(features, &invocation).printed()
 }
 
 /// Finds the command a name belongs to, in registry and command order.

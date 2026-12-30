@@ -4,6 +4,8 @@ use std::env;
 use std::io::{self, Write};
 use std::path::PathBuf;
 
+use osq_kernel_remote::Server;
+
 /// Runs one command line from the process's arguments and current directory.
 ///
 /// Implements: rust-cli/cli-entry-point
@@ -24,8 +26,14 @@ fn main() {
 /// Reads the invocation's inputs and runs the CLI, or returns one error line.
 fn run() -> Result<osq_cli::CliResult, String> {
     let args = arguments()?;
-    let root = root()?;
-    Ok(osq_cli::run_cli(&osq_cli::features(), &root, &args))
+    let features = osq_cli::features();
+    if let Some(server) = server()? {
+        let home = home()?;
+        Ok(osq_cli::run_cli_on(&features, &server, &home, &args))
+    } else {
+        let root = root()?;
+        Ok(osq_cli::run_cli(&features, &root, &args))
+    }
 }
 
 /// The process's arguments after the program name, all as UTF-8.
@@ -41,6 +49,24 @@ fn arguments() -> Result<Vec<String>, String> {
             })
         })
         .collect()
+}
+
+/// The server `OSQ_SERVER` names, or none when it is unset or blank.
+fn server() -> Result<Option<Server>, String> {
+    let Some(value) = env::var_os("OSQ_SERVER") else {
+        return Ok(None);
+    };
+    let value = value
+        .into_string()
+        .map_err(|_| "osq: OSQ_SERVER is not valid UTF-8".to_owned())?;
+    Server::read(&value).map_err(|error| format!("osq: {error}"))
+}
+
+/// The folder `HOME` names, for the remote working copies.
+fn home() -> Result<PathBuf, String> {
+    env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or_else(|| "osq: HOME is not set".to_owned())
 }
 
 /// The process's current directory, as the project root.

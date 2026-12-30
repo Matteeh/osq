@@ -3,6 +3,7 @@
 
 use std::io;
 use std::net::{SocketAddr, TcpListener};
+use std::sync::Arc;
 
 use axum::middleware;
 use tokio::runtime::Runtime;
@@ -11,12 +12,19 @@ use crate::{Dispatch, dashboard::Dashboard};
 
 mod actions;
 mod answers;
+mod commands;
 mod events;
+mod files;
 mod guard;
 mod pages;
+mod paths;
+mod proof;
 mod routes;
 
 pub use events::Announcer;
+
+/// One project's turn to write, shared by commands, uploads and taps.
+pub(crate) type Turn = Arc<tokio::sync::Mutex<()>>;
 
 /// Settings the HTTP server reads from `[serve]`.
 ///
@@ -53,7 +61,7 @@ impl HttpServer {
     ///
     /// Returns the IO error when the listener cannot be read, set
     /// non-blocking or handed to tokio, when the system gives no random bytes
-    /// for the write token, or when the runtime cannot be built.
+    /// for the write tokens, or when the runtime cannot be built.
     ///
     /// Implements: rust-server/http-server
     pub fn start(
@@ -63,7 +71,9 @@ impl HttpServer {
     ) -> io::Result<Self> {
         let address = listener.local_addr()?;
         listener.set_nonblocking(true)?;
-        let token = actions::Token::generate()?;
+        let tap_token = proof::Token::generate()?;
+        let command_token = proof::Token::generate()?;
+        let server = dispatch.is_server();
         let max_calls = usize::try_from(settings.max_calls)
             .unwrap_or(usize::MAX)
             .max(1);
@@ -77,8 +87,10 @@ impl HttpServer {
             .iter()
             .map(|project| project.name.clone())
             .collect();
-        let guard = guard::Guard::new(address.port(), settings.allowed_hosts, projects);
-        let router = routes::router(dispatch, &announcer, &token, &guard, settings.dashboard);
+        let guard = guard::Guard::new(address.port(), settings.allowed_hosts, projects, server);
+        let taps = proof::Proof::new(guard.clone(), tap_token);
+        let commands = proof::Proof::new(guard.clone(), command_token);
+        let router = routes::router(dispatch, &announcer, &taps, &commands, settings.dashboard);
         let router = router.layer(middleware::from_fn_with_state(guard, guard::check));
         let entered = runtime.enter();
         let listener = tokio::net::TcpListener::from_std(listener)?;

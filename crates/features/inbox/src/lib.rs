@@ -108,7 +108,8 @@ impl Feature for InboxFeature {
                 "[--json]",
             )
             .in_group(CommandGroup::Everyday)
-            .with_option("--json", "print the dispatch queue and every card as JSON"),
+            .with_option("--json", "print the dispatch queue and every card as JSON")
+            .with_access(Access::Read),
         ]
     }
 
