@@ -7,7 +7,7 @@ use osq_kernel_config::Config;
 use osq_kernel_storage::{ChangeEntry, write_durable};
 use osq_kernel_vcs::{Awaited, GitVcs, Vcs, stacked_root};
 
-use super::super::{failed, worktree};
+use super::super::{failed, first, worktree};
 use super::text;
 
 /// Records `entry` as a stacked approval and returns the lines it prints.
@@ -35,6 +35,7 @@ pub(crate) fn approve(
     let target = stacked.join("openspec/changes").join(&entry.folder);
     worktree::copy::remove(&stacked).map_err(|error| failed(&error.to_string()))?;
     worktree::copy::replace(&entry.path, &target).map_err(|error| failed(&error.to_string()))?;
+    first::record(&entry.path, &target, seal)?;
     worktree::markers::write_stacked(&target, seal, &checkout).map_err(|error| failed(&error))?;
     let stacked_on = target.join(".run/stacked-on");
     write_durable(&stacked_on, text::stacked_on(awaited).as_bytes())

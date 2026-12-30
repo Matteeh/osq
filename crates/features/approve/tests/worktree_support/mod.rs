@@ -27,6 +27,14 @@ const KEPT: [&str; 5] = [
     "  Branch: ",
 ];
 
+/// The files the goldens leave out: two only TypeScript writes, and the change
+/// stream only Rust writes on approval.
+const LEFT_OUT: [&str; 3] = [
+    ".run/manifest.json",
+    ".run/plan.jsonl",
+    ".run/events/change.jsonl",
+];
+
 /// One scratch repository and the base commit every approval starts from.
 pub struct Repo {
     /// The scratch root that holds `repo` and `worktrees`.
@@ -314,7 +322,9 @@ fn left_out(line: &str) -> bool {
     let Some((_, path)) = line.split_once('\t') else {
         return false;
     };
-    path.ends_with("/.run/manifest.json") || path.ends_with("/.run/plan.jsonl")
+    LEFT_OUT
+        .iter()
+        .any(|name| path.ends_with(&format!("/{name}")))
 }
 
 /// The worktree copy's `.run/` files, as the golden script writes them.
@@ -324,7 +334,7 @@ fn tree_lines(folder: &Path) -> String {
     files.sort();
     let mut lines = Vec::new();
     for relative in files {
-        if relative == ".run/manifest.json" || relative == ".run/plan.jsonl" {
+        if LEFT_OUT.contains(&relative.as_str()) {
             continue;
         }
         let text = fs::read_to_string(folder.join(&relative)).expect("a .run file is text");

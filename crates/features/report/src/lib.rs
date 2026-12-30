@@ -5,5 +5,6 @@
 mod feature;
 mod query;
 mod report;
+mod steps;
 
 pub use feature::ReportFeature;

@@ -5,7 +5,7 @@ use osq_core::{
     Output, Reply,
 };
 
-use crate::{query, report};
+use crate::{query, report, steps};
 
 /// The report feature: one read-only query over the osq history tables.
 #[derive(Debug, Clone, Copy, Default)]
@@ -48,9 +48,10 @@ impl Feature for ReportFeature {
         ]
     }
 
-    /// The single `report` operation.
+    /// The `report`, then `steps` operations.
     ///
     /// Implements: rust-report/report-operation
+    /// Implements: rust-report/steps-operation
     fn operations(&self) -> Vec<Operation> {
         vec![
             Operation::new(
@@ -59,23 +60,32 @@ impl Feature for ReportFeature {
             )
             .with_access(Access::Read)
             .at_path("report"),
+            Operation::new(
+                "steps",
+                "When the newest finished changes reached each step, and where their tasks stopped",
+            )
+            .with_access(Access::Read)
+            .at_path("steps"),
         ]
     }
 
-    /// Answers the `report` operation with the `report --json` document.
+    /// Answers `report` with the `report --json` document, and `steps`.
     ///
     /// # Errors
     ///
     /// Returns [`FeatureError::unknown_operation`] for another operation, and
-    /// [`FeatureError::failed`] when a config or worktree listing cannot be
-    /// read.
+    /// [`FeatureError::failed`] when a config, worktree listing or land time
+    /// cannot be read.
     ///
     /// Implements: rust-report/report-operation
+    /// Implements: rust-report/steps-operation
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
-        if call.operation != "report" {
-            return Err(FeatureError::unknown_operation(call.operation.as_str()));
+        match call.operation.as_str() {
+            "report" => report::document(&call.root),
+            "steps" => steps::document(&call.root),
+            other => return Err(FeatureError::unknown_operation(other)),
         }
-        report::document(&call.root).map(Reply::json)
+        .map(Reply::json)
     }
 
     /// Runs `report` or `query` when the invocation names it.

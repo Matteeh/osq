@@ -239,10 +239,49 @@ fn edge_rows() -> Vec<Row> {
     ]
 }
 
+/// The rows whose agents say when they started and exited.
+fn agent_rows() -> Vec<Row> {
+    vec![
+        Row {
+            name: "agents-without-an-end-measure",
+            lines: vec![
+                event(
+                    "measures",
+                    "2026-10-20T08:00:00.000Z",
+                    r#"{"phase":"start","scopeFiles":2}"#,
+                ),
+                event("started", "2026-10-20T08:00:01.000Z", "{}"),
+                event("exited", "2026-10-20T08:01:01.000Z", "{}"),
+                event("dead", "2026-10-20T08:05:00.000Z", "{}"),
+                event("started", "2026-10-20T08:10:00.000Z", "{}"),
+                event("exited", "2026-10-20T08:10:30.000Z", "{}"),
+                event("exited", "2026-10-20T08:20:00.000Z", "{}"),
+            ],
+            expected: vec![size(2.0, ScopeResolver::Legacy, 2, false, Some(90_000))],
+        },
+        Row {
+            name: "measures-before-agents",
+            lines: vec![
+                event(
+                    "measures",
+                    "2026-10-20T08:00:00.000Z",
+                    r#"{"phase":"start","scopeFiles":2}"#,
+                ),
+                event("started", "2026-10-20T08:00:01.000Z", "{}"),
+                event("exited", "2026-10-20T08:00:31.000Z", "{}"),
+                event("done", "2026-10-20T08:01:00.000Z", "{}"),
+                event("measures", "2026-10-20T08:01:00.000Z", r#"{"phase":"end"}"#),
+            ],
+            expected: vec![size(2.0, ScopeResolver::Legacy, 1, true, Some(60_000))],
+        },
+    ]
+}
+
 /// Every row of the "Task sizes of task streams" table, in its order.
 fn rows() -> Vec<Row> {
     let mut rows = basic_rows();
     rows.extend(edge_rows());
+    rows.extend(agent_rows());
     rows
 }
 

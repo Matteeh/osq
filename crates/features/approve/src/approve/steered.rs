@@ -145,18 +145,31 @@ pub(super) fn append_event(
     seal: &str,
     triggers: &[Trigger],
 ) -> Result<(), FeatureError> {
+    let targets = triggers
+        .iter()
+        .map(|trigger| trigger.target.clone())
+        .collect();
+    append(
+        folder,
+        ApprovedData {
+            hash: seal.to_owned(),
+            targets,
+            plan_edited_at: None,
+        },
+    )
+}
+
+/// Appends one `approved` event with the time now to the change's stream.
+///
+/// Implements: rust-approve/steered-approval
+/// Implements: rust-approve/approval-time
+pub(super) fn append(folder: &Path, data: ApprovedData) -> Result<(), FeatureError> {
     let dir = folder.join(".run").join("events");
     fs::create_dir_all(&dir).map_err(|error| write_error(&dir, &error))?;
     let path = dir.join("change.jsonl");
     let envelope = Envelope {
         timestamp: time::now(),
-        event: Event::Approved(ApprovedData {
-            hash: seal.to_owned(),
-            targets: triggers
-                .iter()
-                .map(|trigger| trigger.target.clone())
-                .collect(),
-        }),
+        event: Event::Approved(data),
     };
     append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
 }

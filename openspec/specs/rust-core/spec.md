@@ -67,10 +67,12 @@ types today's osq writes to `.run/events/<task>.jsonl`, `change.jsonl` and
 JSON names, the required ones always and the optional ones only when the line
 has them. A field marked `or null` SHALL also accept `null`. A nested object,
 or an array of objects, SHALL keep its JSON value as written. Only Rust osq
-writes `approved`, to `change.jsonl`, when it approves a steered change; its
-`hash` is the new seal and its `targets` are the steering triggers' targets
-in order, each a task id or `change`, as rust-approve "Steered approval"
-says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
+writes `approved`, to `change.jsonl`, when it approves a change for the first
+time or approves a steered change; its `hash` is the new seal and its
+`targets` are the steering triggers' targets in order, each a task id or
+`change`, as rust-approve "Steered approval" says. A first approval has no
+targets, and its `planEditedAt` is when the plan's files were last edited, as
+rust-approve "Approval time" says. Only the Rust loop writes `conflict_found` and `lane_failed`, to
 `change.jsonl`, as rust-loop "Pass conflicts" and "Loop pass" say, and
 `lock_reaped` and `stray_stopped`, to the task's `.run/events/<task>.jsonl`,
 as rust-loop "Lock reaping" and "Stray groups" say.
@@ -121,7 +123,7 @@ change's folder, and its `kind` is `default-branch` or `change`.
 | `synced` | `defaultBranch`, `commits`, `duration` | |
 | `sync_stopped` | `reason`, `message`, `defaultBranch` | |
 | `verification_recorded` | `outcome` | `note` (or null) |
-| `approved` | `hash`, `targets` | |
+| `approved` | `hash`, `targets` | `planEditedAt` |
 | `conflict_found` | `against`, `paths` | |
 | `lane_failed` | `message` | |
 | `lock_reaped` | `task`, `reason`, `pid`, `startedAt` | |
@@ -229,6 +231,7 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | Data | Result |
 |---|---|
 | `{"hash":"sha256:ab","targets":[]}` | `Event::Approved` with no targets |
+| `{"hash":"sha256:ab","targets":[],"planEditedAt":"2026-10-25T09:00:00.000Z"}` | `Event::Approved` with no targets and that `plan_edited_at`, and writing it back gives an equal JSON value |
 | `{"hash":"sha256:ab"}` | `EventError` |
 | `{"targets":["1"]}` | `EventError` |
 | `{"hash":"sha256:ab","targets":["1"],"extra":1}` | `EventError` |

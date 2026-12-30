@@ -1,0 +1,531 @@
+diff --git a/crates/apps/cli/tests/serve_cli.rs b/crates/apps/cli/tests/serve_cli.rs
+index 221edb97..b6096466 100644
+--- a/crates/apps/cli/tests/serve_cli.rs
++++ b/crates/apps/cli/tests/serve_cli.rs
+@@ -211,6 +211,7 @@ fn operations_of_the_registry() {
+             ("replace_files", Access::Plan, None),
+             ("inbox", Access::Read, Some("inbox")),
+             ("report", Access::Read, Some("report")),
++            ("steps", Access::Read, Some("steps")),
+             ("change", Access::Read, Some("changes/{change}")),
+             ("graph", Access::Read, Some("graph")),
+             ("actions", Access::Read, None),
+diff --git a/crates/features/report/src/feature.rs b/crates/features/report/src/feature.rs
+index 5e1c7626..afe437c2 100644
+--- a/crates/features/report/src/feature.rs
++++ b/crates/features/report/src/feature.rs
+@@ -5,7 +5,7 @@ use osq_core::{
+     Output, Reply,
+ };
+ 
+-use crate::{query, report};
++use crate::{query, report, steps};
+ 
+ /// The report feature: one read-only query over the osq history tables.
+ #[derive(Debug, Clone, Copy, Default)]
+@@ -48,9 +48,10 @@ impl Feature for ReportFeature {
+         ]
+     }
+ 
+-    /// The single `report` operation.
++    /// The `report`, then `steps` operations.
+     ///
+     /// Implements: rust-report/report-operation
++    /// Implements: rust-report/steps-operation
+     fn operations(&self) -> Vec<Operation> {
+         vec![
+             Operation::new(
+@@ -59,23 +60,32 @@ impl Feature for ReportFeature {
+             )
+             .with_access(Access::Read)
+             .at_path("report"),
++            Operation::new(
++                "steps",
++                "When the newest finished changes reached each step, and where their tasks stopped",
++            )
++            .with_access(Access::Read)
++            .at_path("steps"),
+         ]
+     }
+ 
+-    /// Answers the `report` operation with the `report --json` document.
++    /// Answers `report` with the `report --json` document, and `steps`.
+     ///
+     /// # Errors
+     ///
+     /// Returns [`FeatureError::unknown_operation`] for another operation, and
+-    /// [`FeatureError::failed`] when a config or worktree listing cannot be
+-    /// read.
++    /// [`FeatureError::failed`] when a config, worktree listing or land time
++    /// cannot be read.
+     ///
+     /// Implements: rust-report/report-operation
++    /// Implements: rust-report/steps-operation
+     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+-        if call.operation != "report" {
+-            return Err(FeatureError::unknown_operation(call.operation.as_str()));
++        match call.operation.as_str() {
++            "report" => report::document(&call.root),
++            "steps" => steps::document(&call.root),
++            other => return Err(FeatureError::unknown_operation(other)),
+         }
+-        report::document(&call.root).map(Reply::json)
++        .map(Reply::json)
+     }
+ 
+     /// Runs `report` or `query` when the invocation names it.
+diff --git a/crates/features/report/src/lib.rs b/crates/features/report/src/lib.rs
+index 1b760449..714f07d4 100644
+--- a/crates/features/report/src/lib.rs
++++ b/crates/features/report/src/lib.rs
+@@ -5,5 +5,6 @@
+ mod feature;
+ mod query;
+ mod report;
++mod steps;
+ 
+ pub use feature::ReportFeature;
+diff --git a/crates/features/report/src/report/mod.rs b/crates/features/report/src/report/mod.rs
+index fa8d6a23..0a165db4 100644
+--- a/crates/features/report/src/report/mod.rs
++++ b/crates/features/report/src/report/mod.rs
+@@ -6,7 +6,7 @@ mod arguments;
+ mod blocks;
+ mod counts;
+ mod coverage;
+-mod entries;
++pub(crate) mod entries;
+ mod history;
+ mod history_json;
+ mod history_text;
+diff --git a/crates/features/report/src/steps.rs b/crates/features/report/src/steps.rs
+new file mode 100644
+index 00000000..c87936a6
+--- /dev/null
++++ b/crates/features/report/src/steps.rs
+@@ -0,0 +1,92 @@
++//! The `steps` operation: when the newest finished changes reached each step.
++//!
++//! Implements: rust-report/steps-operation
++
++use std::collections::HashMap;
++use std::path::Path;
++
++use osq_core::FeatureError;
++use osq_kernel_config::{Config, load_config};
++use osq_kernel_storage::{
++    ArchivedEvents, StepTimes, read_archived_events, read_step_times, timestamp_ms, timestamp_text,
++};
++use osq_kernel_vcs::{GitVcs, Vcs, VcsError, project_git_root};
++use serde_json::{Value, json};
++
++use crate::report::{entries, failed};
++
++/// How many of the newest finished changes are read, so a long history stays quick.
++const NEWEST: usize = 60;
++
++/// Builds the `steps` document of one root, newest archived change first.
++///
++/// # Errors
++///
++/// Returns a failed error for a refused `osq.toml`, a failing worktree listing
++/// or a git program that cannot start.
++///
++/// Implements: rust-report/steps-operation
++pub(crate) fn document(root: &Path) -> Result<Value, FeatureError> {
++    let config = load_config(root).map_err(|error| failed(error.to_string()))?;
++    let repo_root = project_git_root(root, &config).map_err(|error| failed(error.to_string()))?;
++    let landed = match &repo_root {
++        Some(_) => land_times(root, &config).map_err(|error| failed(error.to_string()))?,
++        None => HashMap::new(),
++    };
++    let entries = entries::entries(root, &config, repo_root)?;
++    let changes: Vec<Value> = newest(read_archived_events(&entries))
++        .iter()
++        .map(|archived| {
++            let folder = &archived.entry.folder;
++            let times = read_step_times(&archived.entry.path);
++            change(folder, &times, landed.get(folder.as_str()))
++        })
++        .collect();
++    Ok(json!({ "changes": changes }))
++}
++
++/// The newest archived changes with a readable archive time, newest first.
++fn newest(archived: Vec<ArchivedEvents>) -> Vec<ArchivedEvents> {
++    let mut timed: Vec<(i64, ArchivedEvents)> = archived
++        .into_iter()
++        .filter_map(|change| Some((timestamp_ms(change.archived_at.as_deref()?)?, change)))
++        .collect();
++    timed.sort_by(|(left, first), (right, second)| {
++        (right, &second.entry.folder).cmp(&(left, &first.entry.folder))
++    });
++    timed
++        .into_iter()
++        .take(NEWEST)
++        .map(|(_, change)| change)
++        .collect()
++}
++
++/// When each change landed on the default branch, by its folder.
++fn land_times(root: &Path, config: &Config) -> Result<HashMap<String, String>, VcsError> {
++    let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
++    let branch = vcs.default_branch(config.vcs.default_branch.as_deref().unwrap_or("main"))?;
++    Ok(vcs
++        .trailer_times(&branch, "Osq-Change")?
++        .into_iter()
++        .map(|(folder, seconds)| (folder, timestamp_text(seconds * 1000)))
++        .collect())
++}
++
++/// One change as the document writes it, with null for a time nobody recorded.
++fn change(folder: &str, times: &StepTimes, landed: Option<&String>) -> Value {
++    let stops: Vec<Value> = times
++        .stops
++        .iter()
++        .map(|stop| json!({ "task": stop.task, "reason": stop.reason, "at": stop.at }))
++        .collect();
++    json!({
++        "change": folder,
++        "planned": times.planned,
++        "approved": times.approved,
++        "started": times.started,
++        "built": times.built,
++        "finished": times.archived,
++        "landed": landed,
++        "stops": stops,
++    })
++}
+diff --git a/crates/features/report/tests/report_operation.rs b/crates/features/report/tests/report_operation.rs
+index 3cdfcf7b..91692c41 100644
+--- a/crates/features/report/tests/report_operation.rs
++++ b/crates/features/report/tests/report_operation.rs
+@@ -8,13 +8,12 @@ use serde_json::{Value, json};
+ 
+ use summary_support::{project, run, scratch, write};
+ 
+-/// Proves `ReportFeature` offers only the read-only `report` operation.
++/// Proves `ReportFeature` offers the read-only `report` and `steps` operations.
+ ///
+ /// Covers: rust-report/report-operation-offered
+ #[test]
+ fn report_operation_offered() {
+     let operations = ReportFeature.operations();
+-    assert_eq!(operations.len(), 1, "one operation is offered");
+     assert_eq!(
+         operations,
+         vec![
+@@ -23,10 +22,21 @@ fn report_operation_offered() {
+                 "What the project's changes took: tasks, attempts, time, tokens and cost",
+             )
+             .with_access(Access::Read)
+-            .at_path("report")
++            .at_path("report"),
++            Operation::new(
++                "steps",
++                "When the newest finished changes reached each step, and where their tasks stopped",
++            )
++            .with_access(Access::Read)
++            .at_path("steps"),
+         ]
+     );
+-    assert!(operations[0].inputs.is_empty(), "no input is declared");
++    assert!(
++        operations
++            .iter()
++            .all(|operation| operation.inputs.is_empty()),
++        "no input is declared"
++    );
+ }
+ 
+ /// Proves the operation answers like `report --json` and refuses the rest.
+diff --git a/crates/features/report/tests/steps_operation.rs b/crates/features/report/tests/steps_operation.rs
+new file mode 100644
+index 00000000..df9c3c68
+--- /dev/null
++++ b/crates/features/report/tests/steps_operation.rs
+@@ -0,0 +1,153 @@
++//! Proves the steps operation answers with every step time osq recorded.
++
++mod summary_support;
++
++use std::path::Path;
++use std::process::Command;
++
++use osq_core::{Call, Feature};
++use osq_feature_report::ReportFeature;
++use serde_json::{Value, json};
++
++use summary_support::{scratch, write};
++
++/// Runs git in `root` with settings and a commit time of its own.
++fn git(root: &Path, args: &[&str]) {
++    let output = Command::new("git")
++        .args(args)
++        .current_dir(root)
++        .env("GIT_CONFIG_GLOBAL", "/dev/null")
++        .env("GIT_CONFIG_NOSYSTEM", "1")
++        .env("GIT_AUTHOR_NAME", "Osq Tester")
++        .env("GIT_AUTHOR_EMAIL", "tester@example.com")
++        .env("GIT_COMMITTER_NAME", "Osq Tester")
++        .env("GIT_COMMITTER_EMAIL", "tester@example.com")
++        .env("GIT_COMMITTER_DATE", "2026-10-01T09:00:00Z")
++        .output()
++        .expect("git starts");
++    assert!(
++        output.status.success(),
++        "git {}: {}",
++        args.join(" "),
++        String::from_utf8_lossy(&output.stderr)
++    );
++}
++
++/// Archives the change `folder` at `archived` with one task that ran.
++fn archive(root: &Path, folder: &str, archived: &str) {
++    let run = root
++        .join("openspec/changes/archive")
++        .join(folder)
++        .join(".run");
++    write(&run.join("approved"), "sha256:a\n");
++    write(
++        &run.join("events/change.jsonl"),
++        &format!(
++            "{}\n{{\"type\":\"archived\",\"timestamp\":\"{archived}\",\"data\":{{\"archivePath\":\"x\"}}}}\n",
++            r#"{"type":"approved","timestamp":"2026-10-01T03:00:00.000Z","data":{"hash":"sha256:a","targets":[],"planEditedAt":"2026-10-01T02:30:00.000Z"}}"#,
++        ),
++    );
++    write(
++        &run.join("events/1.jsonl"),
++        concat!(
++            r#"{"type":"started","timestamp":"2026-10-01T04:00:00.000Z","data":{}}"#,
++            "\n",
++            r#"{"type":"dead","timestamp":"2026-10-01T04:10:00.000Z","data":{"reason":"verify_red"}}"#,
++            "\n",
++            r#"{"type":"done","timestamp":"2026-10-01T06:00:00.000Z","data":{}}"#,
++            "\n",
++        ),
++    );
++}
++
++/// Asks the operation on `root`.
++fn steps(root: &Path) -> Value {
++    ReportFeature
++        .call(&Call::new(root, "steps", json!({})))
++        .expect("the steps operation answers")
++        .document
++}
++
++/// The folders of the document's changes, in order.
++fn folders(document: &Value) -> Vec<&str> {
++    document["changes"]
++        .as_array()
++        .expect("changes is a list")
++        .iter()
++        .filter_map(|change| change["change"].as_str())
++        .collect()
++}
++
++/// Proves the document with git on, then with git off, and its order.
++///
++/// Covers: rust-report/steps-of-finished-changes
++#[test]
++fn steps_of_finished_changes() {
++    let root = scratch("steps-operation", "steps");
++    write(
++        &root.join("osq.toml"),
++        "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n",
++    );
++    archive(&root, "001-a", "2026-10-01T08:00:00.000Z");
++    archive(&root, "002-b", "2026-10-02T08:00:00.000Z");
++    archive(&root, "004-same", "2026-10-01T08:00:00.000Z");
++    archive(&root, "005-soon", "soon");
++    write(&root.join("openspec/changes/003-c/proposal.md"), "# C\n");
++    git(&root, &["init", "-q", "-b", "main"]);
++    git(&root, &["add", "-A"]);
++    git(
++        &root,
++        &["commit", "-q", "-m", "osq: 001 a\n\nOsq-Change: 001-a"],
++    );
++
++    let document = steps(&root);
++    assert_eq!(folders(&document), ["002-b", "004-same", "001-a"]);
++    let expected = json!({
++        "change": "001-a",
++        "planned": "2026-10-01T02:30:00.000Z",
++        "approved": "2026-10-01T03:00:00.000Z",
++        "started": "2026-10-01T04:00:00.000Z",
++        "built": "2026-10-01T06:00:00.000Z",
++        "finished": "2026-10-01T08:00:00.000Z",
++        "landed": "2026-10-01T09:00:00.000Z",
++        "stops": [
++            { "task": "1", "reason": "verify_red", "at": "2026-10-01T04:10:00.000Z" }
++        ],
++    });
++    assert_eq!(document["changes"][2], expected);
++    assert_eq!(document["changes"][0]["landed"], json!(null), "not landed");
++
++    write(&root.join("osq.toml"), "[vcs]\nenabled = false\n");
++    assert_eq!(steps(&root)["changes"][2]["landed"], json!(null), "git off");
++
++    write(&root.join("osq.toml"), "[vcs]\nenabled = \"yes\"\n");
++    let error = ReportFeature
++        .call(&Call::new(&root, "steps", json!({})))
++        .expect_err("a config that cannot be read fails");
++    assert!(error.to_string().starts_with("report failed: "), "{error}");
++}
++
++/// Proves only the newest 60 finished changes are read.
++///
++/// Covers: rust-report/a-long-history
++#[test]
++fn a_long_history() {
++    let root = scratch("steps-operation", "long");
++    write(&root.join("osq.toml"), "[vcs]\nenabled = false\n");
++    assert_eq!(steps(&root), json!({ "changes": [] }), "no change");
++    for minute in 0..61 {
++        archive(
++            &root,
++            &format!("{:03}-x", minute + 1),
++            &format!(
++                "2026-10-01T{:02}:{:02}:00.000Z",
++                8 + minute / 60,
++                minute % 60
++            ),
++        );
++    }
++    let document = steps(&root);
++    let found = folders(&document);
++    assert_eq!(found.len(), 60);
++    assert_eq!((found[0], found[59]), ("061-x", "002-x"));
++}
+diff --git a/crates/kernel/vcs/src/git.rs b/crates/kernel/vcs/src/git.rs
+index 65e84180..6c161a9a 100644
+--- a/crates/kernel/vcs/src/git.rs
++++ b/crates/kernel/vcs/src/git.rs
+@@ -404,6 +404,17 @@ impl Vcs for GitVcs {
+         history::trailer_values(self, from, to, key)
+     }
+ 
++    /// The trailer value and commit time of every commit that has the trailer.
++    ///
++    /// # Errors
++    ///
++    /// Returns [`VcsError::Spawn`] when the git program cannot start.
++    ///
++    /// Implements: rust-vcs/land-times
++    fn trailer_times(&self, branch: &str, key: &str) -> Result<Vec<(String, i64)>, VcsError> {
++        history::trailer_times(self, branch, key)
++    }
++
+     /// Creates a branch.
+     ///
+     /// # Errors
+diff --git a/crates/kernel/vcs/src/git/history.rs b/crates/kernel/vcs/src/git/history.rs
+index e84598ad..ed9099f2 100644
+--- a/crates/kernel/vcs/src/git/history.rs
++++ b/crates/kernel/vcs/src/git/history.rs
+@@ -131,3 +131,26 @@ pub(super) fn trailer_values(
+     let output = vcs.read(&["log", &format, &range])?;
+     Ok(output.as_deref().map(parse_trailers).unwrap_or_default())
+ }
++
++/// Reads the trailer value and commit time of a branch's own commits.
++pub(super) fn trailer_times(
++    vcs: &GitVcs,
++    branch: &str,
++    key: &str,
++) -> Result<Vec<(String, i64)>, VcsError> {
++    let format = format!("--format=%ct %(trailers:key={key},valueonly,separator=%x1f)");
++    let output = vcs.read(&["log", "--first-parent", &format, branch, "--"])?;
++    Ok(output
++        .as_deref()
++        .unwrap_or_default()
++        .lines()
++        .filter_map(parse_trailer_time)
++        .collect())
++}
++
++/// Parses `<seconds> <value>`, or `None` for a commit without the trailer.
++fn parse_trailer_time(line: &str) -> Option<(String, i64)> {
++    let (seconds, value) = line.split_once(' ')?;
++    let value = non_empty(value)?;
++    Some((value, seconds.parse().ok()?))
++}
+diff --git a/crates/kernel/vcs/src/port.rs b/crates/kernel/vcs/src/port.rs
+index b9d85373..0dd52884 100644
+--- a/crates/kernel/vcs/src/port.rs
++++ b/crates/kernel/vcs/src/port.rs
+@@ -308,6 +308,17 @@ pub trait Vcs {
+     /// Implements: rust-vcs/history-reads
+     fn trailer_values(&self, from: &str, to: &str, key: &str) -> Result<Vec<String>, VcsError>;
+ 
++    /// The folder in the `key` trailer and the commit time, in seconds since the
++    /// Unix epoch, of every commit on `branch`'s first-parent line that has one,
++    /// newest first.
++    ///
++    /// # Errors
++    ///
++    /// Returns [`VcsError::Spawn`] when the git program cannot start.
++    ///
++    /// Implements: rust-vcs/land-times
++    fn trailer_times(&self, branch: &str, key: &str) -> Result<Vec<(String, i64)>, VcsError>;
++
+     /// Creates the branch `name` at `base`.
+     ///
+     /// # Errors
+diff --git a/crates/kernel/vcs/tests/land_times.rs b/crates/kernel/vcs/tests/land_times.rs
+new file mode 100644
+index 00000000..95908ce7
+--- /dev/null
++++ b/crates/kernel/vcs/tests/land_times.rs
+@@ -0,0 +1,50 @@
++//! Proves when each change landed is read from the default branch's commits.
++
++mod support;
++
++use std::fs;
++
++use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
++
++use support::Scratch;
++
++/// Proves the values and times of the commits that carry the trailer.
++///
++/// Covers: rust-vcs/times-of-landed-changes
++#[test]
++fn times_of_landed_changes() {
++    let scratch = Scratch::new("land_times");
++    scratch.write("repo/a.txt", "one\n");
++    let root = fs::canonicalize(scratch.path().join("repo")).expect("the repository resolves");
++    let commit = |message: &str| {
++        let _ = scratch.git(&root, &["commit", "-q", "--allow-empty", "-m", message]);
++    };
++    let _ = scratch.git(&root, &["init", "-q", "-b", "main"]);
++    commit("osq: 001 a\n\nOsq-Change: 001-a");
++    commit("plain");
++    let _ = scratch.git(&root, &["checkout", "-q", "-b", "side"]);
++    commit("side\n\nOsq-Change: 009-side");
++    let _ = scratch.git(&root, &["checkout", "-q", "main"]);
++    commit("osq: 002 b\n\nOsq-Change: 002-b\nOsq-Head: abc");
++    let _ = scratch.git(&root, &["merge", "-q", "--no-ff", "-m", "merge", "side"]);
++
++    let vcs = scratch.vcs(&root);
++    let landed = |folder: &str| (folder.to_owned(), 946_684_800);
++    assert_eq!(
++        vcs.trailer_times("main", "Osq-Change")
++            .expect("the log reads"),
++        [landed("002-b"), landed("001-a")]
++    );
++    assert_eq!(
++        vcs.trailer_times("nope", "Osq-Change")
++            .expect("a missing branch reads as nothing"),
++        []
++    );
++    let missing = GitVcs::new(&root)
++        .with_program("/nonexistent/osq-missing-git")
++        .trailer_times("main", "Osq-Change");
++    assert!(
++        matches!(missing, Err(VcsError::Spawn { .. })),
++        "{missing:?}"
++    );
++}

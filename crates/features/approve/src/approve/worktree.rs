@@ -16,7 +16,7 @@ use osq_kernel_storage::ChangeEntry;
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError, stacked_root};
 
 use self::record::Recorder;
-use super::failed;
+use super::{failed, first};
 
 /// Approves `entry` into its own branch and worktree under `repo`.
 ///
@@ -95,6 +95,7 @@ fn seal_worktree(
 ) -> Result<(), FeatureError> {
     let target = worktree.join(relative(&entry.folder));
     copy::replace(&entry.path, &target).map_err(|error| failed(&error.to_string()))?;
+    first::record(&entry.path, &target, seal)?;
     markers::write(&target, seal, base, checkout).map_err(|error| failed(&error))
 }
 

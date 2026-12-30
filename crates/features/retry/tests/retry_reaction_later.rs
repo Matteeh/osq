@@ -152,6 +152,7 @@ fn approved(targets: &[&str], timestamp: &str) -> Envelope {
         event: Event::Approved(osq_core::event::ApprovedData {
             hash: "sha256:sealed".to_owned(),
             targets: targets.iter().map(|target| (*target).to_owned()).collect(),
+            plan_edited_at: None,
         }),
     }
 }

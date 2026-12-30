@@ -175,7 +175,7 @@ the other approve requirements name.
 
 #### Scenario: Steering triggers
 - **WHEN** `approve` runs with the query `1`, with git off, on a root whose one active change folder `001-a` is a valid change folder holding `tasks/1.md` and `tasks/2.md`, with the row's files under `.run/`, each marker's frontmatter written as the row gives it, calling the feature's `run`, so no event is delivered
-- **THEN** it gives the row's `Failed` message and every file under `.run/` keeps its bytes; or, where the row says approved, it gives the `Output` `Approved 001 (001-a)\n  Hash: <seal>\n`, `.run/approved` holds the folder's seal and a newline, and no `.run/events/change.jsonl` is written; or, where the row says steered, it gives that `Output` followed by `  Continues from task <n>\n` for the row's task, `.run/approved` holds the seal and a newline, `.run/events/change.jsonl` holds one `approved` line whose `hash` is the seal and whose `targets` are the row's, and every other file under `.run/` keeps its bytes:
+- **THEN** it gives the row's `Failed` message and every file under `.run/` keeps its bytes; or, where the row says approved, it gives the `Output` `Approved 001 (001-a)\n  Hash: <seal>\n`, `.run/approved` holds the folder's seal and a newline, and no `.run/events/change.jsonl` is written; or, where the row says first, it does the same but `.run/events/change.jsonl` holds one `approved` line with no target; or, where the row says steered, it gives that `Output` followed by `  Continues from task <n>\n` for the row's task, `.run/approved` holds the seal and a newline, `.run/events/change.jsonl` holds one `approved` line whose `hash` is the seal and whose `targets` are the row's, and every other file under `.run/` keeps its bytes:
 
 | Files under `.run/` | Result |
 |---|---|
@@ -191,7 +191,7 @@ the other approve requirements name.
 | `approved`, `dead/1.md` with `reason: verify_red` and `stuck: true` | steered, targets `1`, task 1 |
 | `approved`, `dead/1.md` with `reason: verify_red` | approved |
 | `approved`, `done/1` and `dead/1.md` with `reason: blocked` | approved |
-| `dead/1.md` with `reason: blocked`, no `approved` | approved |
+| `dead/1.md` with `reason: blocked`, no `approved` | first |
 | `approved`, `regressed/change.md` with `reason: verify_red`, `dead/2.md` with `reason: blocked` | steered, targets `change` and `2`, task 1 |
 | `approved`, `done/1`, `regressed/change.md` with `reason: verify_red` | steered, targets `change`, task 2 |
 | `approved`, `regressed/change.md` with `reason: verify_red`, `running/2.pid` holding `{"pid":999999,"startedAt":0}` | `001-a has a task running; approve it after the task ends` |
@@ -228,14 +228,14 @@ change folder's `.run/approved`, creating `.run/` when it is missing, where
 as TypeScript's `approveInPlace` and `writeApprovalSeal` write it. It SHALL
 write the marker whether or not the change was approved before, as
 TypeScript does, and SHALL leave every other file in the change folder as
-it is. A `StorageError` from the seal SHALL fail with its display. It SHALL
+it is, except the change stream "Approval time" appends to. A `StorageError` from the seal SHALL fail with its display. It SHALL
 then return as its output `Approved <id> (<folder>)`, a newline,
 `  Hash: <seal>` and a newline, where `<id>` is the folder's leading
 digits, or its whole name when it has none.
 
 #### Scenario: Approval markers
 - **WHEN** `approve` runs with the query `1` on a root whose one active change folder `001-a` is a valid change folder, with the row's files
-- **THEN** it gives the output `Approved 001 (001-a)\n  Hash: <seal>\n`, written with `\n` escapes, its `.run/approved` holds `<seal>` and a newline, where `<seal>` is the seal `change_folder_seal` gives for `001-a` after the run, and every other row file keeps its bytes:
+- **THEN** it gives the output `Approved 001 (001-a)\n  Hash: <seal>\n`, written with `\n` escapes, its `.run/approved` holds `<seal>` and a newline, where `<seal>` is the seal `change_folder_seal` gives for `001-a` after the run, and every other row file but `.run/events/change.jsonl` keeps its bytes:
 
 | Files |
 |---|
@@ -388,7 +388,8 @@ that path is none, as TypeScript's `RecordingGitVcs` records. With git on,
    rollback step fails, the rollback stops and the message gains a newline
    and `rollback failed: ` with that error's display;
 3. replace `<worktree>/openspec/changes/<folder>` with a copy of the
-   checkout's change folder, `.run/` included;
+   checkout's change folder, `.run/` included, and append the event of
+   "Approval time" to the copy;
 4. write `<seal>` and a newline to the copy's `.run/approved`, `<base>`,
    empty without one, and a newline to `.run/base`, and `<name> <<email>>`
    and a newline to `.run/approver`, where `<name>` and `<email>` are
@@ -412,7 +413,7 @@ lines, and runs prepare with the verify role's environment.
 
 #### Scenario: Worktree approvals equal TypeScript's
 - **WHEN** `approve` runs with the row's query on a scratch git repository `<root>/repo` built as `golden/print-goldens.mjs.txt` builds it: a copy of `tests/fixtures/approve-repo` on the branch `main`, whose one commit holds every file but the folder `openspec/changes/001-alpha-twice`, with the git settings `user.name` `Osq Tester` and `user.email` `tester@example.com`, and an `osq.toml` that git ignores, whose `[vcs]` table sets `enabled = true`, `author = "Osq Bot <bot@example.com>"`, `worktreeRoot` to `<root>/worktrees` and the row's settings
-- **THEN** its outcome, its approval lines or its message, the `osq/` branches, the osq worktrees, whether the checkout's copy exists, the approval commit, the lines of `<root>/repo/.git/osq-trees.jsonl` with each `at` written as `<at>`, and the worktree copy's `.run/` files, written as the script writes them, equal `tests/fixtures/approve-worktree/<golden>`, which TypeScript's built `dist` printed for the same repository:
+- **THEN** its outcome, its approval lines or its message, the `osq/` branches, the osq worktrees, whether the checkout's copy exists, the approval commit, the lines of `<root>/repo/.git/osq-trees.jsonl` with each `at` written as `<at>`, and the worktree copy's `.run/` files, written as the script writes them, with `.run/events/change.jsonl` left out everywhere, equal `tests/fixtures/approve-worktree/<golden>`, which TypeScript's built `dist` printed for the same repository:
 
 | Golden | Query | Settings |
 |---|---|---|
@@ -650,7 +651,8 @@ order:
 
 1. remove `<stacked>` when it exists;
 2. copy the checkout's change folder, `.run/` included, to
-   `<stacked>/openspec/changes/<folder>`;
+   `<stacked>/openspec/changes/<folder>`, and append the event of "Approval
+   time" to the copy;
 3. write `<seal>` and a newline to the copy's `.run/approved`, creating
    `.run/` when needed, and `.run/approver` as "Worktree approval" writes
    it;
@@ -663,7 +665,7 @@ order:
    `HEAD` holds `openspec/changes/<folder>`.
 
 A stacked approval makes no branch, worktree or commit, adds no line to the
-tree record, and writes no `.run/base` and no event. A `VcsError` or a file
+tree record, and writes no `.run/base`. A `VcsError` or a file
 error SHALL fail with its display. `approve` SHALL then return as its output
 `Approved <id> (<folder>)`, `  Hash: <seal>`, the line "Rejected branch
 claim" adds when it renamed a branch, `  Waiting for: <folders>` with the
@@ -675,7 +677,7 @@ each followed by a newline. As in "Worktree approval", it writes no
 
 #### Scenario: Stacked approvals equal TypeScript's
 - **WHEN** `approve` runs with each query of the row's steps in turn on a repository built as "Worktree approvals equal TypeScript's" builds it, with no settings, after the row's setup, where `003-alpha-thrice` and `004-alpha-four` are uncommitted copies of the folder `001-alpha-twice` under those names, made before the first run
-- **THEN** the last run's outcome and approval lines, the `osq/` branches, the osq worktrees, whether the queried folder's checkout copy exists, the lines of `<root>/repo/.git/osq-trees.jsonl` with each `at` written as `<at>`, every file under `<root>/worktrees/repo/.stacked/<folder>` and the stacked copy's `.run/` files, written as `golden/print-stacked-goldens.mjs.txt` writes them, equal `tests/fixtures/stacked-golden/<golden>`, which TypeScript's built `dist` printed for the same repository:
+- **THEN** the last run's outcome and approval lines, the `osq/` branches, the osq worktrees, whether the queried folder's checkout copy exists, the lines of `<root>/repo/.git/osq-trees.jsonl` with each `at` written as `<at>`, every file under `<root>/worktrees/repo/.stacked/<folder>` and the stacked copy's `.run/` files, `.run/events/change.jsonl` left out, written as `golden/print-stacked-goldens.mjs.txt` writes them, equal `tests/fixtures/stacked-golden/<golden>`, which TypeScript's built `dist` printed for the same repository:
 
 | Golden | Steps | Setup |
 |---|---|---|
@@ -1081,3 +1083,29 @@ SHALL NOT change. A notice never refuses an approval, and a refusal prints none.
 | `prompts/a.txt` | nothing | none |
 | `prompts/a.txt` | the setting | `Notices:` and `  RED scope reaches osq's rules — task 1: prompts/a.txt` |
 | `src/a.ts` | the setting and the assumption | none |
+
+### Requirement: Approval time
+The first time `approve` seals a plan, it SHALL append one rust-core
+`approved` event line to the `.run/events/change.jsonl` of the sealed copy,
+before it writes `.run/approved`, creating the folders it needs: in the
+checkout with git off, in the worktree's copy with git on, so the approval
+commit holds it, and in the stacked copy when the change waits for another.
+Its time is now, as `YYYY-MM-DDTHH:MM:SS.mmmZ` in UTC, its `hash` is
+`<seal>`, its `targets` is empty, and its `planEditedAt` is the newest
+modification time of the files in the change folder the person approved,
+leaving out `plan-prompt.md` and `.run/` and left out itself without one. The
+time from that edit to the event is how long the plan waited for the person.
+
+It is the first time when the folder the person approved has no
+`.run/approved`. Any later approval SHALL add no such line, so the first one
+stays with the change through the stack, the archive and the land. A line that
+cannot be written SHALL fail with the write error's display. TypeScript writes
+this time to `.run/manifest.json` instead, and Rust does not write that file.
+
+#### Scenario: First approvals
+- **WHEN** `approve` runs with git off, into a worktree and as a stacked approval, each on a plan whose files were edited a day before 2026-09-21T14:13:20.000Z except `tasks/1.md`, edited at that time, and whose `plan-prompt.md` and one file under `.run/` were written after it
+- **THEN** the sealed copy's `change.jsonl` holds one line, an `approved` event with the time of the run, the seal as `hash`, no targets and the `planEditedAt` `2026-09-21T14:13:20.000Z`, and the approval commit of the worktree holds that file
+
+#### Scenario: An approval that is not the first
+- **WHEN** `approve` runs twice on one change with git off
+- **THEN** the change stream is the same after the second run

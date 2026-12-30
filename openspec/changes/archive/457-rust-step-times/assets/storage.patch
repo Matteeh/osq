@@ -1,0 +1,645 @@
+diff --git a/crates/kernel/storage/src/lib.rs b/crates/kernel/storage/src/lib.rs
+index 289f099a..e0d14652 100644
+--- a/crates/kernel/storage/src/lib.rs
++++ b/crates/kernel/storage/src/lib.rs
+@@ -28,9 +28,9 @@ pub use read::{
+     NowFacts, NowTask, PauseRecord, PlanRecord, PlanRunRecord, PlanningEnd, PlanningSession,
+     PreSpawnHistory, QueueApproval, QueueApprovalEntry, QueueEntry, QueueTitle, Rejection,
+     ResultSections, RetryContext, RetryGroup, RunningLock, ScopeHistory, ScopeResolver,
+-    ServerRecord, ServiceRecord, StartCount, StorageError, StreamActivity, TableEvent,
++    ServerRecord, ServiceRecord, StartCount, StepTimes, StorageError, StreamActivity, TableEvent,
+     TaskDisclosure, TaskEventFile, TaskFile, TaskHistory, TaskMarkers, TaskOutcomeFacts, TaskSize,
+-    TokenUse, TreeCandidate, ValidationRun, ValidatorFailing, WatchState, WatcherMode,
++    TaskStop, TokenUse, TreeCandidate, ValidationRun, ValidatorFailing, WatchState, WatcherMode,
+     WatcherRecord, archive_tried, change_folder_seal, change_trees, changes_named, find_change,
+     frontmatter_string, goal_section, item_approval, list_changes, list_tree_changes,
+     markdown_body, parse_result_sections, planning_token_models, read_after_land_failure,
+@@ -41,9 +41,9 @@ pub use read::{
+     read_plan_run_record, read_planner, read_planning_sessions, read_queue_approval,
+     read_queue_entries, read_queue_titles, read_recorded_pids, read_rejection,
+     read_rejection_planner, read_result_disclosures, read_retry_context, read_running_lock,
+-    read_server_record, read_stack_circles, read_stream_activity, read_task_event_files,
+-    read_task_history, read_task_sizes, read_usage_pause, read_watch_state, timestamp_ms,
+-    timestamp_text, validator_failing, watch_state_dir, write_autopilot_marker,
++    read_server_record, read_stack_circles, read_step_times, read_stream_activity,
++    read_task_event_files, read_task_history, read_task_sizes, read_usage_pause, read_watch_state,
++    timestamp_ms, timestamp_text, validator_failing, watch_state_dir, write_autopilot_marker,
+     write_autopilot_stop, write_plan_run, write_queue_approval,
+ };
+ pub use scope::{
+diff --git a/crates/kernel/storage/src/read/document.rs b/crates/kernel/storage/src/read/document.rs
+index 6f1ee37a..b7aff3d1 100644
+--- a/crates/kernel/storage/src/read/document.rs
++++ b/crates/kernel/storage/src/read/document.rs
+@@ -13,6 +13,7 @@ use osq_kernel_specs::{FileMemo, parse_frontmatter};
+ use serde_json::Value;
+ use yaml_rust2::Yaml;
+ 
++use super::steps::first_approval;
+ use super::task_history::{duration_ms, stream};
+ use super::text::{frontmatter_string, timestamp_ms};
+ 
+@@ -23,7 +24,8 @@ use super::text::{frontmatter_string, timestamp_ms};
+ pub struct ChangeTimes {
+     /// The brief's date, else the manifest's `createdAt`.
+     pub created: Option<String>,
+-    /// The manifest's `approvedAt` while `.run/approved` exists.
++    /// The manifest's `approvedAt`, else the first approval event's time, while
++    /// `.run/approved` exists.
+     pub approved: Option<String>,
+     /// The last readable `archived` event's time.
+     pub archived: Option<String>,
+@@ -122,7 +124,7 @@ fn marker_rejection(folder: &Path) -> Option<Rejection> {
+     })
+ }
+ 
+-/// Reads the measured milliseconds of a task's stream, or `None` without a pair.
++/// Reads how long agents worked on a task in milliseconds, or `None` without a pair.
+ ///
+ /// Implements: rust-storage/change-document-facts
+ #[must_use]
+@@ -142,7 +144,7 @@ pub fn read_measured_ms(folder: &Path, task: &str) -> Option<i64> {
+ pub fn read_change_times(folder: &Path) -> ChangeTimes {
+     let (manifest_created, manifest_approved) = manifest_times(folder);
+     let approved = if folder.join(".run").join("approved").exists() {
+-        manifest_approved
++        manifest_approved.or_else(|| first_approval(folder).map(|approval| approval.at))
+     } else {
+         None
+     };
+diff --git a/crates/kernel/storage/src/read/mod.rs b/crates/kernel/storage/src/read/mod.rs
+index c835f52d..5713b275 100644
+--- a/crates/kernel/storage/src/read/mod.rs
++++ b/crates/kernel/storage/src/read/mod.rs
+@@ -88,6 +88,7 @@ mod seal;
+ mod sections;
+ mod snapshot;
+ mod stack_circles;
++mod steps;
+ mod task_history;
+ mod text;
+ mod trees;
+@@ -137,6 +138,7 @@ pub use snapshot::{
+     TaskOutcomeFacts, read_archive, read_change, read_history, read_running_lock,
+ };
+ pub use stack_circles::read_stack_circles;
++pub use steps::{StepTimes, TaskStop, read_step_times};
+ pub use task_history::{
+     DependencyPair, PreSpawnHistory, RetryGroup, ScopeHistory, ScopeResolver, StartCount,
+     StreamActivity, TaskHistory, TaskSize, TokenUse, read_dependencies_added, read_stream_activity,
+diff --git a/crates/kernel/storage/src/read/steps.rs b/crates/kernel/storage/src/read/steps.rs
+new file mode 100644
+index 00000000..9cdf7d4f
+--- /dev/null
++++ b/crates/kernel/storage/src/read/steps.rs
+@@ -0,0 +1,180 @@
++//! Reading when a change reached each step on its way, and where it stopped.
++//!
++//! Every time is one osq wrote down; one that was never written stays absent.
++//!
++//! Implements: rust-storage/step-times
++
++use std::fs;
++use std::path::Path;
++
++use serde_json::Value;
++
++use super::document::read_change_times;
++use super::task_history::stream::{self, Event};
++use super::text::timestamp_ms;
++
++/// When a change reached each step, and every stop on its way.
++///
++/// Implements: rust-storage/step-times
++#[derive(Clone, Debug, Default, PartialEq)]
++pub struct StepTimes {
++    /// When the plan was last ready or edited before the first approval.
++    pub planned: Option<String>,
++    /// When a person first approved the plan.
++    pub approved: Option<String>,
++    /// When the first agent started on a task.
++    pub started: Option<String>,
++    /// When the last task was done, so only the check of the whole change was left.
++    pub built: Option<String>,
++    /// When osq archived the change.
++    pub archived: Option<String>,
++    /// Every task that stopped, in time order.
++    pub stops: Vec<TaskStop>,
++}
++
++/// One time a task stopped with a failure.
++///
++/// Implements: rust-storage/step-times
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct TaskStop {
++    /// The task's number.
++    pub task: String,
++    /// osq's name for the reason.
++    pub reason: String,
++    /// When it stopped.
++    pub at: String,
++}
++
++/// Whether an approval came after the first start, so an earlier one is not known.
++fn later(approved: &str, started: Option<&str>) -> bool {
++    started
++        .and_then(timestamp_ms)
++        .is_some_and(|started| timestamp_ms(approved) > Some(started))
++}
++
++/// The readable times of one kind of event, in time order.
++fn times_of<'a>(
++    tasks: &'a [(String, Event)],
++    kind: &'a str,
++) -> impl DoubleEndedIterator<Item = String> + 'a {
++    tasks
++        .iter()
++        .filter(move |(_, event)| event.kind() == Some(kind))
++        .filter_map(|(_, event)| readable(event))
++}
++
++/// The first approval a change's own event stream records.
++pub(super) struct FirstApproval {
++    /// When the person approved.
++    pub(super) at: String,
++    /// When the plan was last edited before it.
++    plan_edited: Option<String>,
++}
++
++/// Reads when a change folder reached each step, and where it stopped.
++///
++/// Implements: rust-storage/step-times
++#[must_use]
++pub fn read_step_times(folder: &Path) -> StepTimes {
++    let times = read_change_times(folder);
++    let tasks = task_events(folder);
++    let started = times_of(&tasks, "started").next();
++    let approved = times
++        .approved
++        .filter(|approved| !later(approved, started.as_deref()));
++    StepTimes {
++        planned: approved
++            .as_ref()
++            .and_then(|approved| planned(folder, approved)),
++        approved,
++        started,
++        built: times_of(&tasks, "done").next_back(),
++        archived: times.archived,
++        stops: tasks
++            .iter()
++            .filter_map(|(task, event)| stop(task, event))
++            .collect(),
++    }
++}
++
++/// The time of the first approval that cleared no stop, or `None` without one.
++///
++/// A later approval names the stop it clears, so it never counts as the first.
++pub(super) fn first_approval(folder: &Path) -> Option<FirstApproval> {
++    events(&folder.join(".run").join("events").join("change.jsonl"))
++        .iter()
++        .filter(|event| event.kind() == Some("approved"))
++        .filter(|event| event.raw("targets") == Some(&Value::Array(Vec::new())))
++        .find_map(|event| {
++            Some(FirstApproval {
++                at: readable(event)?,
++                plan_edited: event.text("planEditedAt").map(str::to_owned),
++            })
++        })
++}
++
++/// When the plan was last edited, else last found ready, before `approved`.
++fn planned(folder: &Path, approved: &str) -> Option<String> {
++    let edited = first_approval(folder)
++        .and_then(|approval| approval.plan_edited)
++        .filter(|time| timestamp_ms(time).is_some());
++    let approved = timestamp_ms(approved);
++    edited.or_else(|| {
++        events(&folder.join(".run").join("plan.jsonl"))
++            .iter()
++            .filter(|event| event.kind() == Some("plan_ready"))
++            .filter(|event| event.timestamp_ms() <= approved)
++            .filter_map(readable)
++            .next_back()
++    })
++}
++
++/// The stop a `dead` event with a reason and a time records.
++fn stop(task: &str, event: &Event) -> Option<TaskStop> {
++    if event.kind() != Some("dead") {
++        return None;
++    }
++    Some(TaskStop {
++        task: task.to_owned(),
++        reason: event.text("reason")?.to_owned(),
++        at: readable(event)?,
++    })
++}
++
++/// Every event of the numbered task streams with its task, in time order.
++fn task_events(folder: &Path) -> Vec<(String, Event)> {
++    let Ok(files) = fs::read_dir(folder.join(".run").join("events")) else {
++        return Vec::new();
++    };
++    let mut all: Vec<(String, Event)> = files
++        .flatten()
++        .filter_map(|file| {
++            let name = file.file_name().to_string_lossy().into_owned();
++            let task = name.strip_suffix(".jsonl")?.to_owned();
++            task.parse::<u64>().ok()?;
++            Some((task, file.path()))
++        })
++        .flat_map(|(task, path)| {
++            events(&path)
++                .into_iter()
++                .map(move |event| (task.clone(), event))
++        })
++        .collect();
++    all.sort_by(|(left, first), (right, second)| {
++        (first.timestamp_ms(), left).cmp(&(second.timestamp_ms(), right))
++    });
++    all
++}
++
++/// The events of one stream, none when it does not read.
++fn events(path: &Path) -> Vec<Event> {
++    fs::read_to_string(path)
++        .map(|text| stream::parse(&text))
++        .unwrap_or_default()
++}
++
++/// An event's time as written, or `None` when it does not read as one.
++fn readable(event: &Event) -> Option<String> {
++    event.timestamp_ms()?;
++    event.timestamp_text().map(str::to_owned)
++}
+diff --git a/crates/kernel/storage/src/read/task_history/sizes.rs b/crates/kernel/storage/src/read/task_history/sizes.rs
+index 757a3ec4..1d34eeb5 100644
+--- a/crates/kernel/storage/src/read/task_history/sizes.rs
++++ b/crates/kernel/storage/src/read/task_history/sizes.rs
+@@ -177,30 +177,50 @@ pub(crate) fn observe_attempts(events: &[Event]) -> (u64, bool) {
+     (attempts, first_attempt_pass)
+ }
+ 
+-/// The summed measures start-to-end durations, or `None` without a pair.
++/// How long agents worked on a task: the summed `measures` pairs, or without
++/// one the summed time from each `started` event to its `exited` event.
+ pub(crate) fn duration_ms(events: &[Event]) -> Option<i64> {
+-    let mut open_start = None;
+-    let mut total = 0;
+-    let mut measured = false;
++    paired_ms(events, |event| match (event.kind(), event.text("phase")) {
++        (Some("measures"), Some("start")) => Some(Edge::Open),
++        (Some("measures"), Some("end")) => Some(Edge::Close),
++        _ => None,
++    })
++    .or_else(|| {
++        paired_ms(events, |event| match event.kind() {
++            Some("started") => Some(Edge::Open),
++            Some("exited") => Some(Edge::Close),
++            _ => None,
++        })
++    })
++}
++
++/// The end of a timed stretch an event marks.
++enum Edge {
++    /// The stretch starts here.
++    Open,
++    /// The stretch ends here.
++    Close,
++}
++
++/// The summed time between each open event and the next close one, or `None`
++/// without a pair whose close is not earlier than its open.
++fn paired_ms(events: &[Event], edge: impl Fn(&Event) -> Option<Edge>) -> Option<i64> {
++    let mut open_at = None;
++    let mut total = None;
+     for event in events {
+-        if event.kind() != Some("measures") {
+-            continue;
+-        }
+-        match event.text("phase") {
+-            Some("start") => open_start = event.timestamp_ms(),
+-            Some("end") => {
+-                if let (Some(start), Some(end)) = (open_start, event.timestamp_ms())
+-                    && end >= start
++        match edge(event) {
++            Some(Edge::Open) => open_at = event.timestamp_ms(),
++            Some(Edge::Close) => {
++                if let (Some(open), Some(close)) = (open_at.take(), event.timestamp_ms())
++                    && close >= open
+                 {
+-                    total += end - start;
+-                    measured = true;
++                    total = Some(total.unwrap_or(0) + close - open);
+                 }
+-                open_start = None;
+             }
+-            _ => {}
++            None => {}
+         }
+     }
+-    measured.then_some(total)
++    total
+ }
+ 
+ /// A task file's title and acceptance count, empty and 0 without a parse.
+diff --git a/crates/kernel/storage/tests/reading_step_times.rs b/crates/kernel/storage/tests/reading_step_times.rs
+new file mode 100644
+index 00000000..df3b956c
+--- /dev/null
++++ b/crates/kernel/storage/tests/reading_step_times.rs
+@@ -0,0 +1,238 @@
++//! Proves when a change reached each step, and where it stopped, are read.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_kernel_storage::{StepTimes, TaskStop, read_change_times, read_step_times};
++
++/// The change stream's first approval at 03:00 of a plan last edited at 02:30.
++const FIRST: &str = r#"{"type":"approved","timestamp":"2026-10-01T03:00:00.000Z","data":{"hash":"sha256:a","targets":[],"planEditedAt":"2026-10-01T02:30:00.000Z"}}"#;
++
++/// A fresh scratch change folder holding `files`.
++fn change(name: &str, files: &[(&str, String)]) -> PathBuf {
++    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("reading_step_times")
++        .join(name);
++    let _ = fs::remove_dir_all(&folder);
++    fs::create_dir_all(&folder).expect("the scratch change folder is created");
++    for (relative, text) in files {
++        let path = folder.join(relative);
++        fs::create_dir_all(path.parent().expect("the file has a parent"))
++            .expect("the parent is made");
++        fs::write(path, text).expect("the file is written");
++    }
++    folder
++}
++
++/// One event line at `hour` with `data`.
++fn event(kind: &str, hour: &str, data: &str) -> String {
++    format!(r#"{{"type":"{kind}","timestamp":"2026-10-01T{hour}:00.000Z","data":{data}}}"#)
++}
++
++/// The text of one time of the fixtures' day.
++fn time(hour: &str) -> String {
++    format!("2026-10-01T{hour}:00.000Z")
++}
++
++/// The approval marker every approved row holds.
++fn approved() -> (&'static str, String) {
++    (".run/approved", "sha256:a\n".to_owned())
++}
++
++/// A manifest that approved the change at `hour`.
++fn manifest(hour: &str) -> (&'static str, String) {
++    (
++        ".run/manifest.json",
++        format!(r#"{{"approvedAt":"2026-10-01T{hour}:00.000Z"}}"#),
++    )
++}
++
++/// The lines of one stream as a file's text.
++fn stream(lines: &[String]) -> String {
++    format!("{}\n", lines.join("\n"))
++}
++
++/// Proves every row of "Steps of a change".
++///
++/// Covers: rust-storage/steps-of-a-change
++#[test]
++fn steps_of_a_change() {
++    let full = change(
++        "full",
++        &[
++            approved(),
++            (
++                ".run/events/change.jsonl",
++                stream(&[
++                    FIRST.to_owned(),
++                    event(
++                        "approved",
++                        "05:30",
++                        r#"{"hash":"sha256:b","targets":["2"]}"#,
++                    ),
++                    event("archived", "08:00", "{}"),
++                ]),
++            ),
++            (
++                ".run/events/2.jsonl",
++                stream(&[
++                    event("started", "05:00", "{}"),
++                    event("dead", "05:10", r#"{"reason":"blocked"}"#),
++                    event("started", "05:40", "{}"),
++                    event("done", "06:00", "{}"),
++                ]),
++            ),
++            (
++                ".run/events/1.jsonl",
++                stream(&[
++                    event("started", "04:00", "{}"),
++                    event("dead", "04:10", r#"{"reason":"verify_red"}"#),
++                    event("dead", "04:20", "{}"),
++                    "not json".to_owned(),
++                    event("started", "04:30", "{}"),
++                    event("done", "04:40", "{}"),
++                ]),
++            ),
++            (
++                ".run/events/validator.jsonl",
++                stream(&[
++                    event("started", "01:00", "{}"),
++                    event("done", "09:00", "{}"),
++                ]),
++            ),
++        ],
++    );
++    let stop = |task: &str, reason: &str, hour: &str| TaskStop {
++        task: task.to_owned(),
++        reason: reason.to_owned(),
++        at: time(hour),
++    };
++    assert_eq!(
++        read_step_times(&full),
++        StepTimes {
++            planned: Some(time("02:30")),
++            approved: Some(time("03:00")),
++            started: Some(time("04:00")),
++            built: Some(time("06:00")),
++            archived: Some(time("08:00")),
++            stops: vec![
++                stop("1", "verify_red", "04:10"),
++                stop("2", "blocked", "05:10")
++            ],
++        }
++    );
++    assert_eq!(
++        read_step_times(&change("empty", &[])),
++        StepTimes::default(),
++        "nothing recorded"
++    );
++}
++
++/// Proves every row of "Planned and approved times".
++///
++/// Covers: rust-storage/planned-and-approved-times
++#[test]
++fn planned_and_approved_times() {
++    let ready = |hours: &[&str]| {
++        let mut lines = vec![event("plan_started", "00:30", "{}")];
++        lines.extend(hours.iter().map(|hour| event("plan_ready", hour, "{}")));
++        (".run/plan.jsonl", stream(&lines))
++    };
++    let started = |hour: &str| {
++        (
++            ".run/events/1.jsonl",
++            stream(&[event("started", hour, "{}")]),
++        )
++    };
++    let own = |line: &str| (".run/events/change.jsonl", format!("{line}\n"));
++    let unreadable = FIRST.replace("2026-10-01T02:30:00.000Z", "soon");
++    let rows = [
++        (
++            "event",
++            vec![approved(), own(FIRST)],
++            Some(time("02:30")),
++            Some(time("03:00")),
++        ),
++        (
++            "ready before the approval",
++            vec![
++                approved(),
++                manifest("03:00"),
++                ready(&["01:00", "02:00", "03:30"]),
++            ],
++            Some(time("02:00")),
++            Some(time("03:00")),
++        ),
++        (
++            "ready at the approval",
++            vec![approved(), manifest("03:00"), ready(&["03:00"])],
++            Some(time("03:00")),
++            Some(time("03:00")),
++        ),
++        (
++            "an edit time that does not read",
++            vec![approved(), own(&unreadable), ready(&["02:00"])],
++            Some(time("02:00")),
++            Some(time("03:00")),
++        ),
++        (
++            "approved again after the first start",
++            vec![
++                approved(),
++                manifest("03:00"),
++                ready(&["02:00"]),
++                started("02:30"),
++            ],
++            None,
++            None,
++        ),
++        (
++            "approved as the first start",
++            vec![approved(), manifest("03:00"), started("03:00")],
++            None,
++            Some(time("03:00")),
++        ),
++        ("no marker", vec![own(FIRST)], None, None),
++    ];
++    for (name, files, planned, approved) in rows {
++        let times = read_step_times(&change(name, &files));
++        assert_eq!(times.planned, planned, "{name}: planned");
++        assert_eq!(times.approved, approved, "{name}: approved");
++    }
++}
++
++/// Proves the approval event is used only without a manifest's time.
++///
++/// Covers: rust-storage/times-of-a-change
++#[test]
++fn approval_from_the_first_event() {
++    let steered = event(
++        "approved",
++        "02:00",
++        r#"{"hash":"sha256:b","targets":["1"]}"#,
++    );
++    let own = (
++        ".run/events/change.jsonl",
++        stream(&[steered.clone(), FIRST.to_owned()]),
++    );
++    let rows = [
++        ("own", vec![approved(), own.clone()], Some(time("03:00"))),
++        (
++            "own-manifest",
++            vec![approved(), own, manifest("02:15")],
++            Some(time("02:15")),
++        ),
++        (
++            "own-steered",
++            vec![approved(), (".run/events/change.jsonl", stream(&[steered]))],
++            None,
++        ),
++    ];
++    for (name, files, expected) in rows {
++        assert_eq!(
++            read_change_times(&change(name, &files)).approved,
++            expected,
++            "{name}"
++        );
++    }
++}
+diff --git a/crates/kernel/storage/tests/reading_task_sizes.rs b/crates/kernel/storage/tests/reading_task_sizes.rs
+index 8bd19765..c89ff091 100644
+--- a/crates/kernel/storage/tests/reading_task_sizes.rs
++++ b/crates/kernel/storage/tests/reading_task_sizes.rs
+@@ -239,10 +239,49 @@ fn edge_rows() -> Vec<Row> {
+     ]
+ }
+ 
++/// The rows whose agents say when they started and exited.
++fn agent_rows() -> Vec<Row> {
++    vec![
++        Row {
++            name: "agents-without-an-end-measure",
++            lines: vec![
++                event(
++                    "measures",
++                    "2026-10-20T08:00:00.000Z",
++                    r#"{"phase":"start","scopeFiles":2}"#,
++                ),
++                event("started", "2026-10-20T08:00:01.000Z", "{}"),
++                event("exited", "2026-10-20T08:01:01.000Z", "{}"),
++                event("dead", "2026-10-20T08:05:00.000Z", "{}"),
++                event("started", "2026-10-20T08:10:00.000Z", "{}"),
++                event("exited", "2026-10-20T08:10:30.000Z", "{}"),
++                event("exited", "2026-10-20T08:20:00.000Z", "{}"),
++            ],
++            expected: vec![size(2.0, ScopeResolver::Legacy, 2, false, Some(90_000))],
++        },
++        Row {
++            name: "measures-before-agents",
++            lines: vec![
++                event(
++                    "measures",
++                    "2026-10-20T08:00:00.000Z",
++                    r#"{"phase":"start","scopeFiles":2}"#,
++                ),
++                event("started", "2026-10-20T08:00:01.000Z", "{}"),
++                event("exited", "2026-10-20T08:00:31.000Z", "{}"),
++                event("done", "2026-10-20T08:01:00.000Z", "{}"),
++                event("measures", "2026-10-20T08:01:00.000Z", r#"{"phase":"end"}"#),
++            ],
++            expected: vec![size(2.0, ScopeResolver::Legacy, 1, true, Some(60_000))],
++        },
++    ]
++}
++
+ /// Every row of the "Task sizes of task streams" table, in its order.
+ fn rows() -> Vec<Row> {
+     let mut rows = basic_rows();
+     rows.extend(edge_rows());
++    rows.extend(agent_rows());
+     rows
+ }
+ 

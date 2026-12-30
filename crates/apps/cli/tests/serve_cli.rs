@@ -211,6 +211,7 @@ fn operations_of_the_registry() {
             ("replace_files", Access::Plan, None),
             ("inbox", Access::Read, Some("inbox")),
             ("report", Access::Read, Some("report")),
+            ("steps", Access::Read, Some("steps")),
             ("change", Access::Read, Some("changes/{change}")),
             ("graph", Access::Read, Some("graph")),
             ("actions", Access::Read, None),

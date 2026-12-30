@@ -3,6 +3,7 @@
 pub(crate) mod autopilot;
 mod cut;
 mod default_branch;
+mod first;
 mod lint;
 mod lookup;
 mod planner;
@@ -57,6 +58,7 @@ pub(crate) struct ApproveOptions {
 /// Implements: rust-approve/default-branch-approval
 /// Implements: rust-approve/approve-validation
 /// Implements: rust-approve/approval-marker
+/// Implements: rust-approve/approval-time
 /// Implements: rust-approve/worktree-approval
 /// Implements: rust-approve/stacked-approval
 /// Implements: rust-approve/approval-refusals-with-git-on
@@ -156,6 +158,7 @@ fn approve_found(
         }
         return worktree::approve(root, entry, seal.as_str(), config, repo, kept.as_deref());
     }
+    first::record(&entry.path, &entry.path, seal.as_str())?;
     write_marker(&entry.path, seal.as_str()).map_err(|error| failed(&error.to_string()))?;
     Ok(text::approved(&entry.folder, seal.as_str()))
 }

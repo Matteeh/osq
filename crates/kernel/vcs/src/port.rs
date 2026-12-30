@@ -308,6 +308,17 @@ pub trait Vcs {
     /// Implements: rust-vcs/history-reads
     fn trailer_values(&self, from: &str, to: &str, key: &str) -> Result<Vec<String>, VcsError>;
 
+    /// The folder in the `key` trailer and the commit time, in seconds since the
+    /// Unix epoch, of every commit on `branch`'s first-parent line that has one,
+    /// newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/land-times
+    fn trailer_times(&self, branch: &str, key: &str) -> Result<Vec<(String, i64)>, VcsError>;
+
     /// Creates the branch `name` at `base`.
     ///
     /// # Errors

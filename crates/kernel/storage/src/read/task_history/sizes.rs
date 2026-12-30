@@ -177,30 +177,50 @@ pub(crate) fn observe_attempts(events: &[Event]) -> (u64, bool) {
     (attempts, first_attempt_pass)
 }
 
-/// The summed measures start-to-end durations, or `None` without a pair.
+/// How long agents worked on a task: the summed `measures` pairs, or without
+/// one the summed time from each `started` event to its `exited` event.
 pub(crate) fn duration_ms(events: &[Event]) -> Option<i64> {
-    let mut open_start = None;
-    let mut total = 0;
-    let mut measured = false;
+    paired_ms(events, |event| match (event.kind(), event.text("phase")) {
+        (Some("measures"), Some("start")) => Some(Edge::Open),
+        (Some("measures"), Some("end")) => Some(Edge::Close),
+        _ => None,
+    })
+    .or_else(|| {
+        paired_ms(events, |event| match event.kind() {
+            Some("started") => Some(Edge::Open),
+            Some("exited") => Some(Edge::Close),
+            _ => None,
+        })
+    })
+}
+
+/// The end of a timed stretch an event marks.
+enum Edge {
+    /// The stretch starts here.
+    Open,
+    /// The stretch ends here.
+    Close,
+}
+
+/// The summed time between each open event and the next close one, or `None`
+/// without a pair whose close is not earlier than its open.
+fn paired_ms(events: &[Event], edge: impl Fn(&Event) -> Option<Edge>) -> Option<i64> {
+    let mut open_at = None;
+    let mut total = None;
     for event in events {
-        if event.kind() != Some("measures") {
-            continue;
-        }
-        match event.text("phase") {
-            Some("start") => open_start = event.timestamp_ms(),
-            Some("end") => {
-                if let (Some(start), Some(end)) = (open_start, event.timestamp_ms())
-                    && end >= start
+        match edge(event) {
+            Some(Edge::Open) => open_at = event.timestamp_ms(),
+            Some(Edge::Close) => {
+                if let (Some(open), Some(close)) = (open_at.take(), event.timestamp_ms())
+                    && close >= open
                 {
-                    total += end - start;
-                    measured = true;
+                    total = Some(total.unwrap_or(0) + close - open);
                 }
-                open_start = None;
             }
-            _ => {}
+            None => {}
         }
     }
-    measured.then_some(total)
+    total
 }
 
 /// A task file's title and acceptance count, empty and 0 without a parse.

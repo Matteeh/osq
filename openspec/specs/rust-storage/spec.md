@@ -1574,8 +1574,10 @@ The start measure is the first `measures` event whose data's `phase` is
   order, each whose phase is `start` sets the open start to its timestamp,
   or to none without one. Each whose phase is `end` adds its timestamp less
   the open start when both are known and the end is not earlier, then
-  clears the open start. It is none when no `end` added anything, and
-  `Some(0)` when only zero lengths were added.
+  clears the open start. When no `end` added anything, it is summed the same
+  way with `started` events as the starts and `exited` events as the ends. It
+  is none when neither added anything, and `Some(0)` when only zero lengths
+  were added.
 
 `ScopeResolver` SHALL be a public enum with the unit variants `Legacy`,
 `Second` and `Other`, exported from the crate root, deriving `Debug`,
@@ -1595,6 +1597,8 @@ The start measure is the first `measures` event whose data's `phase` is
 | measures `08:00:00.000Z` `{"phase":"start","scopeFiles":-1}`, measures `08:00:01.000Z` `{"phase":"start","scopeFiles":4}`, started `08:00:02.000Z`, regressed `08:00:03.000Z`, done `08:00:04.000Z` | 4 | `Legacy` | 1 | false | none |
 | measures `08:00:00.000Z` `{"phase":"start","scopeFiles":2}`, measures `08:00:00.000Z` `{"phase":"end","scopeHashes":["a"]}`, started `08:00:01.000Z`, done `08:00:02.000Z` | 2 | `Legacy` | 1 | true | 0 |
 | measures `08:05:00.000Z` `{"phase":"start","scopeFiles":2}`, measures `08:04:00.000Z` `{"phase":"end"}`, measures `bad` `{"phase":"start","scopeFiles":2}`, measures `08:06:00.000Z` `{"phase":"end"}` | 2 | `Legacy` | 0 | false | none |
+| measures `08:00:00.000Z` `{"phase":"start","scopeFiles":2}`, started `08:00:01.000Z`, exited `08:01:01.000Z`, dead `08:05:00.000Z`, started `08:10:00.000Z`, exited `08:10:30.000Z`, exited `08:20:00.000Z` | 2 | `Legacy` | 2 | false | 90000 |
+| measures `08:00:00.000Z` `{"phase":"start","scopeFiles":2}`, started `08:00:01.000Z`, exited `08:00:31.000Z`, done `08:01:00.000Z`, measures `08:01:00.000Z` `{"phase":"end"}` | 2 | `Legacy` | 1 | true | 60000 |
 | started `08:00:00.000Z`, done `08:01:00.000Z` | none | none | none | none | none |
 | measures `08:00:00.000Z` `{"phase":"start","scopeFiles":"2"}` | none | none | none | none | none |
 
@@ -2673,9 +2677,9 @@ not read, so one odd line never hides the rest of a change.
   holds `reason: String`, trimmed, and `timestamp: String`, as written.
 - `read_running_lock(folder, task) -> Option<RunningLock>`: the lock of
   "Marker facts" for one task.
-- `read_measured_ms(folder, task) -> Option<i64>`: the milliseconds between
-  the task stream's `measures` events of phase `start` and `end`, summed as
-  "Task sizes" sums `duration_ms`, for any task that has such a pair.
+- `read_measured_ms(folder, task) -> Option<i64>`: how long agents worked on
+  the task in milliseconds, summed over its stream as "Task sizes" sums
+  `duration_ms`, for any task that has such a pair of events.
 
 #### Scenario: Planner of a change
 - **WHEN** `read_planner` reads a scratch change folder holding the row's files, where the brief's frontmatter has `planner: " claude "`
@@ -2880,7 +2884,9 @@ sessions the same way.
 `read_change_times` SHALL give when a change was created, approved and
 archived, each as its file writes it: `created` is the brief's trimmed,
 non-blank frontmatter `date`, else the manifest's `createdAt`; `approved` is
-the manifest's `approvedAt` while `.run/approved` exists; `archived` is the
+the manifest's `approvedAt`, else the time of the first `approved` event in
+`.run/events/change.jsonl` whose `targets` is an empty list and whose time
+reads as one, both only while `.run/approved` exists; `archived` is the
 time of the last `archived` event in `.run/events/change.jsonl` whose time
 reads as one. A manifest time that does not read as one counts as absent, and
 so does a file that does not read.
@@ -2895,6 +2901,9 @@ so does a file that does not read.
 | the manifest and the approval | `2026-10-01T02:00:00.000Z` | `2026-10-01T02:00:00.000Z` | none |
 | the manifest | `2026-10-01T02:00:00.000Z` | none | none |
 | a brief with a blank date, a manifest with the times `soon`, and the approval | none | none | none |
+| the approval, and `approved` events with the target `1` at 02:00 and with no target at 03:00 | none | `2026-10-01T03:00:00.000Z` | none |
+| the approval, the same events, and a manifest whose only time is `approvedAt` at 02:15 | none | `2026-10-01T02:15:00.000Z` | none |
+| the approval, and an `approved` event with the target `1` | none | none | none |
 | nothing | none | none | none |
 
 ### Requirement: Plan file sets
@@ -3008,3 +3017,44 @@ None of them writes anything.
 #### Scenario: Event streams of a change
 - **WHEN** a test asks a change whose `.run/events/` holds `change.jsonl`, `10.jsonl`, `2.jsonl`, a `3.jsonl` that is not UTF-8 and `notes.txt`
 - **THEN** `event_streams` gives `10`, `2` and `change` with their texts, `events` gives the texts of `Change` and `Task("2")` and none for `Task("3")` and `Planner`, and a folder that does not exist has no streams
+
+### Requirement: Step times
+`read_step_times(folder: &Path) -> StepTimes` in `osq-kernel-storage` SHALL
+give when a change folder reached each step on its way, and every stop. Each
+time is one osq wrote down, as its event writes it, and one that nobody wrote
+is `None`, never a guess. `StepTimes` and `TaskStop` SHALL be public and
+exported from the crate root. `StepTimes` holds:
+
+- `planned`: the `planEditedAt` of the first `approved` event that "Change
+  times" would use, else the time of the last `plan_ready` event in
+  `.run/plan.jsonl` that is not later than `approved`; none without
+  `approved`.
+- `approved`: the time "Change times" gives, unless it is later than
+  `started`. A change approved again keeps only its newest time in an old
+  manifest, and that is not when the person first said yes.
+- `started`: the time of the first `started` event of the task streams.
+- `built`: the time of the last `done` event of the task streams.
+- `archived`: the time "Change times" gives.
+- `stops`: one `TaskStop` for each `dead` event of the task streams that has a
+  `reason`, in time order, with its `task`, `reason` and `at`.
+
+The task streams are the files of `.run/events/` named by a number. A line or
+a time that does not read is passed over.
+
+#### Scenario: Steps of a change
+- **WHEN** `read_step_times` reads an approved change folder on 2026-10-01 whose change stream holds an `approved` event with no target at 03:00, its `planEditedAt` at 02:30, one with the target `2` at 05:30 and an `archived` one at 08:00; whose task 1 has `started` 04:00, `dead` 04:10 with the reason `verify_red`, `dead` 04:20 without a reason, the line `not json`, `started` 04:30 and `done` 04:40; whose task 2 has `started` 05:00, `dead` 05:10 with `blocked`, `started` 05:40 and `done` 06:00; and whose validator stream has `started` 01:00 and `done` 09:00
+- **THEN** it gives planned 02:30, approved 03:00, started 04:00, built 06:00, archived 08:00 and the stops of task 1 with `verify_red` at 04:10 and task 2 with `blocked` at 05:10; an empty folder gives no time and no stop
+
+#### Scenario: Planned and approved times
+- **WHEN** `read_step_times` reads a change folder with the row's records, where "first" is an `approved` event at 03:00 with no target and a `planEditedAt` at 02:30, and "manifest" a manifest whose `approvedAt` is 03:00
+- **THEN** it gives the row's times:
+
+| Records | Planned | Approved |
+|---|---|---|
+| the approval, first | 02:30 | 03:00 |
+| the approval, manifest, `plan_ready` at 01:00, 02:00 and 03:30 | 02:00 | 03:00 |
+| the approval, manifest, `plan_ready` at 03:00 | 03:00 | 03:00 |
+| the approval, first with the `planEditedAt` `soon`, `plan_ready` at 02:00 | 02:00 | 03:00 |
+| the approval, manifest, `plan_ready` at 02:00, a task `started` at 02:30 | none | none |
+| the approval, manifest, a task `started` at 03:00 | none | 03:00 |
+| first, without the approval | none | none |

@@ -131,3 +131,26 @@ pub(super) fn trailer_values(
     let output = vcs.read(&["log", &format, &range])?;
     Ok(output.as_deref().map(parse_trailers).unwrap_or_default())
 }
+
+/// Reads the trailer value and commit time of a branch's own commits.
+pub(super) fn trailer_times(
+    vcs: &GitVcs,
+    branch: &str,
+    key: &str,
+) -> Result<Vec<(String, i64)>, VcsError> {
+    let format = format!("--format=%ct %(trailers:key={key},valueonly,separator=%x1f)");
+    let output = vcs.read(&["log", "--first-parent", &format, branch, "--"])?;
+    Ok(output
+        .as_deref()
+        .unwrap_or_default()
+        .lines()
+        .filter_map(parse_trailer_time)
+        .collect())
+}
+
+/// Parses `<seconds> <value>`, or `None` for a commit without the trailer.
+fn parse_trailer_time(line: &str) -> Option<(String, i64)> {
+    let (seconds, value) = line.split_once(' ')?;
+    let value = non_empty(value)?;
+    Some((value, seconds.parse().ok()?))
+}

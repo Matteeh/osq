@@ -6,7 +6,7 @@ mod arguments;
 mod blocks;
 mod counts;
 mod coverage;
-mod entries;
+pub(crate) mod entries;
 mod history;
 mod history_json;
 mod history_text;

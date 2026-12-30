@@ -460,6 +460,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `replace_files` | `Plan` | none |
 | `inbox` | `Read` | `inbox` |
 | `report` | `Read` | `report` |
+| `steps` | `Read` | `steps` |
 | `change` | `Read` | `changes/{change}` |
 | `graph` | `Read` | `graph` |
 | `actions` | `Read` | none |

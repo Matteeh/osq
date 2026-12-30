@@ -88,6 +88,7 @@ mod seal;
 mod sections;
 mod snapshot;
 mod stack_circles;
+mod steps;
 mod task_history;
 mod text;
 mod trees;
@@ -137,6 +138,7 @@ pub use snapshot::{
     TaskOutcomeFacts, read_archive, read_change, read_history, read_running_lock,
 };
 pub use stack_circles::read_stack_circles;
+pub use steps::{StepTimes, TaskStop, read_step_times};
 pub use task_history::{
     DependencyPair, PreSpawnHistory, RetryGroup, ScopeHistory, ScopeResolver, StartCount,
     StreamActivity, TaskHistory, TaskSize, TokenUse, read_dependencies_added, read_stream_activity,

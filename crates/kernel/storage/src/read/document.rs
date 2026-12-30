@@ -13,6 +13,7 @@ use osq_kernel_specs::{FileMemo, parse_frontmatter};
 use serde_json::Value;
 use yaml_rust2::Yaml;
 
+use super::steps::first_approval;
 use super::task_history::{duration_ms, stream};
 use super::text::{frontmatter_string, timestamp_ms};
 
@@ -23,7 +24,8 @@ use super::text::{frontmatter_string, timestamp_ms};
 pub struct ChangeTimes {
     /// The brief's date, else the manifest's `createdAt`.
     pub created: Option<String>,
-    /// The manifest's `approvedAt` while `.run/approved` exists.
+    /// The manifest's `approvedAt`, else the first approval event's time, while
+    /// `.run/approved` exists.
     pub approved: Option<String>,
     /// The last readable `archived` event's time.
     pub archived: Option<String>,
@@ -122,7 +124,7 @@ fn marker_rejection(folder: &Path) -> Option<Rejection> {
     })
 }
 
-/// Reads the measured milliseconds of a task's stream, or `None` without a pair.
+/// Reads how long agents worked on a task in milliseconds, or `None` without a pair.
 ///
 /// Implements: rust-storage/change-document-facts
 #[must_use]
@@ -142,7 +144,7 @@ pub fn read_measured_ms(folder: &Path, task: &str) -> Option<i64> {
 pub fn read_change_times(folder: &Path) -> ChangeTimes {
     let (manifest_created, manifest_approved) = manifest_times(folder);
     let approved = if folder.join(".run").join("approved").exists() {
-        manifest_approved
+        manifest_approved.or_else(|| first_approval(folder).map(|approval| approval.at))
     } else {
         None
     };

@@ -404,6 +404,17 @@ impl Vcs for GitVcs {
         history::trailer_values(self, from, to, key)
     }
 
+    /// The trailer value and commit time of every commit that has the trailer.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/land-times
+    fn trailer_times(&self, branch: &str, key: &str) -> Result<Vec<(String, i64)>, VcsError> {
+        history::trailer_times(self, branch, key)
+    }
+
     /// Creates a branch.
     ///
     /// # Errors

@@ -484,8 +484,11 @@ pub struct RejectedData {
 pub struct ApprovedData {
     /// The seal of the plan the approval seals.
     pub hash: String,
-    /// The steering targets the approval clears, in order.
+    /// The steering targets the approval clears, in order; none on a first approval.
     pub targets: Vec<String>,
+    /// When the plan's files were last edited before a first approval.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan_edited_at: Option<String>,
 }
 
 /// Payload of a `conflict_found` event.

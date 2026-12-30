@@ -22,6 +22,8 @@ enum Expected {
     Failed(&'static str),
     /// An approval that writes only the seal.
     Approved,
+    /// A first approval, whose event clears no trigger.
+    First,
     /// A steered approval with the event's targets and its next task.
     Steered(&'static [&'static str], &'static str),
 }
@@ -156,7 +158,7 @@ const ROWS: &[Row] = &[
         name: "unapproved",
         markers: &[(".run/dead/1.md", &["reason: blocked"])],
         lock: None,
-        expected: Expected::Approved,
+        expected: Expected::First,
     },
     Row {
         name: "change-and-task",
@@ -263,7 +265,7 @@ fn check(
         .unwrap_or_else(|error| panic!("{}: {error}", row.name));
     let seal = current_seal(root, "001-a");
     let continues = match row.expected {
-        Expected::Approved => String::new(),
+        Expected::Approved | Expected::First => String::new(),
         Expected::Steered(_, task) => format!("  Continues from task {task}\n"),
         Expected::Failed(_) => unreachable!("failed rows return above"),
     };
@@ -288,6 +290,7 @@ fn check(
                 row.name
             );
         }
+        Expected::First => check_event(root, &seal, &[], row.name),
         Expected::Steered(targets, _) => {
             check_event(root, &seal, targets, row.name);
         }

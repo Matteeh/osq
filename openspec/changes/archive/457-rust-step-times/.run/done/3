@@ -1,0 +1,56 @@
+---
+scope_resolver: 2
+scope_hash: sha256:6627d57e8a8be51aff68a02299bef4d99fa50c40d6c26f29f1fbc47ed60bf18f
+exit_code: 0
+scope_files:
+  crates/apps/cli/tests/serve_cli.rs: sha256:e53846f51e4ed43494ef44790f77a73ee3ddda01ab651d6b59978796816ab39c
+  crates/features/report/src/feature.rs: sha256:ce412e2ff727702e5f967a4c4a31476b3b94b59330ae30ad2b61254fa3f8e261
+  crates/features/report/src/lib.rs: sha256:37534f2310f23e68fff093300b86cf22b8b4f9b91c3877a50e048200680deead
+  crates/features/report/src/query.rs: sha256:5044cc7816a5dc79948242e35b3b6ed34a6494faff35eb2919c362e4d798cadb
+  crates/features/report/src/query/json.rs: sha256:95cad2f7df746c28869d8d10df55b2831b192b4ac90c5b4b654fa5f1e8b2a786
+  crates/features/report/src/query/text.rs: sha256:dbf25a638118585754e3bb4dd919d6bb62a488ae4b942be5fbfac3797509a89e
+  crates/features/report/src/report/arguments.rs: sha256:07d18d654029619a795f5c4cb0bca5b0c4731f19b4626e571f32771b8ec94ba3
+  crates/features/report/src/report/blocks.rs: sha256:7083db02ac70981e2a6f617351f063da8fc8dd4f1670c6cd4957b56c47f4ba3d
+  crates/features/report/src/report/counts.rs: sha256:265825d01def9705ad3963f06e562ae3aaeadeba338857169fbbb1811437a6ab
+  crates/features/report/src/report/coverage.rs: sha256:ddfe6b9006e375ff03ed06df89d81885939c159a10d5abc04ae38963d2369235
+  crates/features/report/src/report/entries.rs: sha256:9a9d1efd7a1adeaaef40060fda5f8be8e7590f7625b2e58efb3f8d34f0f0343a
+  crates/features/report/src/report/history.rs: sha256:0222df47d879f0cfc6ab3e8e4d5f0d6a287feb672978bbd5e89ab95246394397
+  crates/features/report/src/report/history_json.rs: sha256:629f7e98aa31436de5ed1ffdbfc3a6aad911a356b57bd6bf11a6fa8b2f4b6183
+  crates/features/report/src/report/history_text.rs: sha256:15b133a81fa4689caa01e1dc15aa63f19bb83bde95e05b3b80af8f033a7d5d5f
+  crates/features/report/src/report/js_number.rs: sha256:9d65d4e08240e248256246d2bd81b509521200681e2e074df39a3d7396fa64c2
+  crates/features/report/src/report/mod.rs: sha256:43592380d417418b36c4b9ae48f1a2b4a1319cffe20a2547083dcd1f54517d89
+  crates/features/report/src/report/order.rs: sha256:3f44b94fb76f623331ce7e0a2a2d0f5f6e87b8d4dfdf2b6b1bd6a02930927d9d
+  crates/features/report/src/report/output.rs: sha256:5b02d336554cd8088eb99ea024b30474488b4b70f43ef0ba1bba483bd139b127
+  crates/features/report/src/report/sizes.rs: sha256:33ebd30d0968c81d1c1009f3705d508dd7d96e8f4adaa01fb5d574479f4209a8
+  crates/features/report/src/report/sizes_text.rs: sha256:5b22a709f74441aa8897c53c1283b7b38031410eb087c0d82571d680c4998361
+  crates/features/report/src/report/usage.rs: sha256:3902de126c92d49a1cf248292443d120ab0edd7d2507714f0fff89bc805288b8
+  crates/features/report/src/report/validation.rs: sha256:4661df467ac0430a866fefc2d73cc17ced509b30594e17f54b3f04c55e000842
+  crates/features/report/src/steps.rs: sha256:004fd4f21bffe87a1f1b80fbea48befbf6375d39e103fb4b540d2ddd9a4a5445
+  crates/features/report/tests/report_operation.rs: sha256:f0ac235b49a50b1dd9ec668b5f2cdfc22ccf89924f72caae7e7906d5923ae01c
+  crates/features/report/tests/steps_operation.rs: sha256:9df9c73d76809fee995bcb28c60ee0ef6cb293d50261bd720be4271a2d975eae
+  crates/kernel/vcs/src/awaited/approval.rs: sha256:6523cc5dee02f7c372f7d41d5e5d2d187d20987f129c66870696497845a2d175
+  crates/kernel/vcs/src/awaited/capabilities.rs: sha256:836f34e201e1012b6537b9bf07e37e8001530e1b25d64c722c118f872a62d2cd
+  crates/kernel/vcs/src/awaited/lines.rs: sha256:3fd0074651bd22f01e2cb9e9968f82394e3d6a580f36d271b3266d3f744e4458
+  crates/kernel/vcs/src/awaited/mod.rs: sha256:8f19215108427762c4bc5bfd727ae0262ac96c7c409d2bdb0a5edf31308ffd61
+  crates/kernel/vcs/src/awaited/recorded.rs: sha256:fb8618aa941e57aa636a278bbb7f3eaf3920e26834b96e94c7abff1f3174049a
+  crates/kernel/vcs/src/awaited/types.rs: sha256:a9da2ae85a5d545e975dfee69e918d81aace3cf6984441a939421f3fadf181d5
+  crates/kernel/vcs/src/dependency.rs: sha256:3fadb721285e11df83e40c60ad8408b35c67077f8e4eff56e27067475cc67022
+  crates/kernel/vcs/src/error.rs: sha256:5c2fe2700f54d88a818c02d36e891d3dde6c2a056217606bc72c697188fa49ea
+  crates/kernel/vcs/src/git.rs: sha256:86c502d8c76f878b076c6ce469430cb8630a7286e07578e2e9ebd883810fb5aa
+  crates/kernel/vcs/src/git/history.rs: sha256:13aa20eb3c3d5c6b0a9b9e2f053f3083875c9e6b4cb965283d9ff319cd92f30b
+  crates/kernel/vcs/src/git/merge.rs: sha256:1b2195cab36f872b605b579fdabe791caecc457026cae44f664b60b0176c5261
+  crates/kernel/vcs/src/git/patch_and_discard.rs: sha256:7c54a61696e8fbd01d77cf699cdd478089b08e0f4247281563842d5a56ed0eb7
+  crates/kernel/vcs/src/git/remote.rs: sha256:f16aefae7230f8d8302f774e625d0e54b2373f6be0fbaa0da95577490ec4ff33
+  crates/kernel/vcs/src/git/run.rs: sha256:f5b4bea4423a0f35ae18bb5820c45df08481292f6f1bae216f331530adb6a9d2
+  crates/kernel/vcs/src/git/setup.rs: sha256:bfc134768903a181f39c5a0962fbe36588e8addaf14d3954682b248cc60c9449
+  crates/kernel/vcs/src/git/state.rs: sha256:fdd73142c48761abd93b58d567c07a9acfbc33eeaeef11fb98a4b1cd05760458
+  crates/kernel/vcs/src/git/trial.rs: sha256:9a512dcceea7e38dbcd258bc6b44324637a0e03873beca481a1a8dc9db83ac7f
+  crates/kernel/vcs/src/git/write.rs: sha256:9a1ceb3aa038c84193a10dc408d09ce86f2fb860f70111f6dcb864c331842ae1
+  crates/kernel/vcs/src/lib.rs: sha256:bd79bf427a15f0c7f43e1098eb5fdd873bd6486602b689096f683c0ccf5c76d2
+  crates/kernel/vcs/src/port.rs: sha256:9f4231c08050afb52a9530fbdefcef528008a5dffb6e4e8fa47dfc90ca571192
+  crates/kernel/vcs/src/project_root.rs: sha256:33f2f26e8ed60ee44f574ad6a0cc8b33dbe34d99710eaba30c8c8de1d9185e17
+  crates/kernel/vcs/src/record.rs: sha256:a882af799c25d5cf3f923395ba638bd311b713e4513e698797a1ab46008a5975
+  crates/kernel/vcs/src/stacked.rs: sha256:f59511f8498d6289700a94d322c66316495952c8da53d307673b361ff2b80cd3
+  crates/kernel/vcs/tests/land_times.rs: sha256:f5af33933cdf3ec5d4b3ca2c69b256f36ae699e0bebc27dfaed0c4dbaa6a9253
+---
+2026-12-30T23:54:33.965Z

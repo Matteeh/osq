@@ -21,7 +21,11 @@ const KEPT: [&str; 7] = [
     "  Worktree: ",
 ];
 /// The files the goldens leave out.
-const LEFT_OUT: [&str; 2] = [".run/manifest.json", ".run/plan.jsonl"];
+const LEFT_OUT: [&str; 3] = [
+    ".run/manifest.json",
+    ".run/plan.jsonl",
+    ".run/events/change.jsonl",
+];
 
 /// One row of "Stacked approvals equal TypeScript's".
 struct Row {

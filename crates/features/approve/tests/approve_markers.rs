@@ -10,9 +10,10 @@ use support::{
     write_approved, write_marker,
 };
 
-/// Removes the approval marker from a file tree.
+/// Removes the approval marker and the change stream from a file tree.
 fn without_marker(mut files: BTreeMap<String, Vec<u8>>) -> BTreeMap<String, Vec<u8>> {
     files.remove(".run/approved");
+    files.remove(".run/events/change.jsonl");
     files
 }
 

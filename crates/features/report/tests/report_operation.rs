@@ -8,13 +8,12 @@ use serde_json::{Value, json};
 
 use summary_support::{project, run, scratch, write};
 
-/// Proves `ReportFeature` offers only the read-only `report` operation.
+/// Proves `ReportFeature` offers the read-only `report` and `steps` operations.
 ///
 /// Covers: rust-report/report-operation-offered
 #[test]
 fn report_operation_offered() {
     let operations = ReportFeature.operations();
-    assert_eq!(operations.len(), 1, "one operation is offered");
     assert_eq!(
         operations,
         vec![
@@ -23,10 +22,21 @@ fn report_operation_offered() {
                 "What the project's changes took: tasks, attempts, time, tokens and cost",
             )
             .with_access(Access::Read)
-            .at_path("report")
+            .at_path("report"),
+            Operation::new(
+                "steps",
+                "When the newest finished changes reached each step, and where their tasks stopped",
+            )
+            .with_access(Access::Read)
+            .at_path("steps"),
         ]
     );
-    assert!(operations[0].inputs.is_empty(), "no input is declared");
+    assert!(
+        operations
+            .iter()
+            .all(|operation| operation.inputs.is_empty()),
+        "no input is declared"
+    );
 }
 
 /// Proves the operation answers like `report --json` and refuses the rest.
