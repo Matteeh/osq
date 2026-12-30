@@ -36,7 +36,7 @@ printf 'saw-stop\\n' > \"$2\"\n";
 
 /// A server stand-in that only counts, so it outlives its stop wait.
 const SUPERVISOR_COUNTS: &str = "i=0\n\
-while [ \"$i\" -lt 12 ]; do sleep 0.1; i=$((i + 1)); done\n";
+while [ \"$i\" -lt 40 ]; do sleep 0.1; i=$((i + 1)); done\n";
 
 /// A fresh scratch case: a project folder, a home folder, a program and a
 /// free loopback port.
@@ -637,7 +637,7 @@ fn stop_waits() {
         "the stop sends the stand-in no signal"
     );
     assert!(
-        supervisor.ended_within(Duration::from_secs(2)),
+        supervisor.ended_within(LIMIT),
         "the stand-in ends by itself"
     );
 }
