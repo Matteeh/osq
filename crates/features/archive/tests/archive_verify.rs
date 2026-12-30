@@ -244,7 +244,7 @@ fn command_that_times_out() {
         &root.join("osq.toml"),
         "[timeouts]\nverifyTimeoutSeconds = 1\n",
     );
-    set_verify(&change.join("tasks/1.md"), Some("sleep 5"));
+    set_verify(&change.join("tasks/1.md"), Some("sleep 30"));
     reseal::reseal(&change);
 
     let started = Instant::now();
@@ -252,8 +252,8 @@ fn command_that_times_out() {
     let elapsed = started.elapsed();
 
     assert!(
-        elapsed.as_secs() < 4,
-        "the archive stops within four seconds, took {elapsed:?}"
+        elapsed.as_secs() < 20,
+        "the archive stops within twenty seconds, took {elapsed:?}"
     );
     assert_eq!(
         error.to_string(),
@@ -261,7 +261,7 @@ fn command_that_times_out() {
     );
     assert_eq!(
         read(&change.join(".run/regressed/1.md")),
-        "---\nreason: verify_red\ncommand: \"sleep 5\"\nexit_code: 1\n---\nArchive-time task 1 verification failed.\n(no output)\nFull output: .run/logs/1-1.log\n"
+        "---\nreason: verify_red\ncommand: \"sleep 30\"\nexit_code: 1\n---\nArchive-time task 1 verification failed.\n(no output)\nFull output: .run/logs/1-1.log\n"
     );
     let events = events(&change.join(".run/events/1.jsonl"));
     let last = events

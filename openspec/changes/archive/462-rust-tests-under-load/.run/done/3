@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: sha256:7dd7dd92a125d520fc7db9c992297e28a80f20a9db7ee5c62b3a1bad5d812b93
+exit_code: 0
+scope_files:
+  osq.config.ts: sha256:ea53712cad365f6622f62212084f3892c0691fbc04f75cc7df901227020af885
+  osq.toml: sha256:e66088fda4f0380008a49f8af2c9e0a6f03729f535312d2da84c08cd77014f66
+---
+2026-12-30T22:44:57.480Z

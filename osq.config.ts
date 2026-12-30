@@ -2,7 +2,12 @@ import { defineConfig } from './src/index.js';
 
 export default defineConfig({
   harness: process.env.OSQ_HARNESS || 'opencode',
-  timeouts: { verifyTimeoutSeconds: 6400, taskTimeoutSeconds: 3600, staleLockSeconds: 4500 },
+  timeouts: {
+    verifyTimeoutSeconds: 6400,
+    taskTimeoutSeconds: 3600,
+    staleLockSeconds: 4500,
+    gitSeconds: 60,
+  },
   maxConcurrency: 3,
   bannedWords: [{ word: 'skipped', paths: ['src/**'] }],
   gates: {

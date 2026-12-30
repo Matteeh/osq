@@ -4,7 +4,7 @@
 # it is given.
 record="$OSQ_CHANGE/.run/running/1.format.process.json"
 i=0
-while [ "$i" -lt 20 ] && [ ! -f "$record" ]; do
+while [ "$i" -lt 200 ] && [ ! -f "$record" ]; do
     sleep 0.05
     i=$((i + 1))
 done

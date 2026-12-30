@@ -15,6 +15,7 @@ model = "claude-sonnet-5-5"
 verifyTimeoutSeconds = 6400
 taskTimeoutSeconds = 3600
 staleLockSeconds = 4500
+gitSeconds = 60
 
 [vcs]
 enabled = true

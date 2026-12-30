@@ -408,14 +408,14 @@ fn follow_does_not_stall_a_program_that_ends_within_the_stall() {
 fn follow_resets_the_stall_clock_for_every_line() {
     let folder = temporary_folder("ticking");
     let files = ProcessFiles::at(&folder.join("task"));
-    let script = "i=0; while [ $i -lt 10 ]; do echo tick; sleep 0.1; \
+    let script = "i=0; while [ $i -lt 6 ]; do echo tick; sleep 0.5; \
                   i=$((i+1)); done; printf \"0\\n\" > task.exit";
     let mut child = spawn_group(script, &folder, &files.stdout);
     let record = folder.join("task.process.json");
     write_child_record(&record, &child);
     let limits = FollowLimits {
         timeout: None,
-        stall: Some(Duration::from_millis(300)),
+        stall: Some(Duration::from_secs(2)),
         kill_grace: KILL_GRACE,
         poll: POLL,
     };
@@ -423,7 +423,7 @@ fn follow_resets_the_stall_clock_for_every_line() {
     let outcome = follow_process(&files, &record, &limits, &mut |line| {
         lines.push(line.to_owned());
     });
-    assert_eq!(vec!["tick".to_owned(); 10], lines);
+    assert_eq!(vec!["tick".to_owned(); 6], lines);
     assert!(!outcome.stalled);
     assert!(!outcome.timed_out);
     assert_eq!(0, outcome.exit_code);

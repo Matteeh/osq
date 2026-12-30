@@ -67,7 +67,7 @@ fn verify_record_while_running() {
     let folder = temporary_folder("running");
     let record = folder.join("record.json");
     let request = request(
-        "sleep 0.3; cat \"$RECORD\"",
+        "i=0; while [ $i -lt 100 ] && [ ! -s \"$RECORD\" ]; do sleep 0.1; i=$((i+1)); done; cat \"$RECORD\"",
         &folder,
         BTreeMap::from([("RECORD".to_owned(), record.to_string_lossy().into_owned())]),
     );
