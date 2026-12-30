@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use osq_core::TaskStatus;
+use osq_kernel_specs::resolved_scope;
 use osq_kernel_storage::{read_measured_ms, read_running_lock, read_task_history, timestamp_text};
 
 use crate::archived::Row;
@@ -37,7 +38,7 @@ fn one(root: &Path, change: &Change, task: &Task, rows: &[Row], now_ms: i64) -> 
         ("taskNumber", Value::string(task.number.clone())),
         ("title", Value::string(task.title.clone())),
         ("declaredScope", Value::strings(&task.scope)),
-        ("resolvedScope", resolved_scope(root, &task.scope)),
+        ("resolvedScope", scope_value(root, &task.scope)),
         ("acceptance", Value::strings(&task.acceptance)),
         ("verify", Value::string(task.verify.clone())),
         ("state", Value::string(task_status(task.status))),
@@ -83,9 +84,9 @@ fn marker_reason(marker: Option<&Marker>) -> Option<&str> {
 
 /// The files the declared scope resolves to under the project root.
 /// Implements: rust-show/change-document-tasks
-fn resolved_scope(root: &Path, scope: &[String]) -> Value {
+fn scope_value(root: &Path, scope: &[String]) -> Value {
     Value::Array(
-        crate::digest::resolved_scope(root, scope)
+        resolved_scope(root, scope)
             .into_iter()
             .map(|relative| {
                 let absolute = root.join(&relative);

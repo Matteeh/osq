@@ -5,8 +5,8 @@
 // Each case builds its scratch base folder as `print-json-goldens.mjs.txt` in
 // `json-golden/` says, plus the cases `review`, `measured`,
 // `planned` and `planning` below. The document
-// is what `getWebChange` returns with a fixed clock, without `runsAfter` and
-// `review.notices`, which Rust does not give yet, printed with two spaces and a
+// is what `getWebChange` returns with a fixed clock, without `runsAfter`,
+// which Rust does not give yet, and with the notices Rust gives, printed with two spaces and a
 // newline, with the base folder's path replaced by `<base>`.
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -147,6 +147,20 @@ function measured(base) {
   );
 }
 
+// The notices as Rust gives them: without the four kinds it has no rule for,
+// with `assumptions` as the first grey one.
+const LEFT_OUT = ['verify_starts_any', 'uncovered_requirement', 'language_gap', 'plan_revised'];
+function rustNotices({ notices, maxShown }) {
+  const kept = notices.filter((notice) => !LEFT_OUT.includes(notice.id));
+  const assumed = kept
+    .filter((notice) => notice.id === 'assumptions')
+    .map((notice) => ({ ...notice, severity: 'grey' }));
+  const others = kept.filter((notice) => notice.id !== 'assumptions');
+  const strong = others.filter((notice) => notice.severity !== 'grey');
+  const grey = others.filter((notice) => notice.severity === 'grey');
+  return { notices: [...strong, ...assumed, ...grey], maxShown, unusual: strong.length > 0 };
+}
+
 const cases = [
   { name: 'measured-002', args: ['2'], setup: measured, vcs: false },
   { name: 'planning-007', args: ['7'], setup: planning, vcs: false },
@@ -185,7 +199,7 @@ for (const c of cases) {
   await c.setup(base);
   const document = await getWebChange(root, c.args[0], await loadConfig(root), NOW);
   delete document.runsAfter;
-  if (document.review) delete document.review.notices;
+  if (document.review) document.review.notices = rustNotices(document.review.notices);
   const text = `${JSON.stringify(document, null, 2)}\n`;
   fs.writeFileSync(path.join(golden, `${c.name}.json`), text.split(base).join('<base>'));
   fs.rmSync(base, { recursive: true, force: true });

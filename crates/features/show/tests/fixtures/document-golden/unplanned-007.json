@@ -50,7 +50,12 @@
         }
       ]
     },
-    "digestText": "Change: 007-unplanned\nGoal: What problem this change solves and why.\nTasks:\n  1. When initial condition, expected outcome (0 scope files)\nCapabilities:\n  (none)\nDecisions:\n  ADR 001: Every change keeps the test suite green.\nHuman steps:\n  None"
+    "digestText": "Change: 007-unplanned\nGoal: What problem this change solves and why.\nTasks:\n  1. When initial condition, expected outcome (0 scope files)\nCapabilities:\n  (none)\nDecisions:\n  ADR 001: Every change keeps the test suite green.\nHuman steps:\n  None",
+    "notices": {
+      "notices": [],
+      "maxShown": 5,
+      "unusual": false
+    }
   },
   "land": null,
   "nextStep": {

@@ -11,6 +11,7 @@ use crate::blocks::{
 };
 use crate::error::ConfigError;
 use crate::roles::{ExecutorConfig, PlannerConfig, ValidatorConfig};
+use osq_core::NoticeLimits;
 
 mod checks;
 mod harnesses;
@@ -46,6 +47,7 @@ const TOP_LEVEL_KEYS: &[&str] = &[
     "format",
     "retry",
     "serve",
+    "notices",
 ];
 
 /// The settings `osq.toml` holds.
@@ -98,6 +100,8 @@ pub struct Config {
     pub retry: RetryConfig,
     /// The server settings.
     pub serve: ServeConfig,
+    /// The notice settings.
+    pub notices: NoticeLimits,
 }
 
 impl Default for Config {
@@ -127,6 +131,7 @@ impl Default for Config {
             format: FormatConfig::default(),
             retry: RetryConfig::default(),
             serve: ServeConfig::default(),
+            notices: NoticeLimits::default(),
         }
     }
 }
@@ -192,6 +197,7 @@ pub fn parse_config(text: &str) -> Result<Config, ConfigError> {
         format: lists.format,
         retry: lists.retry,
         serve: lists.serve,
+        notices: lists.notices,
     })
 }
 

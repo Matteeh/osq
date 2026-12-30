@@ -1,6 +1,7 @@
 //! The removed-requirement and unknown-capability flags.
 
-use super::super::capability::resembling_capability;
+use osq_kernel_specs::resembling_capability;
+
 use super::super::model::DigestCapability;
 use super::Flag;
 

@@ -161,7 +161,7 @@ impl Feature for ShowFeature {
         let body = if json_output {
             json::format(&change, land.as_ref())
         } else {
-            text::format(&change, land.as_ref())
+            text::format(&change, land.as_ref(), facts.notice_limits())
         };
         Ok(Output::text(format!("{body}\n")))
     }

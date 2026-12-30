@@ -1,0 +1,423 @@
+{
+  "folderKey": "001-active",
+  "id": 1,
+  "slug": "active",
+  "title": "Alpha learns to count",
+  "state": "active",
+  "location": "active",
+  "planner": "claude",
+  "brief": "\n### Goal\n\nA brief.\n",
+  "goal": "Alpha counts its calls. Beta reads the count!\nGamma stores nothing yet.",
+  "review": {
+    "goal": "Alpha counts its calls. Beta reads the count!\nGamma stores nothing yet.",
+    "nonGoals": "- Persisting the count.",
+    "surface": "None",
+    "decisions": "- ADR 002: alpha writes stay in `src/alpha.ts`.\n- Departs from ADR 001: the count test is rewritten while the suite is red.",
+    "humanSteps": "### Before approval\n\n- Back up the alpha data.\n\n### After landing\n\n- Tell the beta team.\n- Remove the backup.",
+    "contract": "### Requirement: Alpha counts\nAlpha SHALL count its calls.\n\n#### Scenario: Alpha counts\n- **WHEN** alpha is called twice\n- **THEN** its count is two",
+    "deltas": [
+      {
+        "capability": "alpha",
+        "requirements": [
+          {
+            "operation": "added",
+            "name": "Alpha counts",
+            "from": null,
+            "proposed": "### Requirement: Alpha counts\nAlpha SHALL count its calls.\n\n#### Scenario: Alpha counts\n- **WHEN** alpha is called twice\n- **THEN** its count is two",
+            "living": null
+          },
+          {
+            "operation": "modified",
+            "name": "Alpha starts",
+            "from": null,
+            "proposed": "### Requirement: Alpha starts\nAlpha SHALL start at zero and count from there.\n\n#### Scenario: Alpha starts\n- **WHEN** alpha starts\n- **THEN** its count is zero",
+            "living": "### Requirement: Alpha starts\nAlpha SHALL start at zero.\n\n#### Scenario: Alpha starts\n- **WHEN** alpha starts\n- **THEN** its count is zero"
+          },
+          {
+            "operation": "removed",
+            "name": "Alpha sleeps",
+            "from": null,
+            "proposed": null,
+            "living": "### Requirement: Alpha sleeps\nAlpha SHALL sleep between calls.\n\n#### Scenario: Alpha sleeps\n- **WHEN** alpha is idle\n- **THEN** it sleeps"
+          }
+        ]
+      },
+      {
+        "capability": "alpha-extra",
+        "requirements": [
+          {
+            "operation": "added",
+            "name": "Alpha extra",
+            "from": null,
+            "proposed": "### Requirement: Alpha extra\nAlpha extra SHALL add one.\n\n#### Scenario: Alpha extra\n- **WHEN** alpha extra runs\n- **THEN** it adds one",
+            "living": null
+          }
+        ]
+      },
+      {
+        "capability": "gamma",
+        "requirements": [
+          {
+            "operation": "added",
+            "name": "Gamma stores",
+            "from": null,
+            "proposed": "### Requirement: Gamma stores\nGamma SHALL store the count.\n\n#### Scenario: Gamma stores\n- **WHEN** alpha counts\n- **THEN** gamma stores the count",
+            "living": null
+          }
+        ]
+      },
+      {
+        "capability": "zeta",
+        "requirements": [
+          {
+            "operation": "added",
+            "name": "New",
+            "from": null,
+            "proposed": "### Requirement: New\nIt SHALL be new.\n\n#### Scenario: Is new\n- **WHEN** a\n- **THEN** b",
+            "living": null
+          },
+          {
+            "operation": "modified",
+            "name": "Kept",
+            "from": null,
+            "proposed": "### Requirement: Kept\nIt SHALL keep more.\n\n#### Scenario: Keeps\n- **WHEN** a\n- **THEN** c",
+            "living": "### Requirement: Kept\nIt SHALL keep.\n\n#### Scenario: Keeps\n- **WHEN** a\n- **THEN** b"
+          },
+          {
+            "operation": "modified",
+            "name": "Missing",
+            "from": null,
+            "proposed": "### Requirement: Missing\nIt SHALL be missing.\n\n#### Scenario: Misses\n- **WHEN** a\n- **THEN** b",
+            "living": null
+          },
+          {
+            "operation": "removed",
+            "name": "Gone",
+            "from": null,
+            "proposed": null,
+            "living": "### Requirement: Gone\nIt SHALL go.\n\n#### Scenario: Goes\n- **WHEN** a\n- **THEN** b"
+          },
+          {
+            "operation": "renamed",
+            "name": "New name",
+            "from": "Old name",
+            "proposed": null,
+            "living": "### Requirement: Old name\nIt SHALL move.\n\n#### Scenario: Moves\n- **WHEN** a\n- **THEN** b"
+          }
+        ]
+      }
+    ],
+    "digest": {
+      "change": "001-active",
+      "goal": "Alpha counts its calls. Beta reads the count!",
+      "tasks": [
+        {
+          "number": "1",
+          "title": "When alpha is called, it counts",
+          "scopeFiles": 3,
+          "testsModify": true,
+          "existingTests": [
+            "tests/alpha.test.ts"
+          ]
+        },
+        {
+          "number": "2",
+          "title": "When gamma is new, it stores the count",
+          "scopeFiles": 2,
+          "testsModify": true,
+          "existingTests": [
+            "tests/everything.test.ts"
+          ]
+        },
+        {
+          "number": "3",
+          "title": "When beta reads the count, it prints it",
+          "scopeFiles": 1,
+          "testsModify": false,
+          "existingTests": []
+        }
+      ],
+      "capabilities": [
+        {
+          "name": "alpha",
+          "added": [
+            "Alpha counts"
+          ],
+          "modified": [
+            "Alpha starts"
+          ],
+          "removed": [
+            "Alpha sleeps"
+          ],
+          "creates": false
+        },
+        {
+          "name": "alpha-extra",
+          "added": [
+            "Alpha extra"
+          ],
+          "modified": [],
+          "removed": [],
+          "creates": false
+        },
+        {
+          "name": "gamma",
+          "added": [
+            "Gamma stores"
+          ],
+          "modified": [],
+          "removed": [],
+          "creates": true
+        },
+        {
+          "name": "zeta",
+          "added": [
+            "New"
+          ],
+          "modified": [
+            "Kept",
+            "Missing"
+          ],
+          "removed": [
+            "Gone"
+          ],
+          "creates": false
+        }
+      ],
+      "decisions": [
+        {
+          "number": "001",
+          "rule": "Every change keeps the test suite green."
+        },
+        {
+          "number": "002",
+          "rule": "Alpha writes go through the alpha module."
+        }
+      ],
+      "humanSteps": "### Before approval\n\n- Back up the alpha data.\n\n### After landing\n\n- Tell the beta team.\n- Remove the backup.",
+      "beforeApproval": "- Back up the alpha data.",
+      "flags": [
+        {
+          "id": "shared_file",
+          "label": "shared files in tasks 1 and 2",
+          "excerpt": "src/alpha.ts; when task 2 changes them, the watcher re-runs task 1's verify and halts only if it fails"
+        },
+        {
+          "id": "sensitive_path",
+          "label": "package manifest in scope",
+          "excerpt": "package.json in task 1"
+        },
+        {
+          "id": "verify_without_test",
+          "label": "verify without a test in task 3",
+          "excerpt": "node scripts/print-count.mjs"
+        },
+        {
+          "id": "removed_requirement",
+          "label": "removes 1 requirements from alpha",
+          "excerpt": "Alpha sleeps"
+        },
+        {
+          "id": "removed_requirement",
+          "label": "removes 1 requirements from zeta",
+          "excerpt": "Gone"
+        },
+        {
+          "id": "unknown_capability",
+          "label": "unknown capability alpha-extra resembles alpha",
+          "excerpt": "no living spec at openspec/specs/alpha-extra/spec.md"
+        },
+        {
+          "id": "verify_starts_conflict",
+          "label": "verify starts conflict in task 2",
+          "excerpt": "tests/gamma.test.ts is named by the verify but created by this task, which declares verify_starts: green"
+        },
+        {
+          "id": "adr_departure",
+          "label": "departs from ADR 001",
+          "excerpt": "Departs from ADR 001: the count test is rewritten while the suite is red."
+        },
+        {
+          "id": "adr_check_modified",
+          "label": "task 2 may modify a check of ADR 001",
+          "excerpt": "tests/everything.test.ts enforces ADR 001: Every change keeps the test suite green. Record it as Departs from ADR 001: in ## Decisions."
+        }
+      ]
+    },
+    "digestText": "Change: 001-active\nGoal: Alpha counts its calls. Beta reads the count!\nBefore approval, do these first:\n  - Back up the alpha data.\nTasks:\n  1. When alpha is called, it counts (3 scope files)\n     tests.modify: existing tests in scope: tests/alpha.test.ts\n  2. When gamma is new, it stores the count (2 scope files)\n     tests.modify: existing tests in scope: tests/everything.test.ts\n  3. When beta reads the count, it prints it (1 scope file)\nCapabilities:\n  alpha:\n    added: Alpha counts\n    modified: Alpha starts\n    removed: Alpha sleeps\n  alpha-extra:\n    added: Alpha extra\n    modified: (none)\n    removed: (none)\n  gamma (new capability):\n    added: Gamma stores\n    modified: (none)\n    removed: (none)\n  zeta:\n    added: New\n    modified: Kept, Missing\n    removed: Gone\nDecisions:\n  ADR 001: Every change keeps the test suite green.\n  ADR 002: Alpha writes go through the alpha module.\nHuman steps:\n  ### Before approval\n  \n  - Back up the alpha data.\n  \n  ### After landing\n  \n  - Tell the beta team.\n  - Remove the backup.",
+    "notices": {
+      "notices": [
+        {
+          "id": "removed_requirement",
+          "severity": "red",
+          "label": "removes requirements",
+          "detail": "alpha: Alpha sleeps; zeta: Gone"
+        },
+        {
+          "id": "adr_departure",
+          "severity": "red",
+          "label": "departs from an ADR",
+          "detail": "Departs from ADR 001: the count test is rewritten while the suite is red."
+        },
+        {
+          "id": "package_json",
+          "severity": "amber",
+          "label": "package.json in scope",
+          "detail": "task 1: package.json"
+        },
+        {
+          "id": "tests_modify",
+          "severity": "grey",
+          "label": "tests.modify",
+          "detail": "task 1: tests/alpha.test.ts; task 2: tests/everything.test.ts"
+        },
+        {
+          "id": "new_capability",
+          "severity": "grey",
+          "label": "new capability",
+          "detail": "gamma"
+        }
+      ],
+      "maxShown": 5,
+      "unusual": true
+    }
+  },
+  "land": null,
+  "nextStep": {
+    "state": "ready-for-approval",
+    "command": "osq approve 001",
+    "detail": "do the steps before approval first"
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 001-active.\nRead <base>/checkout/openspec/changes/001-active/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": true
+  },
+  "autoSteer": null,
+  "planRun": null,
+  "rejection": null,
+  "dependsOn": [],
+  "reads": [
+    "beta"
+  ],
+  "writes": [
+    "alpha",
+    "alpha-extra",
+    "gamma",
+    "zeta"
+  ],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When alpha is called, it counts",
+      "declaredScope": [
+        "src/alpha.ts",
+        "tests/alpha.test.ts",
+        "package.json"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "package.json",
+          "absolutePath": "<base>/checkout/package.json"
+        },
+        {
+          "relativePath": "src/alpha.ts",
+          "absolutePath": "<base>/checkout/src/alpha.ts"
+        },
+        {
+          "relativePath": "tests/alpha.test.ts",
+          "absolutePath": "<base>/checkout/tests/alpha.test.ts"
+        }
+      ],
+      "acceptance": [
+        "Alpha counts each call.",
+        "The count starts at zero."
+      ],
+      "verify": "node --test tests/alpha.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    },
+    {
+      "taskNumber": "2",
+      "title": "When gamma is new, it stores the count",
+      "declaredScope": [
+        "src/alpha.ts",
+        "src/gamma/**",
+        "tests/gamma.test.ts",
+        "tests/everything.test.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/alpha.ts",
+          "absolutePath": "<base>/checkout/src/alpha.ts"
+        },
+        {
+          "relativePath": "tests/everything.test.ts",
+          "absolutePath": "<base>/checkout/tests/everything.test.ts"
+        },
+        {
+          "relativePath": "tests/gamma.test.ts",
+          "absolutePath": null
+        }
+      ],
+      "acceptance": [
+        "Gamma stores the count alpha gives it."
+      ],
+      "verify": "node --test tests/gamma.test.ts",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    },
+    {
+      "taskNumber": "3",
+      "title": "When beta reads the count, it prints it",
+      "declaredScope": [
+        "src/beta.ts"
+      ],
+      "resolvedScope": [
+        {
+          "relativePath": "src/beta.ts",
+          "absolutePath": "<base>/checkout/src/beta.ts"
+        }
+      ],
+      "acceptance": [
+        "Beta prints the count."
+      ],
+      "verify": "node scripts/print-count.mjs",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

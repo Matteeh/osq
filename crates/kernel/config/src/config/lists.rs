@@ -1,5 +1,6 @@
 //! The lists step: banned words, traceability, land, watch and autopilot.
 
+use osq_core::NoticeLimits;
 use toml::Table;
 
 use crate::blocks::{
@@ -31,6 +32,8 @@ pub(super) struct ListSettings {
     pub(super) retry: RetryConfig,
     /// The server settings.
     pub(super) serve: ServeConfig,
+    /// The notice settings.
+    pub(super) notices: NoticeLimits,
 }
 
 /// Reads `bannedWords`, `traceability`, `land`, `watch`, `autopilot` and
@@ -71,6 +74,12 @@ pub(super) fn read_lists(table: &Table) -> Result<ListSettings, ConfigError> {
         blocks::serve::read_serve,
         ServeConfig::default,
     )?;
+    let notices = table_or(
+        table,
+        "notices",
+        blocks::notices::read_notices,
+        NoticeLimits::default,
+    )?;
     Ok(ListSettings {
         banned_words,
         traceability,
@@ -80,5 +89,6 @@ pub(super) fn read_lists(table: &Table) -> Result<ListSettings, ConfigError> {
         format,
         retry,
         serve,
+        notices,
     })
 }

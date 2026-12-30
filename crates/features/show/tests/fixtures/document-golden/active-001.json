@@ -185,7 +185,43 @@
         }
       ]
     },
-    "digestText": "Change: 001-active\nGoal: Alpha counts its calls. Beta reads the count!\nBefore approval, do these first:\n  - Back up the alpha data.\nTasks:\n  1. When alpha is called, it counts (3 scope files)\n     tests.modify: existing tests in scope: tests/alpha.test.ts\n  2. When gamma is new, it stores the count (2 scope files)\n     tests.modify: existing tests in scope: tests/everything.test.ts\n  3. When beta reads the count, it prints it (1 scope file)\nCapabilities:\n  alpha:\n    added: Alpha counts\n    modified: Alpha starts\n    removed: Alpha sleeps\n  alpha-extra:\n    added: Alpha extra\n    modified: (none)\n    removed: (none)\n  gamma (new capability):\n    added: Gamma stores\n    modified: (none)\n    removed: (none)\nDecisions:\n  ADR 001: Every change keeps the test suite green.\n  ADR 002: Alpha writes go through the alpha module.\nHuman steps:\n  ### Before approval\n  \n  - Back up the alpha data.\n  \n  ### After landing\n  \n  - Tell the beta team.\n  - Remove the backup."
+    "digestText": "Change: 001-active\nGoal: Alpha counts its calls. Beta reads the count!\nBefore approval, do these first:\n  - Back up the alpha data.\nTasks:\n  1. When alpha is called, it counts (3 scope files)\n     tests.modify: existing tests in scope: tests/alpha.test.ts\n  2. When gamma is new, it stores the count (2 scope files)\n     tests.modify: existing tests in scope: tests/everything.test.ts\n  3. When beta reads the count, it prints it (1 scope file)\nCapabilities:\n  alpha:\n    added: Alpha counts\n    modified: Alpha starts\n    removed: Alpha sleeps\n  alpha-extra:\n    added: Alpha extra\n    modified: (none)\n    removed: (none)\n  gamma (new capability):\n    added: Gamma stores\n    modified: (none)\n    removed: (none)\nDecisions:\n  ADR 001: Every change keeps the test suite green.\n  ADR 002: Alpha writes go through the alpha module.\nHuman steps:\n  ### Before approval\n  \n  - Back up the alpha data.\n  \n  ### After landing\n  \n  - Tell the beta team.\n  - Remove the backup.",
+    "notices": {
+      "notices": [
+        {
+          "id": "removed_requirement",
+          "severity": "red",
+          "label": "removes requirements",
+          "detail": "alpha: Alpha sleeps"
+        },
+        {
+          "id": "adr_departure",
+          "severity": "red",
+          "label": "departs from an ADR",
+          "detail": "Departs from ADR 001: the count test is rewritten while the suite is red."
+        },
+        {
+          "id": "package_json",
+          "severity": "amber",
+          "label": "package.json in scope",
+          "detail": "task 1: package.json"
+        },
+        {
+          "id": "tests_modify",
+          "severity": "grey",
+          "label": "tests.modify",
+          "detail": "task 1: tests/alpha.test.ts; task 2: tests/everything.test.ts"
+        },
+        {
+          "id": "new_capability",
+          "severity": "grey",
+          "label": "new capability",
+          "detail": "gamma"
+        }
+      ],
+      "maxShown": 5,
+      "unusual": true
+    }
   },
   "land": null,
   "nextStep": {

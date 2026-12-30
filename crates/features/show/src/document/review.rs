@@ -5,6 +5,7 @@
 use std::fs;
 use std::path::Path;
 
+use osq_core::NoticeLimits;
 use osq_kernel_specs::{
     Delta, Requirement, normalize_requirement_name, parse_frontmatter, read_delta,
     read_living_spec, section,
@@ -14,9 +15,11 @@ use osq_kernel_storage::Location;
 use crate::json::Value;
 use crate::model::Change;
 
+use super::value::unsigned;
+
 /// The review object of an active unapproved change, or null for another.
 /// Implements: rust-show/change-document-review
-pub(super) fn value(root: &Path, change: &Change) -> Value {
+pub(super) fn value(root: &Path, change: &Change, limits: &NoticeLimits) -> Value {
     if change.location != Location::Active || change.approved_hash.is_some() {
         return Value::Null;
     }
@@ -37,6 +40,36 @@ pub(super) fn value(root: &Path, change: &Change) -> Value {
         ("deltas", deltas(root, &change.path)),
         ("digest", crate::json::digest_value(change)),
         ("digestText", Value::string(digest_text)),
+        ("notices", notices(change, limits)),
+    ])
+}
+
+/// The review's notices object for an active unapproved change.
+fn notices(change: &Change, limits: &NoticeLimits) -> Value {
+    let Some(notices) = crate::digest::notices(change, limits) else {
+        return Value::Null;
+    };
+    let items = notices
+        .items
+        .iter()
+        .map(|notice| {
+            Value::object(vec![
+                ("id", Value::string(notice.id)),
+                ("severity", Value::string(notice.severity.as_str())),
+                ("label", Value::string(notice.label.clone())),
+                ("detail", Value::string(notice.detail.clone())),
+            ])
+        })
+        .collect();
+    Value::object(vec![
+        ("notices", Value::Array(items)),
+        (
+            "maxShown",
+            Value::number(unsigned(
+                u64::try_from(notices.max_shown).unwrap_or(u64::MAX),
+            )),
+        ),
+        ("unusual", Value::Bool(notices.unusual())),
     ])
 }
 

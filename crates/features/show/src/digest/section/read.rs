@@ -5,12 +5,12 @@ use std::path::{Path, PathBuf};
 
 use osq_kernel_specs::scope_files;
 use osq_kernel_specs::{
-    AppliesTo, parse_delta, parse_frontmatter, parse_task_file, read_decisions, section,
+    AppliesTo, creates_capability, declared_creates, is_frozen_test, living_capabilities,
+    parse_delta, parse_frontmatter, parse_task_file, read_decisions, section,
 };
 
 use crate::model::Change;
 
-use super::capability::{declared_creates, living_names, resembling_capability};
 use super::model::{Digest, DigestCapability, DigestDecision, DigestTask};
 
 /// Builds one change's approval digest against its project root.
@@ -93,7 +93,7 @@ fn task(root: &Path, number: String, path: &Path) -> DigestTask {
         .collect();
     let existing_tests = existing
         .iter()
-        .filter(|file| is_gated_test(file))
+        .filter(|file| is_frozen_test(file))
         .cloned()
         .collect();
     DigestTask {
@@ -125,14 +125,9 @@ fn leading_number(text: &str) -> Option<u128> {
     }
 }
 
-/// Whether a project-relative path is in the frozen-test gate's folder.
-fn is_gated_test(path: &str) -> bool {
-    path == "tests" || path.starts_with("tests/")
-}
-
 /// The written capabilities' digest rows in name order.
 fn capabilities(change: &Change, root: &Path, declared: &[String]) -> Vec<DigestCapability> {
-    let living = living_names(root, Path::new("openspec"));
+    let living = living_capabilities(root);
     let mut capabilities = Vec::new();
     for name in &change.writes {
         let path = change.path.join("specs").join(name).join("spec.md");
@@ -140,9 +135,7 @@ fn capabilities(change: &Change, root: &Path, declared: &[String]) -> Vec<Digest
             continue;
         };
         let delta = parse_delta(&text);
-        let creates = !living.contains(name)
-            && (declared.contains(name)
-                || (!delta.purpose.is_empty() && resembling_capability(name, &living).is_none()));
+        let creates = creates_capability(name, &delta, declared, &living);
         capabilities.push(DigestCapability {
             name: name.clone(),
             added: delta

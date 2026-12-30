@@ -140,3 +140,9 @@ harness = "pi"
 # maxCalls = 8
 # eventDebounceMs = 100
 
+## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, and which paths besides osq's own rule files hold rules.
+# [notices]
+# maxShown = 5
+# maxTasks = 6
+# maxResolvedFiles = 15
+# rulePaths = []

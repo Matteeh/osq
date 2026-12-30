@@ -3,24 +3,10 @@
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::scope_files;
-use osq_kernel_specs::{js_trim, scope_covers_path};
+use osq_kernel_specs::{js_trim, resolved_scope, scope_covers_path};
 
 /// The glob characters that mark a scope entry as a pattern.
 const GLOB_CHARACTERS: [char; 2] = ['*', '?'];
-
-/// The project-relative paths a task's scope resolves to, as TypeScript does.
-pub(super) fn resolved(root: &Path, scope: &[String]) -> Vec<String> {
-    scope_files(root, scope)
-        .into_iter()
-        .filter(|path| !is_pattern(path) || root.join(path).is_file())
-        .collect()
-}
-
-/// True when a normalized scope entry is a pattern or a trailing directory.
-fn is_pattern(entry: &str) -> bool {
-    entry.contains(GLOB_CHARACTERS) || entry.ends_with('/')
-}
 
 /// Normalizes a scope entry or named path: trimmed, POSIX, no leading `./`.
 fn normalize(value: &str) -> String {
@@ -49,7 +35,7 @@ pub(super) fn missing_named(root: &Path, command: &str) -> Vec<String> {
 /// Whether one named path is absent from the project.
 fn is_missing(root: &Path, named: &str) -> bool {
     if named.contains(GLOB_CHARACTERS) {
-        resolved(root, std::slice::from_ref(&named.to_owned())).is_empty()
+        resolved_scope(root, std::slice::from_ref(&named.to_owned())).is_empty()
     } else {
         fs::metadata(root.join(named)).is_err()
     }

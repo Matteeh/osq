@@ -1,0 +1,106 @@
+{
+  "folderKey": "007-unplanned",
+  "id": 7,
+  "slug": "unplanned",
+  "title": "Alpha resets at midnight",
+  "state": "active",
+  "location": "active",
+  "planner": null,
+  "brief": "### Goal\n\nAlpha resets its count at midnight.\n",
+  "goal": "What problem this change solves and why.",
+  "review": {
+    "goal": "What problem this change solves and why.",
+    "nonGoals": "",
+    "surface": "",
+    "decisions": "",
+    "humanSteps": "None",
+    "contract": "",
+    "deltas": [],
+    "digest": {
+      "change": "007-unplanned",
+      "goal": "What problem this change solves and why.",
+      "tasks": [
+        {
+          "number": "1",
+          "title": "When initial condition, expected outcome",
+          "scopeFiles": 0,
+          "testsModify": false,
+          "existingTests": []
+        }
+      ],
+      "capabilities": [],
+      "decisions": [
+        {
+          "number": "001",
+          "rule": "Every change keeps the test suite green."
+        }
+      ],
+      "humanSteps": "None",
+      "beforeApproval": "",
+      "flags": [
+        {
+          "id": "verify_without_test",
+          "label": "verify without a test in task 1",
+          "excerpt": "node -e \"process.exit(0)\""
+        },
+        {
+          "id": "verify_without_test",
+          "label": "verify without a test in the proposal",
+          "excerpt": "node -e \"process.exit(0)\""
+        }
+      ]
+    },
+    "digestText": "Change: 007-unplanned\nGoal: What problem this change solves and why.\nTasks:\n  1. When initial condition, expected outcome (0 scope files)\nCapabilities:\n  (none)\nDecisions:\n  ADR 001: Every change keeps the test suite green.\nHuman steps:\n  None",
+    "notices": {
+      "notices": [],
+      "maxShown": 5,
+      "unusual": false
+    }
+  },
+  "land": null,
+  "nextStep": {
+    "state": "unplanned",
+    "command": "osq plan 007",
+    "detail": null
+  },
+  "planHandoff": {
+    "text": "You are the planner for osq change 007-unplanned.\nRead <base>/checkout/openspec/changes/007-unplanned/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
+    "promptReady": false
+  },
+  "autoSteer": null,
+  "planRun": {
+    "outcome": "lint_red",
+    "startedAt": null,
+    "detail": "- tasks/1.md: verify is the planning sentinel"
+  },
+  "rejection": null,
+  "dependsOn": [],
+  "reads": [],
+  "writes": [],
+  "asOf": "2026-10-02T12:00:00.000Z",
+  "tasks": [
+    {
+      "taskNumber": "1",
+      "title": "When initial condition, expected outcome",
+      "declaredScope": [],
+      "resolvedScope": [],
+      "acceptance": [
+        "Acceptance criterion 1"
+      ],
+      "verify": "node -e \"process.exit(0)\"",
+      "state": "pending",
+      "attempts": 0,
+      "reason": null,
+      "runningStart": null,
+      "runningElapsedSeconds": null,
+      "duration": null,
+      "cost": null,
+      "costCoverage": {
+        "reported": 0,
+        "total": 0
+      },
+      "recertifications": [],
+      "result": null
+    }
+  ]
+}

@@ -2,7 +2,9 @@
 
 mod section;
 
-use std::path::Path;
+use osq_core::NoticeLimits;
+use osq_kernel_specs::Notices;
+use osq_kernel_storage::Location;
 
 use crate::model::Change;
 
@@ -10,9 +12,13 @@ pub(crate) use section::{
     Digest, DigestCapability, DigestDecision, DigestTask, Flag, build, lines,
 };
 
-/// Resolves a task's scope entries to project-relative file paths.
-pub(crate) fn resolved_scope(root: &Path, scope: &[String]) -> Vec<String> {
-    section::resolved_scope(root, scope)
+/// The notices of an active unapproved change, or none for another change.
+pub(crate) fn notices(change: &Change, limits: &NoticeLimits) -> Option<Notices> {
+    if change.location != Location::Active || change.approved_hash.is_some() {
+        return None;
+    }
+    let root = section::project_root(change)?;
+    Some(osq_kernel_specs::read_notices(&root, &change.path, limits))
 }
 
 /// The digest text and the proposal's human steps for an unapproved change.

@@ -48,6 +48,12 @@ Planning Sessions:
 
 Event Timeline:
   (no events recorded)
+Notices:
+  RED removes requirements — alpha: Alpha sleeps
+  RED departs from an ADR — Departs from ADR 001: the count test is rewritten while the suite is red.
+  AMBER package.json in scope — task 1: package.json
+  GREY tests.modify — task 1: tests/alpha.test.ts; task 2: tests/everything.test.ts
+  GREY new capability — gamma
 Change: 001-active
 Goal: Alpha counts its calls. Beta reads the count!
 Before approval, do these first:

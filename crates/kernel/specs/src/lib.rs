@@ -6,6 +6,7 @@ mod decisions;
 mod document;
 mod markdown;
 mod merge;
+mod notices;
 mod owners;
 mod read;
 mod validate;
@@ -26,6 +27,11 @@ pub use markdown::{
 };
 pub use merge::{
     MergeChangeError, MergeError, MergedSpec, merge_change, merge_delta, merge_living_spec,
+};
+pub use notices::{
+    AdrDeparture, Notice, NoticeSeverity, Notices, adr_departures, creates_capability,
+    declared_creates, is_frozen_test, living_capabilities, read_notices, resembling_capability,
+    resolved_scope,
 };
 pub use owners::{
     CapabilityOwnership, owner_capabilities, read_capability_ownership, scope_covers_path,

@@ -119,10 +119,11 @@ path, which is TypeScript's text after its `Show error: ` prefix.
 ### Requirement: Show text
 `show` SHALL return `Output::text` holding TypeScript's `formatShowText`
 for the found change and one newline, as `osq show <id>` prints it with
-vcs off. Event data values print as JavaScript's `String()` prints them,
+vcs off, with the lines of "Show notices" before the digest. Event data values print as JavaScript's `String()` prints them,
 keys in file order. The goldens in `tests/fixtures/golden/` are
 TypeScript's output for `tests/fixtures/show-project`, printed by
-`print-goldens.mjs.txt` beside them, which also writes the
+`print-goldens.mjs.txt` beside them, which adds the notice lines TypeScript's
+`osq approve` prints, changed as rust-specs "Approval notices" says, and also writes the
 `.run/running/1.pid` marker of `003-running` that git does not keep.
 
 #### Scenario: Show text equals TypeScript's
@@ -653,9 +654,8 @@ be read `FeatureError::failed`.
 
 ### Requirement: Change document
 The document of a change SHALL be the one TypeScript's `getWebChange` gives for
-`/api/changes/<id>`, with the same members and values, without `runsAfter` and
-without the review's `notices`; a client treats both as optional. Its members
-are:
+`/api/changes/<id>`, with the same members and values, without `runsAfter`,
+which a client treats as optional. Its members are:
 
 - `folderKey`, the folder name; `id`, its leading number or null; `slug`, the
   name after that number and a hyphen; `title`, else the folder name; `state`
@@ -735,8 +735,8 @@ clock `2026-10-02T12:00:00.000Z`.
 holds what a person reads before approving: the proposal's `goal`, `nonGoals`,
 `surface`, `decisions`, `humanSteps` and `contract`, each without HTML comments
 and trimmed; `digest`, the `digest` object of `show --json`, and `digestText`,
-the digest's lines as `show` prints them, without the `Flag:` lines; and
-`deltas`, one object per capability the change writes, in name order, with its
+the digest's lines as `show` prints them, without the `Flag:` lines;
+`notices`, as "Show notices" says; and `deltas`, one object per capability the change writes, in name order, with its
 `capability` and `requirements`.
 
 A delta's requirements come in the order added, modified, removed, renamed.
@@ -824,3 +824,15 @@ sum them over the tasks.
 #### Scenario: Tokens of several tasks
 - **WHEN** three tasks of a change each use 5 input tokens in `pi`, the first and third with the model `b` and the second with `a`
 - **THEN** `execution.tokens` has the input 5 for `a` and then 10 for `b`
+
+### Requirement: Show notices
+For a change that is active and not approved, `show` SHALL print rust-specs
+"Notice lines" of its folder, read with the config's `notices`, right before
+the digest's `Change:` line, and the change document's review SHALL hold
+`notices`: an object with `notices`, each with `id`, `severity`, `label` and
+`detail`, then `maxShown` and `unusual`. For any other change `show` prints no
+notice line. `show --json` does not change.
+
+#### Scenario: Notices of an open plan
+- **WHEN** a copy of `show-project` has the notice settings `maxShown = 1`, `maxTasks = 1` and `rulePaths = ["src/beta.ts"]`, and `007-unplanned` has the one assumption `It is fast.`
+- **THEN** `show` prints for `001-active` the lines `Notices:`, `  RED scope reaches osq's rules — task 3: src/beta.ts` and `  6 more: removes requirements, departs from an ADR, 3 tasks, package.json in scope, tests.modify, new capability` before its `Change:` line, and for `007-unplanned` the lines `Notices: Nothing unusual` and `  GREY 1 assumption — It is fast.`; their documents have `unusual` true and false, and the first `maxShown` 1 and the first notice `rules_path`; and `002-approved` and `011-rejected` have no notice line and a null review

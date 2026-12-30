@@ -9,8 +9,8 @@ pub(crate) mod value;
 use std::fs;
 use std::path::Path;
 
-use osq_core::FeatureError;
 use osq_core::event::AutoSteerOutcome;
+use osq_core::{FeatureError, NoticeLimits};
 use osq_kernel_storage::{
     ChangeEntry, Location, markdown_body, read_plan_run, read_planner, read_rejection,
     timestamp_text,
@@ -41,7 +41,7 @@ pub(crate) fn change(root: &Path, selector: &str) -> Result<serde_json::Value, F
     let change = model::read(&found, &facts, land.as_ref())
         .map_err(|message| FeatureError::failed("change", message))?;
     let now_ms = clock::now_ms();
-    let document = build(root, &change, land.as_ref(), now_ms);
+    let document = build(root, &change, land.as_ref(), now_ms, facts.notice_limits());
     let text = render(&document);
     serde_json::from_str(&text).map_err(|error| FeatureError::failed("change", error.to_string()))
 }
@@ -152,7 +152,13 @@ pub(crate) fn title(change: &Change) -> String {
 }
 
 /// Builds the document object from the model and records.
-fn build(root: &Path, change: &Change, land: Option<&LandFacts>, now_ms: i64) -> Value {
+fn build(
+    root: &Path,
+    change: &Change,
+    land: Option<&LandFacts>,
+    now_ms: i64,
+    limits: &NoticeLimits,
+) -> Value {
     Value::object(vec![
         ("folderKey", Value::string(change.folder.clone())),
         ("id", optional_number(numeric_id(&change.folder))),
@@ -166,7 +172,7 @@ fn build(root: &Path, change: &Change, land: Option<&LandFacts>, now_ms: i64) ->
         ),
         ("brief", optional_string(brief(&change.path).as_deref())),
         ("goal", Value::string(change.goal.clone())),
-        ("review", review::value(root, change)),
+        ("review", review::value(root, change, limits)),
         ("land", land_value(change, land)),
         ("nextStep", next_value(change.next.as_ref())),
         ("planHandoff", plan_handoff(change)),

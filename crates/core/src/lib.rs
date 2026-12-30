@@ -12,6 +12,7 @@ pub mod graph;
 pub mod land;
 pub mod language;
 pub mod managed;
+pub mod notice;
 pub mod operation;
 pub mod schedule;
 pub mod scope;
@@ -37,6 +38,7 @@ pub use managed::{
     apply_gitattributes_block, apply_rules_block, apply_traceability_block, managed_file,
     replace_managed_block, traceability_block,
 };
+pub use notice::NoticeLimits;
 pub use operation::{Access, Call, Operation, OperationInput, Reply};
 pub use schedule::{
     Dependency, QueuedChange, RunningChange, Schedule, ScheduleState, ScheduledChange, lock_unit,

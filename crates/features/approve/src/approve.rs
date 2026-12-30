@@ -17,8 +17,8 @@ use std::fs;
 use std::path::Path;
 
 use osq_core::{FeatureError, parse_change_id};
-use osq_kernel_config::load_config;
-use osq_kernel_specs::{SpecFinding, validate_change, validate_merged_change};
+use osq_kernel_config::{Config, load_config};
+use osq_kernel_specs::{SpecFinding, read_notices, validate_change, validate_merged_change};
 use osq_kernel_storage::{
     ChangeEntry, Location, StorageError, change_folder_seal, changes_named, find_change,
     read_change, write_durable,
@@ -61,6 +61,7 @@ pub(crate) struct ApproveOptions {
 /// Implements: rust-approve/stacked-approval
 /// Implements: rust-approve/approval-refusals-with-git-on
 /// Implements: rust-approve/rejected-branch-claim
+/// Implements: rust-approve/notices-at-approval
 pub(crate) fn run_approve(
     root: &Path,
     query: &str,
@@ -74,6 +75,37 @@ pub(crate) fn run_approve(
         Err(error) => archived_match(&located, query, repo.is_some())
             .ok_or_else(|| failed(&error.to_string()))?,
     };
+    let project_root = found.tree.as_ref().map_or(root, |tree| tree.root.as_path());
+    let notices = read_notices(project_root, &found.entry.path, &config.notices);
+    let lines = approve_found(root, &config, repo.as_deref(), found, options)?;
+    Ok(text::with_notices(&notices, lines))
+}
+
+/// Approves the located change and returns the lines the approval prints.
+///
+/// # Errors
+///
+/// Returns the same refusals as `run_approve`, except those from reading the
+/// config, locating the change and the lookup itself, which run before it.
+///
+/// Implements: rust-approve/approve-lookup
+/// Implements: rust-approve/live-planner-refusal
+/// Implements: rust-approve/steering-refusal
+/// Implements: rust-approve/steered-approval
+/// Implements: rust-approve/default-branch-approval
+/// Implements: rust-approve/approve-validation
+/// Implements: rust-approve/approval-marker
+/// Implements: rust-approve/worktree-approval
+/// Implements: rust-approve/stacked-approval
+/// Implements: rust-approve/approval-refusals-with-git-on
+/// Implements: rust-approve/rejected-branch-claim
+fn approve_found(
+    root: &Path,
+    config: &Config,
+    repo: Option<&Path>,
+    found: &lookup::Located,
+    options: ApproveOptions,
+) -> Result<String, FeatureError> {
     let entry = &found.entry;
     planner::refuse(&entry.path, &entry.folder, Path::new("/proc"))?;
     let snapshot = read_change(entry).map_err(|error| failed(&error.to_string()))?;
@@ -86,40 +118,43 @@ pub(crate) fn run_approve(
         refuse_steering(entry, &snapshot, &triggers, in_worktree, repo.is_some())?;
         validate(entry, &root.join("openspec").join("specs"))?;
         if in_worktree && triggers.iter().any(steering::Trigger::is_default_branch) {
-            let (Some(repo), Some(tree)) = (repo.as_deref(), found.tree.as_ref()) else {
+            let Some(repo) = repo else {
                 return Err(failed("a worktree approval needs git and its worktree"));
             };
-            return default_branch::approve(root, entry, &snapshot, &triggers, &config, repo, tree);
+            let Some(tree) = found.tree.as_ref() else {
+                return Err(failed("a worktree approval needs git and its worktree"));
+            };
+            return default_branch::approve(root, entry, &snapshot, &triggers, config, repo, tree);
         }
         return steered::approve(
             entry,
             &snapshot,
             &triggers,
-            &config,
-            repo.as_deref(),
+            config,
+            repo,
             found.tree.as_ref(),
         );
     }
     validate(entry, &root.join("openspec").join("specs"))?;
-    let kept = match &repo {
-        Some(repo) => refuse::check(repo, &config, &snapshot, &entry.folder, options)?,
+    let kept = match repo {
+        Some(repo) => refuse::check(repo, config, &snapshot, &entry.folder, options)?,
         None => None,
     };
     let seal = change_folder_seal(&entry.path).map_err(|error| failed(&error.to_string()))?;
     if let Some(repo) = repo {
-        let awaited = stack::awaited(root, &config, &repo, &entry.path, &entry.folder)?;
+        let awaited = stack::awaited(root, config, repo, &entry.path, &entry.folder)?;
         if !awaited.is_empty() {
             return stack::approve(
                 root,
                 entry,
                 seal.as_str(),
-                &config,
-                &repo,
+                config,
+                repo,
                 kept.as_deref(),
                 &awaited,
             );
         }
-        return worktree::approve(root, entry, seal.as_str(), &config, &repo, kept.as_deref());
+        return worktree::approve(root, entry, seal.as_str(), config, repo, kept.as_deref());
     }
     write_marker(&entry.path, seal.as_str()).map_err(|error| failed(&error.to_string()))?;
     Ok(text::approved(&entry.folder, seal.as_str()))

@@ -1,0 +1,89 @@
+// Prints TypeScript's `osq show` output for each row of rust-show "Show text equals TypeScript's"
+// and "Show errors equal TypeScript's".
+// Run from the repository root after `pnpm build`:
+//   node print-goldens.mjs <fixture show-project> <golden folder>
+// Each case runs the built CLI on a fresh copy of the fixture, with the copy as
+// the working directory and no osq config, so vcs is off. git ignores
+// `.run/running/`, so the script writes 003-running's `.run/running/1.pid` into
+// each copy. A case that exits 0
+// writes its stdout to <name>.txt; a case that fails writes its stderr to
+// <name>.err.txt with the copy's path replaced by <root>.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const BIN = path.resolve('dist', 'cli', 'bin.js');
+const [fixture, golden] = process.argv.slice(2);
+
+// The notices as Rust gives them: without the four kinds it has no rule for,
+// with `assumptions` as the first grey one.
+const LEFT_OUT = ['verify_starts_any', 'uncovered_requirement', 'language_gap', 'plan_revised'];
+function rustNotices({ notices, maxShown }) {
+  const kept = notices.filter((notice) => !LEFT_OUT.includes(notice.id));
+  const assumed = kept
+    .filter((notice) => notice.id === 'assumptions')
+    .map((notice) => ({ ...notice, severity: 'grey' }));
+  const others = kept.filter((notice) => notice.id !== 'assumptions');
+  const strong = others.filter((notice) => notice.severity !== 'grey');
+  const grey = others.filter((notice) => notice.severity === 'grey');
+  return { notices: [...strong, ...assumed, ...grey], maxShown, unusual: strong.length > 0 };
+}
+
+const load = (file) => import(pathToFileURL(path.resolve('dist', file)).href);
+const { loadConfig } = await load('core/foundation/config.js');
+const { getWebChange } = await load('core/web/web-data-change.js');
+const { formatApprovalNotices } = await load('core/spec/notices.js');
+
+// TypeScript's `show` prints no notices. Rust prints the lines of TypeScript's
+// `osq approve` before the digest of an active unapproved change, when it has any.
+async function withNotices(root, { digest }, text) {
+  if (digest === undefined) return text;
+  const { review } = await getWebChange(root, digest, await loadConfig(root));
+  const notices = rustNotices(review.notices);
+  if (notices.notices.length === 0) return text;
+  const at = text.indexOf(`Change: ${digest}\n`);
+  return `${text.slice(0, at)}${formatApprovalNotices(notices).join('\n')}\n${text.slice(at)}`;
+}
+
+const cases = [
+  { name: 'active-001', args: ['1'], digest: '001-active' },
+  { name: 'approved-002', args: ['approved'] },
+  { name: 'running-003', args: ['003'] },
+  { name: 'dead-004', args: ['004-dead'] },
+  { name: 'steering-005', args: ['5'] },
+  { name: 'blocked-006', args: ['006'] },
+  { name: 'unplanned-007', args: ['007'], digest: '007-unplanned' },
+  { name: 'archived-010', args: ['10'] },
+  { name: 'archived-path-010', args: ['openspec/changes/archive/010-archived'] },
+  { name: 'rejected-011', args: ['011'] },
+  { name: 'unknown-999', args: ['999'] },
+  { name: 'blank-id', args: ['  '] },
+  { name: 'no-proposal-012', args: ['012'] },
+];
+
+for (const c of cases) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'osq-show-'));
+  fs.cpSync(fixture, root, { recursive: true });
+  // git ignores `.run/running/`, so the running marker is written into each copy.
+  const running = path.join(root, 'openspec', 'changes', '003-running', '.run', 'running');
+  fs.mkdirSync(running, { recursive: true });
+  fs.writeFileSync(path.join(running, '1.pid'), '{"pid":4242,"startedAt":1759395600000}\n');
+  const run = spawnSync(process.execPath, [BIN, 'show', ...c.args], {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, NO_COLOR: '1' },
+  });
+  if (run.stdout.includes(root)) {
+    throw new Error(`${c.name}: output names the scratch root`);
+  }
+  if (run.status === 0) {
+    if (run.stderr !== '') throw new Error(`${c.name}: unexpected stderr ${run.stderr}`);
+    fs.writeFileSync(path.join(golden, `${c.name}.txt`), await withNotices(root, c, run.stdout));
+  } else {
+    if (run.stdout !== '') throw new Error(`${c.name}: unexpected stdout ${run.stdout}`);
+    fs.writeFileSync(path.join(golden, `${c.name}.err.txt`), run.stderr.split(root).join('<root>'));
+  }
+  fs.rmSync(root, { recursive: true, force: true });
+}

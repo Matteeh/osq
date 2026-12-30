@@ -1,15 +1,18 @@
 //! Living capability names, declared creations and name resemblance.
 
+use crate::js_trim;
+use crate::markdown::Delta;
 use std::fs;
 use std::path::Path;
-
-use osq_kernel_specs::js_trim;
 use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
 
-/// The living capability names under `<root>/<openspec>/specs` that hold a spec.
-pub(super) fn living_names(root: &Path, openspec: &Path) -> Vec<String> {
-    let directory = root.join(openspec).join("specs");
+/// The living capability names under `openspec/specs` that hold a spec.
+///
+/// Implements: rust-specs/created-capabilities
+#[must_use]
+pub fn living_capabilities(project_root: &Path) -> Vec<String> {
+    let directory = project_root.join("openspec").join("specs");
     let Ok(entries) = fs::read_dir(directory) else {
         return Vec::new();
     };
@@ -24,7 +27,10 @@ pub(super) fn living_names(root: &Path, openspec: &Path) -> Vec<String> {
 }
 
 /// The proposal's declared `creates` names, or none when malformed.
-pub(super) fn declared_creates(data: &Hash) -> Vec<String> {
+///
+/// Implements: rust-specs/created-capabilities
+#[must_use]
+pub fn declared_creates(data: &Hash) -> Vec<String> {
     let Some(value) = data.get(&Yaml::String("creates".to_owned())) else {
         return Vec::new();
     };
@@ -51,8 +57,28 @@ pub(super) fn declared_creates(data: &Hash) -> Vec<String> {
     names
 }
 
+/// Whether a delta creates capability `name`.
+///
+/// Implements: rust-specs/created-capabilities
+#[must_use]
+pub fn creates_capability(
+    name: &str,
+    delta: &Delta,
+    declared: &[String],
+    living: &[String],
+) -> bool {
+    if living.iter().any(|capability| capability == name) {
+        return false;
+    }
+    declared.iter().any(|capability| capability == name)
+        || (!delta.purpose.is_empty() && resembling_capability(name, living).is_none())
+}
+
 /// The first living name, in name order, that `name` resembles.
-pub(super) fn resembling_capability(name: &str, living: &[String]) -> Option<String> {
+///
+/// Implements: rust-specs/created-capabilities
+#[must_use]
+pub fn resembling_capability(name: &str, living: &[String]) -> Option<String> {
     let mut ordered = living.to_vec();
     ordered.sort();
     ordered

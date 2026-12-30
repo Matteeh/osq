@@ -75,6 +75,23 @@ const EXPORTS: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "notices",
+        &[
+            "AdrDeparture",
+            "Notice",
+            "NoticeSeverity",
+            "Notices",
+            "adr_departures",
+            "creates_capability",
+            "declared_creates",
+            "is_frozen_test",
+            "living_capabilities",
+            "read_notices",
+            "resembling_capability",
+            "resolved_scope",
+        ],
+    ),
+    (
         "owners",
         &[
             "CapabilityOwnership",
@@ -111,7 +128,7 @@ const EXPORTS: &[(&str, &[&str])] = &[
     ),
 ];
 
-/// The six public methods and the requirement each must name.
+/// The nine public methods and the requirement each must name.
 const METHODS: &[(&str, &str, &str)] = &[
     ("decisions/validate.rs", "as_str", "adr-validation"),
     ("decisions/validate.rs", "fix", "adr-validation"),
@@ -119,6 +136,9 @@ const METHODS: &[(&str, &str, &str)] = &[
     ("validate/finding.rs", "fix", "validation-findings"),
     ("merge/error.rs", "capability", "merge-refusals"),
     ("merge/error.rs", "requirement", "merge-refusals"),
+    ("notices/mod.rs", "as_str", "approval-notices"),
+    ("notices/mod.rs", "unusual", "approval-notices"),
+    ("notices/mod.rs", "lines", "notice-lines"),
 ];
 
 /// Covers: rust-specs/specs-kernel-exports-from-its-root-only

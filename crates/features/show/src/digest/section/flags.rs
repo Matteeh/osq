@@ -1,8 +1,8 @@
 //! The approval flag lines of an unapproved change.
 
-use std::path::Path;
-
-use osq_kernel_specs::{VerifyStarts, parse_frontmatter, parse_proposal, section};
+use osq_kernel_specs::{
+    VerifyStarts, living_capabilities, parse_frontmatter, parse_proposal, section,
+};
 
 use crate::model::Change;
 
@@ -78,7 +78,7 @@ pub(crate) fn flags(change: &Change, digest: &Digest) -> Vec<Flag> {
     };
     let proposal = proposal(change);
     let views = tasks::read(&root, change);
-    let living = super::capability::living_names(&root, Path::new(OPENSPEC));
+    let living = living_capabilities(&root);
     let mut flags = sensitive::shared_files(&views);
     flags.extend(sensitive::sensitive_paths(&views, OPENSPEC));
     flags.extend(verify::without_test(&views, &proposal.verify));
@@ -96,11 +96,6 @@ pub(crate) fn flags(change: &Change, digest: &Digest) -> Vec<Flag> {
         OPENSPEC,
     ));
     flags
-}
-
-/// Resolves a task's scope entries as TypeScript's scope resolver does.
-pub(crate) fn resolved_scope(root: &Path, scope: &[String]) -> Vec<String> {
-    paths::resolved(root, scope)
 }
 
 /// Reads the proposal's verify command and decisions section, or empty text.

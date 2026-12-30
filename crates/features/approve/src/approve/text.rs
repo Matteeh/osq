@@ -3,6 +3,8 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
+use osq_kernel_specs::Notices;
+
 use super::steering::Trigger;
 
 /// The refusal for an archived change that needs steering past a default-branch trigger.
@@ -97,6 +99,19 @@ pub(crate) fn commit_failed(worktree: &Path, folder: &str, error: &str) -> Strin
         worktree.display(),
         id(folder)
     )
+}
+
+/// The approval lines, with the notice lines before them when unusual.
+///
+/// Implements: rust-approve/notices-at-approval
+pub(crate) fn with_notices(notices: &Notices, lines: String) -> String {
+    if !notices.unusual() {
+        return lines;
+    }
+    let mut text = notices.lines().join("\n");
+    text.push('\n');
+    text.push_str(&lines);
+    text
 }
 
 /// The two lines an approval prints.

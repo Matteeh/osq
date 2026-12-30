@@ -7,6 +7,7 @@ pub(crate) mod gates;
 pub(crate) mod harnesses;
 pub(crate) mod land;
 pub(crate) mod limits;
+pub(crate) mod notices;
 pub(crate) mod pi;
 pub(crate) mod planning;
 pub(crate) mod retry;

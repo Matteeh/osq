@@ -35,12 +35,12 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
 `limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
-`watch`, `autopilot`, `format`, `retry` and `serve` into
+`watch`, `autopilot`, `format`, `retry`, `serve` and `notices` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
 `gates`, `planning`, `banned_words`, `traceability`, `land`, `watch`,
-`autopilot`, `format`, `retry` and `serve`,
+`autopilot`, `format`, `retry`, `serve` and `notices`,
 as the requirements of each key say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
 `Config::default()` SHALL equal `parse_config("")`.
@@ -836,8 +836,8 @@ binary and waits for no build to settle.
 osq's own repository SHALL hold `osq.toml` at its root, written by hand as
 ADR 025 says, so Rust osq runs here with the settings TypeScript osq reads
 from `osq.config.ts`. The file SHALL hold every setting of `osq.config.ts`
-that rust-config reads, with the same value, under the key the table gives,
-and no other key but the two below the table:
+that rust-config reads, except `notices.rulePaths`, with the same value, under
+the key the table gives, and no other key but the two below the table:
 
 | `osq.config.ts` | `osq.toml` |
 |---|---|
@@ -864,7 +864,8 @@ so a human lands each change of this repository. The longer `afterLand`
 installs the landed build as the program that runs, which a running watcher
 then restarts on.
 
-Each setting of `osq.config.ts` that rust-config cannot read SHALL be one
+Each setting of `osq.config.ts` that rust-config cannot read, and
+`notices.rulePaths`, which it reads but the file does not hold yet, SHALL be one
 `## - <setting>` line at the end of the file, under a note that says so:
 the `OSQ_HARNESS` environment variable that overrides `harness`,
 `gates.baselineVerify`,
@@ -1101,3 +1102,28 @@ to bind, because the server binds only loopback.
 | `[serve]\neventDebounceMs = 1.5` | `WrongType { key: "serve.eventDebounceMs", expected: "an integer" }` |
 | `[serve]\nhost = "0.0.0.0"` | `UnknownKey { key: "serve.host" }` |
 | `serve = true` | `WrongType { key: "serve", expected: "a table" }` |
+
+### Requirement: Notice settings
+The `[notices]` table SHALL read into `Config.notices`, a rust-core
+`NoticeLimits`, with the keys `maxShown`, `maxTasks`, `maxResolvedFiles`, each
+a positive integer, and `rulePaths`, a list of strings that are not blank, in
+that order. A missing key or table takes the default of rust-core "Notice
+limits". Any other `rulePaths` value SHALL be `ConfigError::InvalidValue` with
+the reason `must be a list of scope patterns`.
+
+#### Scenario: Notice keys
+- **WHEN** `parse_config` reads the row's text
+- **THEN** `notices` is the default with the row's values, or the row's error is returned:
+
+| Text | Result |
+|---|---|
+| empty | the default |
+| `[notices]` | the default |
+| `[notices]\nmaxShown = 1\nmaxTasks = 2\nmaxResolvedFiles = 3` | `max_shown` 1, `max_tasks` 2, `max_resolved_files` 3 |
+| `[notices]\nrulePaths = ["docs/**", "a.md"]` | `rule_paths` `docs/**` and `a.md` |
+| `[notices]\nmaxShown = 0` | `InvalidValue` for `notices.maxShown`, `must be a positive integer` |
+| `[notices]\nmaxTasks = 2.5` | `WrongType` for `notices.maxTasks`, expected `an integer` |
+| `[notices]\nrulePaths = ["a", " "]` | `InvalidValue` for `notices.rulePaths`, `must be a list of scope patterns` |
+| `[notices]\nrulePaths = [1]` | the same |
+| `[notices]\nrulePaths = "a"` | the same |
+| `[notices]\nshown = 1` | `UnknownKey` for `notices.shown` |

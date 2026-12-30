@@ -1,6 +1,5 @@
 //! The approval digest and flag lines of one change.
 
-mod capability;
 mod flags;
 mod format;
 mod model;
@@ -21,11 +20,6 @@ pub(crate) struct Built {
     pub(crate) digest: Digest,
     /// The flags in TypeScript's fixed order.
     pub(crate) flags: Vec<Flag>,
-}
-
-/// Resolves a task's scope entries to project-relative file paths.
-pub(crate) fn resolved_scope(root: &Path, scope: &[String]) -> Vec<String> {
-    flags::resolved_scope(root, scope)
 }
 
 /// The digest's text as `show` prints it, without its `Flag:` lines.
@@ -58,7 +52,7 @@ pub(crate) fn build(change: &Change) -> Option<Built> {
 
 /// The project root above a change folder, three levels up when active and
 /// four when archived or rejected.
-fn project_root(change: &Change) -> Option<PathBuf> {
+pub(super) fn project_root(change: &Change) -> Option<PathBuf> {
     let depth = if change.location == Location::Active {
         3
     } else {

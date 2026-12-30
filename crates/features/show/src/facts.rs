@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{FeatureError, LandMode, StackCircle};
+use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
@@ -181,6 +181,11 @@ impl Facts {
     /// The land mode a change takes when its proposal names none.
     pub(crate) fn land_default(&self) -> LandMode {
         self.config.land.default
+    }
+
+    /// The notice limits the root's config sets.
+    pub(crate) fn notice_limits(&self) -> &NoticeLimits {
+        &self.config.notices
     }
 
     /// The circle a folder waits in, when git is on and it is in one.

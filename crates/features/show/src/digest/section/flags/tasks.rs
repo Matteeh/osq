@@ -3,12 +3,11 @@
 use std::fs;
 use std::path::Path;
 
-use osq_kernel_specs::{VerifyStarts, parse_task_file};
+use osq_kernel_specs::{VerifyStarts, parse_task_file, resolved_scope};
 
 use crate::model::Change;
 
 use super::TaskView;
-use super::paths;
 
 /// Reads every task in task-number order with its resolved scope paths.
 pub(super) fn read(root: &Path, change: &Change) -> Vec<TaskView> {
@@ -48,7 +47,7 @@ fn view(root: &Path, change: &Change, task: &crate::model::Task) -> TaskView {
             )
         },
     );
-    let paths = paths::resolved(root, &scope);
+    let paths = resolved_scope(root, &scope);
     TaskView {
         number: task.number.clone(),
         verify,

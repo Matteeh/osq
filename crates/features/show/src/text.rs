@@ -1,11 +1,13 @@
 //! Building the whole `osq show` text in TypeScript's order.
 
+use osq_core::NoticeLimits;
+
 use crate::facts::LandFacts;
 use crate::model::Change;
 use crate::{archived, digest, events, header, planning, tasks};
 
 /// The whole text of one change, without the final newline.
-pub(crate) fn format(change: &Change, land: Option<&LandFacts>) -> String {
+pub(crate) fn format(change: &Change, land: Option<&LandFacts>, limits: &NoticeLimits) -> String {
     let mut lines = header::lines(change);
     lines.extend(prose("Goal:", &change.goal));
     lines.extend(prose("Contract:", &change.contract));
@@ -15,6 +17,9 @@ pub(crate) fn format(change: &Change, land: Option<&LandFacts>) -> String {
     lines.extend(archived::recertifications(change));
     lines.extend(events::section(change));
     lines.extend(archived::land(change, land));
+    if let Some(notices) = digest::notices(change, limits) {
+        lines.extend(notices.lines());
+    }
     lines.extend(digest::lines(change));
     lines.join("\n")
 }
