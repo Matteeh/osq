@@ -1,0 +1,9 @@
+/* Two parts next to each other when there is room. */
+.report-parts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: var(--s4);
+}
+.report-fact {
+  display: contents;
+}

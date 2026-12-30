@@ -1,0 +1,22 @@
+---
+scope_resolver: 2
+scope_hash: sha256:5d5b245daa65b273be5961cfab24d2066bc391c5f7aeaa444a8c6d11e56191ea
+exit_code: 0
+scope_files:
+  packages/ui/src/change/task-model.ts: sha256:42bdfccf060c14393caee8838347768027b6c8396385ca97dcb0c220819ef3ca
+  packages/ui/src/look.css: sha256:b5246570ad5118f5cb62f03ff3a77f017e37573b9d8c05ea3dc0df848fb5e270
+  packages/ui/src/main.tsx: sha256:2c41ea8bab9c27937d66b2ce462dc53a5fb75e9827160f8be9bb03252e74e16c
+  packages/ui/src/report/AllNumbers.tsx: sha256:e35f948ea92335aa32bc6d1c01e92edf0646a79b86f35da69e30dc0dbd31ee0b
+  packages/ui/src/report/ReportView.tsx: sha256:c58214c5cf051620fbe109e62a1bcf16f8e4df0a06ad4e4d8ae1b5e1ce583b24
+  packages/ui/src/report/index.ts: sha256:3a4b331b02ba8a14a3e97b3ab0fda8f3b0388564fe8b2f2dbd50f22067889cdc
+  packages/ui/src/report/report-model.ts: sha256:11132f31f3f7f58a0e419c7ad9eae065ac62116cf1f64658023f12bf96a4cf3e
+  packages/ui/src/report/report.css: sha256:d20696e5300b7cd576215099de17e98cb37ae0edefa66ad2c8ff80f79c9d1c76
+  packages/ui/src/report/words.ts: sha256:d60abb7ae3a7745b701caef91507e4dd75a3a05db897a59f0d220d9fbb3a13eb
+  packages/ui/src/styles.css: sha256:28df5deed786f43c2e607596260d3b9c978b6f04a11851e47c8ffe964f058250
+  tests/ui-data.test.tsx: sha256:b3929169986fe20a3bec08331f3456f2199c27ed3e16fd153a7f7f9ac0225e93
+  tests/ui-look.test.tsx: sha256:176df9ae57cae793612634b3cc7093f42919644eed3f6b57cd9f73d8ac0003c3
+  tests/ui-report-model.test.tsx: sha256:9698445effb825db6b909ef18b575ea2522305be5455daa4b9b7676a87bb0d9c
+  tests/ui-report-page.test.tsx: sha256:d3a926cedc7a26bebf66eb23a6a2d5c958a580c0f91f6898000b4dffa9ec4d0d
+  tests/ui-report-support.ts: sha256:4dd6c11ca22490c197dd6d88099f9eb5997e5104bafafa6864c49aa79b5f7251
+---
+2026-12-30T21:44:27.697Z

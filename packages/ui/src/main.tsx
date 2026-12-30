@@ -13,6 +13,7 @@ import './change/review.css';
 import './docs/docs.css';
 import './frame/frame.css';
 import './home/home.css';
+import './report/report.css';
 import './server/server.css';
 import './styles.css';
 

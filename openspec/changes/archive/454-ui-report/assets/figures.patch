@@ -1,0 +1,90 @@
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index be3faa0c..ec33fac5 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -3,10 +3,13 @@ import {
+   ActionBar,
+   AddSlot,
+   AgentCard,
++  Bars,
+   Button,
+   ChangeCard,
+   ChangeRow,
+   Chip,
++  Columns,
++  Figures,
+   Item,
+   LockedCheck,
+   LoopPicture,
+@@ -21,7 +24,7 @@ import {
+   TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+-import { c, columns, links, loop, team, touches } from './sample.js';
++import { c, columns, links, loop, numbers, team, touches } from './sample.js';
+ 
+ const no = () => {};
+ const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
+@@ -151,6 +154,13 @@ export function Pieces() {
+           <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
+         </div>
+       </Section>
++      <Section title="Numbers" note="One colour, and every value written out.">
++        <Figures items={numbers.figures} />
++        <div className="cards">
++          <Bars label="Why work stopped" rows={numbers.bars} />
++          <Columns label="Finished each week" columns={numbers.columns} />
++        </div>
++      </Section>
+       <Section title="Agents">
+         <div className="cards">
+           {team.map((a) => (
+diff --git a/packages/design/gallery/sample.ts b/packages/design/gallery/sample.ts
+index 7635041e..386bb5e7 100644
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -187,3 +187,22 @@ export const loop: LoopStep[] = [
+     changes: [1, 2, 3, 4].map((n) => ({ ...at(c.land, true), id: `land-${n}` })),
+   },
+ ];
++
++export const numbers = {
++  figures: [
++    { label: 'Tasks right on the first try', value: '93%', note: '77 of 83 · 91% before' },
++    { label: 'Building one change usually costs', value: '$0.15', note: '$0.17 before' },
++    { label: 'A number nobody recorded', value: 'not recorded' },
++  ],
++  bars: [
++    { id: 'a', name: "The whole project's check failed", size: 55, value: '55' },
++    { id: 'b', name: 'A row that opens a page', size: 26, value: '26', href: '#row' },
++    { id: 'c', name: 'It ran out of time', size: 11, value: '11' },
++  ],
++  columns: [
++    { id: 'a', name: '7 Dec', size: 4 },
++    { id: 'b', name: '14 Dec', size: 0 },
++    { id: 'c', name: '21 Dec', size: 11 },
++    { id: 'd', name: '28 Dec', size: 37 },
++  ],
++};
+diff --git a/packages/design/index.css b/packages/design/index.css
+index bc859696..84f1f568 100644
+--- a/packages/design/index.css
++++ b/packages/design/index.css
+@@ -9,4 +9,5 @@
+ @import "./css/agent.css";
+ @import "./css/picture.css";
+ @import "./css/loop.css";
++@import "./css/figures.css";
+ @import "./css/shell.css";
+diff --git a/packages/design/react/index.ts b/packages/design/react/index.ts
+index 721cd284..3780467d 100644
+--- a/packages/design/react/index.ts
++++ b/packages/design/react/index.ts
+@@ -1,6 +1,7 @@
+ export * from './agent.js';
+ export * from './basics.js';
+ export * from './change.js';
++export * from './figures.js';
+ export * from './form.js';
+ export * from './loop.js';
+ export * from './menu.js';

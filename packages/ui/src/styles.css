@@ -7,6 +7,7 @@
 @import "../../design/css/show.css";
 @import "../../design/css/read.css";
 @import "../../design/css/loop.css";
+@import "../../design/css/figures.css";
 @import "../../design/css/shell.css";
 
 :root {
@@ -93,13 +94,6 @@ a:hover {
 
 .view > h2:first-child {
   margin-top: 0;
-}
-
-/* A wide table scrolls inside its own part, never the whole page. */
-.report-figure-summary,
-.report-totals,
-.report-scope-series {
-  overflow-x: auto;
 }
 
 table {

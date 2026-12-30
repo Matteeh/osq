@@ -237,7 +237,7 @@ describe('inlined dashboard data', () => {
       [...order].sort((a, b) => a - b),
     );
     assert.ok(order.every((index) => index >= 0));
-    assert.match(reportHtml, /Delivery report/);
+    assert.match(reportHtml, /id="report-view-title"/);
 
     const homeHtml = renderApp({ route: { name: 'home' }, documents: inlineDocuments });
     assert.match(homeHtml, /No inbox is available/);

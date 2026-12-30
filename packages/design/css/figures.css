@@ -1,0 +1,106 @@
+/* Numbers drawn: big ones in a row, bars across, columns over time. Every value is written out too. */
+.osq-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--s3);
+  margin: 0;
+}
+.osq-figures > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r3);
+  background: var(--surface);
+}
+.osq-figures dt,
+.osq-figures .note {
+  color: var(--muted);
+  font: 400 var(--t1) / 1.5 var(--sans);
+}
+.osq-figures dd {
+  margin: 0;
+  font: 600 var(--t4) / 1.2 var(--display);
+}
+
+.osq-bars,
+.osq-columns {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.osq-bars > li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2px var(--s3);
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.osq-bars > li > a {
+  display: flex;
+  align-items: end;
+  min-height: var(--tap);
+}
+.osq-bars b,
+.osq-columns b {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.osq-bars i {
+  grid-column: 1 / -1;
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--line);
+}
+.osq-bars i::before {
+  content: "";
+  display: block;
+  width: var(--part);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.osq-columns {
+  display: flex;
+  gap: var(--s1);
+}
+.osq-columns > li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.osq-columns > li > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  width: 100%;
+  height: 160px;
+  border-bottom: 1px solid var(--edge);
+}
+.osq-columns i {
+  width: min(100%, 40px);
+  height: calc(var(--part) * 0.8);
+  min-height: 2px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+}
+.osq-columns .none i {
+  visibility: hidden;
+}
+.osq-columns .none b {
+  color: var(--muted);
+  font-weight: 400;
+}
+.osq-columns small {
+  max-width: 5ch;
+  margin-top: var(--s1);
+  color: var(--muted);
+  font-size: var(--t1);
+  line-height: 1.3;
+}

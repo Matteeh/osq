@@ -31,6 +31,16 @@ const REASON: Readonly<Record<string, string>> = {
 };
 
 /**
+ * A stop reason in words alone. One that has none is shown as it is.
+ *
+ * @scenario web-inspection: Why work stopped
+ * @adr 020
+ */
+export function reasonText(reason: string): string {
+  return REASON[reason] ?? reason;
+}
+
+/**
  * A stop reason in words, with osq's own name for it after them.
  *
  * @scenario web-inspection: Stop reasons in words

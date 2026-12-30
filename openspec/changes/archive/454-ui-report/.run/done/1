@@ -1,0 +1,14 @@
+---
+scope_resolver: 2
+scope_hash: sha256:b8bf96c37b098ead64232a09deff15c07ed67bd0e682d8f5b7141e939c4262e2
+exit_code: 0
+scope_files:
+  packages/design/css/figures.css: sha256:d1e97f5555ae36621c4626a9d5376c085a308794df1b02e46d186934be20ba12
+  packages/design/gallery/pieces.tsx: sha256:66077785ceb9f25d70471285cc05d4531d01528dc22b076fda62d9784123a1cb
+  packages/design/gallery/sample.ts: sha256:d837fb366c7587940245849b1f4175337f0f3051e35225d8236db2049e5316e6
+  packages/design/index.css: sha256:0cab1f0f42ab9e5f55c29653ebf422c913c1b1fc53f3164da7415cde6195cbb7
+  packages/design/react/figures.tsx: sha256:45a6cb609e46feeb9e36eceb5ab1d879bce68df931fcd36a4bcbdb7d7dfcb67f
+  packages/design/react/index.ts: sha256:e79b05a87416523b6330e1e5d606d9787fe8da61aac4b3d75188a457564126d6
+  tests/design-figures.test.tsx: sha256:ec7ee5249201f25b50d74c0cca113a3a7591f06d1958080a2c43cd4ce23fcb77
+---
+2026-12-30T21:27:24.710Z

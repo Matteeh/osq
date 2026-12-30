@@ -187,3 +187,22 @@ export const loop: LoopStep[] = [
     changes: [1, 2, 3, 4].map((n) => ({ ...at(c.land, true), id: `land-${n}` })),
   },
 ];
+
+export const numbers = {
+  figures: [
+    { label: 'Tasks right on the first try', value: '93%', note: '77 of 83 · 91% before' },
+    { label: 'Building one change usually costs', value: '$0.15', note: '$0.17 before' },
+    { label: 'A number nobody recorded', value: 'not recorded' },
+  ],
+  bars: [
+    { id: 'a', name: "The whole project's check failed", size: 55, value: '55' },
+    { id: 'b', name: 'A row that opens a page', size: 26, value: '26', href: '#row' },
+    { id: 'c', name: 'It ran out of time', size: 11, value: '11' },
+  ],
+  columns: [
+    { id: 'a', name: '7 Dec', size: 4 },
+    { id: 'b', name: '14 Dec', size: 0 },
+    { id: 'c', name: '21 Dec', size: 11 },
+    { id: 'd', name: '28 Dec', size: 37 },
+  ],
+};

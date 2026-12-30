@@ -3,10 +3,13 @@ import {
   ActionBar,
   AddSlot,
   AgentCard,
+  Bars,
   Button,
   ChangeCard,
   ChangeRow,
   Chip,
+  Columns,
+  Figures,
   Item,
   LockedCheck,
   LoopPicture,
@@ -21,7 +24,7 @@ import {
   TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
-import { c, columns, links, loop, team, touches } from './sample.js';
+import { c, columns, links, loop, numbers, team, touches } from './sample.js';
 
 const no = () => {};
 const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
@@ -149,6 +152,13 @@ export function Pieces() {
         <LoopPicture label="A busy loop" steps={loop} moreHref="#all" />
         <div className="frame phone">
           <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
+        </div>
+      </Section>
+      <Section title="Numbers" note="One colour, and every value written out.">
+        <Figures items={numbers.figures} />
+        <div className="cards">
+          <Bars label="Why work stopped" rows={numbers.bars} />
+          <Columns label="Finished each week" columns={numbers.columns} />
         </div>
       </Section>
       <Section title="Agents">

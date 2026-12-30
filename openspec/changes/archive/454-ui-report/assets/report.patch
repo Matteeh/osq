@@ -1,0 +1,108 @@
+diff --git a/packages/ui/src/change/task-model.ts b/packages/ui/src/change/task-model.ts
+index fe752014..a23c853e 100644
+--- a/packages/ui/src/change/task-model.ts
++++ b/packages/ui/src/change/task-model.ts
+@@ -30,6 +30,16 @@ const REASON: Readonly<Record<string, string>> = {
+   sync_verify_red: 'The check failed after taking in the main branch',
+ };
+ 
++/**
++ * A stop reason in words alone. One that has none is shown as it is.
++ *
++ * @scenario web-inspection: Why work stopped
++ * @adr 020
++ */
++export function reasonText(reason: string): string {
++  return REASON[reason] ?? reason;
++}
++
+ /**
+  * A stop reason in words, with osq's own name for it after them.
+  *
+diff --git a/packages/ui/src/look.css b/packages/ui/src/look.css
+index 9e322095..bdaed7c2 100644
+--- a/packages/ui/src/look.css
++++ b/packages/ui/src/look.css
+@@ -62,17 +62,12 @@ button:disabled {
+ }
+ 
+ /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+-:where(.report-figure, .service-panel) {
++:where(.service-panel) {
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--surface);
+ }
+ 
+-.report-figure {
+-  margin: 1rem 0 0;
+-  padding: 1rem;
+-}
+-
+ .status-dot {
+   display: inline-block;
+   flex: none;
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index d74e0f44..5e27e433 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -13,6 +13,7 @@ import './change/review.css';
+ import './docs/docs.css';
+ import './frame/frame.css';
+ import './home/home.css';
++import './report/report.css';
+ import './server/server.css';
+ import './styles.css';
+ 
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index b9cc9103..1c4dcf7e 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -7,6 +7,7 @@
+ @import "../../design/css/show.css";
+ @import "../../design/css/read.css";
+ @import "../../design/css/loop.css";
++@import "../../design/css/figures.css";
+ @import "../../design/css/shell.css";
+ 
+ :root {
+@@ -95,13 +96,6 @@ a:hover {
+   margin-top: 0;
+ }
+ 
+-/* A wide table scrolls inside its own part, never the whole page. */
+-.report-figure-summary,
+-.report-totals,
+-.report-scope-series {
+-  overflow-x: auto;
+-}
+-
+ table {
+   width: 100%;
+   border-collapse: collapse;
+diff --git a/tests/ui-data.test.tsx b/tests/ui-data.test.tsx
+index 051a30d1..ca06af8c 100644
+--- a/tests/ui-data.test.tsx
++++ b/tests/ui-data.test.tsx
+@@ -237,7 +237,7 @@ describe('inlined dashboard data', () => {
+       [...order].sort((a, b) => a - b),
+     );
+     assert.ok(order.every((index) => index >= 0));
+-    assert.match(reportHtml, /Delivery report/);
++    assert.match(reportHtml, /id="report-view-title"/);
+ 
+     const homeHtml = renderApp({ route: { name: 'home' }, documents: inlineDocuments });
+     assert.match(homeHtml, /No inbox is available/);
+diff --git a/tests/ui-look.test.tsx b/tests/ui-look.test.tsx
+index 3ee8b342..57c56a5f 100644
+--- a/tests/ui-look.test.tsx
++++ b/tests/ui-look.test.tsx
+@@ -93,7 +93,7 @@ async function readLook(): Promise<{ button: Declarations; card: Rule | undefine
+   const rules = await readRules(LOOK_PATH);
+   return {
+     button: effective(rules, 'button'),
+-    card: rules.find((rule) => rule.selector.includes('.report-figure,')),
++    card: rules.find((rule) => rule.selector.startsWith(':where(')),
+   };
+ }
+ 

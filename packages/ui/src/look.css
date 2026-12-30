@@ -62,15 +62,10 @@ button:disabled {
 }
 
 /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
-:where(.report-figure, .service-panel) {
+:where(.service-panel) {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
-}
-
-.report-figure {
-  margin: 1rem 0 0;
-  padding: 1rem;
 }
 
 .status-dot {

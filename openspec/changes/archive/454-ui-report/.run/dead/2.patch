@@ -1,0 +1,3343 @@
+diff --git a/openspec/changes/454-ui-report/.run/dead/2.md b/openspec/changes/454-ui-report/.run/dead/2.md
+new file mode 100644
+index 000000000..625df15de
+--- /dev/null
++++ b/openspec/changes/454-ui-report/.run/dead/2.md
+@@ -0,0 +1,26 @@
++---
++reason: change_verify_red
++command: "pnpm verify"
++exit_code: 1
++---
++Change-level verification failed after task verification passed.
++✖ failing tests:
++
++test at tests/watcher-parallel-changes.test.ts:2:4472
++✖ spawns the second change while the first lane runs (5949.923022ms)
++  AssertionError [ERR_ASSERTION]: the second spawned while the first ran
++      at TestContext.<anonymous> (tests/watcher-parallel-changes.test.ts:422:12)
++      at async Test.run (node:internal/test_runner/test:1409:7)
++      at async Promise.all (index 0)
++      at async Suite.run (node:internal/test_runner/test:1905:7)
++      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {
++    generatedMessage: false,
++    code: 'ERR_ASSERTION',
++    actual: false,
++    expected: true,
++    operator: '==',
++    diff: 'simple'
++  }
++ ELIFECYCLE  Test failed. See above for more details.
++ ELIFECYCLE  Command failed with exit code 1.
++Full output: .run/logs/change-2.log
+diff --git a/openspec/changes/454-ui-report/.run/events/2.jsonl b/openspec/changes/454-ui-report/.run/events/2.jsonl
+new file mode 100644
+index 000000000..95fc49562
+--- /dev/null
++++ b/openspec/changes/454-ui-report/.run/events/2.jsonl
+@@ -0,0 +1,43 @@
++{"data":{"command":"TSX_TSCONFIG_PATH=packages/ui/tsconfig.runtime.json node --import tsx --import ./tests/git-test-env.ts --test tests/ui-report-model.test.tsx tests/ui-report-page.test.tsx","exitCode":1,"expected":"red","log":".run/logs/2-1.log","mismatch":false,"missingPaths":["tests/ui-report-model.test.tsx","tests/ui-report-page.test.tsx"],"output":"Could not find 'tests/ui-report-model.test.tsx, tests/ui-report-page.test.tsx'\n","phase":"pre_spawn","task":"2"},"timestamp":"2026-12-30T21:27:25.713Z","type":"verify_ran"}
++{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-30T21:27:25.903Z","type":"started"}
++{"data":{"summary":"openspec/changes/454-ui-report/tasks/2.md","tool":"read"},"timestamp":"2026-12-30T21:32:54.977Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/proposal.md","tool":"read"},"timestamp":"2026-12-30T21:32:55.011Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/tasks.md","tool":"read"},"timestamp":"2026-12-30T21:32:55.051Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/specs/web-inspection/spec.md","tool":"read"},"timestamp":"2026-12-30T21:32:55.067Z","type":"tool"}
++{"data":{"cachedTokens":0,"candidateTokens":166,"cost":0.0022806,"promptTokens":14476,"reasoningTokens":16,"totalTokens":14642},"timestamp":"2026-12-30T21:32:55.082Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/report.patch","tool":"read"},"timestamp":"2026-12-30T21:32:55.096Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/tests/ui-report-model.test.tsx","tool":"read"},"timestamp":"2026-12-30T21:32:55.140Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/tests/ui-report-page.test.tsx","tool":"read"},"timestamp":"2026-12-30T21:32:55.186Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/report-model.ts","tool":"read"},"timestamp":"2026-12-30T21:32:55.231Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/ReportView.tsx","tool":"read"},"timestamp":"2026-12-30T21:32:55.263Z","type":"tool"}
++{"data":{"cachedTokens":14592,"candidateTokens":230,"cost":0.0007634759999999999,"promptTokens":3802,"reasoningTokens":19,"totalTokens":4032},"timestamp":"2026-12-30T21:32:55.279Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/report.patch","tool":"read"},"timestamp":"2026-12-30T21:32:55.294Z","type":"tool"}
++{"data":{"summary":"find openspec/changes/454-ui-report/assets/new -type f; echo","tool":"shell"},"timestamp":"2026-12-30T21:32:55.308Z","type":"tool"}
++{"data":{"cachedTokens":18176,"candidateTokens":123,"cost":0.0015524279999999998,"promptTokens":9306,"reasoningTokens":47,"totalTokens":9429},"timestamp":"2026-12-30T21:32:55.325Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/index.ts","tool":"read"},"timestamp":"2026-12-30T21:32:55.372Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/AllNumbers.tsx","tool":"read"},"timestamp":"2026-12-30T21:32:55.405Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/tests/ui-report-support.ts","tool":"read"},"timestamp":"2026-12-30T21:32:55.418Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/design/react/figures.tsx","tool":"read"},"timestamp":"2026-12-30T21:32:55.480Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/words.ts","tool":"read"},"timestamp":"2026-12-30T21:32:55.494Z","type":"tool"}
++{"data":{"summary":"openspec/changes/454-ui-report/assets/new/packages/ui/src/report/report.css","tool":"read"},"timestamp":"2026-12-30T21:32:55.549Z","type":"tool"}
++{"data":{"cachedTokens":27648,"candidateTokens":279,"cost":0.0006500939999999999,"promptTokens":2109,"reasoningTokens":139,"totalTokens":2388},"timestamp":"2026-12-30T21:32:55.624Z","type":"tokens"}
++{"data":{"summary":"ls -la openspec/changes/454-ui-report/.run/results/ 2>/dev/n","tool":"shell"},"timestamp":"2026-12-30T21:32:55.660Z","type":"tool"}
++{"data":{"summary":"TSX_TSCONFIG_PATH=packages/ui/tsconfig.runtime.json node --i","tool":"shell"},"timestamp":"2026-12-30T21:32:55.674Z","type":"tool"}
++{"data":{"cachedTokens":29952,"candidateTokens":280,"cost":0.0008908559999999999,"promptTokens":3848,"reasoningTokens":93,"totalTokens":4128},"timestamp":"2026-12-30T21:32:55.730Z","type":"tokens"}
++{"data":{"summary":"rm -f packages/ui/src/report/* tests/ui-report.test.tsx\ncp o","tool":"shell"},"timestamp":"2026-12-30T21:32:55.772Z","type":"tool"}
++{"data":{"cachedTokens":34048,"candidateTokens":173,"cost":0.000502194,"promptTokens":1335,"reasoningTokens":160,"totalTokens":1508},"timestamp":"2026-12-30T21:32:55.828Z","type":"tokens"}
++{"data":{"summary":"TSX_TSCONFIG_PATH=packages/ui/tsconfig.runtime.json node --i","tool":"shell"},"timestamp":"2026-12-30T21:32:55.867Z","type":"tool"}
++{"data":{"cachedTokens":35584,"candidateTokens":92,"cost":0.000204252,"promptTokens":262,"reasoningTokens":5,"totalTokens":354},"timestamp":"2026-12-30T21:32:55.881Z","type":"tokens"}
++{"data":{"summary":"pnpm typecheck:cli && pnpm typecheck:ui && pnpm build && pnp","tool":"shell"},"timestamp":"2026-12-30T21:32:55.925Z","type":"tool"}
++{"data":{"cachedTokens":35840,"candidateTokens":83,"cost":0.00025121999999999997,"promptTokens":318,"reasoningTokens":77,"totalTokens":401},"timestamp":"2026-12-30T21:32:55.940Z","type":"tokens"}
++{"data":{"summary":"pnpm verify 2>&1 | tail -60","tool":"shell"},"timestamp":"2026-12-30T21:32:55.956Z","type":"tool"}
++{"data":{"cachedTokens":36096,"candidateTokens":65,"cost":0.000371688,"promptTokens":984,"reasoningTokens":128,"totalTokens":1049},"timestamp":"2026-12-30T21:32:56.017Z","type":"tokens"}
++{"data":{"summary":"openspec/changes/454-ui-report/.run/results/2.md","tool":"write"},"timestamp":"2026-12-30T21:32:56.032Z","type":"tool"}
++{"data":{"path":"openspec/changes/454-ui-report/.run/results/2.md"},"timestamp":"2026-12-30T21:32:56.045Z","type":"file_changed"}
++{"data":{"cachedTokens":37120,"candidateTokens":380,"cost":0.00059856,"promptTokens":936,"reasoningTokens":198,"totalTokens":1316},"timestamp":"2026-12-30T21:32:56.084Z","type":"tokens"}
++{"data":{"text":"Task completed. All files were copied/applied as specified, both the task verify and proposal `pnpm verify` passed, and the result file is written."},"timestamp":"2026-12-30T21:32:56.132Z","type":"text"}
++{"data":{"cachedTokens":40215,"candidateTokens":50,"cost":0.0004108749999999998,"promptTokens":267,"reasoningTokens":1,"totalTokens":317},"timestamp":"2026-12-30T21:32:56.145Z","type":"tokens"}
++{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-30T21:32:56.179Z","type":"exited"}
++{"data":{"command":"pnpm exec biome check --linter-enabled=false --write --no-errors-on-unmatched 'packages/ui/src/change/task-model.ts' 'packages/ui/src/main.tsx' 'packages/ui/src/report/AllNumbers.tsx' 'packages/ui/src/report/ReportView.tsx' 'packages/ui/src/report/index.ts' 'packages/ui/src/report/report-model.ts' 'packages/ui/src/report/words.ts' 'tests/ui-data.test.tsx' 'tests/ui-look.test.tsx' 'tests/ui-report-model.test.tsx' 'tests/ui-report-page.test.tsx' 'tests/ui-report-support.ts'","duration":0,"exitCode":0,"files":["packages/ui/src/change/task-model.ts","packages/ui/src/main.tsx","packages/ui/src/report/AllNumbers.tsx","packages/ui/src/report/ReportView.tsx","packages/ui/src/report/index.ts","packages/ui/src/report/report-model.ts","packages/ui/src/report/words.ts","tests/ui-data.test.tsx","tests/ui-look.test.tsx","tests/ui-report-model.test.tsx","tests/ui-report-page.test.tsx","tests/ui-report-support.ts"],"output":"Checked 12 files in 7ms. No fixes applied.\n","timedOut":false},"timestamp":"2026-12-30T21:32:56.790Z","type":"format_ran"}
++{"data":{"command":"TSX_TSCONFIG_PATH=packages/ui/tsconfig.runtime.json node --import tsx --import ./tests/git-test-env.ts --test tests/ui-report-model.test.tsx tests/ui-report-page.test.tsx","exitCode":0,"log":".run/logs/2-2.log","output":"✔ Scenario: Finished changes (11.522523ms)\n✔ Scenario: The last changes in numbers (1.181303ms)\n✔ Scenario: Numbers osq did not record (0.46219ms)\n✔ Scenario: Changes per week (0.484819ms)\n✔ Scenario: Why work stopped (0.396589ms)\n✔ Scenario: Most expensive changes (0.4614ms)\n✔ Scenario: Where the work was (0.503951ms)\n✔ Scenario: Numbers in words (0.389768ms)\n✔ Scenario: Report in order (26.025201ms)\n✔ Scenario: Report before anything finished (1.248176ms)\n✔ Scenario: All numbers since the start (3.956177ms)\nℹ tests 11\nℹ suites 0\nℹ pass 11\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 176.736056\n","task":"2"},"timestamp":"2026-12-30T21:32:57.024Z","type":"verify_ran"}
++{"data":{"reason":"change_verify_red","task":"2"},"timestamp":"2026-12-30T21:36:35.870Z","type":"dead"}
+diff --git a/openspec/changes/454-ui-report/.run/events/change.jsonl b/openspec/changes/454-ui-report/.run/events/change.jsonl
+new file mode 100644
+index 000000000..b6cd8eca3
+--- /dev/null
++++ b/openspec/changes/454-ui-report/.run/events/change.jsonl
+@@ -0,0 +1,2 @@
++{"data":{"command":"pnpm verify","exitCode":0,"log":".run/logs/change-1.log","output":"▶ No start without the action\n  ✔ offers no Start planning without a plan action and keeps Copy hand-off (3.550433ms)\n✔ No start without the action (3.708326ms)\n▶ Last run outcome\n  ✔ shows the outcome line before the paste text (1.747116ms)\n  ✔ leaves the hand-off block unchanged without a plan run (1.590673ms)\n✔ Last run outcome (3.552472ms)\n▶ Planning top block\n  ✔ refreshes the planning line every 30 seconds (0.139623ms)\n  ✔ shows the planning line and note and no plan controls (7.308612ms)\n✔ Planning top block (7.664119ms)\n✔ Scenario: One copy of each token (179.386071ms)\n✔ Scenario: Both themes are complete (6.34766ms)\n✔ Scenario: Readable contrast (22.928774ms)\n✔ Scenario: Field borders can be seen (6.045554ms)\n✔ Scenario: Bundled fonts (13.697052ms)\n✔ Scenario: Statuses stay apart (1.781597ms)\n▶ dashboard theme files\n  ✔ imports fonts then tokens and holds only the status map in :root (1.811767ms)\n  ✔ uses --fg and --line everywhere below packages/ui/src (56.657029ms)\n  ✔ ships the shared theme files and font licences (2.288937ms)\n✔ dashboard theme files (62.084501ms)\n▶ status badge\n  ✔ renders an aria-hidden dot in the status color followed by the status word (10.643369ms)\n  ✔ maps every derived task state onto the status vocabulary (0.268975ms)\n  ✔ never centers table cells (31.540195ms)\n✔ status badge (59.506678ms)\nℹ tests 227\nℹ suites 60\nℹ pass 227\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7678.135587\n\n> @matteeh/osq@0.3.0 lint .\n> biome check src tests packages/ui/src packages/design\n\nChecked 1429 files in 1330ms. No fixes applied."},"timestamp":"2026-12-30T21:27:24.485Z","type":"verify_ran"}
++{"data":{"command":"pnpm verify","exitCode":1,"log":".run/logs/change-2.log","output":"  ✔ commits a crash the reaper finds after a restart (398.836014ms)\n✔ Dead path in a worktree (2926.754903ms)\n▶ Automatic retry\n  ✔ retries a scope violation and names the violating file (876.514959ms)\n✔ Automatic retry (876.874537ms)\n▶ Watcher sync\n  ✔ syncs the default branch before the first task (1458.077422ms)\n  ✔ does not sync between tasks, only before archive (2428.693457ms)\n  ✔ halts with sync_conflict when main changed the same line before archive (685.448052ms)\n  ✔ skips both syncs for a stacked dependent while its dependency waits (1617.083842ms)\n  ✔ syncs after the dependency lands during the dependent run (2539.863993ms)\n✔ Watcher sync (8731.025835ms)\nℹ tests 4549\nℹ suites 1188\nℹ pass 4548\nℹ fail 1\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 187791.588262\n\n✖ failing tests:\n\ntest at tests/watcher-parallel-changes.test.ts:2:4472\n✖ spawns the second change while the first lane runs (5949.923022ms)\n  AssertionError [ERR_ASSERTION]: the second spawned while the first ran\n      at TestContext.<anonymous> (tests/watcher-parallel-changes.test.ts:422:12)\n      at async Test.run (node:internal/test_runner/test:1409:7)\n      at async Promise.all (index 0)\n      at async Suite.run (node:internal/test_runner/test:1905:7)\n      at async Test.processPendingSubtests (node:internal/test_runner/test:974:7) {\n    generatedMessage: false,\n    code: 'ERR_ASSERTION',\n    actual: false,\n    expected: true,\n    operator: '==',\n    diff: 'simple'\n  }\n ELIFECYCLE  Test failed. See above for more details.\n ELIFECYCLE  Command failed with exit code 1."},"timestamp":"2026-12-30T21:36:35.846Z","type":"verify_ran"}
+diff --git a/openspec/changes/454-ui-report/.run/results/2.md b/openspec/changes/454-ui-report/.run/results/2.md
+new file mode 100644
+index 000000000..82ea4de4a
+--- /dev/null
++++ b/openspec/changes/454-ui-report/.run/results/2.md
+@@ -0,0 +1,9 @@
++## Changed
++
++- Deleted every old file under `packages/ui/src/report/` and `tests/ui-report.test.tsx`.
++- Copied the six new report files from `assets/new/packages/ui/src/report/` into `packages/ui/src/report/`.
++- Copied `ui-report-model.test.tsx`, `ui-report-page.test.tsx` and `ui-report-support.ts` from `assets/new/tests/` into `tests/`.
++- Applied `assets/report.patch` with `patch -p1 --no-backup-if-mismatch` to `task-model.ts`, `look.css`, `main.tsx`, `styles.css`, `tests/ui-data.test.tsx` and `tests/ui-look.test.tsx`.
++- Task verify passed (11/11) and `pnpm verify` passed (216/216, typechecks, build, lint).
++
++Touched: packages/ui/src/report/AllNumbers.tsx, packages/ui/src/report/ReportView.tsx, packages/ui/src/report/index.ts, packages/ui/src/report/report-model.ts, packages/ui/src/report/report.css, packages/ui/src/report/words.ts, packages/ui/src/change/task-model.ts, packages/ui/src/look.css, packages/ui/src/main.tsx, packages/ui/src/styles.css, tests/ui-report-model.test.tsx, tests/ui-report-page.test.tsx, tests/ui-report-support.ts, tests/ui-data.test.tsx, tests/ui-look.test.tsx
+diff --git a/packages/ui/src/change/task-model.ts b/packages/ui/src/change/task-model.ts
+index fe7520141..a23c853ef 100644
+--- a/packages/ui/src/change/task-model.ts
++++ b/packages/ui/src/change/task-model.ts
+@@ -30,6 +30,16 @@ const REASON: Readonly<Record<string, string>> = {
+   sync_verify_red: 'The check failed after taking in the main branch',
+ };
+ 
++/**
++ * A stop reason in words alone. One that has none is shown as it is.
++ *
++ * @scenario web-inspection: Why work stopped
++ * @adr 020
++ */
++export function reasonText(reason: string): string {
++  return REASON[reason] ?? reason;
++}
++
+ /**
+  * A stop reason in words, with osq's own name for it after them.
+  *
+diff --git a/packages/ui/src/look.css b/packages/ui/src/look.css
+index 9e3220954..bdaed7c2a 100644
+--- a/packages/ui/src/look.css
++++ b/packages/ui/src/look.css
+@@ -62,17 +62,12 @@ button:disabled {
+ }
+ 
+ /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+-:where(.report-figure, .service-panel) {
++:where(.service-panel) {
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--surface);
+ }
+ 
+-.report-figure {
+-  margin: 1rem 0 0;
+-  padding: 1rem;
+-}
+-
+ .status-dot {
+   display: inline-block;
+   flex: none;
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index d74e0f44d..5e27e433c 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -13,6 +13,7 @@ import './change/review.css';
+ import './docs/docs.css';
+ import './frame/frame.css';
+ import './home/home.css';
++import './report/report.css';
+ import './server/server.css';
+ import './styles.css';
+ 
+diff --git a/packages/ui/src/report/AllNumbers.tsx b/packages/ui/src/report/AllNumbers.tsx
+new file mode 100644
+index 000000000..030a05d42
+--- /dev/null
++++ b/packages/ui/src/report/AllNumbers.tsx
+@@ -0,0 +1,58 @@
++import type { ReactElement } from 'react';
++import { More } from '../../../design/react/basics.js';
++import type { MetricsReport } from '../contracts.js';
++import { short, timeText, whole } from './words.js';
++
++/** Label and value of every total since the start. */
++function totals(report: MetricsReport): readonly (readonly [string, string])[] {
++  const { now, specs, tokens, history, planning, durations } = report;
++  const states = [
++    `${whole(now.verified)} done`,
++    `${whole(now.manual)} done by hand`,
++    `${whole(now.running)} running`,
++    `${whole(now.pending)} waiting`,
++    `${whole(now.dead)} stopped`,
++    `${whole(now.regressed)} passed before and fail now`,
++  ];
++  if (now.unmarked > 0) states.push(`${whole(now.unmarked)} unmarked`);
++  const { reportedAttempts, totalAttempts } = history.cost.coverage;
++  const { reportedSessions, totalSessions } = planning.coverage;
++  return [
++    ['Changes', `${whole(specs.archived)} finished, ${whole(specs.active)} open`],
++    ['Tasks', states.join(', ')],
++    [
++      'Cost of building',
++      `${history.cost.formattedTotal}, reported by ${whole(reportedAttempts)} of ${whole(totalAttempts)} attempts`,
++    ],
++    [
++      'Cost of planning',
++      `${planning.cost.formattedTotal}, reported by ${whole(reportedSessions)} of ${whole(totalSessions)} sessions`,
++    ],
++    ['Tokens', `${short(tokens.total)}, ${tokens.cacheSharePercent}% of the input from the cache`],
++    [
++      'Time agents worked',
++      `${timeText(durations.totalSeconds)}, ${timeText(durations.avgSeconds)} a task`,
++    ],
++  ];
++}
++
++/**
++ * The totals since the start, folded away under the report.
++ *
++ * @scenario web-inspection: All numbers since the start
++ * @adr 020
++ */
++export function AllNumbers({ report }: { readonly report: MetricsReport }): ReactElement {
++  return (
++    <More label="All numbers since the start">
++      <dl className="osq-facts">
++        {totals(report).map(([label, value]) => (
++          <div key={label} className="report-fact">
++            <dt>{label}</dt>
++            <dd>{value}</dd>
++          </div>
++        ))}
++      </dl>
++    </More>
++  );
++}
+diff --git a/packages/ui/src/report/CostChart.tsx b/packages/ui/src/report/CostChart.tsx
+deleted file mode 100644
+index 0b002ad8c..000000000
+--- a/packages/ui/src/report/CostChart.tsx
++++ /dev/null
+@@ -1,222 +0,0 @@
+-import type { CSSProperties, ReactElement } from 'react';
+-import { DataTable, Figure } from './Figure.js';
+-import type { CostChange } from './cost.js';
+-import { compactCost, costWithCoverage, formatCost, formatLanded } from './format.js';
+-import { linearScale, round, shortenLabel } from './scales.js';
+-
+-const WIDTH = 720;
+-const ROW_HEIGHT = 22;
+-const TOP = 24;
+-const BOTTOM = 44;
+-const LABEL_LEFT = 8;
+-const BAR_LEFT = 200;
+-const BAR_RIGHT = WIDTH - 190;
+-const BAR_HEIGHT = ROW_HEIGHT - 8;
+-
+-const EXECUTION_FILL: CSSProperties = { fill: 'var(--accent)' };
+-const PLANNING_FILL: CSSProperties = { fill: 'url(#cost-planning-hatch)' };
+-const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
+-const RULE_STYLE: CSSProperties = { stroke: 'var(--status-regressed)' };
+-const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
+-const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
+-
+-export interface CostChartProps {
+-  /** Archived changes ascending by change number; drawn newest first. */
+-  readonly changes: readonly CostChange[];
+-  /** Folder key of the first change with a valid planning record, or null. */
+-  readonly boundaryKey: string | null;
+-}
+-
+-interface CostSegment {
+-  readonly kind: 'execution' | 'planning';
+-  readonly from: number;
+-  readonly to: number;
+-  readonly coverage: { readonly reported: number; readonly total: number };
+-}
+-
+-/** One horizontal row: shortened change name, stacked bars, and the row cost. */
+-function CostRow({
+-  change,
+-  top,
+-  x,
+-  planningAllowed,
+-}: {
+-  readonly change: CostChange;
+-  readonly top: number;
+-  readonly x: (value: number) => number;
+-  readonly planningAllowed: boolean;
+-}): ReactElement {
+-  const execution = change.executionCost;
+-  const planning = planningAllowed ? change.planningCost : null;
+-  const segments: CostSegment[] = [];
+-  let cursor = 0;
+-  if (execution !== null) {
+-    segments.push({
+-      kind: 'execution',
+-      from: 0,
+-      to: execution,
+-      coverage: change.executionCoverage,
+-    });
+-    cursor = execution;
+-  }
+-  if (planning !== null) {
+-    segments.push({
+-      kind: 'planning',
+-      from: cursor,
+-      to: cursor + planning,
+-      coverage: change.planningCoverage,
+-    });
+-    cursor += planning;
+-  }
+-  const labels: string[] = [];
+-  if (execution !== null) labels.push(compactCost(execution, change.executionCoverage));
+-  if (planning !== null) labels.push(compactCost(planning, change.planningCoverage));
+-  const endLabel =
+-    labels.length > 0 ? labels.join(' · ') : compactCost(null, change.executionCoverage);
+-  return (
+-    <g className="report-cost-row">
+-      <title>{change.folderKey}</title>
+-      <text x={LABEL_LEFT} y={top + BAR_HEIGHT - 1} fontSize={9} style={TEXT_STYLE}>
+-        {shortenLabel(change.folderKey)}
+-      </text>
+-      {segments.map((segment) => {
+-        const value = segment.to - segment.from;
+-        const width = Math.max(2, x(segment.to) - x(segment.from));
+-        return (
+-          <rect
+-            key={segment.kind}
+-            x={round(x(segment.from))}
+-            y={top}
+-            width={round(width)}
+-            height={BAR_HEIGHT}
+-            style={segment.kind === 'execution' ? EXECUTION_FILL : PLANNING_FILL}
+-          >
+-            <title>{`${segment.kind} cost ${compactCost(value, segment.coverage)}`}</title>
+-          </rect>
+-        );
+-      })}
+-      <text x={round(x(cursor) + 6)} y={top + BAR_HEIGHT - 1} fontSize={9} style={TEXT_STYLE}>
+-        {endLabel}
+-      </text>
+-    </g>
+-  );
+-}
+-
+-/** Archived change cost per change, one horizontal row newest first. */
+-export function CostChart({ changes, boundaryKey }: CostChartProps): ReactElement {
+-  const rows = [...changes].reverse();
+-  const boundaryRow =
+-    boundaryKey === null ? -1 : rows.findIndex((row) => row.folderKey === boundaryKey);
+-  const totals = rows.map((row) => (row.executionCost ?? 0) + (row.planningCost ?? 0));
+-  const max = totals.length > 0 ? Math.max(...totals) : 0;
+-  const x = linearScale(0, max, BAR_LEFT, BAR_RIGHT);
+-  const height = TOP + Math.max(rows.length, 1) * ROW_HEIGHT + BOTTOM;
+-  const hasPlanning = boundaryRow >= 0;
+-
+-  return (
+-    <Figure
+-      id="cost"
+-      title="Landed cost"
+-      question="How much reported execution and planning cost did each change accumulate?"
+-      summary={
+-        <>
+-          <DataTable
+-            caption="Reported execution and planning cost per archived change with exact coverage"
+-            columns={['Change', 'Landed', 'Execution cost', 'Planning cost']}
+-            rows={rows.map((change) => ({
+-              key: change.folderKey,
+-              cells: [
+-                change.folderKey,
+-                change.landed === null ? 'landed date not recorded' : formatLanded(change.landed),
+-                costWithCoverage(change.executionCost, change.executionCoverage, 'attempts'),
+-                costWithCoverage(change.planningCost, change.planningCoverage, 'sessions'),
+-              ],
+-            }))}
+-            emptyText="No archived change is available."
+-          />
+-          {boundaryKey === null ? (
+-            <p className="report-note">
+-              No change has a valid planning record; planning cost is unavailable.
+-            </p>
+-          ) : (
+-            <p className="report-note">
+-              Planning records begin at change {boundaryKey}; no planning mark is drawn before it.
+-            </p>
+-          )}
+-        </>
+-      }
+-    >
+-      <svg viewBox={`0 0 ${WIDTH} ${height}`} width="100%" role="img" aria-label="Cost per change">
+-        <title>Landed cost</title>
+-        <desc>
+-          Horizontal bars of reported execution and planning cost per change, newest first. Planning
+-          bars begin only at the first change with a valid planning record.
+-        </desc>
+-        <defs>
+-          <pattern id="cost-planning-hatch" width="6" height="6" patternUnits="userSpaceOnUse">
+-            <path d="M0,6 L6,0" strokeWidth={1.5} style={RULE_STYLE} />
+-          </pattern>
+-        </defs>
+-        {rows.length === 0 ? (
+-          <text x={LABEL_LEFT} y={TOP + 16} fontSize={10} style={MUTED_STYLE}>
+-            No archived change carries a recorded cost.
+-          </text>
+-        ) : null}
+-        <line
+-          x1={LABEL_LEFT}
+-          y1={TOP - 4}
+-          x2={BAR_RIGHT}
+-          y2={TOP - 4}
+-          strokeWidth={1}
+-          style={AXIS_STYLE}
+-        />
+-        <text x={BAR_LEFT} y={TOP - 8} fontSize={9} style={MUTED_STYLE}>
+-          {formatCost(0)}
+-        </text>
+-        <text x={BAR_RIGHT} y={TOP - 8} textAnchor="end" fontSize={9} style={MUTED_STYLE}>
+-          {formatCost(max)}
+-        </text>
+-        {rows.map((change, index) => (
+-          <CostRow
+-            key={change.folderKey}
+-            change={change}
+-            top={TOP + index * ROW_HEIGHT}
+-            x={x}
+-            planningAllowed={hasPlanning && index <= boundaryRow}
+-          />
+-        ))}
+-        {hasPlanning ? (
+-          <g className="report-boundary">
+-            <line
+-              x1={LABEL_LEFT}
+-              y1={TOP + (boundaryRow + 1) * ROW_HEIGHT}
+-              x2={BAR_RIGHT}
+-              y2={TOP + (boundaryRow + 1) * ROW_HEIGHT}
+-              strokeWidth={1}
+-              strokeDasharray="4 3"
+-              style={RULE_STYLE}
+-            />
+-            <text
+-              x={LABEL_LEFT}
+-              y={TOP + (boundaryRow + 1) * ROW_HEIGHT - 3}
+-              fontSize={9}
+-              style={MUTED_STYLE}
+-            >
+-              Planning records begin at change {boundaryKey}
+-            </text>
+-          </g>
+-        ) : null}
+-        <g className="report-legend">
+-          <rect x={LABEL_LEFT} y={height - 18} width={10} height={10} style={EXECUTION_FILL} />
+-          <text x={LABEL_LEFT + 14} y={height - 9} fontSize={9} style={MUTED_STYLE}>
+-            Execution cost
+-          </text>
+-          <rect x={LABEL_LEFT + 120} y={height - 18} width={10} height={10} style={PLANNING_FILL} />
+-          <text x={LABEL_LEFT + 134} y={height - 9} fontSize={9} style={MUTED_STYLE}>
+-            Planning cost
+-          </text>
+-        </g>
+-      </svg>
+-    </Figure>
+-  );
+-}
+diff --git a/packages/ui/src/report/DurationChart.tsx b/packages/ui/src/report/DurationChart.tsx
+deleted file mode 100644
+index bb10c1949..000000000
+--- a/packages/ui/src/report/DurationChart.tsx
++++ /dev/null
+@@ -1,124 +0,0 @@
+-import type { CSSProperties, ReactElement } from 'react';
+-import { DataTable, Figure } from './Figure.js';
+-import { formatCount } from './format.js';
+-import type { DurationBin } from './landed.js';
+-import { bandScale, linearScale, round } from './scales.js';
+-
+-const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
+-const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
+-const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
+-const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
+-
+-const WIDTH = 720;
+-const HEIGHT = 220;
+-const MARGIN = { top: 24, right: 16, bottom: 56, left: 56 };
+-const PLOT_TOP = MARGIN.top;
+-const PLOT_BOTTOM = HEIGHT - MARGIN.bottom;
+-const PLOT_LEFT = MARGIN.left;
+-const PLOT_RIGHT = WIDTH - MARGIN.right;
+-
+-export interface DurationChartProps {
+-  readonly bins: readonly DurationBin[];
+-}
+-
+-/** Distribution of covered task durations over fixed deterministic bins. */
+-export function DurationChart({ bins }: DurationChartProps): ReactElement {
+-  const total = bins.reduce((sum, bin) => sum + bin.count, 0);
+-  const max = bins.reduce((current, bin) => Math.max(current, bin.count), 0);
+-  const y = linearScale(0, max, PLOT_BOTTOM, PLOT_TOP);
+-  const bands = bandScale(bins.length, PLOT_LEFT, PLOT_RIGHT, 0.3);
+-  const barWidth = bands.length > 0 ? bands[0].size * 0.7 : 0;
+-
+-  return (
+-    <Figure
+-      id="durations"
+-      title="Covered task durations"
+-      question="How are the covered task durations distributed across observed duration ranges?"
+-      summary={
+-        <DataTable
+-          caption="Covered task durations per deterministic bin"
+-          columns={['Duration bin', 'Covered tasks']}
+-          rows={bins.map((bin) => ({
+-            key: bin.label,
+-            cells: [bin.label, formatCount(bin.count)],
+-          }))}
+-          emptyText="No covered task duration is available."
+-        />
+-      }
+-    >
+-      <svg
+-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+-        width="100%"
+-        role="img"
+-        aria-label="Covered task durations"
+-      >
+-        <title>Covered task durations</title>
+-        <desc>
+-          Counts of finite non-negative covered task durations in fixed bins. Uncovered tasks never
+-          contribute an estimated duration.
+-        </desc>
+-        <line x1={PLOT_LEFT} y1={PLOT_BOTTOM} x2={PLOT_RIGHT} y2={PLOT_BOTTOM} style={AXIS_STYLE} />
+-        <text
+-          x={PLOT_LEFT - 6}
+-          y={round(y(max) + 3)}
+-          textAnchor="end"
+-          fontSize={9}
+-          style={MUTED_STYLE}
+-        >
+-          {formatCount(max)}
+-        </text>
+-        <text
+-          x={PLOT_LEFT - 6}
+-          y={PLOT_BOTTOM + 3}
+-          textAnchor="end"
+-          fontSize={9}
+-          style={MUTED_STYLE}
+-        >
+-          0
+-        </text>
+-        {total === 0 ? (
+-          <text x={PLOT_LEFT + 8} y={PLOT_TOP + 16} fontSize={10} style={MUTED_STYLE}>
+-            Covered task durations are unavailable.
+-          </text>
+-        ) : null}
+-        {bins.map((bin, index) => {
+-          const band = bands[index];
+-          if (!band) return null;
+-          const top = y(bin.count);
+-          const barHeight = Math.max(0, PLOT_BOTTOM - top);
+-          return (
+-            <g key={bin.label}>
+-              <rect
+-                x={round(band.center - barWidth / 2)}
+-                y={round(top)}
+-                width={round(barWidth)}
+-                height={round(barHeight)}
+-                style={ACCENT_FILL}
+-              >
+-                <title>{`${bin.label}: ${formatCount(bin.count)} covered tasks`}</title>
+-              </rect>
+-              <text
+-                x={round(band.center)}
+-                y={round(top - 5)}
+-                textAnchor="middle"
+-                fontSize={9}
+-                style={TEXT_STYLE}
+-              >
+-                {formatCount(bin.count)}
+-              </text>
+-              <text
+-                x={round(band.center)}
+-                y={PLOT_BOTTOM + 14}
+-                textAnchor="middle"
+-                fontSize={8}
+-                style={MUTED_STYLE}
+-              >
+-                {bin.label}
+-              </text>
+-            </g>
+-          );
+-        })}
+-      </svg>
+-    </Figure>
+-  );
+-}
+diff --git a/packages/ui/src/report/Figure.tsx b/packages/ui/src/report/Figure.tsx
+deleted file mode 100644
+index 1c9005da2..000000000
+--- a/packages/ui/src/report/Figure.tsx
++++ /dev/null
+@@ -1,82 +0,0 @@
+-import type { ReactElement, ReactNode } from 'react';
+-
+-export interface FigureProps {
+-  readonly id: string;
+-  readonly title: string;
+-  readonly question: string;
+-  readonly summary: ReactNode;
+-  readonly children: ReactNode;
+-}
+-
+-/**
+- * One labelled operational question with an application-owned SVG mark set and
+- * a concise textual alternative that carries the same values.
+- */
+-export function Figure({ id, title, question, summary, children }: FigureProps): ReactElement {
+-  return (
+-    <figure
+-      className="report-figure"
+-      aria-labelledby={`${id}-title`}
+-      aria-describedby={`${id}-summary`}
+-    >
+-      <figcaption id={`${id}-title`} className="report-figure-caption">
+-        <strong className="report-figure-title">{title}</strong>{' '}
+-        <span className="report-figure-question">{question}</span>
+-      </figcaption>
+-      <div className="report-figure-chart">{children}</div>
+-      <div className="report-figure-summary" id={`${id}-summary`}>
+-        {summary}
+-      </div>
+-    </figure>
+-  );
+-}
+-
+-export interface TableRow {
+-  readonly key: string;
+-  readonly cells: readonly ReactNode[];
+-}
+-
+-export interface DataTableProps {
+-  readonly caption: string;
+-  readonly columns: readonly string[];
+-  readonly rows: readonly TableRow[];
+-  readonly emptyText?: string;
+-}
+-
+-/** A semantic table used as a chart's accessible value alternative. */
+-export function DataTable({
+-  caption,
+-  columns,
+-  rows,
+-  emptyText = 'unavailable',
+-}: DataTableProps): ReactElement {
+-  return (
+-    <table className="report-table">
+-      <caption>{caption}</caption>
+-      <thead>
+-        <tr>
+-          {columns.map((column) => (
+-            <th key={column} scope="col">
+-              {column}
+-            </th>
+-          ))}
+-        </tr>
+-      </thead>
+-      <tbody>
+-        {rows.length === 0 ? (
+-          <tr>
+-            <td colSpan={columns.length}>{emptyText}</td>
+-          </tr>
+-        ) : (
+-          rows.map((row) => (
+-            <tr key={row.key}>
+-              {row.cells.map((cell, index) => (
+-                <td key={`${row.key}:${columns[index] ?? index}`}>{cell}</td>
+-              ))}
+-            </tr>
+-          ))
+-        )}
+-      </tbody>
+-    </table>
+-  );
+-}
+diff --git a/packages/ui/src/report/PassChart.tsx b/packages/ui/src/report/PassChart.tsx
+deleted file mode 100644
+index 1e504f615..000000000
+--- a/packages/ui/src/report/PassChart.tsx
++++ /dev/null
+@@ -1,149 +0,0 @@
+-import type { CSSProperties, ReactElement } from 'react';
+-import { DataTable, Figure } from './Figure.js';
+-import { formatCount, formatRate } from './format.js';
+-import type { PassWindow } from './landed.js';
+-import { bandScale, linearScale, round } from './scales.js';
+-
+-const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
+-const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
+-const MUTED_FILL: CSSProperties = { fill: 'var(--muted)' };
+-const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
+-
+-const WIDTH = 720;
+-const HEIGHT = 220;
+-const MARGIN = { top: 24, right: 16, bottom: 56, left: 56 };
+-const PLOT_TOP = MARGIN.top;
+-const PLOT_BOTTOM = HEIGHT - MARGIN.bottom;
+-const PLOT_LEFT = MARGIN.left;
+-const PLOT_RIGHT = WIDTH - MARGIN.right;
+-
+-export interface PassChartProps {
+-  readonly windows: readonly PassWindow[];
+-}
+-
+-/** First-attempt task pass rate over consecutive landed windows of at most five. */
+-export function PassChart({ windows }: PassChartProps): ReactElement {
+-  const y = linearScale(0, 1, PLOT_BOTTOM, PLOT_TOP);
+-  const bands = bandScale(windows.length, PLOT_LEFT, PLOT_RIGHT, 0.35);
+-  const barWidth = bands.length > 0 ? bands[0].size * 0.6 : 0;
+-
+-  return (
+-    <Figure
+-      id="pass"
+-      title="First-attempt pass windows"
+-      question="In consecutive landed windows of at most five changes, how many tasks passed on their first attempt?"
+-      summary={
+-        <DataTable
+-          caption="First-attempt task passes and denominator per consecutive landed window"
+-          columns={[
+-            'Window',
+-            'Landed changes',
+-            'Passed first attempt',
+-            'Tasks with attempts',
+-            'Rate',
+-          ]}
+-          rows={windows.map((window) => ({
+-            key: `window-${window.index}`,
+-            cells: [
+-              `Window ${window.index}`,
+-              formatCount(window.changes.length),
+-              formatCount(window.reported),
+-              formatCount(window.total),
+-              formatRate(window.reported, window.total),
+-            ],
+-          }))}
+-          emptyText="No landed change carries task attempts."
+-        />
+-      }
+-    >
+-      <svg
+-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+-        width="100%"
+-        role="img"
+-        aria-label="First-attempt pass rate"
+-      >
+-        <title>First-attempt pass windows</title>
+-        <desc>
+-          Bars of first-attempt task pass rate over consecutive landed windows of at most five
+-          changes. A window with no task attempts is labelled unavailable.
+-        </desc>
+-        <line x1={PLOT_LEFT} y1={PLOT_BOTTOM} x2={PLOT_RIGHT} y2={PLOT_BOTTOM} style={AXIS_STYLE} />
+-        {windows.length === 0 ? (
+-          <text x={PLOT_LEFT + 8} y={PLOT_TOP + 16} fontSize={10} style={MUTED_FILL}>
+-            No landed change carries a first-attempt observation.
+-          </text>
+-        ) : null}
+-        {[0, 0.5, 1].map((tick) => (
+-          <g key={`pass-tick-${tick}`}>
+-            <line
+-              x1={PLOT_LEFT}
+-              y1={round(y(tick))}
+-              x2={PLOT_RIGHT}
+-              y2={round(y(tick))}
+-              style={AXIS_STYLE}
+-            />
+-            <text
+-              x={PLOT_LEFT - 6}
+-              y={round(y(tick) + 3)}
+-              textAnchor="end"
+-              fontSize={9}
+-              style={MUTED_FILL}
+-            >
+-              {formatRate(tick, 1)}
+-            </text>
+-          </g>
+-        ))}
+-        {windows.map((window, index) => {
+-          const band = bands[index];
+-          if (!band) return null;
+-          const available = window.rate !== null;
+-          const top = available ? y(window.rate ?? 0) : PLOT_BOTTOM;
+-          const barHeight = available ? Math.max(0, PLOT_BOTTOM - top) : 0;
+-          return (
+-            <g key={`window-${window.index}`}>
+-              {available ? (
+-                <rect
+-                  x={round(band.center - barWidth / 2)}
+-                  y={round(top)}
+-                  width={round(barWidth)}
+-                  height={round(barHeight)}
+-                  style={ACCENT_FILL}
+-                >
+-                  <title>{`Window ${window.index}: ${formatRate(window.reported, window.total)} (${formatCount(window.reported)} of ${formatCount(window.total)})`}</title>
+-                </rect>
+-              ) : (
+-                <rect
+-                  x={round(band.center - barWidth / 2)}
+-                  y={PLOT_BOTTOM - 3}
+-                  width={round(barWidth)}
+-                  height={3}
+-                  style={MUTED_FILL}
+-                >
+-                  <title>{`Window ${window.index}: unavailable`}</title>
+-                </rect>
+-              )}
+-              <text
+-                x={round(band.center)}
+-                y={round(top - 5)}
+-                textAnchor="middle"
+-                fontSize={9}
+-                style={TEXT_STYLE}
+-              >
+-                {formatRate(window.reported, window.total)}
+-              </text>
+-              <text
+-                x={round(band.center)}
+-                y={PLOT_BOTTOM + 14}
+-                textAnchor="middle"
+-                fontSize={8}
+-                style={MUTED_FILL}
+-              >
+-                W{window.index} ({window.changes.length})
+-              </text>
+-            </g>
+-          );
+-        })}
+-      </svg>
+-    </Figure>
+-  );
+-}
+diff --git a/packages/ui/src/report/ReportView.tsx b/packages/ui/src/report/ReportView.tsx
+index 3e1b37f3f..bec61de9d 100644
+--- a/packages/ui/src/report/ReportView.tsx
++++ b/packages/ui/src/report/ReportView.tsx
+@@ -1,54 +1,127 @@
+-import type { ReactElement } from 'react';
++import type { ReactElement, ReactNode } from 'react';
++import { More } from '../../../design/react/basics.js';
++import { type Bar, Bars, Columns, Figures } from '../../../design/react/figures.js';
+ import type { MetricsReport, WebGraph } from '../contracts.js';
+-import { CostChart } from './CostChart.js';
+-import { DurationChart } from './DurationChart.js';
+-import { PassChart } from './PassChart.js';
+-import { RepositoryTotals } from './RepositoryTotals.js';
+-import { ScopePanel } from './ScopePanel.js';
+-import { TokenChart } from './TokenChart.js';
+-import { WritesChart } from './WritesChart.js';
+-import { costChanges } from './cost.js';
+-import {
+-  aggregateTokens,
+-  capabilityWriteSeries,
+-  durationHistogram,
+-  landedChanges,
+-  passWindows,
+-  planningBoundaryIndex,
+-} from './landed.js';
++import { AllNumbers } from './AllNumbers.js';
++import { busiest, costliest, finishedChanges, headline, stops, weeks } from './report-model.js';
+ 
+ export interface ReportViewProps {
+   readonly report: MetricsReport;
+   readonly graph: WebGraph;
+ }
+ 
++/** This many bars are drawn; the others are one press away. */
++const SHOWN = 5;
++
++interface PartProps {
++  readonly title: string;
++  readonly note: string;
++  readonly children: ReactNode;
++}
++
++function Part({ title, note, children }: PartProps): ReactElement {
++  return (
++    <section className="osq-card osq-stack">
++      <div>
++        <h3 className="osq-heading">{title}</h3>
++        <p className="osq-note">{note}</p>
++      </div>
++      {children}
++    </section>
++  );
++}
++
++interface TopProps {
++  readonly title: string;
++  readonly note: string;
++  readonly rows: readonly Bar[];
++  /** What to say when there is nothing to draw. */
++  readonly none: string;
++}
++
++function Top({ title, note, rows, none }: TopProps): ReactElement {
++  const rest = rows.slice(SHOWN);
++  return (
++    <Part title={title} note={note}>
++      {rows.length === 0 ? (
++        <p className="osq-text">{none}</p>
++      ) : (
++        <Bars label={title} rows={rows.slice(0, SHOWN)} />
++      )}
++      {rest.length > 0 && (
++        <More label={`${rest.length} more`}>
++          <ul className="osq-list">
++            {rest.map((row) => (
++              <li key={row.id}>
++                {row.href ? <a href={row.href}>{row.name}</a> : row.name}: {row.value}
++              </li>
++            ))}
++          </ul>
++        </More>
++      )}
++    </Part>
++  );
++}
++
+ /**
+- * The report route: five purpose-labelled inline SVG figures over landed and
+- * observed graph data, plus unchanged report scope, regression, and coverage
+- * evidence. All inputs are treated as immutable.
++ * The report: how the newest changes went next to the ones before them, then
++ * how many finish, why work stops, what costs most and where the work is.
++ *
++ * @scenario web-inspection: Report in order
++ * @scenario web-inspection: Report before anything finished
++ * @adr 020
++ * @adr 036
+  */
+ export function ReportView({ report, graph }: ReportViewProps): ReactElement {
+-  const changes = landedChanges(graph);
+-  const cost = costChanges(graph);
+-  const boundaryIndex = planningBoundaryIndex(cost);
+-  const boundaryKey = boundaryIndex >= 0 ? cost[boundaryIndex].folderKey : null;
+-  const tokens = aggregateTokens(graph);
+-  const windows = passWindows(changes);
+-  const bins = durationHistogram(graph);
+-  const writes = capabilityWriteSeries(graph, changes);
+-
++  const changes = finishedChanges(graph);
++  const reasons = stops(report);
++  if (changes.length === 0) {
++    return (
++      <section className="view osq osq-stack" aria-labelledby="report-view-title">
++        <h2 id="report-view-title" className="osq-title">
++          Report
++        </h2>
++        <p className="osq-text">The numbers come here when the first change is finished.</p>
++        <AllNumbers report={report} />
++      </section>
++    );
++  }
++  const top = headline(changes);
++  const stopped = reasons.reduce((all, reason) => all + reason.size, 0);
+   return (
+-    <section className="view report-view" aria-labelledby="report-view-title">
+-      <h2 id="report-view-title">Delivery report</h2>
+-      <RepositoryTotals report={report} />
+-      <div className="report-figures">
+-        <CostChart changes={cost} boundaryKey={boundaryKey} />
+-        <TokenChart groups={tokens} />
+-        <PassChart windows={windows} />
+-        <DurationChart bins={bins} />
+-        <WritesChart series={writes} changes={changes} />
++    <section className="view osq osq-stack" aria-labelledby="report-view-title">
++      <h2 id="report-view-title" className="osq-title">
++        Report
++      </h2>
++      <div>
++        <h3 className="osq-heading">{top.title}</h3>
++        <p className="osq-note">{top.note}</p>
++      </div>
++      <Figures items={top.figures} />
++      <div className="report-parts">
++        <Part title="Finished each week" note="Changes per week, by the Monday it starts on">
++          <Columns label="Finished each week" columns={weeks(changes)} />
++        </Part>
++        <Top
++          title="Why work stopped"
++          note={`${stopped} times since the start`}
++          rows={reasons}
++          none="Nothing has stopped so far."
++        />
++        <Top
++          title="Cost the most"
++          note={top.title}
++          rows={costliest(changes)}
++          none="No cost was recorded."
++        />
++        <Top
++          title="Changed the most"
++          note={top.title}
++          rows={busiest(graph, changes)}
++          none="These changes changed no capability."
++        />
+       </div>
+-      <ScopePanel report={report} />
++      <AllNumbers report={report} />
+     </section>
+   );
+ }
+diff --git a/packages/ui/src/report/RepositoryTotals.tsx b/packages/ui/src/report/RepositoryTotals.tsx
+deleted file mode 100644
+index 4dd8e58ee..000000000
+--- a/packages/ui/src/report/RepositoryTotals.tsx
++++ /dev/null
+@@ -1,85 +0,0 @@
+-import type { ReactElement } from 'react';
+-import type { MetricsReport } from '../contracts.js';
+-import { DataTable } from './Figure.js';
+-import { formatCount } from './format.js';
+-
+-function percent(value: number): string {
+-  return Number.isFinite(value) ? `${value}%` : 'unavailable';
+-}
+-
+-/** Repository-wide totals and overall coverage derived from `MetricsReport`. */
+-export function RepositoryTotals({ report }: { readonly report: MetricsReport }): ReactElement {
+-  const { now, coverage, durations, history, planning, specs, tokens } = report;
+-  const states = [
+-    `verified ${formatCount(now.verified)}`,
+-    `manual ${formatCount(now.manual)}`,
+-    `dead ${formatCount(now.dead)}`,
+-    `regressed ${formatCount(now.regressed)}`,
+-    `running ${formatCount(now.running)}`,
+-    `pending ${formatCount(now.pending)}`,
+-  ];
+-  if (now.unmarked > 0) states.push(`unmarked ${formatCount(now.unmarked)}`);
+-  const rows = [
+-    {
+-      key: 'specs',
+-      cells: [
+-        'Specifications',
+-        `${formatCount(specs.active)} active · ${formatCount(specs.archived)} archived · ${formatCount(specs.total)} total`,
+-      ],
+-    },
+-    {
+-      key: 'tasks',
+-      cells: [
+-        'Tasks',
+-        `${formatCount(now.done)} of ${formatCount(now.total)} done (${percent(report.completionRate)})`,
+-      ],
+-    },
+-    {
+-      key: 'states',
+-      cells: ['Task states', states.join(' · ')],
+-    },
+-    {
+-      key: 'event-coverage',
+-      cells: [
+-        'Event-file coverage',
+-        `${formatCount(coverage.withEvents)} with events · ${formatCount(coverage.withoutEvents)} without events`,
+-      ],
+-    },
+-    {
+-      key: 'duration',
+-      cells: ['Task time', `${durations.formattedTotal} total · ${durations.formattedAvg} average`],
+-    },
+-    {
+-      key: 'cost',
+-      cells: [
+-        'Harness-reported cost',
+-        `${history.cost.formattedTotal} (${formatCount(history.cost.coverage.reportedAttempts)} of ${formatCount(history.cost.coverage.totalAttempts)} attempts reported)`,
+-      ],
+-    },
+-    {
+-      key: 'tokens',
+-      cells: [
+-        'Tokens',
+-        `${formatCount(tokens.total)} total · cache share ${percent(tokens.cacheSharePercent)}`,
+-      ],
+-    },
+-    {
+-      key: 'planning',
+-      cells: [
+-        'Planning',
+-        `${formatCount(planning.sessions)} sessions · ${formatCount(planning.changesWithPlanningRecords)} changes · ${planning.cost.formattedTotal} (${formatCount(planning.coverage.reportedSessions)} of ${formatCount(planning.coverage.totalSessions)} sessions reported)`,
+-      ],
+-    },
+-  ];
+-
+-  return (
+-    <section className="report-totals" aria-labelledby="report-totals-title">
+-      <h3 id="report-totals-title">Repository totals</h3>
+-      <DataTable
+-        caption="Repository totals and overall coverage"
+-        columns={['Metric', 'Value']}
+-        rows={rows}
+-      />
+-    </section>
+-  );
+-}
+diff --git a/packages/ui/src/report/ScopePanel.tsx b/packages/ui/src/report/ScopePanel.tsx
+deleted file mode 100644
+index 15b476a42..000000000
+--- a/packages/ui/src/report/ScopePanel.tsx
++++ /dev/null
+@@ -1,99 +0,0 @@
+-import type { ReactElement } from 'react';
+-import type { SizeBucketRow } from '../../../../src/core/report/report.js';
+-import type { MetricsReport } from '../contracts.js';
+-import { DataTable } from './Figure.js';
+-import { formatCount, formatDurationSeconds, formatPercent } from './format.js';
+-
+-function seriesLabel(resolver: 'legacy' | 'resolver-2'): string {
+-  return resolver === 'legacy' ? 'Legacy' : 'Resolver-2';
+-}
+-
+-function bucketRows(rows: readonly SizeBucketRow[]): {
+-  key: string;
+-  cells: readonly (string | number)[];
+-}[] {
+-  return rows.map((row) => ({
+-    key: row.bucket,
+-    cells: [
+-      row.bucket,
+-      formatCount(row.tasks),
+-      formatPercent(row.firstAttemptPassRate),
+-      String(row.meanAttempts),
+-      formatDurationSeconds(row.medianDurationSeconds),
+-    ],
+-  }));
+-}
+-
+-const BUCKET_COLUMNS = [
+-  'Bucket',
+-  'Tasks',
+-  'First-attempt pass rate',
+-  'Mean attempts',
+-  'Median duration',
+-];
+-
+-/** Scope-file series, combined acceptance lines, and scope-regression counters. */
+-export function ScopePanel({ report }: { readonly report: MetricsReport }): ReactElement {
+-  const sizes = report.history.sizes;
+-  const regressions = report.history.scopeRegressions;
+-  const counters: readonly { readonly label: string; readonly value: number }[] = [
+-    { label: 'Detected', value: regressions.detected },
+-    { label: 'Verification passed at detection', value: regressions.verificationPassedAtDetection },
+-    { label: 'Verification failed at detection', value: regressions.verificationFailedAtDetection },
+-    { label: 'Recertified by human', value: regressions.recertifiedByHuman },
+-    { label: 'Requeued for agent', value: regressions.requeuedForAgent },
+-  ];
+-
+-  return (
+-    <section className="report-scope" aria-labelledby="report-scope-title">
+-      <h3 id="report-scope-title">Scope evidence</h3>
+-      <p className="report-note">
+-        Legacy and resolver-2 scope sizes are rendered as separate series and are never compared or
+-        merged.
+-      </p>
+-      {sizes.scopeFileSeries.map((series) => (
+-        <section key={series.resolver} className="report-scope-series">
+-          <h4>{seriesLabel(series.resolver)} scope-file evidence</h4>
+-          <p className="report-note">
+-            {series.resolver === 'resolver-2'
+-              ? series.startsAtChange === null
+-                ? 'No resolver-2 boundary is recorded.'
+-                : `begins at change ${series.startsAtChange}`
+-              : 'Legacy generation has no recorded boundary.'}
+-          </p>
+-          <DataTable
+-            caption={`${seriesLabel(series.resolver)} scope-file buckets`}
+-            columns={BUCKET_COLUMNS}
+-            rows={bucketRows(series.byScopeFiles)}
+-            emptyText="No measured task is available."
+-          />
+-          <p className="report-note">
+-            {series.largestFirstAttemptPass === null
+-              ? 'Largest first-attempt pass: unavailable'
+-              : `Largest first-attempt pass: ${series.largestFirstAttemptPass.change}/${series.largestFirstAttemptPass.task} "${series.largestFirstAttemptPass.title}" (scope files: ${formatCount(series.largestFirstAttemptPass.scopeFiles)}, acceptance lines: ${formatCount(series.largestFirstAttemptPass.acceptanceLines)})`}
+-          </p>
+-        </section>
+-      ))}
+-      <section className="report-scope-series">
+-        <h4>Combined acceptance-line evidence</h4>
+-        <DataTable
+-          caption="Acceptance-line buckets across both resolver generations"
+-          columns={BUCKET_COLUMNS}
+-          rows={bucketRows(sizes.byAcceptanceLines)}
+-          emptyText="No measured acceptance-line evidence is available."
+-        />
+-      </section>
+-      <section className="report-scope-series">
+-        <h4>Scope-regression counters</h4>
+-        <DataTable
+-          caption="Scope-regression detection and recertification counters"
+-          columns={['Counter', 'Count']}
+-          rows={counters.map((counter) => ({
+-            key: counter.label,
+-            cells: [counter.label, formatCount(counter.value)],
+-          }))}
+-        />
+-      </section>
+-    </section>
+-  );
+-}
+diff --git a/packages/ui/src/report/TokenChart.tsx b/packages/ui/src/report/TokenChart.tsx
+deleted file mode 100644
+index 454e98b28..000000000
+--- a/packages/ui/src/report/TokenChart.tsx
++++ /dev/null
+@@ -1,109 +0,0 @@
+-import type { CSSProperties, ReactElement } from 'react';
+-import { DataTable, Figure } from './Figure.js';
+-import { formatCount, formatPercent, modelLabel } from './format.js';
+-import type { TokenTotal } from './landed.js';
+-import { linearScale, round } from './scales.js';
+-
+-const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
+-const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
+-const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
+-
+-const WIDTH = 720;
+-const ROW_HEIGHT = 44;
+-const TOP = 24;
+-const BAR_LEFT = 200;
+-const BAR_RIGHT = WIDTH - 24;
+-
+-export interface TokenChartProps {
+-  readonly groups: readonly TokenTotal[];
+-}
+-
+-/** Recorded token totals grouped by harness and model with cache share. */
+-export function TokenChart({ groups }: TokenChartProps): ReactElement {
+-  const max = groups.reduce((current, group) => Math.max(current, group.total), 0);
+-  const x = linearScale(0, max, BAR_LEFT, BAR_RIGHT);
+-  const height = TOP + Math.max(groups.length, 1) * ROW_HEIGHT + 16;
+-
+-  return (
+-    <Figure
+-      id="tokens"
+-      title="Token provenance"
+-      question="Which recorded harness and model produced token totals, and what cache share did they carry?"
+-      summary={
+-        <DataTable
+-          caption="Recorded token totals by harness and model, with cached input retained"
+-          columns={[
+-            'Harness',
+-            'Model',
+-            'Input',
+-            'Cached input',
+-            'Cache share',
+-            'Output',
+-            'Reasoning',
+-            'Total',
+-          ]}
+-          rows={groups.map((group) => ({
+-            key: `${group.harness}\u0000${group.model ?? ''}`,
+-            cells: [
+-              group.harness,
+-              modelLabel(group.model),
+-              formatCount(group.input),
+-              formatCount(group.cachedInput),
+-              formatPercent(group.cacheShare),
+-              formatCount(group.output),
+-              formatCount(group.reasoning),
+-              formatCount(group.total),
+-            ],
+-          }))}
+-          emptyText="No recorded token total is available."
+-        />
+-      }
+-    >
+-      <svg
+-        viewBox={`0 0 ${WIDTH} ${height}`}
+-        width="100%"
+-        role="img"
+-        aria-label="Tokens by harness and model"
+-      >
+-        <title>Token provenance</title>
+-        <desc>
+-          Horizontal bars of recorded token totals grouped by harness and nullable model. Unlike and
+-          unavailable provenance is never merged.
+-        </desc>
+-        {groups.length === 0 ? (
+-          <text x={8} y={TOP + 16} fontSize={10} style={MUTED_STYLE}>
+-            Token provenance is unavailable: no recorded token totals.
+-          </text>
+-        ) : null}
+-        {groups.map((group, index) => {
+-          const rowTop = TOP + index * ROW_HEIGHT;
+-          const barWidth = Math.max(0, x(group.total) - BAR_LEFT);
+-          return (
+-            <g key={`${group.harness}\u0000${group.model ?? ''}`}>
+-              <text x={8} y={rowTop + 15} fontSize={10} style={TEXT_STYLE}>
+-                {group.harness} / {modelLabel(group.model)}
+-              </text>
+-              <rect
+-                x={BAR_LEFT}
+-                y={rowTop + 2}
+-                width={round(barWidth)}
+-                height={20}
+-                style={ACCENT_FILL}
+-              >
+-                <title>{`${group.harness} ${modelLabel(group.model)} total ${formatCount(group.total)} tokens`}</title>
+-              </rect>
+-              <text
+-                x={round(BAR_LEFT + barWidth + 6)}
+-                y={rowTop + 16}
+-                fontSize={9}
+-                style={MUTED_STYLE}
+-              >
+-                {formatCount(group.total)} total · cache share {formatPercent(group.cacheShare)}
+-              </text>
+-            </g>
+-          );
+-        })}
+-      </svg>
+-    </Figure>
+-  );
+-}
+diff --git a/packages/ui/src/report/WritesChart.tsx b/packages/ui/src/report/WritesChart.tsx
+deleted file mode 100644
+index a1c458cc2..000000000
+--- a/packages/ui/src/report/WritesChart.tsx
++++ /dev/null
+@@ -1,178 +0,0 @@
+-import type { CSSProperties, ReactElement } from 'react';
+-import { DataTable, Figure } from './Figure.js';
+-import { formatCount, formatLanded } from './format.js';
+-import type { CapabilitySeries, LandedChange } from './landed.js';
+-import { bandScale, labelStep, linearScale, round, stepPath } from './scales.js';
+-
+-const WIDTH = 720;
+-const HEIGHT = 240;
+-const MARGIN = { top: 24, right: 24, bottom: 64, left: 56 };
+-const PLOT_TOP = MARGIN.top;
+-const PLOT_BOTTOM = HEIGHT - MARGIN.bottom;
+-const PLOT_LEFT = MARGIN.left;
+-const PLOT_RIGHT = WIDTH - MARGIN.right;
+-const DASHES = ['', '6 3', '2 3', '8 3 2 3'];
+-const MIN_LABEL_GAP = 24;
+-const AXIS_STYLE: CSSProperties = { stroke: 'var(--line)' };
+-const ACCENT_STROKE: CSSProperties = { stroke: 'var(--accent)' };
+-const ACCENT_FILL: CSSProperties = { fill: 'var(--accent)' };
+-const MUTED_STYLE: CSSProperties = { fill: 'var(--muted)' };
+-const TEXT_STYLE: CSSProperties = { fill: 'var(--fg)' };
+-
+-export interface WritesChartProps {
+-  readonly series: readonly CapabilitySeries[];
+-  readonly changes: readonly LandedChange[];
+-}
+-
+-/** The change number alone, for the thinned x axis. */
+-function changeNumber(change: LandedChange): string {
+-  const id = change.id ?? Number.parseInt(change.folderKey, 10);
+-  return Number.isFinite(id) ? String(id) : change.folderKey;
+-}
+-
+-/** The first and last landed change that wrote one capability. */
+-function writeWindow(
+-  entry: CapabilitySeries,
+-  changes: readonly LandedChange[],
+-): { first: LandedChange | undefined; last: LandedChange | undefined } {
+-  let first: LandedChange | undefined;
+-  let last: LandedChange | undefined;
+-  entry.points.forEach((point, index) => {
+-    if (point.cumulative <= 0) return;
+-    first ??= changes[index];
+-    last = changes[index];
+-  });
+-  return { first, last };
+-}
+-
+-/** Cumulative capability writes over recorded landed time. */
+-export function WritesChart({ series, changes }: WritesChartProps): ReactElement {
+-  const max = series.reduce((current, entry) => Math.max(current, entry.total), 0);
+-  const y = linearScale(0, max, PLOT_BOTTOM, PLOT_TOP);
+-  const bands = bandScale(changes.length, PLOT_LEFT, PLOT_RIGHT, 0.1);
+-  const spacing = bands.length > 1 ? bands[1].center - bands[0].center : Number.POSITIVE_INFINITY;
+-  const tickStep = labelStep(spacing, MIN_LABEL_GAP);
+-
+-  return (
+-    <Figure
+-      id="writes"
+-      title="Cumulative capability writes"
+-      question="How did cumulative capability writes grow across landed changes?"
+-      summary={
+-        <DataTable
+-          caption="Cumulative landed writes per capability in stable order"
+-          columns={['Capability', 'Cumulative writes', 'First landed write', 'Last landed write']}
+-          rows={series.map((entry) => {
+-            const { first, last } = writeWindow(entry, changes);
+-            return {
+-              key: entry.id,
+-              cells: [
+-                entry.id,
+-                formatCount(entry.total),
+-                first ? `${first.folderKey} (${formatLanded(first.landed)})` : 'unavailable',
+-                last ? `${last.folderKey} (${formatLanded(last.landed)})` : 'unavailable',
+-              ],
+-            };
+-          })}
+-          emptyText="No landed change writes a capability."
+-        />
+-      }
+-    >
+-      <svg
+-        viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+-        width="100%"
+-        role="img"
+-        aria-label="Cumulative capability writes"
+-      >
+-        <title>Cumulative capability writes</title>
+-        <desc>
+-          One step line per capability counting unique writes edges across landed changes in time
+-          order. Capability order follows the current capability document.
+-        </desc>
+-        <line x1={PLOT_LEFT} y1={PLOT_BOTTOM} x2={PLOT_RIGHT} y2={PLOT_BOTTOM} style={AXIS_STYLE} />
+-        <text
+-          x={PLOT_LEFT - 6}
+-          y={round(y(max) + 3)}
+-          textAnchor="end"
+-          fontSize={9}
+-          style={MUTED_STYLE}
+-        >
+-          {formatCount(max)}
+-        </text>
+-        <text
+-          x={PLOT_LEFT - 6}
+-          y={PLOT_BOTTOM + 3}
+-          textAnchor="end"
+-          fontSize={9}
+-          style={MUTED_STYLE}
+-        >
+-          0
+-        </text>
+-        {changes.map((change, index) => {
+-          const band = bands[index];
+-          if (!band) return null;
+-          return (
+-            <g key={change.folderKey} className="report-writes-band">
+-              <title>{change.folderKey}</title>
+-              {index % tickStep === 0 ? (
+-                <text
+-                  className="report-writes-tick"
+-                  x={round(band.center)}
+-                  y={PLOT_BOTTOM + 14}
+-                  textAnchor="middle"
+-                  fontSize={8}
+-                  style={MUTED_STYLE}
+-                >
+-                  {changeNumber(change)}
+-                </text>
+-              ) : null}
+-            </g>
+-          );
+-        })}
+-        {series.length === 0 ? (
+-          <text x={PLOT_LEFT + 8} y={PLOT_TOP + 16} fontSize={10} style={MUTED_STYLE}>
+-            Cumulative capability writes are unavailable.
+-          </text>
+-        ) : null}
+-        {series.map((entry, seriesIndex) => {
+-          const points = entry.points
+-            .map((point, index) => {
+-              const band = bands[index];
+-              return band ? { x: band.center, y: y(point.cumulative) } : null;
+-            })
+-            .filter((point): point is { x: number; y: number } => point !== null);
+-          const last = points[points.length - 1];
+-          return (
+-            <g key={entry.id} className="report-writes-series">
+-              <path
+-                d={stepPath(points)}
+-                fill="none"
+-                strokeWidth={2}
+-                strokeDasharray={DASHES[seriesIndex % DASHES.length] || undefined}
+-                style={ACCENT_STROKE}
+-              >
+-                <title>{`${entry.id}: ${formatCount(entry.total)} cumulative writes`}</title>
+-              </path>
+-              {points.map((point, index) => (
+-                <circle
+-                  key={`${entry.id}:${entry.points[index]?.change ?? index}`}
+-                  cx={round(point.x)}
+-                  cy={round(point.y)}
+-                  r={2.5}
+-                  style={ACCENT_FILL}
+-                >
+-                  <title>{`${entry.id} at ${entry.points[index]?.change}: ${formatCount(entry.points[index]?.cumulative ?? 0)} cumulative writes`}</title>
+-                </circle>
+-              ))}
+-              {last ? (
+-                <text x={round(last.x + 5)} y={round(last.y + 3)} fontSize={9} style={TEXT_STYLE}>
+-                  {entry.id} ({formatCount(entry.total)})
+-                </text>
+-              ) : null}
+-            </g>
+-          );
+-        })}
+-      </svg>
+-    </Figure>
+-  );
+-}
+diff --git a/packages/ui/src/report/cost.ts b/packages/ui/src/report/cost.ts
+deleted file mode 100644
+index 374ea05a2..000000000
+--- a/packages/ui/src/report/cost.ts
++++ /dev/null
+@@ -1,45 +0,0 @@
+-import type { WebCoverage, WebGraph } from '../../../../src/core/web/web-data-types.js';
+-
+-/** One archived change on the cost chart, whether or not it has a landed time. */
+-export interface CostChange {
+-  readonly folderKey: string;
+-  readonly id: number | null;
+-  readonly slug: string;
+-  readonly landed: string | null;
+-  readonly executionCost: number | null;
+-  readonly executionCoverage: WebCoverage;
+-  readonly planningCost: number | null;
+-  readonly planningCoverage: WebCoverage;
+-}
+-
+-function finiteNonNegative(value: number | null): number | null {
+-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+-}
+-
+-/** The change number of a node, from its id when present and its key otherwise. */
+-function changeNumber(node: { readonly id: number | null; readonly folderKey: string }): number {
+-  if (node.id !== null && Number.isFinite(node.id)) return node.id;
+-  const match = node.folderKey.match(/^(\d+)/);
+-  return match ? Number.parseInt(match[1], 10) : Number.POSITIVE_INFINITY;
+-}
+-
+-/**
+- * Every archived change for the horizontal cost chart, ascending by change
+- * number and including one without a recorded landed time. Active and rejected
+- * nodes never carry landed delivery cost.
+- */
+-export function costChanges(graph: WebGraph): CostChange[] {
+-  return graph.changes
+-    .filter((node) => node.state === 'archived')
+-    .map((node) => ({
+-      folderKey: node.folderKey,
+-      id: node.id,
+-      slug: node.slug,
+-      landed: node.landed,
+-      executionCost: finiteNonNegative(node.execution.cost),
+-      executionCoverage: node.execution.costCoverage,
+-      planningCost: finiteNonNegative(node.planning.cost),
+-      planningCoverage: node.planning.costCoverage,
+-    }))
+-    .sort((a, b) => changeNumber(a) - changeNumber(b) || a.folderKey.localeCompare(b.folderKey));
+-}
+diff --git a/packages/ui/src/report/format.ts b/packages/ui/src/report/format.ts
+deleted file mode 100644
+index f748c1cdd..000000000
+--- a/packages/ui/src/report/format.ts
++++ /dev/null
+@@ -1,60 +0,0 @@
+-import type { WebCoverage } from '../../../../src/core/web/web-data-types.js';
+-import { formatCost } from '../format.js';
+-import { round } from './scales.js';
+-
+-export { formatCost };
+-
+-/** A whole non-negative count, or `unavailable` for a non-finite value. */
+-export function formatCount(value: number): string {
+-  return Number.isFinite(value) ? String(Math.trunc(value)) : 'unavailable';
+-}
+-
+-/** A 0..1 ratio as a percentage, or `unavailable` when absent. */
+-export function formatPercent(value: number | null, digits = 0): string {
+-  if (value === null || !Number.isFinite(value)) return 'unavailable';
+-  return `${(value * 100).toFixed(digits)}%`;
+-}
+-
+-/** A rate from a reported/total pair, or `unavailable` for no denominator. */
+-export function formatRate(reported: number, total: number): string {
+-  if (!Number.isFinite(total) || total <= 0) return 'unavailable';
+-  return formatPercent(reported / total);
+-}
+-
+-/** Seconds in a compact human form, or `unavailable` when absent. */
+-export function formatDurationSeconds(seconds: number | null): string {
+-  if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return 'unavailable';
+-  if (seconds < 60) return `${round(seconds)}s`;
+-  const minutes = Math.floor(seconds / 60);
+-  const rest = Math.round(seconds - minutes * 60);
+-  return rest > 0 ? `${minutes}m ${rest}s` : `${minutes}m`;
+-}
+-
+-/** The date portion of an ISO timestamp without locale or clock formatting. */
+-export function formatLanded(iso: string): string {
+-  return iso.length >= 10 ? iso.slice(0, 10) : iso;
+-}
+-
+-/** `reported of total` coverage text. */
+-export function coverageText(coverage: WebCoverage): string {
+-  return `${formatCount(coverage.reported)} of ${formatCount(coverage.total)}`;
+-}
+-
+-/** A cost value immediately followed by its exact reported-of-total coverage. */
+-export function costWithCoverage(
+-  value: number | null,
+-  coverage: WebCoverage,
+-  unit: string,
+-): string {
+-  return `${formatCost(value, coverage)} (${coverageText(coverage)} ${unit} reported)`;
+-}
+-
+-/** A compact adjacent cost and coverage label for an SVG mark. */
+-export function compactCost(value: number | null, coverage: WebCoverage): string {
+-  return `${formatCost(value, coverage)} (${formatCount(coverage.reported)}/${formatCount(coverage.total)})`;
+-}
+-
+-/** A nullable model rendered as an explicit unavailable label. */
+-export function modelLabel(model: string | null): string {
+-  return model === null || model.trim() === '' ? 'model unavailable' : model;
+-}
+diff --git a/packages/ui/src/report/index.ts b/packages/ui/src/report/index.ts
+index 72b1f8aec..23b3035c2 100644
+--- a/packages/ui/src/report/index.ts
++++ b/packages/ui/src/report/index.ts
+@@ -1,17 +1 @@
+ export { ReportView, type ReportViewProps } from './ReportView.js';
+-export { costChanges, type CostChange } from './cost.js';
+-export {
+-  PASS_WINDOW_SIZE,
+-  aggregateTokens,
+-  capabilityWriteSeries,
+-  durationHistogram,
+-  landedChanges,
+-  passWindows,
+-  planningBoundaryIndex,
+-  type CapabilitySeries,
+-  type DurationBin,
+-  type LandedChange,
+-  type PassWindow,
+-  type TokenTotal,
+-} from './landed.js';
+-export { bandScale, linearScale, polylinePoints, stepPath } from './scales.js';
+diff --git a/packages/ui/src/report/landed.ts b/packages/ui/src/report/landed.ts
+deleted file mode 100644
+index f6c10a3a8..000000000
+--- a/packages/ui/src/report/landed.ts
++++ /dev/null
+@@ -1,240 +0,0 @@
+-import type {
+-  WebCoverage,
+-  WebGraph,
+-  WebTokenGroup,
+-} from '../../../../src/core/web/web-data-types.js';
+-import { round } from './scales.js';
+-
+-/** One landed change with its ordered, change-level chart observations. */
+-export interface LandedChange {
+-  readonly folderKey: string;
+-  readonly id: number | null;
+-  readonly title: string;
+-  readonly landed: string;
+-  readonly landedMs: number;
+-  readonly executionCost: number | null;
+-  readonly executionCoverage: WebCoverage;
+-  readonly planningCost: number | null;
+-  readonly planningCoverage: WebCoverage;
+-  readonly tokens: readonly WebTokenGroup[];
+-  readonly firstAttemptPass: WebCoverage;
+-  readonly durations: readonly number[];
+-  readonly writes: readonly string[];
+-}
+-
+-function finiteNonNegative(value: number | null): number | null {
+-  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
+-}
+-
+-/**
+- * Archived changes with a valid recorded landed time, ordered by timestamp then
+- * folder key. Active and rejected nodes never enter a landed timeline, and a
+- * missing or malformed date is dropped rather than fabricated.
+- */
+-export function landedChanges(graph: WebGraph): LandedChange[] {
+-  const writesByChange = new Map<string, string[]>();
+-  for (const edge of graph.edges) {
+-    if (edge.kind !== 'writes') continue;
+-    const list = writesByChange.get(edge.from) ?? [];
+-    if (!list.includes(edge.to)) list.push(edge.to);
+-    writesByChange.set(edge.from, list);
+-  }
+-
+-  const changes: LandedChange[] = [];
+-  for (const node of graph.changes) {
+-    if (node.state !== 'archived' || node.landed === null) continue;
+-    const landedMs = Date.parse(node.landed);
+-    if (!Number.isFinite(landedMs)) continue;
+-    changes.push({
+-      folderKey: node.folderKey,
+-      id: node.id,
+-      title: node.title,
+-      landed: node.landed,
+-      landedMs,
+-      executionCost: finiteNonNegative(node.execution.cost),
+-      executionCoverage: node.execution.costCoverage,
+-      planningCost: finiteNonNegative(node.planning.cost),
+-      planningCoverage: node.planning.costCoverage,
+-      tokens: [...node.execution.tokens, ...node.planning.tokens],
+-      firstAttemptPass: node.execution.firstAttemptPass,
+-      durations: node.execution.durations.filter((value) => Number.isFinite(value) && value >= 0),
+-      writes: writesByChange.get(node.folderKey) ?? [],
+-    });
+-  }
+-
+-  return changes.sort((a, b) => a.landedMs - b.landedMs || a.folderKey.localeCompare(b.folderKey));
+-}
+-
+-/** Index of the first change with a valid planning record, or -1. */
+-export function planningBoundaryIndex(
+-  changes: readonly {
+-    readonly planningCost: number | null;
+-    readonly planningCoverage: WebCoverage;
+-  }[],
+-): number {
+-  return changes.findIndex(
+-    (change) => change.planningCost !== null || change.planningCoverage.total > 0,
+-  );
+-}
+-
+-/** One harness/model token total with its recorded cache share. */
+-export interface TokenTotal {
+-  readonly harness: string;
+-  readonly model: string | null;
+-  readonly input: number;
+-  readonly cachedInput: number;
+-  readonly output: number;
+-  readonly reasoning: number;
+-  readonly total: number;
+-  readonly cacheShare: number | null;
+-}
+-
+-function mergeGroup(groups: Map<string, TokenTotal>, group: WebTokenGroup): void {
+-  const key = `${group.harness}\u0000${group.model ?? ''}`;
+-  const current = groups.get(key);
+-  if (current === undefined) {
+-    groups.set(key, {
+-      harness: group.harness,
+-      model: group.model,
+-      input: group.input,
+-      cachedInput: group.cachedInput,
+-      output: group.output,
+-      reasoning: group.reasoning,
+-      total: group.total,
+-      cacheShare: null,
+-    });
+-    return;
+-  }
+-  groups.set(key, {
+-    ...current,
+-    input: current.input + group.input,
+-    cachedInput: current.cachedInput + group.cachedInput,
+-    output: current.output + group.output,
+-    reasoning: current.reasoning + group.reasoning,
+-    total: current.total + group.total,
+-  });
+-}
+-
+-/**
+- * Token totals across every non-rejected change, grouped only by the recorded
+- * harness and nullable model. Unlike provenance never merges, and cache share
+- * stays unavailable when no input basis was recorded.
+- */
+-export function aggregateTokens(graph: WebGraph): TokenTotal[] {
+-  const groups = new Map<string, TokenTotal>();
+-  for (const change of graph.changes) {
+-    if (change.state === 'rejected') continue;
+-    for (const group of [...change.execution.tokens, ...change.planning.tokens]) {
+-      mergeGroup(groups, group);
+-    }
+-  }
+-  return [...groups.values()]
+-    .map((group) => {
+-      const basis = group.input + group.cachedInput;
+-      return { ...group, cacheShare: basis > 0 ? round(group.cachedInput / basis) : null };
+-    })
+-    .sort(
+-      (a, b) => a.harness.localeCompare(b.harness) || (a.model ?? '').localeCompare(b.model ?? ''),
+-    );
+-}
+-
+-/** The maximum number of landed changes summarized by one pass window. */
+-export const PASS_WINDOW_SIZE = 5;
+-
+-/** One consecutive landed window with summed first-attempt pass evidence. */
+-export interface PassWindow {
+-  readonly index: number;
+-  readonly changes: readonly LandedChange[];
+-  readonly reported: number;
+-  readonly total: number;
+-  readonly rate: number | null;
+-}
+-
+-/** Consecutive landed slices of at most {@link PASS_WINDOW_SIZE} changes. */
+-export function passWindows(changes: readonly LandedChange[]): PassWindow[] {
+-  const windows: PassWindow[] = [];
+-  for (let start = 0; start < changes.length; start += PASS_WINDOW_SIZE) {
+-    const slice = changes.slice(start, start + PASS_WINDOW_SIZE);
+-    let reported = 0;
+-    let total = 0;
+-    for (const change of slice) {
+-      reported += change.firstAttemptPass.reported;
+-      total += change.firstAttemptPass.total;
+-    }
+-    windows.push({
+-      index: windows.length + 1,
+-      changes: slice,
+-      reported,
+-      total,
+-      rate: total > 0 ? reported / total : null,
+-    });
+-  }
+-  return windows;
+-}
+-
+-/** One fixed duration bucket derived from covered task durations only. */
+-export interface DurationBin {
+-  readonly label: string;
+-  readonly count: number;
+-}
+-
+-const DURATION_BINS: readonly { readonly label: string; readonly max: number }[] = [
+-  { label: 'under 5s', max: 5 },
+-  { label: '5 to 15s', max: 15 },
+-  { label: '15 to 60s', max: 60 },
+-  { label: '1 to 5m', max: 300 },
+-  { label: '5m or more', max: Number.POSITIVE_INFINITY },
+-];
+-
+-/** Counts finite non-negative covered task durations into fixed bins. */
+-export function durationHistogram(graph: WebGraph): DurationBin[] {
+-  const bins = DURATION_BINS.map((bin) => ({ label: bin.label, count: 0 }));
+-  for (const change of graph.changes) {
+-    if (change.state === 'rejected') continue;
+-    for (const duration of change.execution.durations) {
+-      if (!Number.isFinite(duration) || duration < 0) continue;
+-      const found = DURATION_BINS.findIndex((bin) => duration < bin.max);
+-      const index = found === -1 ? bins.length - 1 : found;
+-      bins[index] = { label: bins[index].label, count: bins[index].count + 1 };
+-    }
+-  }
+-  return bins;
+-}
+-
+-/** One capability's cumulative landed write count over landed changes. */
+-export interface CapabilitySeries {
+-  readonly id: string;
+-  readonly points: readonly { readonly change: string; readonly cumulative: number }[];
+-  readonly total: number;
+-}
+-
+-/**
+- * Cumulative landed writes per capability. Current capability order is the
+- * stable series order; capabilities named only by a writes edge follow in
+- * sorted order. A capability is incremented once per landed change's unique
+- * writes edge, and untouched capabilities are omitted.
+- */
+-export function capabilityWriteSeries(
+-  graph: WebGraph,
+-  changes: readonly LandedChange[],
+-): CapabilitySeries[] {
+-  const order = graph.capabilities.map((node) => node.id);
+-  const known = new Set(order);
+-  const extras = new Set<string>();
+-  for (const change of changes) {
+-    for (const capability of change.writes) {
+-      if (!known.has(capability)) extras.add(capability);
+-    }
+-  }
+-  const ids = [...order, ...[...extras].sort()].filter((id) =>
+-    changes.some((change) => change.writes.includes(id)),
+-  );
+-  return ids.map((id) => {
+-    let cumulative = 0;
+-    const points = changes.map((change) => {
+-      if (change.writes.includes(id)) cumulative += 1;
+-      return { change: change.folderKey, cumulative };
+-    });
+-    return { id, points, total: cumulative };
+-  });
+-}
+diff --git a/packages/ui/src/report/report-model.ts b/packages/ui/src/report/report-model.ts
+new file mode 100644
+index 000000000..374736d34
+--- /dev/null
++++ b/packages/ui/src/report/report-model.ts
+@@ -0,0 +1,221 @@
++import type { Bar, Column, Figure } from '../../../design/react/figures.js';
++import { reasonText } from '../change/task-model.js';
++import type { MetricsReport, WebGraph } from '../contracts.js';
++import { formatCost } from '../format.js';
++import { routeToHash } from '../router.js';
++import { count, percent, shortDay, span, timeText } from './words.js';
++
++/**
++ * What the report says: pure functions over the two documents, with no I/O, no
++ * clock and no React. A change is finished when osq archived it.
++ */
++
++type WebChangeNode = WebGraph['changes'][number];
++
++/** How many finished changes one comparison looks at. */
++const GROUP = 30;
++/** How many weeks are drawn; more names do not fit on a phone. */
++const WEEKS = 8;
++const DAY = 86_400_000;
++
++const finishedAt = (node: WebChangeNode): number => Date.parse(node.landed ?? '');
++
++/**
++ * Every finished change with a time osq recorded, newest first.
++ *
++ * @scenario web-inspection: Finished changes
++ * @adr 020
++ */
++export function finishedChanges(graph: WebGraph): WebChangeNode[] {
++  return graph.changes
++    .filter((node) => node.state === 'archived' && Number.isFinite(finishedAt(node)))
++    .sort((a, b) => finishedAt(b) - finishedAt(a) || b.folderKey.localeCompare(a.folderKey));
++}
++
++/** The middle value, so one very expensive change does not decide what is usual. */
++function middle(values: readonly number[]): number | null {
++  if (values.length === 0) return null;
++  const sorted = [...values].sort((a, b) => a - b);
++  const half = Math.floor(sorted.length / 2);
++  return sorted.length % 2 === 1 ? sorted[half] : (sorted[half - 1] + sorted[half]) / 2;
++}
++
++const sum = (values: readonly number[]): number => values.reduce((all, one) => all + one, 0);
++const costs = (nodes: readonly WebChangeNode[]): number[] =>
++  nodes.flatMap(({ execution }) => (execution.cost === null ? [] : [execution.cost]));
++const times = (nodes: readonly WebChangeNode[]): number[] =>
++  nodes.flatMap(({ execution }) =>
++    execution.durations.length === 0 ? [] : [sum(execution.durations)],
++  );
++
++function firstTry(nodes: readonly WebChangeNode[]): { right: number; all: number } {
++  const passes = nodes.map((node) => node.execution.firstAttemptPass);
++  return { right: sum(passes.map((p) => p.reported)), all: sum(passes.map((p) => p.total)) };
++}
++
++const rate = ({ right, all }: { right: number; all: number }): string =>
++  all === 0 ? 'not recorded' : percent(right / all);
++
++/** The note under a number: what it is made of, then what it was in the group before. */
++const note = (...parts: (string | false)[]): string => parts.filter(Boolean).join(' · ');
++
++function costFigure(now: readonly WebChangeNode[], before: readonly WebChangeNode[]): Figure {
++  const known = costs(now);
++  const old = middle(costs(before));
++  return {
++    label: 'Building one change usually costs',
++    value: formatCost(middle(known)),
++    note: note(
++      known.length > 0 && `${formatCost(sum(known))} in all`,
++      known.length < now.length && `known for ${known.length} of ${now.length}`,
++      old !== null && `${formatCost(old)} before`,
++    ),
++  };
++}
++
++/** A usual time is only shown when at least half of the changes recorded theirs. */
++function timeFigure(now: readonly WebChangeNode[], before: readonly WebChangeNode[]): Figure {
++  const known = times(now);
++  const old = times(before);
++  const usual = middle(known);
++  return {
++    label: 'Agents usually work on one change for',
++    value: usual === null || known.length * 2 < now.length ? 'not recorded' : timeText(usual),
++    note: note(
++      known.length < now.length && `known for ${known.length} of ${now.length}`,
++      old.length > 0 && old.length * 2 >= before.length && `${timeText(middle(old) ?? 0)} before`,
++    ),
++  };
++}
++
++export interface Headline {
++  readonly title: string;
++  readonly note: string;
++  readonly figures: readonly Figure[];
++}
++
++/**
++ * The newest changes in a few numbers, next to the same numbers for the ones before them.
++ *
++ * @scenario web-inspection: The last changes in numbers
++ * @scenario web-inspection: Numbers osq did not record
++ * @adr 020
++ */
++export function headline(changes: readonly WebChangeNode[]): Headline {
++  const now = changes.slice(0, GROUP);
++  const before = changes.slice(GROUP, GROUP * 2);
++  const tasks = firstTry(now);
++  const days = (nodes: readonly WebChangeNode[]): string =>
++    span(finishedAt(nodes[0]) - finishedAt(nodes[nodes.length - 1]));
++  const compares = before.length === GROUP;
++  const old = compares ? before : [];
++  return {
++    title: `The last ${count(now.length, 'finished change')}`,
++    note: compares ? `Next to the ${GROUP} before them.` : 'There are too few to compare with yet.',
++    figures: [
++      {
++        label: 'They took',
++        value: days(now),
++        note: note(compares && `${days(before)} before`),
++      },
++      {
++        label: 'Tasks right on the first try',
++        value: rate(tasks),
++        note: note(
++          tasks.all > 0 && `${tasks.right} of ${tasks.all}`,
++          compares && `${rate(firstTry(old))} before`,
++        ),
++      },
++      costFigure(now, old),
++      timeFigure(now, old),
++    ],
++  };
++}
++
++/** The Monday, in UTC, of the week a time is in. */
++function weekStart(ms: number): number {
++  const day = Math.floor(ms / DAY);
++  return (day - ((day + 3) % 7)) * DAY;
++}
++
++/**
++ * How many changes finished in each of the last weeks, oldest first and quiet weeks included.
++ *
++ * @scenario web-inspection: Changes per week
++ * @adr 020
++ */
++export function weeks(changes: readonly WebChangeNode[]): Column[] {
++  if (changes.length === 0) return [];
++  const newest = weekStart(finishedAt(changes[0]));
++  const totals = new Map<number, number>();
++  for (const node of changes) {
++    const week = weekStart(finishedAt(node));
++    totals.set(week, (totals.get(week) ?? 0) + 1);
++  }
++  return Array.from({ length: WEEKS }, (_, index) => {
++    const week = newest - (WEEKS - 1 - index) * 7 * DAY;
++    return { id: String(week), name: shortDay(week), size: totals.get(week) ?? 0 };
++  });
++}
++
++/** Biggest first, and by name when two are the same size. */
++const biggest = (a: Bar, b: Bar): number => b.size - a.size || a.name.localeCompare(b.name);
++
++/**
++ * Why tasks and changes stopped since the start, the most common first.
++ *
++ * @scenario web-inspection: Why work stopped
++ * @adr 020
++ */
++export function stops(report: MetricsReport): Bar[] {
++  return Object.entries(report.history.deadByReason)
++    .map(([id, size]) => ({ id, name: reasonText(id), size, value: String(size) }))
++    .sort(biggest);
++}
++
++/**
++ * The newest changes that cost the most to build.
++ *
++ * @scenario web-inspection: Most expensive changes
++ * @adr 020
++ */
++export function costliest(changes: readonly WebChangeNode[]): Bar[] {
++  return changes
++    .slice(0, GROUP)
++    .flatMap((node) => {
++      const { cost, costCoverage } = node.execution;
++      if (cost === null) return [];
++      return {
++        id: node.folderKey,
++        name: node.id === null ? node.title : `${node.id} ${node.title}`,
++        size: cost,
++        value: formatCost(cost, costCoverage),
++        href: routeToHash({ name: 'change', folderKey: node.folderKey }),
++      };
++    })
++    .sort(biggest);
++}
++
++/**
++ * How many of the newest changes wrote to each capability.
++ *
++ * @scenario web-inspection: Where the work was
++ * @adr 020
++ */
++export function busiest(graph: WebGraph, changes: readonly WebChangeNode[]): Bar[] {
++  const newest = new Set(changes.slice(0, GROUP).map((node) => node.folderKey));
++  const writers = new Map<string, Set<string>>();
++  for (const edge of graph.edges) {
++    if (edge.kind !== 'writes' || !newest.has(edge.from)) continue;
++    writers.set(edge.to, (writers.get(edge.to) ?? new Set()).add(edge.from));
++  }
++  return [...writers]
++    .map(([id, { size }]) => ({
++      id,
++      name: id,
++      size,
++      value: count(size, 'change'),
++      href: routeToHash({ name: 'docs-capability', capability: id }),
++    }))
++    .sort(biggest);
++}
+diff --git a/packages/ui/src/report/report.css b/packages/ui/src/report/report.css
+new file mode 100644
+index 000000000..3fecc6a7c
+--- /dev/null
++++ b/packages/ui/src/report/report.css
+@@ -0,0 +1,9 @@
++/* Two parts next to each other when there is room. */
++.report-parts {
++  display: grid;
++  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
++  gap: var(--s4);
++}
++.report-fact {
++  display: contents;
++}
+diff --git a/packages/ui/src/report/scales.ts b/packages/ui/src/report/scales.ts
+deleted file mode 100644
+index bc704ff90..000000000
+--- a/packages/ui/src/report/scales.ts
++++ /dev/null
+@@ -1,99 +0,0 @@
+-/**
+- * Small deterministic geometry helpers shared by the report figures. Every
+- * function tolerates empty, singleton, all-zero, and non-finite input by
+- * returning a finite fallback rather than `NaN` or `Infinity`.
+- */
+-
+-/** Rounds to two decimals so server-rendered SVG marks stay byte-stable. */
+-export function round(value: number): number {
+-  return Math.round(value * 100) / 100;
+-}
+-
+-/** A label shortened with a trailing ellipsis once it passes `max` characters. */
+-export function shortenLabel(text: string, max = 28): string {
+-  return text.length > max ? `${text.slice(0, max - 1)}\u2026` : text;
+-}
+-
+-/** The index step that prints labels at least `minGap` pixels apart. */
+-export function labelStep(spacing: number, minGap: number): number {
+-  if (!Number.isFinite(spacing) || spacing <= 0) return 1;
+-  return Math.max(1, Math.ceil(minGap / spacing));
+-}
+-
+-/**
+- * A finite linear mapping from a data domain onto a pixel range. A singleton
+- * domain is widened around its value; an all-zero domain maps zero to the
+- * range minimum so bars rest on the baseline.
+- */
+-export function linearScale(
+-  domainMin: number,
+-  domainMax: number,
+-  rangeMin: number,
+-  rangeMax: number,
+-): (value: number) => number {
+-  const lo = Number.isFinite(domainMin) ? domainMin : 0;
+-  const hi = Number.isFinite(domainMax) ? domainMax : lo;
+-  let min = Math.min(lo, hi);
+-  let max = Math.max(lo, hi);
+-  if (min === max) {
+-    if (min === 0) {
+-      max = 1;
+-    } else {
+-      const pad = Math.abs(min) * 0.5 || 1;
+-      min -= pad;
+-      max += pad;
+-    }
+-  }
+-  const span = max - min;
+-  const rangeSpan = rangeMax - rangeMin;
+-  return (value: number): number => {
+-    if (!Number.isFinite(value)) return rangeMin;
+-    return rangeMin + ((value - min) / span) * rangeSpan;
+-  };
+-}
+-
+-/** One evenly spaced horizontal band within a pixel range. */
+-export interface Band {
+-  readonly start: number;
+-  readonly size: number;
+-  readonly center: number;
+-}
+-
+-/** Evenly spaced bands across a range; an empty or negative count yields none. */
+-export function bandScale(
+-  count: number,
+-  rangeMin: number,
+-  rangeMax: number,
+-  gapRatio = 0.25,
+-): Band[] {
+-  if (!Number.isFinite(count) || count <= 0) return [];
+-  const span = Math.max(0, rangeMax - rangeMin);
+-  const step = span / count;
+-  const gap = Math.min(Math.max(gapRatio, 0), 0.9);
+-  const size = step * (1 - gap);
+-  return Array.from({ length: Math.trunc(count) }, (_, index) => {
+-    const start = rangeMin + index * step + (step - size) / 2;
+-    return { start, size, center: start + size / 2 };
+-  });
+-}
+-
+-/** One point in SVG user space. */
+-export interface Point {
+-  readonly x: number;
+-  readonly y: number;
+-}
+-
+-/** An SVG polyline point list, or an empty string when there is no point. */
+-export function polylinePoints(points: readonly Point[]): string {
+-  return points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ');
+-}
+-
+-/** A step path through points, or an empty string when there is no point. */
+-export function stepPath(points: readonly Point[]): string {
+-  if (points.length === 0) return '';
+-  let path = `M ${round(points[0].x)} ${round(points[0].y)}`;
+-  for (let index = 1; index < points.length; index += 1) {
+-    path += ` H ${round(points[index].x)} V ${round(points[index].y)}`;
+-  }
+-  return path;
+-}
+diff --git a/packages/ui/src/report/words.ts b/packages/ui/src/report/words.ts
+new file mode 100644
+index 000000000..386cbc5c7
+--- /dev/null
++++ b/packages/ui/src/report/words.ts
+@@ -0,0 +1,89 @@
++/** Numbers and times as the report says them. No clock and no locale. */
++
++const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
++const HOUR = 3_600_000;
++
++/**
++ * `1 change`, `30 changes`.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export const count = (size: number, what: string): string =>
++  `${whole(size)} ${what}${size === 1 ? '' : 's'}`;
++
++/**
++ * A whole number with a comma between the thousands.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export const whole = (value: number): string =>
++  Number.isFinite(value)
++    ? String(Math.trunc(value)).replace(/\B(?=(\d{3})+$)/g, ',')
++    : 'not recorded';
++
++/**
++ * A big number in short: `950`, `12.4 thousand`, `3.4 billion`.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export function short(value: number): string {
++  if (!Number.isFinite(value)) return 'not recorded';
++  for (const [size, name] of [
++    [1e9, 'billion'],
++    [1e6, 'million'],
++    [1e3, 'thousand'],
++  ] as const) {
++    if (value >= size) return `${(value / size).toFixed(1).replace(/\.0$/, '')} ${name}`;
++  }
++  return whole(value);
++}
++
++/**
++ * A part of the whole as a percentage. All but not quite all is never `100%`.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export function percent(part: number): string {
++  const rounded = Math.round(part * 100);
++  return `${rounded === 100 && part < 1 ? 99 : rounded}%`;
++}
++
++/**
++ * A day as `28 Dec`, in UTC.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export function shortDay(ms: number): string {
++  const day = new Date(ms);
++  return `${day.getUTCDate()} ${MONTHS[day.getUTCMonth()]}`;
++}
++
++/**
++ * How long a stretch of time is: hours below two days, then days.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export function span(ms: number): string {
++  const hours = Math.max(1, Math.round(ms / HOUR));
++  return hours < 48 ? count(hours, 'hour') : count(Math.round(hours / 24), 'day');
++}
++
++/**
++ * Seconds of work as `42 sec`, `35 min` or `2 h 5 min`.
++ *
++ * @scenario web-inspection: Numbers in words
++ * @adr 020
++ */
++export function timeText(seconds: number): string {
++  if (seconds < 60) return `${Math.round(seconds)} sec`;
++  const minutes = Math.round(seconds / 60);
++  if (minutes < 60) return `${minutes} min`;
++  const rest = minutes % 60;
++  return rest === 0 ? `${minutes / 60} h` : `${(minutes - rest) / 60} h ${rest} min`;
++}
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index b9cc9103e..1c4dcf7e7 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -7,6 +7,7 @@
+ @import "../../design/css/show.css";
+ @import "../../design/css/read.css";
+ @import "../../design/css/loop.css";
++@import "../../design/css/figures.css";
+ @import "../../design/css/shell.css";
+ 
+ :root {
+@@ -95,13 +96,6 @@ a:hover {
+   margin-top: 0;
+ }
+ 
+-/* A wide table scrolls inside its own part, never the whole page. */
+-.report-figure-summary,
+-.report-totals,
+-.report-scope-series {
+-  overflow-x: auto;
+-}
+-
+ table {
+   width: 100%;
+   border-collapse: collapse;
+diff --git a/tests/ui-data.test.tsx b/tests/ui-data.test.tsx
+index 051a30d1a..ca06af8c8 100644
+--- a/tests/ui-data.test.tsx
++++ b/tests/ui-data.test.tsx
+@@ -237,7 +237,7 @@ describe('inlined dashboard data', () => {
+       [...order].sort((a, b) => a - b),
+     );
+     assert.ok(order.every((index) => index >= 0));
+-    assert.match(reportHtml, /Delivery report/);
++    assert.match(reportHtml, /id="report-view-title"/);
+ 
+     const homeHtml = renderApp({ route: { name: 'home' }, documents: inlineDocuments });
+     assert.match(homeHtml, /No inbox is available/);
+diff --git a/tests/ui-look.test.tsx b/tests/ui-look.test.tsx
+index 3ee8b3425..57c56a5f4 100644
+--- a/tests/ui-look.test.tsx
++++ b/tests/ui-look.test.tsx
+@@ -93,7 +93,7 @@ async function readLook(): Promise<{ button: Declarations; card: Rule | undefine
+   const rules = await readRules(LOOK_PATH);
+   return {
+     button: effective(rules, 'button'),
+-    card: rules.find((rule) => rule.selector.includes('.report-figure,')),
++    card: rules.find((rule) => rule.selector.startsWith(':where(')),
+   };
+ }
+ 
+diff --git a/tests/ui-report-model.test.tsx b/tests/ui-report-model.test.tsx
+new file mode 100644
+index 000000000..0ab9bbab7
+--- /dev/null
++++ b/tests/ui-report-model.test.tsx
+@@ -0,0 +1,192 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import {
++  busiest,
++  costliest,
++  finishedChanges,
++  headline,
++  stops,
++  weeks,
++} from '../packages/ui/src/report/report-model.js';
++import { percent, short, span, timeText } from '../packages/ui/src/report/words.js';
++import { DAY, HOUR, graphOf, made, reportOf } from './ui-report-support.js';
++
++const NEWEST = Date.parse('2026-12-30T12:00:00.000Z');
++const iso = (ms: number): string => new Date(ms).toISOString();
++const numbers = (length: number): number[] => Array.from({ length }, (_, index) => index);
++
++scenario(
++  'web-inspection',
++  'Finished changes',
++  { covers: finishedChanges },
++  async ({ run, then }) => {
++    const found = run(
++      graphOf([
++        made({ id: 1, landed: '2026-12-01T10:00:00.000Z' }),
++        made({ id: 2, landed: null }),
++        made({ id: 3, landed: 'someday' }),
++        made({ id: 4, landed: null, state: 'active' }),
++        made({ id: 5, landed: '2026-12-02T10:00:00.000Z', state: 'rejected' }),
++        made({ id: 6, landed: '2026-12-03T10:00:00.000Z' }),
++      ]),
++    );
++    await then('they are 6 and then 1', () =>
++      assert.deepEqual(
++        found.map((node) => node.id),
++        [6, 1],
++      ),
++    );
++  },
++);
++
++scenario(
++  'web-inspection',
++  'The last changes in numbers',
++  { covers: headline },
++  async ({ run, each }) => {
++    const now = numbers(30).map((i) =>
++      made({
++        id: 100 - i,
++        landed: iso(NEWEST - i * HOUR),
++        cost: i % 2 === 0 ? 0.1 : 0.3,
++        durations: [600, 600],
++        pass: i === 0 ? [1, 2] : [2, 2],
++      }),
++    );
++    const before = numbers(30).map((i) =>
++      made({
++        id: 60 - i,
++        landed: iso(NEWEST - (i + 10) * DAY),
++        cost: 0.5,
++        durations: [2400],
++        pass: i % 2 === 0 ? [1, 2] : [2, 2],
++      }),
++    );
++    const { figures } = run([...now, ...before]);
++    await each('the numbers are as below:', (row) => {
++      const figure = figures.find((one) => one.label === row.label);
++      assert.deepEqual([figure?.value, figure?.note], [row.value, row.note]);
++    });
++  },
++);
++
++scenario(
++  'web-inspection',
++  'Numbers osq did not record',
++  { covers: headline },
++  async ({ run, then }) => {
++    const top = run(
++      numbers(10).map((i) =>
++        made({ id: i, landed: iso(NEWEST - i * HOUR), durations: i < 4 ? [60] : [] }),
++      ),
++    );
++    const [, , cost, time] = top.figures;
++    await then('the cost says `not reported` and `known for 0 of 10`', () =>
++      assert.deepEqual([cost.value, cost.note], ['not reported', 'known for 0 of 10']),
++    );
++    await then('the time says `not recorded` and `known for 4 of 10`', () =>
++      assert.deepEqual([time.value, time.note], ['not recorded', 'known for 4 of 10']),
++    );
++    await then('the note says `There are too few to compare with yet.`', () =>
++      assert.equal(top.note, 'There are too few to compare with yet.'),
++    );
++  },
++);
++
++scenario('web-inspection', 'Changes per week', { covers: weeks }, async ({ run, then }) => {
++  const days = ['2026-12-30', '2026-12-28', '2026-12-27', '2026-11-09', '2026-11-08'];
++  const columns = run(days.map((day, id) => made({ id, landed: `${day}T12:00:00.000Z` })));
++  await then('the columns are `9 Nov` to `28 Dec` with 1, 0, 0, 0, 0, 0, 1 and 2', () => {
++    assert.equal(columns[0].name, '9 Nov');
++    assert.equal(columns[7].name, '28 Dec');
++    assert.deepEqual(
++      columns.map((column) => column.size),
++      [1, 0, 0, 0, 0, 0, 1, 2],
++    );
++  });
++});
++
++scenario('web-inspection', 'Why work stopped', { covers: stops }, async ({ run, then }) => {
++  const rows = run(reportOf({ timeout: 2, change_verify_red: 5, brand_new: 3 }));
++  await then(
++    "the rows are `The whole project's check failed after this task` with 5, `brand_new` with 3 and `It ran out of time` with 2",
++    () =>
++      assert.deepEqual(
++        rows.map((row) => [row.name, row.value]),
++        [
++          ["The whole project's check failed after this task", '5'],
++          ['brand_new', '3'],
++          ['It ran out of time', '2'],
++        ],
++      ),
++  );
++});
++
++scenario(
++  'web-inspection',
++  'Most expensive changes',
++  { covers: costliest },
++  async ({ run, then }) => {
++    const rows = run([
++      made({ id: 7, landed: iso(NEWEST), cost: 0.1 }),
++      made({ id: 6, landed: iso(NEWEST - HOUR) }),
++      made({ id: 5, landed: iso(NEWEST - DAY), cost: 0.4 }),
++    ]);
++    await then('5 comes first with `$0.40`, then 7 with `$0.10`, and 6 is not there', () =>
++      assert.deepEqual(
++        rows.map((row) => [row.name, row.value]),
++        [
++          ['5 Change 5', '$0.40'],
++          ['7 Change 7', '$0.10'],
++        ],
++      ),
++    );
++    await then('each opens its change', () =>
++      assert.deepEqual(
++        rows.map((row) => row.href),
++        ['#/changes/5-change', '#/changes/7-change'],
++      ),
++    );
++  },
++);
++
++scenario('web-inspection', 'Where the work was', { covers: busiest }, async ({ run, then }) => {
++  const changes = numbers(31).map((i) => made({ id: 100 - i, landed: iso(NEWEST - i * HOUR) }));
++  const writes = [
++    ['100-change', 'billing'],
++    ['100-change', 'billing'],
++    ['100-change', 'pricing'],
++    ['99-change', 'pricing'],
++    ['70-change', 'billing'],
++  ] as const;
++  const rows = run(graphOf(changes, writes), changes);
++  await then('`pricing` comes first with `2 changes`, then `billing` with `1 change`', () =>
++    assert.deepEqual(
++      rows.map((row) => [row.name, row.value]),
++      [
++        ['pricing', '2 changes'],
++        ['billing', '1 change'],
++      ],
++    ),
++  );
++  await then('each opens its docs page', () =>
++    assert.equal(rows[0].href, '#/docs/capabilities/pricing'),
++  );
++});
++
++const SAY = {
++  part: percent,
++  hours: (value: number) => span(value * HOUR),
++  seconds: timeText,
++  tokens: short,
++};
++
++function say(kind: keyof typeof SAY, value: number): string {
++  return SAY[kind](value);
++}
++
++scenario('web-inspection', 'Numbers in words', { covers: say }, async ({ run, each }) => {
++  await each('it reads as below:', (row) =>
++    assert.equal(run(row.kind as keyof typeof SAY, Number(row.number)), row.text),
++  );
++});
+diff --git a/tests/ui-report-page.test.tsx b/tests/ui-report-page.test.tsx
+new file mode 100644
+index 000000000..4680b756d
+--- /dev/null
++++ b/tests/ui-report-page.test.tsx
+@@ -0,0 +1,95 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { AllNumbers } from '../packages/ui/src/report/AllNumbers.js';
++import { ReportView } from '../packages/ui/src/report/index.js';
++import { graphOf, made, reportOf } from './ui-report-support.js';
++
++const REASONS = ['blocked', 'crashed', 'no_result', 'timeout', 'verify_red', 'entry_missing'];
++
++function drawReport(finished: number): string {
++  const changes = Array.from({ length: finished }, (_, id) =>
++    made({ id, landed: `2026-12-${String(id + 1).padStart(2, '0')}T12:00:00.000Z`, cost: 0.1 }),
++  );
++  return renderToStaticMarkup(
++    <ReportView
++      report={reportOf(Object.fromEntries(REASONS.map((name, index) => [name, 9 - index])))}
++      graph={graphOf(changes, [['0-change', 'billing']])}
++    />,
++  );
++}
++
++scenario('web-inspection', 'Report in order', { covers: drawReport }, async ({ run, then }) => {
++  const html = run(3);
++  await then(
++    'its headings are `Report`, `The last 3 finished changes`, `Finished each week`, `Why work stopped`, `Cost the most` and `Changed the most`, in that order',
++    () =>
++      assert.deepEqual(
++        [...html.matchAll(/<h[1-6][^>]*>([^<]*)</g)].map((match) => match[1]),
++        [
++          'Report',
++          'The last 3 finished changes',
++          'Finished each week',
++          'Why work stopped',
++          'Cost the most',
++          'Changed the most',
++        ],
++      ),
++  );
++  await then(
++    'five reasons are drawn, and the sixth is in a closed `details` that says `1 more`',
++    () => {
++      const part = html.slice(html.indexOf('Why work stopped'), html.indexOf('Cost the most'));
++      const [drawn, folded] = part.split('<details');
++      assert.equal((drawn.match(/<li>/g) ?? []).length, 5);
++      assert.ok(folded.startsWith(' class="osq-more"><summary>1 more'));
++      assert.match(folded, /A file the plan points to is not there: 4/);
++    },
++  );
++  await then('`All numbers since the start` comes last, closed', () => {
++    const last = html.slice(html.lastIndexOf('<details'));
++    assert.match(last, /^<details class="osq-more"><summary>All numbers since the start/);
++  });
++});
++
++scenario(
++  'web-inspection',
++  'Report before anything finished',
++  { covers: drawReport },
++  async ({ run, then }) => {
++    const html = run(0);
++    await then(
++      'it says `The numbers come here when the first change is finished.` and draws no bar and no column',
++      () => {
++        assert.match(html, /The numbers come here when the first change is finished\./);
++        assert.doesNotMatch(html, /osq-bars|osq-columns|osq-figures/);
++      },
++    );
++  },
++);
++
++function drawTotals(unmarked: number): string {
++  return renderToStaticMarkup(<AllNumbers report={reportOf({}, unmarked)} />);
++}
++
++scenario(
++  'web-inspection',
++  'All numbers since the start',
++  { covers: drawTotals },
++  async ({ run, then }) => {
++    const html = run(8);
++    await then('the tasks say `1,338 done` and `8 unmarked`', () => {
++      assert.match(html, /1,338 done/);
++      assert.match(html, /8 unmarked/);
++    });
++    await then('the cost of building says `$109.70, reported by 1,507 of 1,554 attempts`', () =>
++      assert.ok(html.includes('$109.70, reported by 1,507 of 1,554 attempts')),
++    );
++    await then('the time says `732 h 6 min, 33 min a task`', () =>
++      assert.ok(html.includes('732 h 6 min, 33 min a task')),
++    );
++    await then('without unmarked tasks the word `unmarked` is not there', () =>
++      assert.doesNotMatch(run(0), /unmarked/),
++    );
++  },
++);
+diff --git a/tests/ui-report-support.ts b/tests/ui-report-support.ts
+new file mode 100644
+index 000000000..8f8024938
+--- /dev/null
++++ b/tests/ui-report-support.ts
+@@ -0,0 +1,75 @@
++import type { MetricsReport, WebGraph } from '../packages/ui/src/contracts.js';
++
++export type ChangeNode = WebGraph['changes'][number];
++
++export const HOUR = 3_600_000;
++export const DAY = 24 * HOUR;
++
++interface Made {
++  readonly id: number;
++  readonly landed: string | null;
++  readonly cost?: number | null;
++  readonly durations?: readonly number[];
++  /** Tasks right on the first try, then all tasks. */
++  readonly pass?: readonly [number, number];
++  readonly state?: ChangeNode['state'];
++}
++
++/** One change of a graph, with what the report reads from it. */
++export function made({ id, landed, cost = null, durations = [], pass, state }: Made): ChangeNode {
++  return {
++    folderKey: `${id}-change`,
++    id,
++    title: `Change ${id}`,
++    state: state ?? 'archived',
++    landed,
++    execution: {
++      cost,
++      costCoverage: { reported: cost === null ? 0 : 1, total: 1 },
++      durations,
++      firstAttemptPass: { reported: pass?.[0] ?? 1, total: pass?.[1] ?? 1 },
++      tokens: [],
++    },
++  } as unknown as ChangeNode;
++}
++
++export const graphOf = (
++  changes: readonly ChangeNode[],
++  writes: readonly (readonly [string, string])[] = [],
++): WebGraph =>
++  ({
++    capabilities: [],
++    changes,
++    edges: writes.map(([from, to], index) => ({ key: `${index}`, kind: 'writes', from, to })),
++  }) as unknown as WebGraph;
++
++/** The parts of the report document that both servers send and the screen reads. */
++export const reportOf = (
++  deadByReason: Readonly<Record<string, number>> = {},
++  unmarked = 0,
++): MetricsReport =>
++  ({
++    now: {
++      verified: 1338,
++      manual: 1,
++      running: 1,
++      pending: 2,
++      dead: 0,
++      regressed: 0,
++      unmarked,
++    },
++    specs: { active: 2, archived: 445, total: 447 },
++    tokens: { total: 3383646984, cacheSharePercent: 96.5 },
++    durations: { totalSeconds: 2635560, avgSeconds: 1976 },
++    history: {
++      cost: {
++        formattedTotal: '$109.70',
++        coverage: { reportedAttempts: 1507, totalAttempts: 1554 },
++      },
++      deadByReason,
++    },
++    planning: {
++      cost: { formattedTotal: '$44.66' },
++      coverage: { reportedSessions: 358, totalSessions: 373 },
++    },
++  }) as unknown as MetricsReport;
+diff --git a/tests/ui-report.test.tsx b/tests/ui-report.test.tsx
+deleted file mode 100644
+index c85e99e6c..000000000
+--- a/tests/ui-report.test.tsx
++++ /dev/null
+@@ -1,587 +0,0 @@
+-import assert from 'node:assert/strict';
+-import fs from 'node:fs/promises';
+-import os from 'node:os';
+-import path from 'node:path';
+-import { afterEach, beforeEach, describe, it } from 'node:test';
+-import { fileURLToPath } from 'node:url';
+-import { createElement } from 'react';
+-import { renderToStaticMarkup } from 'react-dom/server';
+-import {
+-  PASS_WINDOW_SIZE,
+-  ReportView,
+-  aggregateTokens,
+-  capabilityWriteSeries,
+-  durationHistogram,
+-  landedChanges,
+-  passWindows,
+-  planningBoundaryIndex,
+-} from '../packages/ui/src/report/index.js';
+-import { DEFAULT_CONFIG } from '../src/core/foundation/config.js';
+-import { getMetricsReport } from '../src/core/report/report.js';
+-import type {
+-  WebCapabilityNode,
+-  WebChangeNode,
+-  WebGraph,
+-  WebGraphEdge,
+-  WebMetricObservation,
+-  WebTokenGroup,
+-} from '../src/core/web/web-data-types.js';
+-import { getWebGraph } from '../src/core/web/web-data.js';
+-import { buildWebFixture } from './fixtures/web/build.js';
+-
+-const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+-const LANDED_LATER = '2026-03-01T00:00:00.000Z';
+-const LANDED_EARLIER = '2026-01-01T00:00:00.000Z';
+-
+-let tmpDir: string;
+-let report: Awaited<ReturnType<typeof getMetricsReport>>;
+-let graph: Awaited<ReturnType<typeof getWebGraph>>;
+-
+-beforeEach(async () => {
+-  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-ui-report-'));
+-  await buildWebFixture(tmpDir);
+-  report = await getMetricsReport(tmpDir, DEFAULT_CONFIG);
+-  graph = await getWebGraph(tmpDir, DEFAULT_CONFIG);
+-});
+-
+-afterEach(async () => {
+-  await fs.rm(tmpDir, { recursive: true, force: true });
+-});
+-
+-function observation(overrides: Partial<WebMetricObservation> = {}): WebMetricObservation {
+-  return {
+-    cost: null,
+-    costCoverage: { reported: 0, total: 0 },
+-    tokens: [],
+-    durations: [],
+-    firstAttemptPass: { reported: 0, total: 0 },
+-    ...overrides,
+-  };
+-}
+-
+-function changeNode(
+-  overrides: Partial<WebChangeNode> & Pick<WebChangeNode, 'folderKey' | 'title' | 'landed'>,
+-): WebChangeNode {
+-  return {
+-    kind: 'change',
+-    id: null,
+-    slug: overrides.folderKey,
+-    state: 'archived',
+-    created: null,
+-    approved: null,
+-    rejection: null,
+-    planner: null,
+-    taskCount: 1,
+-    attempts: 0,
+-    execution: observation(),
+-    planning: observation(),
+-    ...overrides,
+-  };
+-}
+-
+-function capability(id: string): WebCapabilityNode {
+-  return { kind: 'capability', id, folderKey: id, spec: `# ${id} Specification\n` };
+-}
+-
+-function writesEdge(from: string, to: string): WebGraphEdge {
+-  return { key: `writes:${from}->${to}`, kind: 'writes', from, to };
+-}
+-
+-function token(
+-  overrides: Partial<WebTokenGroup> & Pick<WebTokenGroup, 'harness' | 'model'>,
+-): WebTokenGroup {
+-  return {
+-    input: 0,
+-    cachedInput: 0,
+-    output: 0,
+-    reasoning: 0,
+-    total: 0,
+-    ...overrides,
+-  };
+-}
+-
+-function render(props: { report: typeof report; graph: WebGraph }): string {
+-  return renderToStaticMarkup(createElement(ReportView, props));
+-}
+-
+-function count(html: string, pattern: RegExp): number {
+-  return (html.match(pattern) ?? []).length;
+-}
+-
+-describe('delivery report figures', () => {
+-  it('renders exactly five purpose-labeled inline SVG figures from fixture documents', () => {
+-    const html = render({ report, graph });
+-    assert.equal(count(html, /<figure/g), 5);
+-    assert.equal(count(html, /<svg/g), 5);
+-    assert.match(html, /Landed cost/);
+-    assert.match(html, /Token provenance/);
+-    assert.match(html, /First-attempt pass windows/);
+-    assert.match(html, /Covered task durations/);
+-    assert.match(html, /Cumulative capability writes/);
+-    assert.match(html, /role="img"/);
+-  });
+-
+-  it('orders landed cost and labels every value with exact coverage', () => {
+-    const html = render({ report, graph });
+-    assert.match(html, /1 of 1 attempts reported/);
+-    assert.match(html, /\$1\.50/);
+-    assert.match(html, /\$0\.75/);
+-    // No landed change carries a planning record in the fixture.
+-    assert.match(html, /No change has a valid planning record/);
+-  });
+-
+-  it('groups tokens by recorded harness and model with cache share', () => {
+-    const html = render({ report, graph });
+-    assert.match(html, /opencode/);
+-    assert.match(html, /big-pickle/);
+-    assert.match(html, /cache share/);
+-    assert.match(html, /23%/);
+-  });
+-
+-  it('sums first-attempt pass windows and covered durations from graph observations', () => {
+-    const html = render({ report, graph });
+-    assert.match(html, /100%/);
+-    assert.match(html, /5 to 15s/);
+-  });
+-
+-  it('renders cumulative landed writes in stable capability order', () => {
+-    const html = render({ report, graph });
+-    assert.match(html, /Cumulative capability writes/);
+-    assert.match(html, /alpha/);
+-  });
+-
+-  it('renders both scope resolver generations, combined acceptance lines, and five counters', () => {
+-    const html = render({ report, graph });
+-    assert.match(html, /Legacy scope-file evidence/);
+-    assert.match(html, /Resolver-2 scope-file evidence/);
+-    assert.match(html, /Combined acceptance-line evidence/);
+-    assert.match(html, /Detected/);
+-    assert.match(html, /Verification passed at detection/);
+-    assert.match(html, /Verification failed at detection/);
+-    assert.match(html, /Recertified by human/);
+-    assert.match(html, /Requeued for agent/);
+-  });
+-});
+-
+-describe('report projections', () => {
+-  const lateGraph: WebGraph = {
+-    capabilities: [capability('alpha')],
+-    changes: [
+-      changeNode({
+-        folderKey: '001-early',
+-        title: 'Early',
+-        landed: LANDED_EARLIER,
+-        execution: observation({
+-          cost: 2,
+-          costCoverage: { reported: 1, total: 1 },
+-          firstAttemptPass: { reported: 1, total: 1 },
+-          durations: [3],
+-        }),
+-      }),
+-      changeNode({
+-        folderKey: '004-late',
+-        title: 'Late',
+-        landed: LANDED_LATER,
+-        execution: observation({
+-          cost: 0,
+-          costCoverage: { reported: 1, total: 2 },
+-          firstAttemptPass: { reported: 1, total: 2 },
+-          durations: [10, 30],
+-        }),
+-        planning: observation({ cost: 0, costCoverage: { reported: 1, total: 1 } }),
+-      }),
+-    ],
+-    edges: [writesEdge('001-early', 'alpha'), writesEdge('004-late', 'alpha')],
+-  };
+-
+-  it('marks the first valid planning record and never draws earlier planning zeros', () => {
+-    const changes = landedChanges(lateGraph);
+-    assert.equal(planningBoundaryIndex(changes), 1);
+-    assert.equal(changes[0]?.planningCost, null);
+-    assert.equal(changes[1]?.planningCost, 0);
+-    const html = render({ report, graph: lateGraph });
+-    assert.match(html, /Planning records begin at change 004-late/);
+-    assert.match(html, /\$0\.00/);
+-    assert.match(html, /not reported \(0 of 0 sessions reported\)/);
+-    assert.match(html, /1 of 2 attempts reported/);
+-  });
+-
+-  it('labels a zero-coverage cost as not reported rather than a zero dollar amount', () => {
+-    const zeroCoverage: WebGraph = {
+-      capabilities: [],
+-      changes: [
+-        changeNode({
+-          folderKey: '001-zero',
+-          title: 'Zero',
+-          landed: LANDED_EARLIER,
+-          execution: observation({ cost: 0, costCoverage: { reported: 0, total: 1 } }),
+-        }),
+-      ],
+-      edges: [],
+-    };
+-    const html = render({ report, graph: zeroCoverage });
+-    assert.match(html, /not reported \(0 of 1 attempts reported\)/);
+-    assert.equal(html.includes('$0.0000 (0 of 1'), false);
+-  });
+-
+-  it('shows the unmarked task count only while it is above zero', () => {
+-    const flagged = render({
+-      report: { ...report, now: { ...report.now, unmarked: 3 } },
+-      graph,
+-    });
+-    assert.match(flagged, /· unmarked 3/);
+-    const clear = render({
+-      report: { ...report, now: { ...report.now, unmarked: 0 } },
+-      graph,
+-    });
+-    assert.equal(clear.includes('unmarked'), false);
+-  });
+-
+-  it('chunks landed changes into consecutive windows of at most five', () => {
+-    const nodes = Array.from({ length: 7 }, (_, index) =>
+-      changeNode({
+-        folderKey: `${String(index + 1).padStart(3, '0')}-change`,
+-        title: `Change ${index}`,
+-        landed: new Date(Date.parse(LANDED_EARLIER) + index * 86_400_000).toISOString(),
+-        execution: observation({ firstAttemptPass: { reported: 1, total: 1 } }),
+-      }),
+-    );
+-    const changes = landedChanges({ capabilities: [], changes: nodes, edges: [] });
+-    const windows = passWindows(changes);
+-    assert.equal(windows.length, 2);
+-    assert.equal(windows[0]?.changes.length, PASS_WINDOW_SIZE);
+-    assert.equal(windows[1]?.changes.length, 2);
+-    assert.equal(windows[0]?.reported, 5);
+-    assert.equal(windows[0]?.total, 5);
+-    assert.equal(windows[0]?.rate, 1);
+-    assert.equal(windows[1]?.rate, 1);
+-  });
+-
+-  it('derives duration bins only from finite non-negative covered values', () => {
+-    const histogramGraph: WebGraph = {
+-      capabilities: [],
+-      changes: [
+-        changeNode({
+-          folderKey: '001-a',
+-          title: 'A',
+-          landed: LANDED_EARLIER,
+-          execution: observation({ durations: [0, 4, 5, 60, -3, Number.POSITIVE_INFINITY] }),
+-        }),
+-      ],
+-      edges: [],
+-    };
+-    const bins = durationHistogram(histogramGraph);
+-    assert.equal(
+-      bins.reduce((total, bin) => total + bin.count, 0),
+-      4,
+-    );
+-    assert.equal(bins[0]?.count, 2);
+-    assert.equal(bins[1]?.count, 1);
+-    assert.equal(bins[3]?.count, 1);
+-  });
+-
+-  it('increments one unique writes edge per landed change in stable capability order', () => {
+-    const writesGraph: WebGraph = {
+-      capabilities: [capability('alpha'), capability('beta')],
+-      changes: [
+-        changeNode({ folderKey: '001-c', title: 'One', landed: LANDED_EARLIER }),
+-        changeNode({ folderKey: '002-c', title: 'Two', landed: LANDED_LATER }),
+-        changeNode({
+-          folderKey: '003-c',
+-          title: 'Three',
+-          landed: '2026-04-01T00:00:00.000Z',
+-        }),
+-      ],
+-      edges: [
+-        writesEdge('001-c', 'alpha'),
+-        writesEdge('002-c', 'alpha'),
+-        writesEdge('002-c', 'beta'),
+-        writesEdge('003-c', 'beta'),
+-      ],
+-    };
+-    const series = capabilityWriteSeries(writesGraph, landedChanges(writesGraph));
+-    assert.deepEqual(
+-      series.map((entry) => entry.id),
+-      ['alpha', 'beta'],
+-    );
+-    assert.equal(series[0]?.total, 2);
+-    assert.equal(series[1]?.total, 2);
+-    assert.deepEqual(
+-      series[0]?.points.map((point) => point.cumulative),
+-      [1, 2, 2],
+-    );
+-    assert.deepEqual(
+-      series[1]?.points.map((point) => point.cumulative),
+-      [0, 1, 2],
+-    );
+-  });
+-
+-  it('keeps unlike and unavailable token provenance in separate buckets', () => {
+-    const tokenGraph: WebGraph = {
+-      capabilities: [],
+-      changes: [
+-        changeNode({
+-          folderKey: '001-a',
+-          title: 'A',
+-          landed: LANDED_EARLIER,
+-          execution: observation({
+-            tokens: [
+-              token({
+-                harness: 'opencode',
+-                model: 'big-pickle',
+-                input: 100,
+-                cachedInput: 50,
+-                output: 10,
+-                total: 160,
+-              }),
+-            ],
+-          }),
+-        }),
+-        changeNode({
+-          folderKey: '002-b',
+-          title: 'B',
+-          landed: LANDED_LATER,
+-          execution: observation({
+-            tokens: [token({ harness: 'codex', model: null, output: 25, total: 25 })],
+-          }),
+-        }),
+-      ],
+-      edges: [],
+-    };
+-    const totals = aggregateTokens(tokenGraph);
+-    assert.equal(totals.length, 2);
+-    const opencode = totals.find((entry) => entry.harness === 'opencode');
+-    assert.equal(opencode?.model, 'big-pickle');
+-    assert.equal(opencode?.cacheShare, 0.33);
+-    const codex = totals.find((entry) => entry.harness === 'codex');
+-    assert.equal(codex?.model, null);
+-    assert.equal(codex?.cacheShare, null);
+-
+-    const html = render({ report, graph: tokenGraph });
+-    assert.match(html, /model unavailable/);
+-    assert.match(html, /33%/);
+-  });
+-
+-  it('excludes active and rejected nodes from landed timelines but keeps their covered durations', () => {
+-    const mixedGraph: WebGraph = {
+-      capabilities: [],
+-      changes: [
+-        changeNode({ folderKey: '001-active', title: 'Active', landed: null, state: 'active' }),
+-        changeNode({
+-          folderKey: '002-rejected',
+-          title: 'Rejected',
+-          landed: null,
+-          state: 'rejected',
+-        }),
+-        changeNode({
+-          folderKey: '003-a',
+-          title: 'A',
+-          landed: LANDED_EARLIER,
+-          execution: observation({
+-            cost: 1,
+-            costCoverage: { reported: 1, total: 1 },
+-            firstAttemptPass: { reported: 1, total: 1 },
+-          }),
+-        }),
+-      ],
+-      edges: [],
+-    };
+-    const changes = landedChanges(mixedGraph);
+-    assert.deepEqual(
+-      changes.map((change) => change.folderKey),
+-      ['003-a'],
+-    );
+-  });
+-
+-  it('drops landed nodes with a missing or malformed date', () => {
+-    const malformedGraph: WebGraph = {
+-      capabilities: [],
+-      changes: [
+-        changeNode({ folderKey: '001-a', title: 'A', landed: null }),
+-        changeNode({ folderKey: '002-b', title: 'B', landed: 'not-a-date' }),
+-      ],
+-      edges: [],
+-    };
+-    assert.deepEqual(landedChanges(malformedGraph), []);
+-    const html = render({ report, graph: malformedGraph });
+-    assert.equal(count(html, /<figure/g), 5);
+-    assert.match(html, /unavailable/);
+-  });
+-});
+-
+-describe('many-change report layout', () => {
+-  function manyChangeGraph(count: number, undated: number): WebGraph {
+-    const changes: WebChangeNode[] = Array.from({ length: count }, (_, index) => {
+-      const number = index + 1;
+-      return changeNode({
+-        folderKey: `${String(number).padStart(3, '0')}-change-with-a-long-descriptive-slug`,
+-        title: `Change ${number}`,
+-        id: number,
+-        landed:
+-          index < count - undated
+-            ? new Date(Date.parse(LANDED_EARLIER) + index * 86_400_000).toISOString()
+-            : null,
+-        execution: observation({ cost: 0.5, costCoverage: { reported: 1, total: 1 } }),
+-      });
+-    });
+-    return { capabilities: [], changes, edges: [] };
+-  }
+-
+-  function keyFor(number: number): string {
+-    return `${String(number).padStart(3, '0')}-change-with-a-long-descriptive-slug`;
+-  }
+-
+-  function writesTicks(html: string): number[] {
+-    return [...html.matchAll(/<text class="report-writes-tick"[^>]*x="([0-9.]+)"/g)].map((match) =>
+-      Number(match[1]),
+-    );
+-  }
+-
+-  function assertSpaced(ticks: readonly number[]): void {
+-    for (let index = 1; index < ticks.length; index += 1) {
+-      const gap = ticks[index] - ticks[index - 1];
+-      assert.ok(
+-        gap >= 24,
+-        `writes labels ${ticks[index - 1]} and ${ticks[index]} are ${gap}px apart`,
+-      );
+-    }
+-  }
+-
+-  it('draws fifty horizontal cost rows newest first, including undated archived changes', () => {
+-    const html = render({ report, graph: manyChangeGraph(50, 37) });
+-    assert.equal(count(html, /class="report-cost-row"/g), 50);
+-    // Thirty-seven rows have no landed time, so the row count proves inclusion.
+-    assert.match(html, /landed date not recorded/);
+-    const firstTitle = html.match(/class="report-cost-row"><title>([^<]+)<\/title>/);
+-    assert.equal(firstTitle?.[1], keyFor(50));
+-    for (let number = 1; number <= 50; number += 1) {
+-      assert.ok(html.includes(`<title>${keyFor(number)}</title>`), `missing row title ${number}`);
+-    }
+-    assert.ok(html.includes('\u2026'));
+-  });
+-
+-  it('thins the writes axis to change numbers at least 24px apart', () => {
+-    const mixed = writesTicks(render({ report, graph: manyChangeGraph(50, 37) }));
+-    assert.ok(mixed.length > 1);
+-    assertSpaced(mixed);
+-    const dense = writesTicks(render({ report, graph: manyChangeGraph(50, 0) }));
+-    assert.ok(dense.length > 1);
+-    assert.ok(dense.length < 50);
+-    assertSpaced(dense);
+-  });
+-
+-  it('titles every writes band with its full folder key', () => {
+-    const html = render({ report, graph: manyChangeGraph(50, 0) });
+-    assert.equal(count(html, /class="report-writes-band"/g), 50);
+-    for (let number = 1; number <= 50; number += 1) {
+-      assert.ok(html.includes(`<title>${keyFor(number)}</title>`), `missing band title ${number}`);
+-    }
+-  });
+-});
+-
+-describe('scope evidence and empty history', () => {
+-  it('renders legacy and resolver-2 series separately with the recorded boundary', () => {
+-    const scoped = {
+-      ...report,
+-      history: {
+-        ...report.history,
+-        sizes: {
+-          scopeFileSeries: [
+-            {
+-              resolver: 'legacy' as const,
+-              startsAtChange: null,
+-              byScopeFiles: [
+-                {
+-                  bucket: '1-2',
+-                  tasks: 4,
+-                  firstAttemptPassRate: 0.75,
+-                  meanAttempts: 1.2,
+-                  medianDurationSeconds: 12,
+-                },
+-              ],
+-              largestFirstAttemptPass: null,
+-            },
+-            {
+-              resolver: 'resolver-2' as const,
+-              startsAtChange: '004-first-v2',
+-              byScopeFiles: [
+-                {
+-                  bucket: '3-4',
+-                  tasks: 2,
+-                  firstAttemptPassRate: 0.5,
+-                  meanAttempts: 1.5,
+-                  medianDurationSeconds: null,
+-                },
+-              ],
+-              largestFirstAttemptPass: {
+-                change: '004-first-v2',
+-                task: '1',
+-                title: 'First v2',
+-                scopeFiles: 4,
+-                acceptanceLines: 3,
+-              },
+-            },
+-          ],
+-          byAcceptanceLines: [
+-            {
+-              bucket: '1-2',
+-              tasks: 6,
+-              firstAttemptPassRate: 0.67,
+-              meanAttempts: 1.3,
+-              medianDurationSeconds: 9,
+-            },
+-          ],
+-        },
+-      },
+-    };
+-    const html = render({ report: scoped, graph });
+-    assert.match(html, /Legacy scope-file evidence/);
+-    assert.match(html, /Resolver-2 scope-file evidence/);
+-    assert.match(html, /begins at change 004-first-v2/);
+-    assert.match(html, /004-first-v2/);
+-    assert.match(html, /Combined acceptance-line evidence/);
+-  });
+-
+-  it('server-renders empty history without network access and without throwing', () => {
+-    const originalFetch = globalThis.fetch;
+-    let used = false;
+-    globalThis.fetch = (() => {
+-      used = true;
+-      throw new Error('network must not be used');
+-    }) as typeof globalThis.fetch;
+-    try {
+-      const html = render({
+-        report,
+-        graph: { capabilities: [], changes: [], edges: [] },
+-      });
+-      assert.equal(count(html, /<figure/g), 5);
+-      assert.equal(count(html, /<svg/g), 5);
+-      assert.match(html, /unavailable/);
+-      assert.equal(used, false);
+-    } finally {
+-      globalThis.fetch = originalFetch;
+-    }
+-  });
+-
+-  it('never mutates the MetricsReport or WebGraph inputs', () => {
+-    const reportBefore = JSON.stringify(report);
+-    const graphBefore = JSON.stringify(graph);
+-    render({ report, graph });
+-    assert.equal(JSON.stringify(report), reportBefore);
+-    assert.equal(JSON.stringify(graph), graphBefore);
+-  });
+-});
+-
+-describe('report module line budget', () => {
+-  it('keeps every report source file at or under 250 lines', async () => {
+-    const dir = path.join(ROOT, 'packages', 'ui', 'src', 'report');
+-    const entries = await fs.readdir(dir);
+-    const violations: string[] = [];
+-    for (const entry of entries) {
+-      const source = await fs.readFile(path.join(dir, entry), 'utf8');
+-      const lines = source.split('\n').length;
+-      if (lines > 250) violations.push(`${entry} has ${lines} lines`);
+-    }
+-    assert.deepEqual(violations, []);
+-  });
+-});
