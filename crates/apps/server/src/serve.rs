@@ -8,6 +8,7 @@ use osq_core::{Access, Command, CommandGroup, Feature, FeatureError, Invocation,
 use osq_kernel_config::load_config;
 use osq_kernel_loop::Registry;
 
+use crate::dashboard::Dashboard;
 use crate::dispatch::{Dispatch, Project};
 use crate::http::{HttpServer, HttpSettings};
 use crate::watch;
@@ -52,6 +53,7 @@ impl ServeFeature {
         let settings = HttpSettings {
             allowed_hosts: config.serve.allowed_hosts.clone(),
             max_calls: config.serve.max_calls,
+            dashboard: Dashboard::built(),
         };
         let server = HttpServer::start(listener, dispatch, settings)
             .map_err(|error| failed(error.to_string()))?;

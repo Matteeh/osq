@@ -13,7 +13,7 @@ use std::time::Duration;
 use osq_core::{
     Access, Call, Command, Feature, FeatureError, Invocation, Operation, Output, Reply,
 };
-use osq_server::{Dispatch, HttpServer, HttpSettings, Project};
+use osq_server::{Dashboard, Dispatch, HttpServer, HttpSettings, Project};
 use serde_json::{Value, json};
 
 use client::Response;
@@ -126,6 +126,7 @@ fn start(allowed_hosts: &[&str]) -> (HttpServer, SocketAddr) {
             .map(|host| (*host).to_owned())
             .collect(),
         max_calls: 8,
+        dashboard: Dashboard::default(),
     };
     let server = HttpServer::start(listener, dispatch, settings).expect("the server starts");
     let address = server.address();

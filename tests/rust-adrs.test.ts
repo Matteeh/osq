@@ -192,6 +192,8 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/apps/cli/tests/mcp_cli.rs',
       'crates/apps/server/tests/acts.rs',
       'crates/apps/server/tests/taps.rs',
+      'crates/apps/server/tests/dashboard.rs',
+      'tests/install-osq-script.test.ts',
     ],
   },
   {

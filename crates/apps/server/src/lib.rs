@@ -2,6 +2,7 @@
 //! to the features (ADR 034).
 
 mod connect;
+mod dashboard;
 mod dispatch;
 mod http;
 mod mcp;
@@ -9,6 +10,7 @@ mod serve;
 mod watch;
 
 pub use connect::McpFeature;
+pub use dashboard::Dashboard;
 pub use dispatch::{
     Action, ActionResult, Caller, Dispatch, DispatchError, Project, Request, Tool, ToolAnswer,
 };

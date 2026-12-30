@@ -9,7 +9,7 @@ mod stream;
 use std::net::{SocketAddr, TcpListener};
 use std::time::Duration;
 
-use osq_server::{Announcer, Dispatch, HttpServer, HttpSettings, Project};
+use osq_server::{Announcer, Dashboard, Dispatch, HttpServer, HttpSettings, Project};
 use stream::{Stream, open};
 
 /// The project root every event test serves.
@@ -25,6 +25,7 @@ fn start(allowed_hosts: &[&str], max_calls: u64) -> (HttpServer, SocketAddr) {
             .map(|host| (*host).to_owned())
             .collect(),
         max_calls,
+        dashboard: Dashboard::default(),
     };
     let server = HttpServer::start(listener, dispatch, settings).expect("the server starts");
     let address = server.address();

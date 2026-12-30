@@ -1,0 +1,30 @@
+---
+scope_resolver: 2
+scope_hash: sha256:14da87c3a2c97a0c1094da886b4ddb8983bf8cb7f2600a565ea89a960308c4d1
+exit_code: 0
+scope_files:
+  Cargo.toml: sha256:97d9e4a8c2aa0b5f9fb418ca12dbf499a937bba1db4e0cbd57af655ea994ed4e
+  crates/apps/server/Cargo.toml: sha256:67e1faa3b5d7746c79cfffec5d1e17021b1e6a06a04d2d67cbcd5ab34cd7c31b
+  crates/apps/server/src/connect.rs: sha256:459b98a68250cda0179b0adf437ff9411134870d279112ae031b755c90e811a2
+  crates/apps/server/src/dashboard.rs: sha256:a81ea5093c9bfe6c4991a1999ec467a0ce836f935b5b4f5fdfedfc16535a330f
+  crates/apps/server/src/dispatch.rs: sha256:bceaefafc2c71ce1b21bb4b317288f486f231d28584b194eb69acd85d0b0c6bc
+  crates/apps/server/src/dispatch/actions.rs: sha256:e35e83d64f28b2aae4749984cfb2f4bd2f0319a12ccb5ca8c9bf31beca44b981
+  crates/apps/server/src/dispatch/project.rs: sha256:c42df37da4dd2ec0b11051711fa947b987e825025528768433bce9ae316390c9
+  crates/apps/server/src/dispatch/tools.rs: sha256:06cb072292a1048629925ace9a90ebda29ae37bbb5e2b9b7986f93cf65239da8
+  crates/apps/server/src/http.rs: sha256:a9a30ef5633a87ba3aef91b91d03a74adc4f03a424e6cafc5d02e94c0ee638cd
+  crates/apps/server/src/http/actions.rs: sha256:b2ee0829c706d28f863e48797dd5f2187d69841c3a380d31ebbf0d04f55677fa
+  crates/apps/server/src/http/answers.rs: sha256:22412644185f5ea517c87d2cc7cb4dded2a00001a6720343b839af48f45da55a
+  crates/apps/server/src/http/events.rs: sha256:dcc2ba2ab54078e8e49a330f93d51ca8b41751204528206b332d19e8a9b999d5
+  crates/apps/server/src/http/guard.rs: sha256:a68dce0d887caf8f5e347734ca3455be2c5bf993f1a3d2a280b71290423b104d
+  crates/apps/server/src/http/pages.rs: sha256:229940daba7cc23455fad45808e880c49b1d96a8ea8a5a3bcc5f7652f3ed4858
+  crates/apps/server/src/http/routes.rs: sha256:39490184e294f9002e714de7af2285927586455cef1575f38ddb82d74c0f237f
+  crates/apps/server/src/lib.rs: sha256:9160f52ef1f0d0f3d4c03a0503fb2de7e47e385d496aea83088fb64266f66349
+  crates/apps/server/src/mcp.rs: sha256:3c427b81cddede80e44b528868d5c9cdfecfa060947ea0e8fa796de163158231
+  crates/apps/server/src/serve.rs: sha256:fe6896182dbac228911548d2ca8cd3aedb07384213331fd4c38221f82f566d79
+  crates/apps/server/src/watch.rs: sha256:0d5061969f26d5db7a40fcc5baffb1b02bd56bf2db93619be4a26c5185c31bfc
+  crates/apps/server/tests/dashboard.rs: sha256:726d9562559af59455f7771fe741683e80f6dbfd7619aa320e03263d1f74a3ed
+  crates/apps/server/tests/events.rs: sha256:7ca5c4d4c45dfa0a8a1a09d9481b098e6c9784656a9d074a2439f49bdc93d554
+  crates/apps/server/tests/http.rs: sha256:9a86e910ec278d31020aab8394ad2231c06a39f96add8fccf0f66d6ec86206f4
+  crates/apps/server/tests/taps.rs: sha256:3dcdccbe8bf0bda9ca0b2537c995e951681d99d33d4055b710f83e5732eb13af
+---
+2026-12-30T19:59:00.137Z

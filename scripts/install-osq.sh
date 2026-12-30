@@ -36,6 +36,11 @@ if [ "$mode" = update ]; then
     fi
 fi
 
+if [ ! -f ui/dist/index.html ]; then
+    echo "the dashboard is not built; run pnpm build first" >&2
+    exit 1
+fi
+
 cargo build --release --locked -p osq-cli
 rust_bin="${CARGO_TARGET_DIR:-target}/release/osq"
 repo=$(pwd -P)

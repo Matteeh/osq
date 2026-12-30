@@ -99,7 +99,8 @@ part `project`.
 `HttpServer::start(listener: TcpListener, dispatch: Dispatch, settings:
 HttpSettings) -> io::Result<HttpServer>` SHALL answer on the listener it is
 given, on threads of its own, until the server is dropped. `HttpSettings`
-holds `allowed_hosts` and `max_calls`. `start` and "MCP server" SHALL be the
+holds `allowed_hosts`, `max_calls` and `dashboard`, the "Dashboard files" it
+shows. `start` and "MCP server" SHALL be the
 only places in osq that build an async runtime, so a command that does not
 serve starts none. Each call into `Dispatch` SHALL run on a thread that may block, at
 most `max_calls` at once, and the rest SHALL wait. `address()` gives the
@@ -156,7 +157,8 @@ The server SHALL answer the path of every operation that has one, under
 `Caller::Visitor`, with the path's parameters, percent-decoded, as the
 members of the input. A query string is ignored. Besides `events` and
 `actions/{change}`, which "Change events" and "Taps over HTTP" answer in the
-same two places, every other path SHALL be 404 with `{"error":"not found"}`. No route names an operation or a feature
+same two places, "Dashboard pages"
+SHALL answer every other path. No route names an operation or a feature
 in the server's code.
 
 #### Scenario: Paths of an operation
@@ -173,7 +175,7 @@ in the server's code.
 | `/api/hidden` | 404 | `{"error":"not found"}` |
 | `/api/echo` | 404 | `{"error":"not found"}` |
 | `/echo/hi` | 404 | `{"error":"not found"}` |
-| `/` | 404 | `{"error":"not found"}` |
+| `/other.js` | 404 | `{"error":"not found"}` |
 | `/api/plan` | 403 | `{"error":"not allowed: plan"}` |
 
 #### Scenario: HEAD request
@@ -181,7 +183,8 @@ in the server's code.
 - **THEN** each answer has the status and headers of GET and no body
 
 ### Requirement: JSON answers
-Every answer but the stream of "Change events" SHALL be JSON on one line with `Content-Type: application/json;
+Every answer but the stream of "Change events" and the files of "Dashboard
+pages" SHALL be JSON on one line with `Content-Type: application/json;
 charset=utf-8` and `Cache-Control: no-store`, keys in byte order as
 TypeScript's server writes them, and no header that allows another origin. A
 reply gives 200 with its document. Anything else gives `{"error": <text>}`
@@ -227,7 +230,7 @@ the access `Local`. It SHALL, in this order:
 4. bind `127.0.0.1` on the port, or fail with `cannot listen on
    127.0.0.1:<port>: <error>`;
 5. start the server for `Project::at(<root>)` with `serve.allowedHosts` and
-   `serve.maxCalls`, then "Project watch", or fail with `cannot watch
+   `serve.maxCalls` and `Dashboard::built()`, then "Project watch", or fail with `cannot watch
    <path>: <error>`, print `http://127.0.0.1:<bound port>/` and a newline on
    stdout, and answer until SIGINT or SIGTERM. The command then ends with
    no output and the code 0.
@@ -628,3 +631,69 @@ with a text of the scenario below, and no command runs.
 #### Scenario: Unsafe selectors
 - **WHEN** GET and a tap name the change `--base-ok`, `a%2Fb`, `a%5Cb`, `%2E%2E`, `%2E`, `a%00` or `%FF`
 - **THEN** each gets 400 with `{"error":"unsafe change selector"}`
+
+### Requirement: Dashboard files
+`Dashboard` in `osq-server` SHALL hold the files of the built dashboard by
+their path below its folder, such as `assets/index.js`, and may be empty.
+`Dashboard::of(files)` makes one of the files it is given, and
+`Dashboard::default()` an empty one. `Dashboard::built()` SHALL give the files
+of `ui/dist` in this repository through the crate `rust-embed`: in a release
+build they are inside the program, and the build SHALL fail when the folder is
+missing; any other build SHALL compile without the folder and read it from
+disk when the server starts.
+
+#### Scenario: A dashboard of given files
+- **WHEN** a test compares `Dashboard::of` of no files, of one file and of the same file again with `Dashboard::default()` and with each other
+- **THEN** the first equals the default one, the second does not, and the last two are equal
+
+### Requirement: Dashboard pages
+The server SHALL answer a GET of every path that no other requirement gives a
+route with a file of its `Dashboard`: the path after `/p/<project>/` for its
+project, else after `/`, and `index.html` for an empty one. The path SHALL
+equal the file's as written, without percent-decoding, so nothing outside the
+dashboard can be named.
+
+- `index.html` SHALL have `Content-Type: text/html; charset=utf-8`,
+  `Cache-Control: no-cache` and a `Content-Security-Policy` that lets the page
+  load only from this server, equal to TypeScript's
+  `UI_CONTENT_SECURITY_POLICY`.
+- A file below `assets/`, whose name changes with its content, SHALL have
+  `Cache-Control: public, max-age=31536000, immutable`, and any other one
+  `no-cache`. Its `Content-Type` SHALL be the one of its extension, and
+  `application/octet-stream` for an extension that is not in the scenario.
+- `/p/<project>` without the last `/` SHALL be 308 to `/p/<project>/`, because
+  the page's links are relative.
+- With an empty `Dashboard` the page SHALL be an HTML page that says this osq
+  was built without its dashboard, and to run `pnpm build`.
+- Anything else SHALL be 404 with `{"error":"not found"}`.
+
+#### Scenario: Files of the dashboard
+- **WHEN** a server for the project `box` shows a dashboard of the row's files, and a client gets the row's path, and then `assets/plex-CDDApCn2.woff2` with HEAD
+- **THEN** each answer is 200 with the file, the row's type and caching, and the policy for the page only, and the last one has `font/woff2`, its length and no body:
+
+| Path | Type | Caching |
+|---|---|---|
+| `/`, `/index.html`, `/p/box/`, `/?x=1` | `text/html; charset=utf-8` | `no-cache` |
+| `/assets/index-JvbK_tRa.js`, and the same below `/p/box/` | `text/javascript; charset=utf-8` | immutable |
+| `/assets/index-DOedYDo3.css` | `text/css; charset=utf-8` | immutable |
+| `/licenses/plex-OFL.txt` | `text/plain; charset=utf-8` | `no-cache` |
+| `/icon.svg` | `image/svg+xml` | `no-cache` |
+| `/icon.png` | `image/png` | `no-cache` |
+| `/assets/other.bin` | `application/octet-stream` | immutable |
+| `/noextension` | `application/octet-stream` | `no-cache` |
+
+#### Scenario: Paths beside the dashboard
+- **WHEN** a client asks the same server for the row's path
+- **THEN** it gets the row's answer:
+
+| Request | Answer |
+|---|---|
+| GET `/assets`, `/assets/`, `/api`, `/api/nope`, `/nope.js` | 404 `{"error":"not found"}` |
+| GET `/../index.html`, `/%2E%2E/index.html`, `/index%2Ehtml` | the same |
+| GET `/p/`, `/p/other/`, `/p/other/index.html` | the same |
+| GET `/p/box` | 308 to `/p/box/` |
+| POST `/` | 405 |
+
+#### Scenario: A program without its dashboard
+- **WHEN** a server with an empty `Dashboard` gets `/`, `/p/box/`, `/assets/index-JvbK_tRa.js` and an operation's path
+- **THEN** the first two are 200 with an HTML page that holds `<code>pnpm build</code>`, the third is 404 and the last one 200

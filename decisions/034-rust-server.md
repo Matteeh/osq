@@ -20,6 +20,8 @@ checks:
   - crates/apps/cli/tests/mcp_cli.rs
   - crates/apps/server/tests/acts.rs
   - crates/apps/server/tests/taps.rs
+  - crates/apps/server/tests/dashboard.rs
+  - tests/install-osq-script.test.ts
 ---
 # 034. Rust server
 
@@ -305,6 +307,9 @@ over several machines waits for it.
 - `crates/apps/server/tests/acts.rs` and `taps.rs` there prove that a tap runs
   its command through `run_command`, that only osq's own page can write, and
   that one tap runs at a time.
+- `crates/apps/server/tests/dashboard.rs` and
+  `tests/install-osq-script.test.ts` prove that the server shows the dashboard
+  it was built with, and that osq is not installed without one.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
@@ -314,7 +319,6 @@ to this ADR's `checks`:
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
 | A file change reaches a connected browser | `rust-server-events` |
 | A forwarded command runs `run_command` | `rust-server-forward` |
-| A release build holds the dashboard, and any other build needs no Node | `rust-server-ui` |
 
 ## Consequences
 

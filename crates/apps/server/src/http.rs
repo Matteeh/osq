@@ -7,12 +7,13 @@ use std::net::{SocketAddr, TcpListener};
 use axum::middleware;
 use tokio::runtime::Runtime;
 
-use crate::Dispatch;
+use crate::{Dispatch, dashboard::Dashboard};
 
 mod actions;
 mod answers;
 mod events;
 mod guard;
+mod pages;
 mod routes;
 
 pub use events::Announcer;
@@ -26,6 +27,8 @@ pub struct HttpSettings {
     pub allowed_hosts: Vec<String>,
     /// How many calls into `Dispatch` may run at once.
     pub max_calls: u64,
+    /// The built dashboard files the server shows.
+    pub dashboard: Dashboard,
 }
 
 /// The running HTTP server: an async runtime of its own around the router.
@@ -75,7 +78,7 @@ impl HttpServer {
             .map(|project| project.name.clone())
             .collect();
         let guard = guard::Guard::new(address.port(), settings.allowed_hosts, projects);
-        let router = routes::router(dispatch, &announcer, &token, &guard);
+        let router = routes::router(dispatch, &announcer, &token, &guard, settings.dashboard);
         let router = router.layer(middleware::from_fn_with_state(guard, guard::check));
         let entered = runtime.enter();
         let listener = tokio::net::TcpListener::from_std(listener)?;

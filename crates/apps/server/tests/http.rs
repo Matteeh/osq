@@ -8,7 +8,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use osq_server::{Dispatch, HttpServer, HttpSettings, Project};
+use osq_server::{Dashboard, Dispatch, HttpServer, HttpSettings, Project};
 
 use client::Response;
 
@@ -28,6 +28,7 @@ fn start(allowed_hosts: &[&str], max_calls: u64) -> (HttpServer, SocketAddr) {
             .map(|host| (*host).to_owned())
             .collect(),
         max_calls,
+        dashboard: Dashboard::default(),
     };
     let server = HttpServer::start(listener, dispatch, settings).expect("the server starts");
     let address = server.address();
@@ -173,7 +174,7 @@ fn paths_of_an_operation() {
         ("/api/hidden", 404, not_found),
         ("/api/echo", 404, not_found),
         ("/echo/hi", 404, not_found),
-        ("/", 404, not_found),
+        ("/other.js", 404, not_found),
         ("/api/plan", 403, r#"{"error":"not allowed: plan"}"#),
     ];
     for (path, status, body) in rows {

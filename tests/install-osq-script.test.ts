@@ -68,6 +68,9 @@ async function makeScratch(): Promise<Scratch> {
   const dist = path.join(repo, 'dist', 'cli');
   await fs.mkdir(dist, { recursive: true });
   await fs.writeFile(path.join(dist, 'bin.js'), FAKE_TS, 'utf8');
+  const uiDist = path.join(repo, 'ui', 'dist');
+  await fs.mkdir(uiDist, { recursive: true });
+  await fs.writeFile(path.join(uiDist, 'index.html'), '<!doctype html>\n', 'utf8');
   const fakeCargoDir = path.join(base, 'fake bin');
   await fs.mkdir(fakeCargoDir, { recursive: true });
   const cargo = path.join(fakeCargoDir, 'cargo');
@@ -221,6 +224,33 @@ describe('rust-cli: Update keeps the names', () => {
           assert.equal(now, before[name]?.ino, `${name} should be left alone`);
         }
       }
+    });
+  }
+});
+
+describe('rust-cli: Install without a dashboard', () => {
+  const rows = [
+    { label: 'no argument', args: [], afterInstall: false },
+    { label: '--back', args: ['--back'], afterInstall: false },
+    { label: '--update', args: ['--update'], afterInstall: true },
+  ] as const;
+
+  for (const row of rows) {
+    it(`refuses ${row.label} when ui/dist/index.html is missing`, async () => {
+      const scratch = await makeScratch();
+      if (row.afterInstall) {
+        await installDefault(scratch);
+        await fs.rm(scratch.targetDir, { recursive: true, force: true });
+      }
+      await fs.rm(path.join(scratch.repo, 'ui', 'dist', 'index.html'));
+      const before = await snapshotBin(scratch);
+
+      const result = runScript(scratch, [...row.args]);
+
+      assert.equal(result.status, 1);
+      assert.equal(result.stderr, 'the dashboard is not built; run pnpm build first\n');
+      assert.deepEqual(await snapshotBin(scratch), before);
+      await assert.rejects(fs.access(scratch.targetDir));
     });
   }
 });

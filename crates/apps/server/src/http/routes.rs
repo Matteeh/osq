@@ -10,16 +10,18 @@ use serde_json::{Map, Value};
 
 use super::actions::{self, Tap, TapSlot, Token};
 use super::guard::Guard;
+use super::pages::Pages;
 use super::{answers, events};
-use crate::{Announcer, Dispatch};
+use crate::{Announcer, Dashboard, Dispatch};
 
 /// Builds the router with one route per operation path, the event streams,
-/// the taps and a JSON fallback.
+/// the taps and the dashboard fallback.
 pub(crate) fn router(
     dispatch: Dispatch,
     announcer: &Announcer,
     token: &Token,
     guard: &Guard,
+    dashboard: Dashboard,
 ) -> Router {
     let projects = dispatch.projects().to_vec();
     let operations = dispatch.operations();
@@ -72,7 +74,15 @@ pub(crate) fn router(
             }
         }
     }
-    router.fallback(|| async { answers::not_found() })
+    let names = projects
+        .iter()
+        .map(|project| project.name.clone())
+        .collect();
+    let pages = Pages::new(dashboard, names);
+    router.fallback(move |uri: axum::http::Uri| {
+        let pages = pages.clone();
+        async move { pages.answer(&uri) }
+    })
 }
 
 /// Builds the GET and HEAD handler that calls one operation of one project.

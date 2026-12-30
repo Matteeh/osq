@@ -407,7 +407,9 @@ installs nothing, says so and exits 0. Any other argument prints
 
 Each program SHALL be written beside its place and moved over what is there,
 so a running program is not written to and a link is replaced rather than
-followed. A failed build SHALL stop the script with the build's exit code
+followed. The Rust program holds the dashboard, so when `ui/dist/index.html` is
+missing the script SHALL print `the dashboard is not built; run pnpm build
+first` to stderr and exit 1 before it builds anything. A failed build SHALL stop the script with the build's exit code
 before any program is replaced or removed.
 
 #### Scenario: Install puts Rust first
@@ -431,6 +433,10 @@ before any program is replaced or removed.
 #### Scenario: Install refuses
 - **WHEN** the script runs with `--nope`, or with no argument, `--back` or `--update` when `cargo` exits 101
 - **THEN** `--nope` exits 2 with the usage line and installs nothing, and each of the others exits 101 and leaves the installed programs as they were
+
+#### Scenario: Install without a dashboard
+- **WHEN** the script runs with no argument, `--back` or `--update` after an install, and `ui/dist/index.html` is gone
+- **THEN** it exits 1 with that line, runs no `cargo`, and leaves the installed programs as they were
 
 ### Requirement: Served operations
 `osq serve` SHALL answer with the operations of the features in `features()`
