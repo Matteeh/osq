@@ -1,0 +1,285 @@
+diff --git a/packages/design/css/prose.css b/packages/design/css/prose.css
+index fc66968eb..eba547991 100644
+--- a/packages/design/css/prose.css
++++ b/packages/design/css/prose.css
+@@ -69,3 +69,7 @@
+ .osq-prose th {
+   font-weight: 600;
+ }
++/* A card makes its bold line a block; inside a text bold stays in the line. */
++.osq-prose b {
++  display: inline;
++}
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index 65c561303..2d1b439d1 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -22,10 +22,11 @@ import {
+   SaveBar,
+   ServicePicture,
+   SidePanel,
++  Talk,
+   TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+-import { c, columns, links, loop, numbers, team, text, touches } from './sample.js';
++import { c, columns, links, loop, numbers, talk, team, text, touches } from './sample.js';
+ 
+ const no = () => {};
+ const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
+@@ -165,6 +166,9 @@ export function Pieces() {
+       <Section title="A text to read" note="Drawn from the Markdown a decision is written in.">
+         <Prose>{text}</Prose>
+       </Section>
++      <Section title="A conversation" note="Your own messages stand on the right and say You.">
++        <Talk label="What was said" entries={talk} />
++      </Section>
+       <Section title="Agents">
+         <div className="cards">
+           {team.map((a) => (
+diff --git a/packages/design/gallery/sample.ts b/packages/design/gallery/sample.ts
+index c0b7ce4b5..4da22f869 100644
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -230,3 +230,13 @@ The **server** is one program. It starts with \`osq serve\`.
+ \`\`\`
+ osq serve --port 4173
+ \`\`\``;
++
++export const talk = [
++  { id: 'a', name: 'You', text: 'Can the search also look at decisions?', at: '14:02', mine: true },
++  {
++    id: 'b',
++    name: 'Planner',
++    text: 'Yes. I added it to **task 2**. Should it find retired decisions too?',
++    at: '14:06',
++  },
++];
+diff --git a/packages/design/index.css b/packages/design/index.css
+index e00458c40..f098b4081 100644
+--- a/packages/design/index.css
++++ b/packages/design/index.css
+@@ -11,4 +11,5 @@
+ @import "./css/loop.css";
+ @import "./css/figures.css";
+ @import "./css/prose.css";
++@import "./css/talk.css";
+ @import "./css/shell.css";
+diff --git a/packages/design/react/index.ts b/packages/design/react/index.ts
+index ac383dbec..7b0fa9460 100644
+--- a/packages/design/react/index.ts
++++ b/packages/design/react/index.ts
+@@ -10,3 +10,4 @@ export * from './picture-model.js';
+ export * from './prose.js';
+ export * from './prose-model.js';
+ export * from './shell.js';
++export * from './talk.js';
+diff --git a/packages/ui/src/change/ChangeView.tsx b/packages/ui/src/change/ChangeView.tsx
+index ea7d83468..b6627ca53 100644
+--- a/packages/ui/src/change/ChangeView.tsx
++++ b/packages/ui/src/change/ChangeView.tsx
+@@ -7,6 +7,7 @@ import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
+ import { PageActions } from './PageActions.js';
+ import { PageBlock } from './PageBlock.js';
+ import { PageFolds } from './PageFolds.js';
++import { PlannerTalk } from './PlannerTalk.js';
+ import type { ActionClient } from './actions-client.js';
+ import { unopenedRedLabels } from './notice-state.js';
+ import { type ChangePage, type ChangePageState, changePage, planRunLine } from './page-model.js';
+@@ -163,6 +164,7 @@ export function ChangeView({
+     actionClient,
+     review === null ? undefined : opened,
+   );
++  const plan = actions.document?.actions.find((entry) => entry.verb === 'plan');
+   const start = planStart(actions.document, actions.pending, actions.run);
+   const openNotice = (id: string): void =>
+     setOpened((current) => (current.includes(id) ? current : [...current, id]));
+@@ -184,6 +186,13 @@ export function ChangeView({
+         outcome={planRunLine(change)}
+         now={now}
+       />
++      <PlannerTalk
++        messages={actions.talk}
++        outcome={page.state === 'unplanned' ? null : planRunLine(change)}
++        working={page.state === 'planning'}
++        pending={actions.pending}
++        onSend={plan === undefined ? null : (text) => actions.run(plan, text)}
++      />
+       <PageFolds
+         change={change}
+         state={page.state}
+diff --git a/packages/ui/src/change/actions-client.ts b/packages/ui/src/change/actions-client.ts
+index e287e3a18..1bec97dd7 100644
+--- a/packages/ui/src/change/actions-client.ts
++++ b/packages/ui/src/change/actions-client.ts
+@@ -1,4 +1,5 @@
+ import type { WebActionResult, WebActionsDocument } from '../contracts.js';
++import { type PlannerMessage, readTalk } from './talk-model.js';
+ 
+ /** A `WebActionRequest` without `change`; the client supplies the selector. */
+ export type WebActionInput =
+@@ -22,10 +23,12 @@ export interface ActionFetchInit {
+ 
+ export type ActionFetch = (input: string, init?: ActionFetchInit) => Promise<ActionFetchResponse>;
+ 
+-/** The two requests the change view makes for one change. */
++/** The requests the change view makes for one change. */
+ export interface ActionClient {
+   /** The change's actions, or null when the server reports 404. */
+   load(selector: string): Promise<WebActionsDocument | null>;
++  /** What was said about the change's plan, or null when the server keeps no conversation. */
++  talk?(selector: string): Promise<readonly PlannerMessage[] | null>;
+   /** Post one action; a 409 becomes a result that reports the running action. */
+   run(selector: string, token: string, request: WebActionInput): Promise<WebActionResult>;
+ }
+@@ -68,8 +71,11 @@ function failed(status: number, selector: string): Error {
+ /**
+  * Create the change view's actions client over `fetch`. Loads the actions with
+  * `GET <base>/api/actions/<id>` (null on 404) and posts one request with the
+- * token. The base defaults to the loopback `''`, so a plain `osq serve` page is
++ * token. A server without the conversation leaves it out, with no error. The base defaults to the loopback `''`, so a plain `osq serve` page is
+  * unchanged.
++ *
++ * @scenario web-inspection: Reading the talk
++ * @adr 019
+  */
+ export function createActionClient(fetch: ActionFetch, base = ''): ActionClient {
+   const send = fetch;
+@@ -84,6 +90,11 @@ export function createActionClient(fetch: ActionFetch, base = ''): ActionClient
+       if (!isDocument(body)) throw new Error(`unexpected actions document for ${selector}`);
+       return body;
+     },
++    async talk(selector) {
++      const path = `/api/changes/${encodeURIComponent(selector)}/talk`;
++      const response = await send(`${base}${path}`).catch(() => null);
++      return response?.status === 200 ? readTalk(await response.json()) : null;
++    },
+     async run(selector, token, request) {
+       const response = await send(actionUrl(selector, base), {
+         method: 'POST',
+diff --git a/packages/ui/src/change/useChangeActions.ts b/packages/ui/src/change/useChangeActions.ts
+index 08bb19518..d264e6e4e 100644
+--- a/packages/ui/src/change/useChangeActions.ts
++++ b/packages/ui/src/change/useChangeActions.ts
+@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
+ import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
+ import type { ActionClient, WebActionInput } from './actions-client.js';
+ import { approveInput } from './notice-state.js';
++import type { PlannerMessage } from './talk-model.js';
+ 
+ /** The retry buttons of the task list, from the same loaded actions. */
+ export interface TaskRetry {
+@@ -22,17 +23,25 @@ export interface ChangeActionsState {
+   readonly clearResult: () => void;
+   readonly reason: string;
+   readonly setReason: (reason: string) => void;
+-  /** Run one action: post it, show the answer, then load the actions again. */
+-  readonly run: (action: WebAction) => void;
++  /** Run one action: post it, show the answer, then load the actions again. Notes go to the planner. */
++  readonly run: (action: WebAction, notes?: string) => void;
++  /** What was said about the plan, or null when the server keeps no conversation. */
++  readonly talk: readonly PlannerMessage[] | null;
+   /** The task list's retry controls, derived from the same loaded document. */
+   readonly retry: TaskRetry;
+ }
+ 
+-/** The request body for one tap, without the selector the client adds. */
+-function requestFor(
++/**
++ * The request body for one tap, without the selector the client adds.
++ *
++ * @scenario web-inspection: Message sent
++ * @adr 019
++ */
++export function requestFor(
+   action: WebAction,
+   reason: string,
+   opened: readonly string[] | undefined,
++  notes?: string,
+ ): WebActionInput {
+   switch (action.verb) {
+     case 'reject':
+@@ -44,7 +53,7 @@ function requestFor(
+     case 'land':
+       return { verb: 'land' };
+     case 'plan':
+-      return { verb: 'plan' };
++      return notes === undefined ? { verb: 'plan' } : { verb: 'plan', notes };
+   }
+ }
+ 
+@@ -58,6 +67,10 @@ function failureResult(cause: unknown): WebActionResult {
+   };
+ }
+ 
++/** A client that reads no conversation has none. */
++const talkOf = (client: ActionClient, selector: string) =>
++  client.talk?.(selector) ?? Promise.resolve(null);
++
+ function taskTargets(document: WebActionsDocument | null): string[] {
+   if (document === null) return [];
+   const targets: string[] = [];
+@@ -92,6 +105,7 @@ export function useChangeActions(
+   const [pending, setPending] = useState(false);
+   const [result, setResult] = useState<WebActionResult | null>(null);
+   const [reason, setReason] = useState('');
++  const [talk, setTalk] = useState<readonly PlannerMessage[] | null>(null);
+ 
+   // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh change document reloads the actions
+   useEffect(() => {
+@@ -105,26 +119,31 @@ export function useChangeActions(
+         if (active) setDocument(null);
+       },
+     );
++    void talkOf(client, selector).then((messages) => {
++      if (active) setTalk(messages);
++    });
+     return () => {
+       active = false;
+     };
+   }, [client, selector, asOf]);
+ 
+   const run = useCallback(
+-    (action: WebAction): void => {
++    (action: WebAction, notes?: string): void => {
+       if (client === undefined || document === null || pending) return;
+       setPending(true);
+       setResult(null);
+       void client
+-        .run(selector, document.token, requestFor(action, reason, opened))
++        .run(selector, document.token, requestFor(action, reason, opened, notes))
+         .then(
+-          (answer) => setResult(answer),
++          // A message that arrived shows in the talk, so it needs no answer of its own.
++          (answer) => setResult(notes !== undefined && answer.exitCode === 0 ? null : answer),
+           (cause) => setResult(failureResult(cause)),
+         )
+-        .then(() => client.load(selector))
++        .then(() => Promise.all([client.load(selector), talkOf(client, selector)]))
+         .then(
+-          (loaded) => {
++          ([loaded, messages]) => {
+             setDocument(loaded);
++            setTalk(messages);
+             setPending(false);
+           },
+           () => setPending(false),
+@@ -141,5 +160,5 @@ export function useChangeActions(
+ 
+   const clearResult = useCallback(() => setResult(null), []);
+ 
+-  return { document, pending, result, clearResult, reason, setReason, run, retry };
++  return { document, pending, result, clearResult, reason, setReason, run, talk, retry };
+ }
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index 2bf3e46c4..f511b5342 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -9,6 +9,7 @@
+ @import "../../design/css/loop.css";
+ @import "../../design/css/figures.css";
+ @import "../../design/css/prose.css";
++@import "../../design/css/talk.css";
+ @import "../../design/css/shell.css";
+ 
+ :root {

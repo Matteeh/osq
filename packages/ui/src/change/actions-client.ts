@@ -1,4 +1,5 @@
 import type { WebActionResult, WebActionsDocument } from '../contracts.js';
+import { type PlannerMessage, readTalk } from './talk-model.js';
 
 /** A `WebActionRequest` without `change`; the client supplies the selector. */
 export type WebActionInput =
@@ -22,10 +23,12 @@ export interface ActionFetchInit {
 
 export type ActionFetch = (input: string, init?: ActionFetchInit) => Promise<ActionFetchResponse>;
 
-/** The two requests the change view makes for one change. */
+/** The requests the change view makes for one change. */
 export interface ActionClient {
   /** The change's actions, or null when the server reports 404. */
   load(selector: string): Promise<WebActionsDocument | null>;
+  /** What was said about the change's plan, or null when the server keeps no conversation. */
+  talk?(selector: string): Promise<readonly PlannerMessage[] | null>;
   /** Post one action; a 409 becomes a result that reports the running action. */
   run(selector: string, token: string, request: WebActionInput): Promise<WebActionResult>;
 }
@@ -68,8 +71,11 @@ function failed(status: number, selector: string): Error {
 /**
  * Create the change view's actions client over `fetch`. Loads the actions with
  * `GET <base>/api/actions/<id>` (null on 404) and posts one request with the
- * token. The base defaults to the loopback `''`, so a plain `osq serve` page is
+ * token. A server without the conversation leaves it out, with no error. The base defaults to the loopback `''`, so a plain `osq serve` page is
  * unchanged.
+ *
+ * @scenario web-inspection: Reading the talk
+ * @adr 019
  */
 export function createActionClient(fetch: ActionFetch, base = ''): ActionClient {
   const send = fetch;
@@ -83,6 +89,11 @@ export function createActionClient(fetch: ActionFetch, base = ''): ActionClient 
       const body: unknown = await response.json();
       if (!isDocument(body)) throw new Error(`unexpected actions document for ${selector}`);
       return body;
+    },
+    async talk(selector) {
+      const path = `/api/changes/${encodeURIComponent(selector)}/talk`;
+      const response = await send(`${base}${path}`).catch(() => null);
+      return response?.status === 200 ? readTalk(await response.json()) : null;
     },
     async run(selector, token, request) {
       const response = await send(actionUrl(selector, base), {

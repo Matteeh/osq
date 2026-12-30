@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
 import type { ActionClient, WebActionInput } from './actions-client.js';
 import { approveInput } from './notice-state.js';
+import type { PlannerMessage } from './talk-model.js';
 
 /** The retry buttons of the task list, from the same loaded actions. */
 export interface TaskRetry {
@@ -22,17 +23,25 @@ export interface ChangeActionsState {
   readonly clearResult: () => void;
   readonly reason: string;
   readonly setReason: (reason: string) => void;
-  /** Run one action: post it, show the answer, then load the actions again. */
-  readonly run: (action: WebAction) => void;
+  /** Run one action: post it, show the answer, then load the actions again. Notes go to the planner. */
+  readonly run: (action: WebAction, notes?: string) => void;
+  /** What was said about the plan, or null when the server keeps no conversation. */
+  readonly talk: readonly PlannerMessage[] | null;
   /** The task list's retry controls, derived from the same loaded document. */
   readonly retry: TaskRetry;
 }
 
-/** The request body for one tap, without the selector the client adds. */
-function requestFor(
+/**
+ * The request body for one tap, without the selector the client adds.
+ *
+ * @scenario web-inspection: Message sent
+ * @adr 019
+ */
+export function requestFor(
   action: WebAction,
   reason: string,
   opened: readonly string[] | undefined,
+  notes?: string,
 ): WebActionInput {
   switch (action.verb) {
     case 'reject':
@@ -44,7 +53,7 @@ function requestFor(
     case 'land':
       return { verb: 'land' };
     case 'plan':
-      return { verb: 'plan' };
+      return notes === undefined ? { verb: 'plan' } : { verb: 'plan', notes };
   }
 }
 
@@ -57,6 +66,10 @@ function failureResult(cause: unknown): WebActionResult {
     error: { message: cause instanceof Error ? cause.message : String(cause), next: null },
   };
 }
+
+/** A client that reads no conversation has none. */
+const talkOf = (client: ActionClient, selector: string) =>
+  client.talk?.(selector) ?? Promise.resolve(null);
 
 function taskTargets(document: WebActionsDocument | null): string[] {
   if (document === null) return [];
@@ -92,6 +105,7 @@ export function useChangeActions(
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WebActionResult | null>(null);
   const [reason, setReason] = useState('');
+  const [talk, setTalk] = useState<readonly PlannerMessage[] | null>(null);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a fresh change document reloads the actions
   useEffect(() => {
@@ -105,26 +119,31 @@ export function useChangeActions(
         if (active) setDocument(null);
       },
     );
+    void talkOf(client, selector).then((messages) => {
+      if (active) setTalk(messages);
+    });
     return () => {
       active = false;
     };
   }, [client, selector, asOf]);
 
   const run = useCallback(
-    (action: WebAction): void => {
+    (action: WebAction, notes?: string): void => {
       if (client === undefined || document === null || pending) return;
       setPending(true);
       setResult(null);
       void client
-        .run(selector, document.token, requestFor(action, reason, opened))
+        .run(selector, document.token, requestFor(action, reason, opened, notes))
         .then(
-          (answer) => setResult(answer),
+          // A message that arrived shows in the talk, so it needs no answer of its own.
+          (answer) => setResult(notes !== undefined && answer.exitCode === 0 ? null : answer),
           (cause) => setResult(failureResult(cause)),
         )
-        .then(() => client.load(selector))
+        .then(() => Promise.all([client.load(selector), talkOf(client, selector)]))
         .then(
-          (loaded) => {
+          ([loaded, messages]) => {
             setDocument(loaded);
+            setTalk(messages);
             setPending(false);
           },
           () => setPending(false),
@@ -141,5 +160,5 @@ export function useChangeActions(
 
   const clearResult = useCallback(() => setResult(null), []);
 
-  return { document, pending, result, clearResult, reason, setReason, run, retry };
+  return { document, pending, result, clearResult, reason, setReason, run, talk, retry };
 }

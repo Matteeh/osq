@@ -69,3 +69,7 @@
 .osq-prose th {
   font-weight: 600;
 }
+/* A card makes its bold line a block; inside a text bold stays in the line. */
+.osq-prose b {
+  display: inline;
+}

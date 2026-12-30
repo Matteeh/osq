@@ -230,3 +230,13 @@ The **server** is one program. It starts with \`osq serve\`.
 \`\`\`
 osq serve --port 4173
 \`\`\``;
+
+export const talk = [
+  { id: 'a', name: 'You', text: 'Can the search also look at decisions?', at: '14:02', mine: true },
+  {
+    id: 'b',
+    name: 'Planner',
+    text: 'Yes. I added it to **task 2**. Should it find retired decisions too?',
+    at: '14:06',
+  },
+];

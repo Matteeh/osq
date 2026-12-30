@@ -22,10 +22,11 @@ import {
   SaveBar,
   ServicePicture,
   SidePanel,
+  Talk,
   TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
-import { c, columns, links, loop, numbers, team, text, touches } from './sample.js';
+import { c, columns, links, loop, numbers, talk, team, text, touches } from './sample.js';
 
 const no = () => {};
 const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
@@ -164,6 +165,9 @@ export function Pieces() {
       </Section>
       <Section title="A text to read" note="Drawn from the Markdown a decision is written in.">
         <Prose>{text}</Prose>
+      </Section>
+      <Section title="A conversation" note="Your own messages stand on the right and say You.">
+        <Talk label="What was said" entries={talk} />
       </Section>
       <Section title="Agents">
         <div className="cards">

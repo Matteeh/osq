@@ -7,6 +7,7 @@ import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
 import { PageActions } from './PageActions.js';
 import { PageBlock } from './PageBlock.js';
 import { PageFolds } from './PageFolds.js';
+import { PlannerTalk } from './PlannerTalk.js';
 import type { ActionClient } from './actions-client.js';
 import { unopenedRedLabels } from './notice-state.js';
 import { type ChangePage, type ChangePageState, changePage, planRunLine } from './page-model.js';
@@ -163,6 +164,7 @@ export function ChangeView({
     actionClient,
     review === null ? undefined : opened,
   );
+  const plan = actions.document?.actions.find((entry) => entry.verb === 'plan');
   const start = planStart(actions.document, actions.pending, actions.run);
   const openNotice = (id: string): void =>
     setOpened((current) => (current.includes(id) ? current : [...current, id]));
@@ -183,6 +185,13 @@ export function ChangeView({
         start={start}
         outcome={planRunLine(change)}
         now={now}
+      />
+      <PlannerTalk
+        messages={actions.talk}
+        outcome={page.state === 'unplanned' ? null : planRunLine(change)}
+        working={page.state === 'planning'}
+        pending={actions.pending}
+        onSend={plan === undefined ? null : (text) => actions.run(plan, text)}
       />
       <PageFolds
         change={change}

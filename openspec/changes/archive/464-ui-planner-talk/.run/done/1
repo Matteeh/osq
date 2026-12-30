@@ -1,0 +1,73 @@
+---
+scope_resolver: 2
+scope_hash: sha256:1f988d59a61a1405d4df8c2cb03f6feed727d67c16ba6e0164323c5e3c3416da
+exit_code: 0
+scope_files:
+  packages/design/css/agent.css: sha256:057b6225b1d101ea97257900d17337d2d21184959d3c222313fd35b9fd1f261d
+  packages/design/css/base.css: sha256:b27869595b8f7c9cc2c9286ec9600ae9e2eb37146ce47886fdfd29327f4038b9
+  packages/design/css/controls.css: sha256:5201e5553295a4003b4065f3e1d4fc69b01568bc11a5c551e594c666dbac2ccd
+  packages/design/css/figures.css: sha256:d1e97f5555ae36621c4626a9d5376c085a308794df1b02e46d186934be20ba12
+  packages/design/css/loop.css: sha256:82288478b39ab8c0120b454bdff57028a635ca1c4ec369654b477c4ca0944d0e
+  packages/design/css/picture.css: sha256:551c371b59ef90fe45f51a5bfdd332952c9814df8c2d2e326ba12703a2d6e1da
+  packages/design/css/prose.css: sha256:81c8c0bb786c215713d0e64bdaa8fb92b6aaea19bfabd9c4a799d8d78ff5fdb5
+  packages/design/css/read.css: sha256:2f53dde94ee3b5898d858edc7480722036a09381fe9ed50418200ab088804c03
+  packages/design/css/scale.css: sha256:f5a7cfd80fada91da0b4f3bf362435c200fce8b1a8251b3e2960bf04cebed553
+  packages/design/css/shell.css: sha256:216b0d34fb43c8c07f76721c88c07a0468a8338509ae61e22c9819dc9f9fdf4d
+  packages/design/css/show.css: sha256:cd48073ada90c5ed75aa1abfcdde027f9ec00f101e0abfdfa2ada5544397941c
+  packages/design/css/talk.css: sha256:8f386d395294b3c881d298d136ea1f8c6dc3639bc46dd27c8c6438d78d3a5f9e
+  packages/design/gallery/basics.tsx: sha256:d7b44593821cce89d6f8ea36d19fd4db35a4ac555e96632fa68f58b0250fa55c
+  packages/design/gallery/demo.tsx: sha256:d38e79f106defd4b84b9ab92f1df13d8337fce052506b1ff9686cab51894fb44
+  packages/design/gallery/forms.tsx: sha256:dc87abdbef49cbc7cc66eaaee1a6b4c710ba34400c7e1927d23498dad7962124
+  packages/design/gallery/gallery.css: sha256:e160e9d2c8a8c79de9909e965e6a4a0bf7f2286f6abe894950e0321350d19bdd
+  packages/design/gallery/gallery.tsx: sha256:dd2c7acd57bcdd9415192c181d52372a2d7e08aac286aac320ed905724cae22f
+  packages/design/gallery/index.html: sha256:36444520a8eae0a5dc8f0193efdcf0cf9a0f7e951d2966a77185f7079b49b316
+  packages/design/gallery/main.tsx: sha256:707ce38808b648f03da02e2b5824ff4c6af2d9871f371a5a3d8b0a5679c28980
+  packages/design/gallery/parts.tsx: sha256:499b74ea5bbaa0a6fcaae440858d9f827fe3a9b5312f20bbcdee4301ce0e1a53
+  packages/design/gallery/pieces.tsx: sha256:d92ee5c81e91f06c0e2ab4ac0b2caac6d80a623e3e6abf803088a48505895617
+  packages/design/gallery/sample.ts: sha256:0b1d6dff36823af47d994e8679280527a7cbc9b9d02b71d18ffa6bb96235a92b
+  packages/design/index.css: sha256:9c3d983455fe291b8a95d32de3987a2f6b33d18d2812f58d336295ca36d434e5
+  packages/design/react/agent.tsx: sha256:fd21123b7064b827d51c942076315e805d8b4032729b5c28b1f61d78f3a95fec
+  packages/design/react/basics.tsx: sha256:db248c65712258d2d2400a810cbf247a92e705c6840f41b6cc08e4b37f23d199
+  packages/design/react/change.tsx: sha256:8362a7036629777c24c61c09a052239df33cd7e5813b6d03b99e1df953a0b26a
+  packages/design/react/figures.tsx: sha256:45a6cb609e46feeb9e36eceb5ab1d879bce68df931fcd36a4bcbdb7d7dfcb67f
+  packages/design/react/form.tsx: sha256:e57a1e5754473bf633c84e60e2b532e8e1ce0223309dff58b7cb3a7f26165404
+  packages/design/react/index.ts: sha256:48b6aab7c06c1f7c6b2d4ffad23406e3f157d584874707c39708ef73176e4000
+  packages/design/react/loop.tsx: sha256:cee0cf2d5b19586ffee9901ede789395047b004365e2a6e291d82c0c38f9bd9b
+  packages/design/react/menu.tsx: sha256:a4c43d22a5a4d3fbee24928e003c97a93dcbc3c4e279e7fa0ce586a063a5e96c
+  packages/design/react/picture-model.ts: sha256:6f9dff453e068c73e0954217072ab6631c29d8efc554b96d1014f85472c15fac
+  packages/design/react/picture.tsx: sha256:afb1c317f370191f5908852dcfc2f697455b3d8226f99b06d0d1d6f00b0e9ec3
+  packages/design/react/prose-model.ts: sha256:475446e075043577898bdace028a16d29cf79ba3234b5b1ef06188b12577299a
+  packages/design/react/prose.tsx: sha256:0330db816abfd5d2cbdbcd3737cdb4a174e984b01790039966321c397474bff0
+  packages/design/react/shell.tsx: sha256:8cbc0883a09b343d94abcb70a7d986835eb2883ad57557c020361a36d9ebea7f
+  packages/design/react/talk.tsx: sha256:7e808aefb554a23f08befe2a8afd32b12e83b545cd0fe01c934910ed50496923
+  packages/ui/src/change/ActionMenu.tsx: sha256:6019fb262d4789d2c762838433c5ec630c89c9a82854e9577c3acf94fbed215a
+  packages/ui/src/change/BriefPanel.tsx: sha256:43907b55448bc852270d24d4a77f71b9dc42a71eb04fd934919875795ebef03c
+  packages/ui/src/change/ChangeHeader.tsx: sha256:c36d2daad5aa1debc65b2639c50ac8a3fdfd6b3e9913d68c997bda9da6e8443b
+  packages/ui/src/change/ChangeView.tsx: sha256:52d81d4552fcc2a2da34caa9fc9bcce3ca7524cb87d588b4369b5971d71ee7a5
+  packages/ui/src/change/DeltaReview.tsx: sha256:73756d59489640f5321e20f7d587aaef3fd358679eeea2b68a046ac53d3eaa69
+  packages/ui/src/change/HandoffBlock.tsx: sha256:3b2471e15198da742ea40d713a6018577d37422d37326be7f141f0c88c3a21de
+  packages/ui/src/change/LandPanel.tsx: sha256:be2a57648b6958421e6c7f5f05602a16af0be2de0bd6d5360fd3f5608cf39055
+  packages/ui/src/change/NoticePanel.tsx: sha256:5ff27242faaa2911a13d3d7ae5e38427be6e3209000f2e38f8c9a55ff8d6cf9c
+  packages/ui/src/change/PageActions.tsx: sha256:7df34524a913ae58df0f9cee5dd04fc5bcf02b300ab49c03b221486ab8ccefbf
+  packages/ui/src/change/PageBlock.tsx: sha256:b8b510fcdced38a3b667349624c8837a7d010b9bdddd5832c6c6d452e791ff1f
+  packages/ui/src/change/PageFolds.tsx: sha256:9898515add047db0e3b1f4f8afcad3e05eb5a2ed2a428a5e8f04ce7ff8cdd85a
+  packages/ui/src/change/PlannerTalk.tsx: sha256:61f418c7f127c38ddd65ef5e8197a0041b378366b85f9d44dcdb01dd75705348
+  packages/ui/src/change/Recertifications.tsx: sha256:6083e1684d41eff399f8fde20816a3d65424dbb2259ca4d8c22b0433e6c09d76
+  packages/ui/src/change/ReviewPanel.tsx: sha256:f4245a94fc1dee1a7cfdac89c09cd0bdbdc29524002b4a84a6b5424f09a1b3e0
+  packages/ui/src/change/TaskEvidence.tsx: sha256:3ce728567b22895141700e4e788075d2ff797aff22d85b239273f1c49aa14be8
+  packages/ui/src/change/TaskRows.tsx: sha256:2077817e9529956e4b7908137a8ef77eb085490422b172128642989e6dbc21c4
+  packages/ui/src/change/actions-client.ts: sha256:82218e8b7886df744607a81854522a0c287a954eb7a068adff9a1d0d70e141e1
+  packages/ui/src/change/format.ts: sha256:8b38b4196b5f3326c893aa5c490f33bfcbb4163e19c6b502d2b7e49e0f5590e1
+  packages/ui/src/change/index.ts: sha256:bce75c372de29a94e57d3e7cc0f1cd1a0b8344b8cc4babc80a22667e294683c6
+  packages/ui/src/change/land-model.ts: sha256:4152dc894e592dda32d4a706abc9826bcf6f322cc632abcc9affab93966b79b3
+  packages/ui/src/change/notice-state.ts: sha256:21851be6a69badbfbcd965619ba3201d01b2e8d12058371f6f816285ee62e1cf
+  packages/ui/src/change/page-model.ts: sha256:8d9ccc69b8002a36c4378bec9bc5a48ebaa742135c5e094ee7275f217f5a5302
+  packages/ui/src/change/review.css: sha256:cb48221c5555206aa05abcbcf648c0253173b03d3effa8ab2ebe27021a67243c
+  packages/ui/src/change/state-model.ts: sha256:1e2c8b3dde5cbb461f5e85a2e7d57a16ab88595ea207265e9b1ba3706789ac1d
+  packages/ui/src/change/talk-model.ts: sha256:c604e7fe184ebe82b9c0943e2d87772e90233cf9ccceae5428352593841ed95d
+  packages/ui/src/change/task-model.ts: sha256:42bdfccf060c14393caee8838347768027b6c8396385ca97dcb0c220819ef3ca
+  packages/ui/src/change/useChangeActions.ts: sha256:d2e607dab532896ddbcb5b620c3ba0860f5666933ff80b65d22d6092ddf75f73
+  packages/ui/src/styles.css: sha256:5c0362c4cbc9649cfd9c82b6b83db60f566899f405e48bc2cd65e59f87ef1241
+  tests/ui-planner-talk.test.tsx: sha256:7a772df29486eea7f6e5cfc6c19e785b67e95dfd9286019cf8f8b7b7d3ac3f3b
+---
+2026-12-30T23:01:20.101Z

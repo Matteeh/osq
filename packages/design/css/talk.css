@@ -1,0 +1,32 @@
+/* A conversation: one message below the other, your own ones to the right. */
+.osq-talk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.osq-talk > li {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  max-width: min(100%, 75ch);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+}
+.osq-talk > li.mine {
+  align-self: flex-end;
+  max-width: min(90%, 65ch);
+  border-color: transparent;
+  background: var(--accent-soft);
+}
+.osq-talk > li.mine .osq-note {
+  color: var(--fg);
+}
+.osq-talk .osq-note b {
+  display: inline;
+}

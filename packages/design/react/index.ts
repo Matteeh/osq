@@ -10,3 +10,4 @@ export * from './picture-model.js';
 export * from './prose.js';
 export * from './prose-model.js';
 export * from './shell.js';
+export * from './talk.js';
