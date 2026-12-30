@@ -1,119 +1,139 @@
 import type { ReactElement } from 'react';
-import type { DocsSite } from '../contracts.js';
-import type { Route } from '../router.js';
-import { DocsLink } from './DocsLink.js';
-
-type CapabilityPage = DocsSite['capabilities'][number];
+import { useState } from 'react';
+import { More } from '../../../design/react/basics.js';
+import { TextField } from '../../../design/react/form.js';
+import { Prose } from '../../../design/react/prose.js';
+import { routeToHash } from '../router.js';
+import { type CapabilityDoc, codeOf, findRules } from './docs-model.js';
+import { DecisionRow, DocsBack, DocsRow } from './parts.js';
 
 export interface DocsCapabilityProps {
-  readonly page: CapabilityPage;
-  readonly onNavigate: (route: Route) => void;
+  readonly page: CapabilityDoc;
+}
+
+type Rule = CapabilityDoc['requirements'][number];
+
+/** A list this long gets a field to find something in it. */
+const LONG = 10;
+
+/** One scenario, and the code and tests that name it. */
+function Scenario({
+  page,
+  rule,
+  name,
+}: {
+  readonly page: CapabilityDoc;
+  readonly rule: Rule;
+  readonly name: string;
+}): ReactElement {
+  const code = codeOf(page, rule.name, name);
+  return (
+    <li>
+      {name}
+      {code?.functions.map((fn) => (
+        <small key={`${fn.file}:${fn.line}`} className="osq-mono docs-code">
+          {fn.name} {fn.file}:{fn.line}
+        </small>
+      ))}
+      {code?.tests.map((test) => (
+        <small key={test} className="osq-mono docs-code">
+          test {test}
+        </small>
+      ))}
+    </li>
+  );
+}
+
+function Requirements({ page }: DocsCapabilityProps): ReactElement {
+  const [find, setFind] = useState('');
+  const shown = findRules(page, find);
+  return (
+    <section>
+      <h3 className="osq-heading">{`Requirements: ${page.requirements.length}`}</h3>
+      {page.requirements.length > LONG ? (
+        <div className="docs-find">
+          <TextField
+            label="Find a requirement"
+            type="search"
+            value={find}
+            onChange={(event) => setFind(event.currentTarget.value)}
+          />
+        </div>
+      ) : null}
+      {shown.length === 0 ? <p className="osq-text">Nothing has these words.</p> : null}
+      {shown.map((rule) => (
+        <More key={rule.name} label={rule.name}>
+          <div className="osq-stack tight">
+            <Prose>{rule.shall}</Prose>
+            <h4 className="osq-subheading">Checked by</h4>
+            <ul className="osq-list">
+              {rule.scenarios.map((name) => (
+                <Scenario key={name} page={page} rule={rule} name={name} />
+              ))}
+            </ul>
+          </div>
+        </More>
+      ))}
+    </section>
+  );
 }
 
 /**
- * One capability page: group, purpose, requirements with their SHALL sentence
- * and scenario names, decisions, code ownership, the code map when present,
- * and recent changes, each linking to its change view.
+ * One capability: what it is for, the decisions behind it, its requirements with
+ * the code that names them, the newest changes to it and the files it owns.
  *
- * @scenario web-inspection: Capability and ADR views
- * @adr 016
+ * @scenario web-inspection: Capability page
+ * @adr 020
+ * @adr 036
  */
-export function DocsCapability({ page, onNavigate }: DocsCapabilityProps): ReactElement {
+export function DocsCapability({ page }: DocsCapabilityProps): ReactElement {
   return (
-    <section className="view docs-view" aria-labelledby="docs-capability-title">
-      <h2 id="docs-capability-title">{page.name}</h2>
-      <p className="docs-meta">Group: {page.group ?? 'ungrouped'}</p>
-      <p className="docs-purpose">{page.purpose}</p>
-
-      <h3>Requirements</h3>
-      <ul className="docs-requirements">
-        {page.requirements.map((requirement) => (
-          <li key={requirement.name}>
-            <h4>{requirement.name}</h4>
-            <p className="docs-body">{requirement.shall}</p>
-            <ul className="docs-scenarios">
-              {requirement.scenarios.map((scenario) => (
-                <li key={scenario}>Scenario: {scenario}</li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-
-      <h3>Decisions</h3>
-      {page.decisions.length === 0 ? (
-        <p className="docs-none">None</p>
-      ) : (
-        <ul className="docs-list">
-          {page.decisions.map((decision) => (
-            <li key={decision.number}>
-              <DocsLink
-                route={{ name: 'docs-adr', number: decision.number }}
-                onNavigate={onNavigate}
-              >
-                ADR {decision.number}: {decision.title}
-              </DocsLink>
-              : {decision.rule}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <h3>Code ownership</h3>
-      <ul className="docs-list">
-        {page.ownership.map((glob) => (
-          <li key={glob}>
-            <code className="docs-glob">{glob}</code>
-          </li>
-        ))}
-      </ul>
-
-      {page.codeMap === null ? null : (
-        <>
-          <h3>Code map</h3>
-          {page.codeMap.map((entry) => (
-            <section key={`${entry.requirement}: ${entry.scenario}`} className="docs-code-map">
-              <h4>
-                {entry.requirement}: {entry.scenario}
-              </h4>
-              <ul className="docs-list">
-                {entry.functions.map((fn) => (
-                  <li key={`${fn.file}:${fn.line}`}>
-                    <code className="docs-path">
-                      {fn.file}:{fn.line}
-                    </code>{' '}
-                    {fn.name}
-                  </li>
-                ))}
-                {entry.tests.map((test) => (
-                  <li key={test}>
-                    <code className="docs-path">test {test}</code>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </>
-      )}
-
-      <h3>Recent changes</h3>
-      {page.recentChanges.length === 0 ? (
-        <p className="docs-none">None</p>
-      ) : (
-        <ul className="docs-list">
-          {page.recentChanges.map((change) => (
-            <li key={change.id}>
-              <DocsLink
-                route={{ name: 'change', folderKey: change.folder }}
-                onNavigate={onNavigate}
-              >
-                {change.id}
-              </DocsLink>{' '}
-              {change.archivedOn ?? 'undated'}: {change.goal}
-            </li>
-          ))}
-        </ul>
-      )}
+    <section className="view osq osq-stack" aria-labelledby="docs-capability-title">
+      <div>
+        <DocsBack />
+        <h2 id="docs-capability-title" className="osq-title">
+          {page.name}
+        </h2>
+        {page.group === null ? null : <p className="osq-note">{`Part of ${page.group}`}</p>}
+      </div>
+      <Prose>{page.purpose}</Prose>
+      <Requirements page={page} />
+      {page.decisions.length > 0 ? (
+        <section>
+          <h3 className="osq-heading">Decisions behind it</h3>
+          <div className="docs-rows">
+            {page.decisions.map((decision) => (
+              <DecisionRow key={decision.number} page={decision} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {page.recentChanges.length > 0 ? (
+        <section>
+          <h3 className="osq-heading">Newest changes to it</h3>
+          <div className="docs-rows">
+            {page.recentChanges.map((change) => (
+              <DocsRow
+                key={change.folder}
+                href={routeToHash({ name: 'change', folderKey: change.folder })}
+                title={`${change.id} ${change.goal}`}
+                note={change.archivedOn ?? undefined}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+      {page.ownership.length > 0 ? (
+        <More label="Files it owns">
+          <ul className="osq-list">
+            {page.ownership.map((glob) => (
+              <li key={glob} className="osq-mono">
+                {glob}
+              </li>
+            ))}
+          </ul>
+        </More>
+      ) : null}
     </section>
   );
 }

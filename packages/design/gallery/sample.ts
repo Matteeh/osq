@@ -206,3 +206,21 @@ export const numbers = {
     { id: 'd', name: '28 Dec', size: 37 },
   ],
 };
+
+export const text = `## Decision
+
+The **server** is one program. It starts with \`osq serve\`.
+
+1. Read the request.
+2. Call the feature:
+   - never two at once;
+   - never without a check.
+
+| Layer | Knows about |
+| --- | --- |
+| transport | HTTP |
+| features | changes and tasks |
+
+\`\`\`
+osq serve --port 4173
+\`\`\``;

@@ -73,16 +73,18 @@ function ReportRoute({
 function DocsRoute({
   documents,
   route,
-  onNavigate,
+  find,
+  onFind,
 }: {
   readonly documents: DashboardSnapshot;
   readonly route: Route;
-  readonly onNavigate: (route: Route) => void;
+  readonly find: string;
+  readonly onFind: (find: string) => void;
 }): ReactElement {
   if (documents.docs === null || documents.docs === undefined) {
     return <EmptyState>No docs are available yet.</EmptyState>;
   }
-  return <DocsView site={documents.docs} route={route} onNavigate={onNavigate} />;
+  return <DocsView site={documents.docs} route={route} find={find} onFind={onFind} />;
 }
 
 function ChangeRoute({
@@ -120,6 +122,8 @@ function ChangeRoute({
 type ScreenProps = Omit<AppProps, 'loading'> & {
   readonly filter: ChangeFilter;
   readonly onFilter: (filter: ChangeFilter) => void;
+  readonly find: string;
+  readonly onFind: (find: string) => void;
 };
 
 /** The one screen a route opens. */
@@ -147,7 +151,9 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
         />
       );
     default:
-      return <DocsRoute documents={documents} route={route} onNavigate={onNavigate} />;
+      return (
+        <DocsRoute documents={documents} route={route} find={rest.find} onFind={rest.onFind} />
+      );
   }
 }
 
@@ -161,6 +167,7 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
 export function App(props: AppProps): ReactElement {
   const { route, documents, loading, error, onRefresh, server } = props;
   const [filter, setFilter] = useState<ChangeFilter>('open');
+  const [find, setFind] = useState('');
   const waitingForFirst = loading && !screenReady(route, documents);
   return (
     <AppShell
@@ -183,7 +190,7 @@ export function App(props: AppProps): ReactElement {
         <p className="state">Loading…</p>
       ) : (
         <ScreenGuard key={routeToHash(route)} documents={documents} onRetry={onRefresh}>
-          <Screen {...props} filter={filter} onFilter={setFilter} />
+          <Screen {...props} filter={filter} onFilter={setFilter} find={find} onFind={setFind} />
         </ScreenGuard>
       )}
     </AppShell>

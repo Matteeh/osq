@@ -7,4 +7,6 @@ export * from './loop.js';
 export * from './menu.js';
 export * from './picture.js';
 export * from './picture-model.js';
+export * from './prose.js';
+export * from './prose-model.js';
 export * from './shell.js';

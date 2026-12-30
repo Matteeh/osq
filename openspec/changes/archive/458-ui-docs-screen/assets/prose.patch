@@ -1,0 +1,70 @@
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -17,6 +17,7 @@
+   OpenNotice,
+   Panel,
+   PartBox,
++  Prose,
+   Raw,
+   SaveBar,
+   ServicePicture,
+@@ -24,7 +25,7 @@
+   TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+-import { c, columns, links, loop, numbers, team, touches } from './sample.js';
++import { c, columns, links, loop, numbers, team, text, touches } from './sample.js';
+ 
+ const no = () => {};
+ const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
+@@ -161,6 +162,9 @@
+           <Columns label="Finished each week" columns={numbers.columns} />
+         </div>
+       </Section>
++      <Section title="A text to read" note="Drawn from the Markdown a decision is written in.">
++        <Prose>{text}</Prose>
++      </Section>
+       <Section title="Agents">
+         <div className="cards">
+           {team.map((a) => (
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -206,3 +206,21 @@
+     { id: 'd', name: '28 Dec', size: 37 },
+   ],
+ };
++
++export const text = `## Decision
++
++The **server** is one program. It starts with \`osq serve\`.
++
++1. Read the request.
++2. Call the feature:
++   - never two at once;
++   - never without a check.
++
++| Layer | Knows about |
++| --- | --- |
++| transport | HTTP |
++| features | changes and tasks |
++
++\`\`\`
++osq serve --port 4173
++\`\`\``;
+--- a/packages/design/index.css
++++ b/packages/design/index.css
+@@ -10,4 +10,5 @@
+ @import "./css/picture.css";
+ @import "./css/loop.css";
+ @import "./css/figures.css";
++@import "./css/prose.css";
+ @import "./css/shell.css";
+--- a/packages/design/react/index.ts
++++ b/packages/design/react/index.ts
+@@ -7,4 +7,6 @@
+ export * from './menu.js';
+ export * from './picture.js';
+ export * from './picture-model.js';
++export * from './prose.js';
++export * from './prose-model.js';
+ export * from './shell.js';

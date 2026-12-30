@@ -1,70 +1,72 @@
 import type { ReactElement } from 'react';
-import type { DocsSite } from '../contracts.js';
-import type { Route } from '../router.js';
-import { DocsLink } from './DocsLink.js';
-
-type AdrPage = DocsSite['adrs'][number];
+import { More, Notice, Pill } from '../../../design/react/basics.js';
+import { plainWords } from '../../../design/react/prose-model.js';
+import { Prose } from '../../../design/react/prose.js';
+import { routeToHash } from '../router.js';
+import type { DecisionDoc } from './docs-model.js';
+import { DocsBack } from './parts.js';
 
 export interface DocsAdrProps {
-  readonly page: AdrPage;
-  readonly onNavigate: (route: Route) => void;
+  readonly page: DecisionDoc;
 }
 
-/** The capabilities an ADR applies to, as links or `none`. */
-function AppliesTo({
-  page,
-  onNavigate,
-}: {
-  readonly page: AdrPage;
-  readonly onNavigate: (route: Route) => void;
-}): ReactElement {
-  if (page.capabilities.length === 0) return <span>none</span>;
-  return (
-    <>
-      {page.capabilities.map((name, index) => (
-        <span key={name}>
-          {index > 0 ? ', ' : null}
-          <DocsLink route={{ name: 'docs-capability', capability: name }} onNavigate={onNavigate}>
-            {name}
-          </DocsLink>
-        </span>
+/** The capabilities a decision is for. A long list opens on a press. */
+function AppliesTo({ names }: { readonly names: readonly string[] }): ReactElement | null {
+  if (names.length === 0) return null;
+  const list = (
+    <ul className="docs-names">
+      {names.map((name) => (
+        <li key={name}>
+          <a href={routeToHash({ name: 'docs-capability', capability: name })}>{name}</a>
+        </li>
       ))}
-    </>
+    </ul>
+  );
+  return (
+    <More
+      label={`Applies to ${names.length === 1 ? '1 capability' : `${names.length} capabilities`}`}
+    >
+      {list}
+    </More>
   );
 }
 
 /**
- * One ADR page: its status, a link to its successor when superseded, links to
- * the capabilities it applies to, its rule, and its body as preformatted text.
+ * One decision: whether it is in force, the rule it sets, what it applies to and
+ * the whole text, drawn to be read.
  *
- * @scenario web-inspection: Capability and ADR views
- * @adr 016
+ * @scenario web-inspection: Decision page
+ * @adr 020
+ * @adr 036
  */
-export function DocsAdr({ page, onNavigate }: DocsAdrProps): ReactElement {
+export function DocsAdr({ page }: DocsAdrProps): ReactElement {
   return (
-    <section className="view docs-view" aria-labelledby="docs-adr-title">
-      <h2 id="docs-adr-title">
-        ADR {page.number}: {page.title}
-      </h2>
-      <p className="docs-meta">
-        Status: {page.status}
+    <section className="view osq osq-stack" aria-labelledby="docs-adr-title">
+      <div>
+        <DocsBack />
+        <h2 id="docs-adr-title" className="osq-title">
+          {page.title}
+        </h2>
+      </div>
+      <div className="osq-row">
+        <span className="osq-note">{`Decision ${page.number}`}</span>
+        <Pill tone={page.status === 'accepted' ? 'green' : 'neutral'}>{page.status}</Pill>
         {page.supersededBy === null ? null : (
-          <>
-            , superseded by{' '}
-            <DocsLink
-              route={{ name: 'docs-adr', number: page.supersededBy }}
-              onNavigate={onNavigate}
-            >
-              ADR {page.supersededBy}
-            </DocsLink>
-          </>
+          <a
+            className="docs-back"
+            href={routeToHash({ name: 'docs-adr', number: page.supersededBy })}
+          >
+            {`Replaced by ${page.supersededBy}`}
+          </a>
         )}
-      </p>
-      <p className="docs-meta">
-        Applies to: <AppliesTo page={page} onNavigate={onNavigate} />
-      </p>
-      {page.rule === '' ? null : <p className="docs-rule">Rule: {page.rule}</p>}
-      <pre className="docs-body">{page.body}</pre>
+      </div>
+      {page.rule === '' ? null : (
+        <Notice tone="accent" title="The rule">
+          {plainWords(page.rule)}
+        </Notice>
+      )}
+      <AppliesTo names={page.capabilities} />
+      <Prose>{page.body}</Prose>
     </section>
   );
 }

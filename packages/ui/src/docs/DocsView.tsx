@@ -4,39 +4,39 @@ import type { Route } from '../router.js';
 import { DocsAdr } from './DocsAdr.js';
 import { DocsCapability } from './DocsCapability.js';
 import { DocsIndex } from './DocsIndex.js';
+import { DocsBack } from './parts.js';
 
 export interface DocsViewProps {
   readonly site: DocsSite;
   readonly route: Route;
-  readonly onNavigate: (route: Route) => void;
+  readonly find: string;
+  readonly onFind: (find: string) => void;
 }
 
-/** A name or number the site lacks shows one line instead of a page. */
+/** A name or number the docs lack. */
 function NoSuchPage(): ReactElement {
-  return <p className="state state-empty">No such page.</p>;
+  return (
+    <section className="view osq">
+      <DocsBack />
+      <p className="osq-text">No such page.</p>
+    </section>
+  );
 }
 
 /**
- * The docs section: the index, one capability page, or one ADR page, chosen by
- * the route. A capability name or ADR number the site lacks shows
- * `No such page.`.
+ * The docs screen: the index, one capability or one decision, chosen by the route.
  *
- * @scenario web-inspection: Docs index view
- * @scenario web-inspection: Capability and ADR views
- * @adr 016
+ * @scenario web-inspection: Docs pages that are not there
+ * @adr 020
  */
-export function DocsView({ site, route, onNavigate }: DocsViewProps): ReactElement {
+export function DocsView({ site, route, find, onFind }: DocsViewProps): ReactElement {
   if (route.name === 'docs-capability') {
     const page = site.capabilities.find((entry) => entry.name === route.capability);
-    return page === undefined ? (
-      <NoSuchPage />
-    ) : (
-      <DocsCapability page={page} onNavigate={onNavigate} />
-    );
+    return page === undefined ? <NoSuchPage /> : <DocsCapability page={page} />;
   }
   if (route.name === 'docs-adr') {
     const page = site.adrs.find((entry) => entry.number === route.number);
-    return page === undefined ? <NoSuchPage /> : <DocsAdr page={page} onNavigate={onNavigate} />;
+    return page === undefined ? <NoSuchPage /> : <DocsAdr page={page} />;
   }
-  return <DocsIndex site={site} onNavigate={onNavigate} />;
+  return <DocsIndex site={site} find={find} onFind={onFind} />;
 }

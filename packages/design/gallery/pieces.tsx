@@ -17,6 +17,7 @@ import {
   OpenNotice,
   Panel,
   PartBox,
+  Prose,
   Raw,
   SaveBar,
   ServicePicture,
@@ -24,7 +25,7 @@ import {
   TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
-import { c, columns, links, loop, numbers, team, touches } from './sample.js';
+import { c, columns, links, loop, numbers, team, text, touches } from './sample.js';
 
 const no = () => {};
 const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
@@ -160,6 +161,9 @@ export function Pieces() {
           <Bars label="Why work stopped" rows={numbers.bars} />
           <Columns label="Finished each week" columns={numbers.columns} />
         </div>
+      </Section>
+      <Section title="A text to read" note="Drawn from the Markdown a decision is written in.">
+        <Prose>{text}</Prose>
       </Section>
       <Section title="Agents">
         <div className="cards">

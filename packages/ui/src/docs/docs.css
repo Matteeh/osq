@@ -1,80 +1,46 @@
-.docs-view {
-  min-width: 0;
-}
-
-.docs-group {
-  margin-top: 1rem;
-}
-
-.docs-list {
-  margin: 0.35rem 0 0;
-  padding-left: 1.1rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-}
-
-.docs-meta {
-  margin: 0.2rem 0 0;
-  color: var(--muted);
-}
-
-.docs-purpose,
-.docs-rule {
-  margin: 0.5rem 0 0;
+/* Rows next to each other when there is room. */
+.docs-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  column-gap: var(--s5);
+  margin-top: var(--s2);
   overflow-wrap: anywhere;
 }
-
-.docs-none {
-  margin: 0.35rem 0 0;
-  color: var(--muted);
+.docs-find {
+  max-width: 420px;
 }
-
-.docs-requirements {
-  list-style: none;
+h3 + .docs-find {
+  margin: var(--s3) 0;
+}
+.docs-code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.docs-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.docs-names {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s4);
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+.docs-names a {
   display: flex;
-  flex-direction: column;
-  gap: 1rem;
+  align-items: center;
+  min-height: var(--tap);
 }
-
-.docs-requirements h4,
-.docs-code-map h4 {
-  margin: 0;
+.docs-rows a {
+  min-height: var(--tap);
 }
-
-.docs-scenarios {
-  margin: 0.35rem 0 0;
-  padding-left: 1.1rem;
-  color: var(--muted);
-}
-
-.docs-code-map {
-  margin-top: 0.75rem;
-}
-
-/* The ADR body and the spec text wrap instead of scrolling sideways. */
-.docs-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin: 0.35rem 0 0;
-  padding: 0.5rem 0.75rem;
-  background: var(--bg);
-  border: 1px solid var(--line);
-  border-radius: 0.35rem;
-}
-
-.docs-path {
-  overflow-wrap: anywhere;
-}
-
-.docs-glob {
-  overflow-wrap: anywhere;
-}
-
-@media (max-width: 40rem) {
-  .docs-body {
-    padding: 0.35rem 0.5rem;
-  }
+/* Two lines say what a page is about; the page has all of it. */
+.docs-rows .osq-item small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }

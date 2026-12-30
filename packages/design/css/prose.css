@@ -1,0 +1,71 @@
+/* A text to read from top to bottom, like a decision. */
+.osq-prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  overflow-wrap: anywhere;
+}
+.osq-prose > :is(p, ul, ol, h3, h4) {
+  max-width: 75ch;
+}
+.osq-prose :is(p, ul, ol, pre, h3, h4) {
+  margin: 0;
+}
+.osq-prose :is(h3, h4) {
+  font-family: var(--display);
+  font-weight: 600;
+  line-height: 1.3;
+}
+.osq-prose h3 {
+  margin-top: var(--s4);
+  font-size: var(--t3);
+}
+.osq-prose h4 {
+  margin-top: var(--s2);
+  font-size: var(--t2);
+}
+.osq-prose > :first-child {
+  margin-top: 0;
+}
+.osq-prose :is(ul, ol) {
+  padding-left: var(--s5);
+}
+.osq-prose li + li,
+.osq-prose li > * + *:not(span) {
+  margin-top: var(--s1);
+}
+.osq-prose code {
+  padding: 1px var(--s1);
+  border-radius: var(--r1);
+  background: var(--pill);
+  color: var(--pill-fg);
+  font: 400 0.9em / 1.4 var(--mono);
+}
+.osq-prose pre {
+  padding: var(--s3);
+  border-radius: var(--r2);
+  background: var(--pill);
+  color: var(--fg);
+  font: 400 var(--t1) / 1.5 var(--mono);
+  white-space: pre-wrap;
+}
+/* A table may be wider than a phone; only the table scrolls. */
+.osq-prose .wide {
+  overflow-x: auto;
+}
+.osq-prose table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.osq-prose :is(th, td) {
+  min-width: 12ch;
+  padding: var(--s2) var(--s3) var(--s2) 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--fg);
+  font: 400 var(--t1) / 1.5 var(--sans);
+  text-align: left;
+  vertical-align: top;
+}
+.osq-prose th {
+  font-weight: 600;
+}

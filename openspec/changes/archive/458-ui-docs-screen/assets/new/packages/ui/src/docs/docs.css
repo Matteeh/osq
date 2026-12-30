@@ -1,0 +1,46 @@
+/* Rows next to each other when there is room. */
+.docs-rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  column-gap: var(--s5);
+  margin-top: var(--s2);
+  overflow-wrap: anywhere;
+}
+.docs-find {
+  max-width: 420px;
+}
+h3 + .docs-find {
+  margin: var(--s3) 0;
+}
+.docs-code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.docs-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.docs-names {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.docs-names a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+.docs-rows a {
+  min-height: var(--tap);
+}
+/* Two lines say what a page is about; the page has all of it. */
+.docs-rows .osq-item small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
