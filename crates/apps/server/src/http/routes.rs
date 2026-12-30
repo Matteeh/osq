@@ -8,12 +8,19 @@ use axum::extract::RawPathParams;
 use axum::routing::get;
 use serde_json::{Map, Value};
 
+use super::actions::{self, Tap, TapSlot, Token};
+use super::guard::Guard;
 use super::{answers, events};
 use crate::{Announcer, Dispatch};
 
-/// Builds the router with one route per operation path, the event streams and
-/// a JSON fallback.
-pub(crate) fn router(dispatch: Dispatch, announcer: &Announcer) -> Router {
+/// Builds the router with one route per operation path, the event streams,
+/// the taps and a JSON fallback.
+pub(crate) fn router(
+    dispatch: Dispatch,
+    announcer: &Announcer,
+    token: &Token,
+    guard: &Guard,
+) -> Router {
     let projects = dispatch.projects().to_vec();
     let operations = dispatch.operations();
     let dispatch = Arc::new(dispatch);
@@ -23,6 +30,31 @@ pub(crate) fn router(dispatch: Dispatch, announcer: &Announcer) -> Router {
         router = router.route(&format!("/p/{}/api/events", project.name), stream.clone());
         if index == 0 {
             router = router.route("/api/events", stream);
+        }
+        let slot = TapSlot::new();
+        let prefixed_prefix = format!("/p/{}/api/actions/", project.name);
+        let prefixed = actions::route(Tap::new(
+            Arc::clone(&dispatch),
+            token.clone(),
+            slot.clone(),
+            project.name.clone(),
+            prefixed_prefix,
+            guard.clone(),
+        ));
+        router = router.route(
+            &format!("/p/{}/api/actions/{{change}}", project.name),
+            prefixed,
+        );
+        if index == 0 {
+            let bare = actions::route(Tap::new(
+                Arc::clone(&dispatch),
+                token.clone(),
+                slot,
+                project.name.clone(),
+                "/api/actions/".to_owned(),
+                guard.clone(),
+            ));
+            router = router.route("/api/actions/{change}", bare);
         }
         for operation in &operations {
             let Some(path) = &operation.path else {

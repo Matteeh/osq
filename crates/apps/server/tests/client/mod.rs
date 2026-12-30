@@ -45,7 +45,7 @@ pub fn request(
 }
 
 /// Writes one raw request, reads to the end and parses the answer.
-fn send(address: SocketAddr, text: &str) -> Response {
+pub fn send(address: SocketAddr, text: &str) -> Response {
     let mut stream = TcpStream::connect(address).expect("the server accepts connections");
     stream
         .set_read_timeout(Some(READ_TIMEOUT))

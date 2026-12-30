@@ -18,6 +18,8 @@ checks:
   - crates/apps/server/tests/mcp.rs
   - crates/apps/cli/tests/registry_tools.rs
   - crates/apps/cli/tests/mcp_cli.rs
+  - crates/apps/server/tests/acts.rs
+  - crates/apps/server/tests/taps.rs
 ---
 # 034. Rust server
 
@@ -300,16 +302,18 @@ over several machines waits for it.
 - `crates/apps/server/tests/tools.rs`, `mcp.rs` there and
   `crates/apps/cli/tests/mcp_cli.rs` prove that MCP answers both protocol
   versions with tools built from the registry.
+- `crates/apps/server/tests/acts.rs` and `taps.rs` there prove that a tap runs
+  its command through `run_command`, that only osq's own page can write, and
+  that one tap runs at a time.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| Origin and token guard every write; one tap at a time | `rust-server-actions` |
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
 | A file change reaches a connected browser | `rust-server-events` |
-| A tap and a forwarded command run `run_command` | `rust-server-actions` |
+| A forwarded command runs `run_command` | `rust-server-forward` |
 | A release build holds the dashboard, and any other build needs no Node | `rust-server-ui` |
 
 ## Consequences

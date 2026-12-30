@@ -1,7 +1,7 @@
 //! The retry feature's `Feature` implementation.
 
 use osq_core::{
-    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+    Access, Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
 };
 
 use crate::retry;
@@ -35,7 +35,8 @@ impl Feature for RetryFeature {
             .with_argument(
                 "<task|change>",
                 "the task number, or `change` for the change itself",
-            ),
+            )
+            .with_access(Access::Human),
         ]
     }
 

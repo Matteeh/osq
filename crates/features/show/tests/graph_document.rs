@@ -74,7 +74,7 @@ fn node<'a>(document: &'a Value, folder: &str) -> &'a Value {
 #[test]
 fn graph_operation_offered() {
     let operations = ShowFeature.operations();
-    assert_eq!(operations.len(), 2, "two operations are offered");
+    assert_eq!(operations.len(), 3, "three operations are offered");
     assert_eq!(operations[0].name, "change");
     let graph = &operations[1];
     assert_eq!(graph.name, "graph");
@@ -85,6 +85,7 @@ fn graph_operation_offered() {
     assert_eq!(graph.access, Access::Read);
     assert_eq!(graph.path.as_deref(), Some("graph"));
     assert!(graph.inputs.is_empty(), "no input is declared");
+    assert_eq!(operations[2].name, "actions");
 
     let root = scratch("graph_document", "graph-operation-offered");
     write(&root.join("osq.toml"), "[vcs]\nenabled = \"yes\"\n");

@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
-use osq_kernel_config::{Config, VcsConfig, load_config};
+use osq_kernel_config::{Config, Harness, VcsConfig, load_config};
 use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
     read_stack_circles,
@@ -178,6 +178,11 @@ impl Facts {
     /// Whether osq may write to git.
     pub(crate) fn vcs_enabled(&self) -> bool {
         self.config.vcs.enabled
+    }
+
+    /// Whether `osq.toml` names a `[planner]` whose harness is `pi`.
+    pub(crate) fn planner_is_pi(&self) -> bool {
+        self.config.planner_named && self.config.planner.harness == Harness::Pi
     }
 
     /// The land mode a change takes when its proposal names none.

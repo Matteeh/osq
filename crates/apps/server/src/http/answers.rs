@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use crate::{Caller, Dispatch, DispatchError, Request};
 
 /// Builds a JSON answer on one line with the answer headers, in byte order.
-fn json(status: StatusCode, document: &Value) -> Response {
+pub(crate) fn json(status: StatusCode, document: &Value) -> Response {
     (
         status,
         [
@@ -28,11 +28,14 @@ pub(crate) fn error(status: StatusCode, message: &str) -> Response {
 }
 
 /// Answers a refused method with 405 and its `Allow` header.
-pub(crate) fn method_not_allowed() -> Response {
+pub(crate) fn method_not_allowed(tap: bool) -> Response {
+    let allow = if tap {
+        HeaderValue::from_static("GET, HEAD, POST")
+    } else {
+        HeaderValue::from_static("GET, HEAD")
+    };
     let mut response = error(StatusCode::METHOD_NOT_ALLOWED, "method not allowed");
-    response
-        .headers_mut()
-        .insert(header::ALLOW, HeaderValue::from_static("GET, HEAD"));
+    response.headers_mut().insert(header::ALLOW, allow);
     response
 }
 
@@ -66,7 +69,7 @@ pub(crate) async fn call(
 }
 
 /// Answers a refusal from the door with the status of its kind.
-fn dispatch_error(error: &DispatchError) -> Response {
+pub(crate) fn dispatch_error(error: &DispatchError) -> Response {
     let status = match error {
         DispatchError::NotAllowed(_) => StatusCode::FORBIDDEN,
         DispatchError::UnknownProject(_) | DispatchError::UnknownOperation(_) => {
@@ -77,7 +80,7 @@ fn dispatch_error(error: &DispatchError) -> Response {
 }
 
 /// Answers a failure from a feature with the status of its kind.
-fn feature_error(error: &FeatureError) -> Response {
+pub(crate) fn feature_error(error: &FeatureError) -> Response {
     let status = match error {
         FeatureError::Usage { .. } => StatusCode::BAD_REQUEST,
         FeatureError::NotFound { .. } | FeatureError::UnknownOperation { .. } => {

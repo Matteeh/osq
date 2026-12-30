@@ -2,6 +2,7 @@
 //!
 //! A feature crate depends only on kernel crates and core, never on another feature (ADR 022).
 
+mod actions;
 mod archived;
 mod clock;
 mod digest;
@@ -17,6 +18,7 @@ mod model;
 mod planning;
 mod runs;
 mod runs_after;
+mod source;
 mod spec;
 mod status;
 mod tasks;

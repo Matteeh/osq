@@ -9,7 +9,9 @@ mod serve;
 mod watch;
 
 pub use connect::McpFeature;
-pub use dispatch::{Caller, Dispatch, DispatchError, Project, Request, Tool, ToolAnswer};
+pub use dispatch::{
+    Action, ActionResult, Caller, Dispatch, DispatchError, Project, Request, Tool, ToolAnswer,
+};
 pub use http::{Announcer, HttpServer, HttpSettings};
 pub use mcp::McpServer;
 pub use serve::ServeFeature;

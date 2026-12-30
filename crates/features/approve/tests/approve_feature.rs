@@ -2,7 +2,7 @@
 
 mod support;
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError};
+use osq_core::{Access, Command, CommandGroup, Feature, FeatureError};
 use osq_feature_approve::ApproveFeature;
 
 use support::{run_args, scratch};
@@ -33,7 +33,8 @@ fn approve_feature_commands() {
         .with_option(
             "--ignore-dirty",
             "approve despite uncommitted changes in task scope",
-        ),
+        )
+        .with_access(Access::Human),
         "the approve command"
     );
     assert_eq!(
@@ -45,7 +46,8 @@ fn approve_feature_commands() {
         )
         .in_group(CommandGroup::Everyday)
         .with_argument("<id>", "the change's id or full folder name")
-        .with_option("--reason <text>", "reason for rejecting the change"),
+        .with_option("--reason <text>", "reason for rejecting the change")
+        .with_access(Access::Human),
         "the reject command"
     );
 }

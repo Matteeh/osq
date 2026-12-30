@@ -9,9 +9,11 @@ use osq_core::{Access, Call, Operation};
 use osq_kernel_loop::{OperationRun, Registry, run_operation};
 use serde_json::Value;
 
+mod actions;
 mod project;
 mod tools;
 
+pub use actions::{Action, ActionResult};
 pub use project::Project;
 pub use tools::{Tool, ToolAnswer};
 
@@ -109,6 +111,14 @@ impl Dispatch {
         }
     }
 
+    /// Finds the served project with this name.
+    fn project(&self, name: &str) -> Result<&Project, DispatchError> {
+        self.projects
+            .iter()
+            .find(|project| project.name == name)
+            .ok_or_else(|| DispatchError::UnknownProject(name.to_owned()))
+    }
+
     /// Runs one request through the door.
     ///
     /// Finds the project, builds fresh features and finds the operation, checks
@@ -122,11 +132,7 @@ impl Dispatch {
     ///
     /// Implements: rust-server/dispatch
     pub fn run(&self, request: &Request) -> Result<OperationRun, DispatchError> {
-        let project = self
-            .projects
-            .iter()
-            .find(|project| project.name == request.project)
-            .ok_or_else(|| DispatchError::UnknownProject(request.project.clone()))?;
+        let project = self.project(&request.project)?;
         let features = (self.registry)();
         let access = features
             .iter()

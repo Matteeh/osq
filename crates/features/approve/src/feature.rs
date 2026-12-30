@@ -1,7 +1,7 @@
 //! The approve feature's `Feature` implementation.
 
 use osq_core::{
-    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+    Access, Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
 };
 
 use crate::approve::{self, ApproveOptions};
@@ -40,7 +40,8 @@ impl Feature for ApproveFeature {
             .with_option(
                 "--ignore-dirty",
                 "approve despite uncommitted changes in task scope",
-            ),
+            )
+            .with_access(Access::Human),
             Command::new(
                 "reject",
                 "move an eligible active change intact into rejected history",
@@ -48,7 +49,8 @@ impl Feature for ApproveFeature {
             )
             .in_group(CommandGroup::Everyday)
             .with_argument("<id>", "the change's id or full folder name")
-            .with_option("--reason <text>", "reason for rejecting the change"),
+            .with_option("--reason <text>", "reason for rejecting the change")
+            .with_access(Access::Human),
         ]
     }
 

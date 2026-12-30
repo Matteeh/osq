@@ -1,0 +1,169 @@
+{
+  "active": {
+    "folderKey": "001-active",
+    "actions": [
+      {
+        "verb": "approve",
+        "command": "osq approve 001",
+        "target": null
+      }
+    ],
+    "manual": []
+  },
+  "approved": {
+    "folderKey": "002-approved",
+    "actions": [],
+    "manual": []
+  },
+  "running": {
+    "folderKey": "003-running",
+    "actions": [],
+    "manual": []
+  },
+  "dead": {
+    "folderKey": "004-dead",
+    "actions": [
+      {
+        "verb": "retry",
+        "command": "osq retry 004 1",
+        "target": "1"
+      }
+    ],
+    "manual": []
+  },
+  "steering": {
+    "folderKey": "005-steering",
+    "actions": [],
+    "manual": [
+      "osq plan 005"
+    ]
+  },
+  "blocked": {
+    "folderKey": "006-blocked",
+    "actions": [],
+    "manual": []
+  },
+  "unplanned": {
+    "folderKey": "007-unplanned",
+    "actions": [],
+    "manual": [
+      "osq plan 007"
+    ]
+  },
+  "archived": {
+    "folderKey": "010-archived",
+    "actions": [],
+    "manual": []
+  },
+  "rejected": {
+    "folderKey": "011-rejected",
+    "actions": [],
+    "manual": []
+  },
+  "regressed": {
+    "folderKey": "002-approved",
+    "actions": [
+      {
+        "verb": "retry",
+        "command": "osq retry 002 change",
+        "target": "change"
+      },
+      {
+        "verb": "reject",
+        "command": "osq reject 002 --reason <text>",
+        "target": null
+      },
+      {
+        "verb": "retry",
+        "command": "osq retry 002 2",
+        "target": "2"
+      }
+    ],
+    "manual": []
+  },
+  "active-vcs": {
+    "folderKey": "001-active",
+    "actions": [
+      {
+        "verb": "approve",
+        "command": "osq approve 001",
+        "target": null
+      },
+      {
+        "verb": "plan",
+        "command": "osq plan 001 --run",
+        "target": null
+      }
+    ],
+    "manual": []
+  },
+  "dead-vcs": {
+    "folderKey": "004-dead",
+    "actions": [
+      {
+        "verb": "retry",
+        "command": "osq retry 004 1",
+        "target": "1"
+      }
+    ],
+    "manual": []
+  },
+  "steering-vcs": {
+    "folderKey": "005-steering",
+    "actions": [
+      {
+        "verb": "plan",
+        "command": "osq plan 005 --run",
+        "target": null
+      }
+    ],
+    "manual": [
+      "osq plan 005"
+    ]
+  },
+  "unplanned-vcs": {
+    "folderKey": "007-unplanned",
+    "actions": [
+      {
+        "verb": "plan",
+        "command": "osq plan 007 --run",
+        "target": null
+      }
+    ],
+    "manual": [
+      "osq plan 007"
+    ]
+  },
+  "landed-vcs": {
+    "folderKey": "010-archived",
+    "actions": [],
+    "manual": []
+  },
+  "no-branch-vcs": {
+    "folderKey": "010-archived",
+    "actions": [],
+    "manual": []
+  },
+  "unmoved-vcs": {
+    "folderKey": "010-archived",
+    "actions": [
+      {
+        "verb": "land",
+        "command": "osq land 010",
+        "target": null
+      }
+    ],
+    "manual": []
+  },
+  "commit-failed-vcs": {
+    "folderKey": "010-archived",
+    "actions": [
+      {
+        "verb": "retry",
+        "command": "osq retry 010 change",
+        "target": "change"
+      }
+    ],
+    "manual": []
+  }
+}

@@ -117,11 +117,7 @@ impl Dispatch {
     ///
     /// Implements: rust-server/tool-calls
     pub fn call_tool(&self, request: &Request) -> Result<ToolAnswer, DispatchError> {
-        let project = self
-            .projects
-            .iter()
-            .find(|project| project.name == request.project)
-            .ok_or_else(|| DispatchError::UnknownProject(request.project.clone()))?;
+        let project = self.project(&request.project)?;
         let features = (self.registry)();
         let items = listed(&features);
         let item = items

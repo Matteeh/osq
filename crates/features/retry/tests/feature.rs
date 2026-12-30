@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, CommandGroup, Feature, Invocation};
+use osq_core::{Access, Command, CommandGroup, Feature, Invocation};
 use osq_feature_retry::RetryFeature;
 
 /// Creates an empty scratch project root for one test.
@@ -43,7 +43,8 @@ fn retry_feature_commands() {
         .with_argument(
             "<task|change>",
             "the task number, or `change` for the change itself",
-        ),
+        )
+        .with_access(Access::Human),
         "the retry command"
     );
 }

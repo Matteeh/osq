@@ -24,6 +24,7 @@ ADR 028 says, and derives `Clone`, `Copy`, `Debug` and `Default`. Its
 `sync`, with the summary `merge the default branch into a change's branch`
 and the usage `<id>`; and `message`, with the summary
 `print an archived change's land commit message` and the usage `<id>`.
+`land` SHALL have the access `Human`, and the other two the access `Local`.
 
 The land scenarios run on scratch git repositories under
 `CARGO_TARGET_TMPDIR`, with no network and no remote. A land repository
@@ -41,7 +42,7 @@ change `001-alpha-orders` whose archived folder is a copy of
 
 #### Scenario: Land feature commands
 - **WHEN** a test reads `LandFeature`'s name and commands
-- **THEN** the name is `land`, and the commands are, in order, `land` with the summary `land an archived change onto the default branch`, `sync` with the summary `merge the default branch into a change's branch`, and `message` with the summary `print an archived change's land commit message`, each with the usage `<id>`
+- **THEN** the name is `land`, and the commands are, in order, `land` with the summary `land an archived change onto the default branch`, `sync` with the summary `merge the default branch into a change's branch`, and `message` with the summary `print an archived change's land commit message`, each with the usage `<id>`, and their access is `Human`, `Local` and `Local`
 
 ### Requirement: Land arguments
 `LandFeature::run` SHALL return `FeatureError::unknown_command` with the

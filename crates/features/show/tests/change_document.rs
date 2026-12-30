@@ -51,13 +51,20 @@ fn call(root: &Path, selector: &str) -> Result<Value, FeatureError> {
         .map(|reply| reply.document)
 }
 
-/// Proves the feature offers only the change operation as specified.
+/// Calls the actions operation for one selector.
+fn call_actions(root: &Path, selector: &str) -> Result<Value, FeatureError> {
+    ShowFeature
+        .call(&Call::new(root, "actions", json!({ "change": selector })))
+        .map(|reply| reply.document)
+}
+
+/// Proves the feature offers the change operation as specified.
 ///
 /// Covers: rust-show/change-operation-offered
 #[test]
 fn change_operation_offered() {
     let operations = ShowFeature.operations();
-    assert_eq!(operations.len(), 2);
+    assert_eq!(operations.len(), 3);
     let operation = &operations[0];
     assert_eq!(operation.name, "change");
     assert_eq!(
@@ -72,6 +79,7 @@ fn change_operation_offered() {
         operation.inputs[0].description,
         "the change's id or full folder name"
     );
+    assert_eq!(operations[2].name, "actions");
 }
 
 /// Proves unknown operations and unusable change inputs are refused.
@@ -139,6 +147,291 @@ fn change_not_found_or_ambiguous() {
     }
     let document = call(&repo.root, "010-archived").expect("the archived change is found");
     assert_eq!(document["folderKey"], json!("010-archived"));
+}
+
+/// Proves the actions operation is offered last and refuses unusable inputs.
+///
+/// Covers: rust-show/actions-operation-offered
+#[test]
+fn actions_operation_offered() {
+    let operations = ShowFeature.operations();
+    let operation = operations.last().expect("an operation is offered");
+    assert_eq!(operation.name, "actions");
+    assert_eq!(operation.summary, "What a person can do with one change");
+    assert_eq!(operation.access, Access::Read);
+    assert_eq!(operation.path, None);
+    assert_eq!(operation.inputs.len(), 1);
+    assert_eq!(operation.inputs[0].name, "change");
+    assert_eq!(
+        operation.inputs[0].description,
+        "the change's id or full folder name"
+    );
+
+    let root = scratch("change_document", "actions-operation-offered");
+    let error = ShowFeature
+        .call(&Call::new(&root, "actions", json!({})))
+        .expect_err("a missing change is refused");
+    assert!(matches!(&error, FeatureError::Usage { .. }), "{error}");
+    assert_eq!(error.to_string(), "usage of actions: expected a change");
+    let error = call_actions(&root, "099").expect_err("an unknown change is refused");
+    assert!(matches!(&error, FeatureError::NotFound { .. }), "{error}");
+    assert_eq!(error.to_string(), "Change \"099\" was not found");
+}
+
+/// One row of "Actions equal TypeScript's".
+struct ActionRow {
+    /// The golden's member name.
+    name: &'static str,
+    /// The selector the operation gets.
+    selector: &'static str,
+    /// Whether the row writes `vcs.enabled`.
+    vcs: bool,
+    /// The row's git setup.
+    setup: Setup,
+    /// The halt markers the row adds.
+    halt: Option<Halt>,
+}
+
+/// The halt markers a row adds.
+#[derive(Clone, Copy)]
+enum Halt {
+    /// The change regressed and task 2 died.
+    Regressed,
+    /// The archived change's archive commit failed.
+    CommitFailed,
+}
+
+/// Builds one actions golden row.
+fn action_row(
+    name: &'static str,
+    selector: &'static str,
+    vcs: bool,
+    setup: Setup,
+    halt: Option<Halt>,
+) -> ActionRow {
+    ActionRow {
+        name,
+        selector,
+        vcs,
+        setup,
+        halt,
+    }
+}
+
+/// The eighteen rows of "Actions equal TypeScript's".
+fn action_rows() -> [ActionRow; 18] {
+    use Halt::{CommitFailed, Regressed};
+    [
+        action_row("active", "1", false, Setup::None, None),
+        action_row("approved", "002", false, Setup::None, None),
+        action_row("running", "003", false, Setup::None, None),
+        action_row("dead", "004-dead", false, Setup::None, None),
+        action_row("steering", "5", false, Setup::None, None),
+        action_row("blocked", "006", false, Setup::None, None),
+        action_row("unplanned", "007", false, Setup::None, None),
+        action_row("archived", "10", false, Setup::None, None),
+        action_row("rejected", "011", false, Setup::None, None),
+        action_row("regressed", "2", false, Setup::None, Some(Regressed)),
+        action_row("active-vcs", "1", true, Setup::Landed, None),
+        action_row("dead-vcs", "4", true, Setup::Landed, None),
+        action_row("steering-vcs", "5", true, Setup::Landed, None),
+        action_row("unplanned-vcs", "7", true, Setup::Landed, None),
+        action_row("landed-vcs", "10", true, Setup::Landed, None),
+        action_row("no-branch-vcs", "10", true, Setup::NoBranch, None),
+        action_row(
+            "unmoved-vcs",
+            "10",
+            true,
+            Setup::Worktree(ARCHIVED, 0),
+            None,
+        ),
+        action_row(
+            "commit-failed-vcs",
+            "10",
+            true,
+            Setup::Worktree(ARCHIVED, 0),
+            Some(CommitFailed),
+        ),
+    ]
+}
+
+/// Proves every actions document equals TypeScript's golden without `plan`.
+///
+/// Covers: rust-show/actions-equal-typescript-s
+#[test]
+fn actions_equal_typescript() {
+    if std::env::var_os(HOME_MARKER).is_none() {
+        spawn_home_child("actions_equal_typescript");
+        return;
+    }
+    let golden = actions_golden();
+    for row in action_rows() {
+        let repo = Repo::new("actions_equal_typescript", row.name, row.vcs);
+        setup(&repo, row.setup);
+        write_halt(&repo, row.halt);
+        let actual = call_actions(&repo.root, row.selector)
+            .unwrap_or_else(|error| panic!("{}: {error}", row.name));
+        let expected = without_plan(golden[row.name].clone());
+        assert_eq!(actual, expected, "{}", row.name);
+    }
+}
+
+/// Writes the halt markers a golden row adds.
+fn write_halt(repo: &Repo, halt: Option<Halt>) {
+    match halt {
+        None => {}
+        Some(Halt::Regressed) => {
+            let run = repo.root.join(APPROVED).join(".run");
+            write(
+                &run.join("regressed/change.md"),
+                "---\nreason: verify_failed\n---\nred\n",
+            );
+            write(
+                &run.join("dead/2.md"),
+                "---\nreason: verify_failed\n---\nred\n",
+            );
+        }
+        Some(Halt::CommitFailed) => {
+            let run = repo.base.join("worktree").join(ARCHIVED).join(".run");
+            write(
+                &run.join("regressed/change.md"),
+                "---\nreason: commit_failed\n---\nred\n",
+            );
+        }
+    }
+}
+
+/// Reads the actions golden.
+fn actions_golden() -> Value {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/actions-golden/actions.json");
+    let text = fs::read_to_string(path).expect("the actions golden reads");
+    serde_json::from_str(&text).expect("the actions golden parses")
+}
+
+/// Removes TypeScript's `plan` actions before comparing.
+fn without_plan(mut document: Value) -> Value {
+    if let Some(actions) = document["actions"].as_array_mut() {
+        actions.retain(|action| action["verb"] != json!("plan"));
+    }
+    document
+}
+
+/// The `osq.toml` enabling git with the osq author.
+const VCS_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n";
+/// The `osq.toml` adding a pi planner.
+const VCS_PI_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n";
+/// The `osq.toml` adding a claude planner.
+const VCS_CLAUDE_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"claude\"\nmodel = \"m\"\n";
+/// The `osq.toml` naming a pi planner with git off.
+const PI_TOML: &str = "[planner]\nharness = \"pi\"\nmodel = \"m\"\n";
+
+/// One row of "When a planner can start".
+struct PlannerRow {
+    /// The scratch row's name.
+    name: &'static str,
+    /// The selector the operation gets.
+    selector: &'static str,
+    /// The change id its commands use.
+    id: &'static str,
+    /// The root's `osq.toml`.
+    config: &'static str,
+    /// Whether the change holds `plan-prompt.md`.
+    prompt: bool,
+    /// The expected verbs.
+    verbs: &'static [&'static str],
+}
+
+/// Builds one planner offer row.
+fn planner_row(
+    name: &'static str,
+    selector: &'static str,
+    id: &'static str,
+    config: &'static str,
+    prompt: bool,
+    verbs: &'static [&'static str],
+) -> PlannerRow {
+    PlannerRow {
+        name,
+        selector,
+        id,
+        config,
+        prompt,
+        verbs,
+    }
+}
+
+/// The seven rows of "When a planner can start".
+fn planner_rows() -> [PlannerRow; 7] {
+    [
+        planner_row(
+            "active",
+            "001-active",
+            "001",
+            VCS_PI_TOML,
+            true,
+            &["approve", "plan"],
+        ),
+        planner_row(
+            "unplanned",
+            "007-unplanned",
+            "007",
+            VCS_PI_TOML,
+            true,
+            &["plan"],
+        ),
+        planner_row("steering", "005-steering", "005", VCS_PI_TOML, true, &[]),
+        planner_row("no-prompt", "007-unplanned", "007", VCS_PI_TOML, false, &[]),
+        planner_row("no-planner", "007-unplanned", "007", VCS_TOML, true, &[]),
+        planner_row("claude", "007-unplanned", "007", VCS_CLAUDE_TOML, true, &[]),
+        planner_row("no-vcs", "007-unplanned", "007", PI_TOML, true, &[]),
+    ]
+}
+
+/// Proves `plan` is offered only when rust-plan would start a planner.
+///
+/// Covers: rust-show/when-a-planner-can-start
+#[test]
+fn actions_when_a_planner_can_start() {
+    if std::env::var_os(HOME_MARKER).is_none() {
+        spawn_home_child("actions_when_a_planner_can_start");
+        return;
+    }
+    for row in planner_rows() {
+        let repo = Repo::new("actions_when_a_planner_can_start", row.name, false);
+        write(&repo.root.join("osq.toml"), row.config);
+        if row.prompt {
+            write(
+                &repo
+                    .root
+                    .join("openspec/changes")
+                    .join(row.selector)
+                    .join("plan-prompt.md"),
+                "prompt\n",
+            );
+        }
+        setup(&repo, Setup::Landed);
+        let document = call_actions(&repo.root, row.selector)
+            .unwrap_or_else(|error| panic!("{}: {error}", row.name));
+        let actions = document["actions"].as_array().expect("actions is an array");
+        let verbs: Vec<&str> = actions
+            .iter()
+            .map(|action| action["verb"].as_str().expect("verb is text"))
+            .collect();
+        assert_eq!(verbs.as_slice(), row.verbs, "{}", row.name);
+        if let Some(plan) = actions
+            .iter()
+            .find(|action| action["verb"] == json!("plan"))
+        {
+            assert_eq!(
+                plan["command"],
+                json!(format!("osq plan {} --run", row.id)),
+                "{}",
+                row.name
+            );
+            assert_eq!(plan["target"], Value::Null, "{}", row.name);
+        }
+    }
 }
 
 /// One fixture document row.

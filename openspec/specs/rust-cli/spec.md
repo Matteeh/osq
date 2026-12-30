@@ -453,6 +453,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `report` | `Read` | `report` |
 | `change` | `Read` | `changes/{change}` |
 | `graph` | `Read` | `graph` |
+| `actions` | `Read` | none |
 | `docs` | `Read` | `docs` |
 
 #### Scenario: The served inbox
@@ -474,6 +475,10 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 #### Scenario: The served docs
 - **WHEN** the built binary serves the project of "The served inbox" and a client gets `/p/box/api/docs`
 - **THEN** the answer is 200 with a document whose `capabilities` is an empty list
+
+#### Scenario: A served tap
+- **WHEN** the built binary serves the project of "The served inbox", a client gets `/p/box/api/actions/1`, and then posts `{"verb":"reject","reason":"not now"}` there as osq's own page does, with the token it got
+- **THEN** the first answer lists `approve` as the only action, the second is 200 with `exitCode` 0, and the change is in `rejected/` with that reason in its record
 
 ### Requirement: Overview commands
 `osq status`, `osq inbox`, `osq inbox --json`, the bare `osq` and `osq --json`

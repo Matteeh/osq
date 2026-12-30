@@ -172,6 +172,8 @@ pub(crate) struct Change {
     pub(crate) tasks: Vec<Task>,
     /// What the change needs next, absent for a rejected change.
     pub(crate) next: Option<NextStep>,
+    /// The reason its change-level regression marker gives, when it exists.
+    pub(crate) regression_reason: Option<String>,
     /// The changes an active change runs after, empty when none.
     pub(crate) runs_after: Vec<Awaited>,
     /// Whether this change is archived.
@@ -263,6 +265,9 @@ pub(crate) fn read(
         after_landing,
         tasks,
         next,
+        regression_reason: change_regressed
+            .as_ref()
+            .map(|marker| marker.reason.clone()),
         runs_after: Vec::new(),
         archived: found.location == Location::Archived,
     })

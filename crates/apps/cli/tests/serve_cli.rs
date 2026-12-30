@@ -129,6 +129,27 @@ fn get(address: SocketAddr, path: &str) -> Answer {
     parse_answer(&raw)
 }
 
+/// Sends a POST as osq's own page does and reads the answer.
+fn post(address: SocketAddr, path: &str, token: &str, body: &str) -> Answer {
+    let mut stream = TcpStream::connect(address).expect("the server accepts the client");
+    stream
+        .set_read_timeout(Some(READ_TIMEOUT))
+        .expect("the read timeout is set");
+    let host = format!("127.0.0.1:{}", address.port());
+    let origin = format!("http://{host}");
+    let request = format!(
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\nOrigin: {origin}\r\nContent-Type: application/json\r\nX-Osq-Token: {token}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream
+        .write_all(request.as_bytes())
+        .expect("the request is written");
+    stream.flush().expect("the request is flushed");
+    let mut raw = String::new();
+    stream.read_to_string(&mut raw).expect("the answer is read");
+    parse_answer(&raw)
+}
+
 /// Splits a raw HTTP answer into its status code and body.
 fn parse_answer(raw: &str) -> Answer {
     let (head, body) = raw
@@ -190,6 +211,7 @@ fn operations_of_the_registry() {
             ("report", Access::Read, Some("report")),
             ("change", Access::Read, Some("changes/{change}")),
             ("graph", Access::Read, Some("graph")),
+            ("actions", Access::Read, None),
             ("docs", Access::Read, Some("docs")),
         ]
     );
@@ -285,4 +307,50 @@ fn the_served_docs() {
     assert_eq!(answer.status, 200, "the docs route answers");
     let document: Value = serde_json::from_str(&answer.body).expect("the answer is JSON");
     assert_eq!(document["capabilities"], json!([]));
+}
+
+/// Proves a served tap lists approve and rejects the change with its reason.
+///
+/// Covers: rust-cli/a-served-tap
+#[test]
+fn a_served_tap() {
+    let scratch = scratch("serve_cli_a_served_tap");
+    let mut server = ServerProcess::start(&scratch);
+    let address = server.address();
+    let actions_answer = get(address, &format!("/p/{PROJECT}/api/actions/1"));
+    assert_eq!(actions_answer.status, 200, "{}", actions_answer.body);
+    let actions: Value = serde_json::from_str(&actions_answer.body).expect("the answer is JSON");
+    let token = actions["token"]
+        .as_str()
+        .expect("the actions document carries the token")
+        .to_owned();
+    let offered = actions["actions"].as_array().expect("actions is an array");
+    assert_eq!(offered.len(), 1, "{offered:?}");
+    assert_eq!(offered[0]["verb"], json!("approve"));
+
+    let body = r#"{"verb":"reject","reason":"not now"}"#;
+    let posted = post(
+        address,
+        &format!("/p/{PROJECT}/api/actions/1"),
+        &token,
+        body,
+    );
+    assert_eq!(posted.status, 200, "{}", posted.body);
+    let result: Value = serde_json::from_str(&posted.body).expect("the answer is JSON");
+    assert_eq!(result["exitCode"], json!(0));
+    drop(server);
+
+    let rejected = scratch
+        .root
+        .join("openspec")
+        .join("changes")
+        .join("rejected")
+        .join("001-first");
+    assert!(rejected.is_dir(), "the change moved into rejected");
+    let marker = fs::read_to_string(rejected.join(".run").join("rejected.md"))
+        .expect("the rejection marker is written");
+    assert!(marker.contains("not now"), "{marker}");
+    let events = fs::read_to_string(rejected.join(".run").join("events").join("change.jsonl"))
+        .expect("the rejection event is written");
+    assert!(events.contains(r#""reason":"not now""#), "{events}");
 }

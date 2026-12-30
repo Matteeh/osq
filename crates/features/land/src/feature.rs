@@ -1,6 +1,6 @@
 //! The land feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{Access, Command, CommandGroup, Feature, FeatureError, Invocation, Output};
 
 use crate::land;
 
@@ -29,7 +29,8 @@ impl Feature for LandFeature {
                 "<id>",
             )
             .in_group(CommandGroup::Everyday)
-            .with_argument("<id>", "the change's id or full folder name"),
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_access(Access::Human),
             Command::new(
                 "sync",
                 "merge the default branch into a change's branch",

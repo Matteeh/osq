@@ -1,0 +1,132 @@
+// Prints TypeScript's `getWebActions` for each row of rust-show "Actions equal
+// TypeScript's". Run from the repository root after `pnpm build`:
+//   node --input-type=module - <fixture show-project> <golden folder> < print-actions-golden.mjs.txt
+// The setups build the scratch folder as `document-golden/` does.
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const load = (file) => import(pathToFileURL(path.resolve('dist', file)).href);
+const { loadConfig } = await load('core/foundation/config.js');
+const { getWebActions } = await load('core/web/web-actions.js');
+const [fixture, golden] = process.argv.slice(2);
+const ARCHIVED = path.join('openspec', 'changes', 'archive', '010-archived');
+const APPROVED = path.join('openspec', 'changes', '002-approved');
+const GIT_ENV = {
+  GIT_AUTHOR_NAME: 'osq',
+  GIT_AUTHOR_EMAIL: 'osq@example.com',
+  GIT_COMMITTER_NAME: 'osq',
+  GIT_COMMITTER_EMAIL: 'osq@example.com',
+};
+
+function git(cwd, ...args) {
+  const run = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, ...GIT_ENV } });
+  if (run.status !== 0) throw new Error(`git ${args.join(' ')}: ${run.stderr}`);
+}
+
+function append(file, text) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.appendFileSync(file, text);
+}
+
+// No git.
+function none() {}
+
+// Every file committed on main.
+function landed(base) {
+  const root = path.join(base, 'checkout');
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'all');
+}
+
+// main without the folder; the folder stays untracked and no branch holds it.
+function noBranch(base) {
+  const root = path.join(base, 'checkout');
+  const keep = path.join(base, 'keep');
+  fs.renameSync(path.join(root, ARCHIVED), keep);
+  landed(base);
+  fs.renameSync(keep, path.join(root, ARCHIVED));
+}
+
+// main without `folder`; the branch `osq/<name>` in `<base>/worktree` adds it and
+// one line of src/alpha.ts, then main gains `moves` commits that each add one
+// line to src/beta.ts.
+function worktree(folder, moves) {
+  return (base) => {
+    const root = path.join(base, 'checkout');
+    const wt = path.join(base, 'worktree');
+    const keep = path.join(base, 'keep');
+    fs.renameSync(path.join(root, folder), keep);
+    landed(base);
+    git(root, 'worktree', 'add', '-q', '-b', `osq/${path.basename(folder)}`, wt);
+    fs.cpSync(keep, path.join(wt, folder), { recursive: true });
+    fs.rmSync(keep, { recursive: true, force: true });
+    append(path.join(wt, 'src', 'alpha.ts'), 'export const more = 2;\n');
+    git(wt, 'add', '-A');
+    git(wt, 'commit', '-q', '-m', `add ${path.basename(folder)}`);
+    for (let n = 1; n <= moves; n++) {
+      append(path.join(root, 'src', 'beta.ts'), `export const move${n} = ${n};\n`);
+      git(root, 'commit', '-q', '-am', `move ${n}`);
+    }
+  };
+}
+
+// main holds 002-approved, whose change regressed and whose task 2 died.
+function regressed(base) {
+  const run = path.join(base, 'checkout', APPROVED, '.run');
+  append(path.join(run, 'regressed', 'change.md'), '---\nreason: verify_failed\n---\nred\n');
+  append(path.join(run, 'dead', '2.md'), '---\nreason: verify_failed\n---\nred\n');
+}
+
+// The unmoved worktree, whose archive commit failed.
+function commitFailed(base) {
+  worktree(ARCHIVED, 0)(base);
+  append(
+    path.join(base, 'worktree', ARCHIVED, '.run', 'regressed', 'change.md'),
+    '---\nreason: commit_failed\n---\nred\n',
+  );
+}
+
+const cases = [
+  { name: 'active', change: '1', setup: none },
+  { name: 'approved', change: '002', setup: none },
+  { name: 'running', change: '003', setup: none },
+  { name: 'dead', change: '004-dead', setup: none },
+  { name: 'steering', change: '5', setup: none },
+  { name: 'blocked', change: '006', setup: none },
+  { name: 'unplanned', change: '007', setup: none },
+  { name: 'archived', change: '10', setup: none },
+  { name: 'rejected', change: '011', setup: none },
+  { name: 'regressed', change: '2', setup: regressed },
+  { name: 'active-vcs', change: '1', setup: landed, vcs: true },
+  { name: 'dead-vcs', change: '4', setup: landed, vcs: true },
+  { name: 'steering-vcs', change: '5', setup: landed, vcs: true },
+  { name: 'unplanned-vcs', change: '7', setup: landed, vcs: true },
+  { name: 'landed-vcs', change: '10', setup: landed, vcs: true },
+  { name: 'no-branch-vcs', change: '10', setup: noBranch, vcs: true },
+  { name: 'unmoved-vcs', change: '10', setup: worktree(ARCHIVED, 0), vcs: true },
+  { name: 'commit-failed-vcs', change: '10', setup: commitFailed, vcs: true },
+];
+
+const documents = {};
+for (const c of cases) {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'osq-actions-')));
+  const root = path.join(base, 'checkout');
+  fs.cpSync(fixture, root, { recursive: true });
+  const running = path.join(root, 'openspec', 'changes', '003-running', '.run', 'running');
+  fs.mkdirSync(running, { recursive: true });
+  fs.writeFileSync(path.join(running, '1.pid'), '{"pid":4242,"startedAt":1759395600000}\n');
+  if (c.vcs) {
+    fs.writeFileSync(
+      path.join(root, 'osq.config.ts'),
+      'export default { vcs: { enabled: true, author: "osq <osq@example.com>" } };\n',
+    );
+  }
+  await c.setup(base);
+  documents[c.name] = await getWebActions(root, c.change, await loadConfig(root));
+  fs.rmSync(base, { recursive: true, force: true });
+}
+fs.writeFileSync(path.join(golden, 'actions.json'), `${JSON.stringify(documents, null, 2)}\n`);

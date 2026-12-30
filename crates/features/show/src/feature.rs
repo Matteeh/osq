@@ -5,7 +5,7 @@ use osq_core::{
     Output, Reply,
 };
 
-use crate::{document, facts, graph, json, lookup, model, spec, status, text};
+use crate::{actions, document, facts, graph, json, lookup, model, spec, status, text};
 
 /// The show feature: a unit struct with no state (ADR 028).
 ///
@@ -59,10 +59,11 @@ impl Feature for ShowFeature {
         ]
     }
 
-    /// The `change`, then `graph`, operations.
+    /// The `change`, then `graph`, then `actions` operations.
     ///
     /// Implements: rust-show/change-operation
     /// Implements: rust-show/graph-operation
+    /// Implements: rust-show/actions-operation
     fn operations(&self) -> Vec<Operation> {
         vec![
             Operation::new(
@@ -78,10 +79,13 @@ impl Feature for ShowFeature {
             )
             .with_access(Access::Read)
             .at_path("graph"),
+            Operation::new("actions", "What a person can do with one change")
+                .with_access(Access::Read)
+                .with_input("change", "the change's id or full folder name"),
         ]
     }
 
-    /// Answers the `change` or `graph` operation.
+    /// Answers the `change`, `graph` or `actions` operation.
     ///
     /// # Errors
     ///
@@ -93,9 +97,17 @@ impl Feature for ShowFeature {
     ///
     /// Implements: rust-show/change-operation
     /// Implements: rust-show/graph-operation
+    /// Implements: rust-show/actions-operation
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
         if call.operation == "graph" {
             return graph::document(&call.root).map(Reply::json);
+        }
+        if call.operation == "actions" {
+            let Some(selector) = call.input.get("change").and_then(serde_json::Value::as_str)
+            else {
+                return Err(FeatureError::usage("actions", "expected a change"));
+            };
+            return actions::document(&call.root, selector).map(Reply::json);
         }
         if call.operation != "change" {
             return Err(FeatureError::unknown_operation(call.operation.as_str()));

@@ -4,7 +4,7 @@ mod support;
 
 use std::fs;
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError};
+use osq_core::{Access, Command, CommandGroup, Feature, FeatureError};
 use osq_feature_land::LandFeature;
 
 use support::{run_args, scratch};
@@ -28,7 +28,8 @@ fn land_feature_commands() {
                 "<id>"
             )
             .in_group(CommandGroup::Everyday)
-            .with_argument("<id>", "the change's id or full folder name"),
+            .with_argument("<id>", "the change's id or full folder name")
+            .with_access(Access::Human),
             Command::new(
                 "sync",
                 "merge the default branch into a change's branch",
