@@ -106,9 +106,8 @@ function renderApp(overrides: Partial<AppProps> & Pick<AppProps, 'documents'>): 
 const EMPTY: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
 
 describe('hash router', () => {
-  it('recognizes the canonical home, changes, report, graph, and change routes', () => {
+  it('recognizes the canonical home, changes, report, and change routes', () => {
     assert.deepEqual(parseHash('#/report'), { name: 'report' });
-    assert.deepEqual(parseHash('#/graph'), { name: 'graph' });
     assert.deepEqual(parseHash('#/changes'), { name: 'changes' });
     assert.deepEqual(parseHash('#/changes/010-active-change'), {
       name: 'change',
@@ -119,12 +118,7 @@ describe('hash router', () => {
   });
 
   it('round-trips every static route, a safely encoded change key, and a fallback', () => {
-    for (const route of [
-      { name: 'home' },
-      { name: 'changes' },
-      { name: 'report' },
-      { name: 'graph' },
-    ] as const) {
+    for (const route of [{ name: 'home' }, { name: 'changes' }, { name: 'report' }] as const) {
       assert.deepEqual(parseHash(routeToHash(route)), route);
     }
     const route = { name: 'change', folderKey: '010 spaces & symbols' } as const;
@@ -210,7 +204,7 @@ describe('inlined dashboard data', () => {
     assert.equal(reportSnapshot.graph, graph);
     assert.equal(reportSnapshot.inbox, null);
 
-    const graphSnapshot = await data.load({ name: 'graph' });
+    const graphSnapshot = await data.load({ name: 'changes' });
     assert.equal(graphSnapshot.graph, graph);
 
     const changeSnapshot = await data.load({ name: 'change', folderKey: '010-active-change' });
@@ -237,10 +231,7 @@ describe('inlined dashboard data', () => {
     assert.match(reportHtml, /href="#\/"/);
     assert.match(reportHtml, /href="#\/changes"/);
     assert.match(reportHtml, /href="#\/report"/);
-    assert.match(reportHtml, /href="#\/graph"/);
-    const order = ['Home', 'Changes', 'Report', 'Graph'].map((label) =>
-      reportHtml.indexOf(`>${label}<`),
-    );
+    const order = ['Home', 'Changes', 'Report'].map((label) => reportHtml.indexOf(`>${label}<`));
     assert.deepEqual(
       order,
       [...order].sort((a, b) => a - b),
@@ -253,9 +244,6 @@ describe('inlined dashboard data', () => {
 
     const changesHtml = renderApp({ route: { name: 'changes' }, documents: inlineDocuments });
     assert.match(changesHtml, /Changes/);
-
-    const graphHtml = renderApp({ route: { name: 'graph' }, documents: inlineDocuments });
-    assert.match(graphHtml, /Capability archive/);
 
     const changeHtml = renderApp({
       route: { name: 'change', folderKey: '010-active-change' },
@@ -393,8 +381,8 @@ describe('live dashboard data', () => {
         pending.push({ url: input, resolve });
       });
     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
-    const first = data.load({ name: 'graph' });
-    const second = data.load({ name: 'graph' });
+    const first = data.load({ name: 'changes' });
+    const second = data.load({ name: 'changes' });
     assert.equal(pending.length, 2);
 
     pending[1]?.resolve(jsonResponse({ capabilities: [], changes: [], edges: [], marker: 'new' }));
@@ -409,7 +397,7 @@ describe('live dashboard data', () => {
   it('closes the one event source and stops refreshing', async () => {
     const { calls, fetch } = recordingFetch(liveDocuments());
     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
-    await data.load({ name: 'graph' });
+    await data.load({ name: 'changes' });
     const source = FakeEventSource.instances[0];
     assert.ok(source);
     assert.equal(source.closed, false);

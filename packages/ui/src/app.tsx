@@ -9,7 +9,6 @@ import type { WebServerStatus } from './contracts.js';
 import type { DashboardSnapshot } from './data.js';
 import { DocsView } from './docs/index.js';
 import { ScreenGuard, menuIdOf, menuPages, screenReady } from './frame/index.js';
-import { GraphView } from './graph/index.js';
 import { HomeView } from './home/index.js';
 import { ReportView } from './report/index.js';
 import type { Route } from './router.js';
@@ -69,19 +68,6 @@ function ReportRoute({
     return <EmptyState>No delivery report is available yet.</EmptyState>;
   }
   return <ReportView report={documents.report} graph={documents.graph} />;
-}
-
-function GraphRoute({
-  documents,
-  onNavigate,
-}: {
-  readonly documents: DashboardSnapshot;
-  readonly onNavigate: (route: Route) => void;
-}): ReactElement {
-  if (documents.graph === null) {
-    return <EmptyState>No capability graph is available yet.</EmptyState>;
-  }
-  return <GraphView graph={documents.graph} onNavigate={onNavigate} />;
 }
 
 function DocsRoute({
@@ -151,8 +137,6 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
     case 'report':
       return <ReportRoute documents={documents} />;
-    case 'graph':
-      return <GraphRoute documents={documents} onNavigate={onNavigate} />;
     case 'change':
       return (
         <ChangeRoute

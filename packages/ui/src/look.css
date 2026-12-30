@@ -62,7 +62,7 @@ button:disabled {
 }
 
 /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
-:where(.report-figure, .service-panel, .graph-capability) {
+:where(.report-figure, .service-panel) {
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--surface);
@@ -79,11 +79,6 @@ button:disabled {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-}
-
-fieldset {
-  border: 1px solid var(--line);
-  border-radius: 8px;
 }
 
 input {

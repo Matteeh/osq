@@ -38,7 +38,7 @@ scenario(
   async ({ run, then }) => {
     const pages = run(4);
     await then(
-      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report`, `Graph` at `#/graph` and `Docs` at `#/docs`, in that order',
+      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report` and `Docs` at `#/docs`, in that order',
       () =>
         assert.deepEqual(
           pages.map(({ label, href }) => [label, href]),
@@ -46,7 +46,6 @@ scenario(
             ['Home', '#/'],
             ['Changes', '#/changes'],
             ['Report', '#/report'],
-            ['Graph', '#/graph'],
             ['Docs', '#/docs'],
           ],
         ),
@@ -54,7 +53,7 @@ scenario(
     await then('only `Home` carries the 4', () =>
       assert.deepEqual(
         pages.map((page) => page.waiting),
-        [4, undefined, undefined, undefined, undefined],
+        [4, undefined, undefined, undefined],
       ),
     );
   },

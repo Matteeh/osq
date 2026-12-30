@@ -166,7 +166,6 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
     if (next.name === 'report') return loadReport();
-    if (next.name === 'graph') return getGraph().then((graph) => ({ graph }));
     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
     return getDocs().then((docs) => ({ docs }));
   }

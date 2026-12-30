@@ -1,0 +1,372 @@
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 05c6d777e..6237ea44c 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -9,7 +9,6 @@ import type { WebServerStatus } from './contracts.js';
+ import type { DashboardSnapshot } from './data.js';
+ import { DocsView } from './docs/index.js';
+ import { ScreenGuard, menuIdOf, menuPages, screenReady } from './frame/index.js';
+-import { GraphView } from './graph/index.js';
+ import { HomeView } from './home/index.js';
+ import { ReportView } from './report/index.js';
+ import type { Route } from './router.js';
+@@ -71,19 +70,6 @@ function ReportRoute({
+   return <ReportView report={documents.report} graph={documents.graph} />;
+ }
+ 
+-function GraphRoute({
+-  documents,
+-  onNavigate,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  readonly onNavigate: (route: Route) => void;
+-}): ReactElement {
+-  if (documents.graph === null) {
+-    return <EmptyState>No capability graph is available yet.</EmptyState>;
+-  }
+-  return <GraphView graph={documents.graph} onNavigate={onNavigate} />;
+-}
+-
+ function DocsRoute({
+   documents,
+   route,
+@@ -151,8 +137,6 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
+     case 'report':
+       return <ReportRoute documents={documents} />;
+-    case 'graph':
+-      return <GraphRoute documents={documents} onNavigate={onNavigate} />;
+     case 'change':
+       return (
+         <ChangeRoute
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index f77b856a9..a2fd8618f 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -166,7 +166,6 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
+     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
+     if (next.name === 'report') return loadReport();
+-    if (next.name === 'graph') return getGraph().then((graph) => ({ graph }));
+     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
+     return getDocs().then((docs) => ({ docs }));
+   }
+diff --git a/packages/ui/src/frame/frame-model.ts b/packages/ui/src/frame/frame-model.ts
+index b52622e49..604103334 100644
+--- a/packages/ui/src/frame/frame-model.ts
++++ b/packages/ui/src/frame/frame-model.ts
+@@ -4,13 +4,12 @@ import { type Route, routeToHash } from '../router.js';
+ 
+ /** The frame model: which menu entry, title and documents belong to a route. No I/O, no React. */
+ 
+-type MenuId = 'home' | 'changes' | 'report' | 'graph' | 'docs';
++type MenuId = 'home' | 'changes' | 'report' | 'docs';
+ 
+ const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
+   { id: 'home', label: 'Home', icon: 'home' },
+   { id: 'changes', label: 'Changes', icon: 'list' },
+   { id: 'report', label: 'Report', icon: 'chart' },
+-  { id: 'graph', label: 'Graph', icon: 'git' },
+   { id: 'docs', label: 'Docs', icon: 'book' },
+ ];
+ 
+@@ -68,8 +67,6 @@ export function screenReady(route: Route, documents: DashboardSnapshot): boolean
+       return documents.graph !== null;
+     case 'report':
+       return documents.report !== null && documents.graph !== null;
+-    case 'graph':
+-      return documents.graph !== null;
+     case 'docs':
+       return Boolean(documents.docs);
+   }
+diff --git a/packages/ui/src/look.css b/packages/ui/src/look.css
+index 955afa925..9e3220954 100644
+--- a/packages/ui/src/look.css
++++ b/packages/ui/src/look.css
+@@ -62,7 +62,7 @@ button:disabled {
+ }
+ 
+ /* The landing page's card. `:where` keeps it below any rule in a feature's own CSS. */
+-:where(.report-figure, .service-panel, .graph-capability) {
++:where(.report-figure, .service-panel) {
+   border: 1px solid var(--line);
+   border-radius: 8px;
+   background: var(--surface);
+@@ -81,11 +81,6 @@ button:disabled {
+   border-radius: 50%;
+ }
+ 
+-fieldset {
+-  border: 1px solid var(--line);
+-  border-radius: 8px;
+-}
+-
+ input {
+   accent-color: var(--accent);
+ }
+diff --git a/packages/ui/src/router.ts b/packages/ui/src/router.ts
+index dadce4846..85be1f3d1 100644
+--- a/packages/ui/src/router.ts
++++ b/packages/ui/src/router.ts
+@@ -1,9 +1,8 @@
+-/** The seven views the dashboard can show. */
++/** The views the dashboard can show. */
+ export type Route =
+   | { readonly name: 'home' }
+   | { readonly name: 'changes' }
+   | { readonly name: 'report' }
+-  | { readonly name: 'graph' }
+   | { readonly name: 'docs' }
+   | { readonly name: 'docs-capability'; readonly capability: string }
+   | { readonly name: 'docs-adr'; readonly number: string }
+@@ -12,7 +11,6 @@ export type Route =
+ export const HOME_ROUTE: Route = { name: 'home' };
+ export const CHANGES_ROUTE: Route = { name: 'changes' };
+ export const REPORT_ROUTE: Route = { name: 'report' };
+-export const GRAPH_ROUTE: Route = { name: 'graph' };
+ export const DOCS_ROUTE: Route = { name: 'docs' };
+ 
+ const CHANGES_PATH = '/changes';
+@@ -32,7 +30,6 @@ export function routeToHash(route: Route): string {
+   if (route.name === 'home') return `${HASH_PREFIX}/`;
+   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
+   if (route.name === 'report') return `${HASH_PREFIX}/report`;
+-  if (route.name === 'graph') return `${HASH_PREFIX}/graph`;
+   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
+   if (route.name === 'docs-capability') {
+     return `${HASH_PREFIX}${DOCS_CAPABILITY_PREFIX}${encodeURIComponent(route.capability)}`;
+@@ -71,7 +68,6 @@ export function parseHash(hash: string): Route | null {
+   if (!raw.startsWith('/')) return null;
+   if (raw === CHANGES_PATH) return CHANGES_ROUTE;
+   if (raw === '/report') return REPORT_ROUTE;
+-  if (raw === '/graph') return GRAPH_ROUTE;
+   if (raw === DOCS_PATH) return DOCS_ROUTE;
+   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {
+     const capability = decodeFolderKey(raw.slice(DOCS_CAPABILITY_PREFIX.length));
+@@ -86,7 +82,12 @@ export function parseHash(hash: string): Route | null {
+   return folderKey === null ? null : { name: 'change', folderKey };
+ }
+ 
+-/** Resolve a hash to a route, falling back to the home view. */
++/**
++ * Resolve a hash to a route, falling back to the home view.
++ *
++ * @scenario web-inspection: Address of each view
++ * @adr 013
++ */
+ export function resolveRoute(hash: string): Route {
+   return parseHash(hash) ?? HOME_ROUTE;
+ }
+diff --git a/packages/ui/src/styles.css b/packages/ui/src/styles.css
+index 5879b0d4a..b9cc9103e 100644
+--- a/packages/ui/src/styles.css
++++ b/packages/ui/src/styles.css
+@@ -131,35 +131,3 @@ thead th {
+   text-align: right;
+   font-variant-numeric: tabular-nums;
+ }
+-
+-.graph-svg text {
+-  fill: var(--fg);
+-}
+-
+-.graph-band rect {
+-  fill: var(--pill);
+-}
+-
+-.graph-lane-line,
+-.graph-group-divider {
+-  stroke: var(--line);
+-}
+-
+-.graph-mark-connector {
+-  stroke: var(--muted);
+-}
+-
+-.graph-edge-depends,
+-.graph-edge-reads {
+-  fill: none;
+-  stroke-width: 1.25px;
+-}
+-
+-.graph-edge-depends {
+-  stroke: var(--accent);
+-}
+-
+-.graph-edge-reads {
+-  stroke: var(--muted);
+-  stroke-dasharray: 4 3;
+-}
+diff --git a/tests/ui-data.test.tsx b/tests/ui-data.test.tsx
+index 19fb8ae03..051a30d1a 100644
+--- a/tests/ui-data.test.tsx
++++ b/tests/ui-data.test.tsx
+@@ -106,9 +106,8 @@ function renderApp(overrides: Partial<AppProps> & Pick<AppProps, 'documents'>):
+ const EMPTY: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
+ 
+ describe('hash router', () => {
+-  it('recognizes the canonical home, changes, report, graph, and change routes', () => {
++  it('recognizes the canonical home, changes, report, and change routes', () => {
+     assert.deepEqual(parseHash('#/report'), { name: 'report' });
+-    assert.deepEqual(parseHash('#/graph'), { name: 'graph' });
+     assert.deepEqual(parseHash('#/changes'), { name: 'changes' });
+     assert.deepEqual(parseHash('#/changes/010-active-change'), {
+       name: 'change',
+@@ -119,12 +118,7 @@ describe('hash router', () => {
+   });
+ 
+   it('round-trips every static route, a safely encoded change key, and a fallback', () => {
+-    for (const route of [
+-      { name: 'home' },
+-      { name: 'changes' },
+-      { name: 'report' },
+-      { name: 'graph' },
+-    ] as const) {
++    for (const route of [{ name: 'home' }, { name: 'changes' }, { name: 'report' }] as const) {
+       assert.deepEqual(parseHash(routeToHash(route)), route);
+     }
+     const route = { name: 'change', folderKey: '010 spaces & symbols' } as const;
+@@ -210,7 +204,7 @@ describe('inlined dashboard data', () => {
+     assert.equal(reportSnapshot.graph, graph);
+     assert.equal(reportSnapshot.inbox, null);
+ 
+-    const graphSnapshot = await data.load({ name: 'graph' });
++    const graphSnapshot = await data.load({ name: 'changes' });
+     assert.equal(graphSnapshot.graph, graph);
+ 
+     const changeSnapshot = await data.load({ name: 'change', folderKey: '010-active-change' });
+@@ -237,10 +231,7 @@ describe('inlined dashboard data', () => {
+     assert.match(reportHtml, /href="#\/"/);
+     assert.match(reportHtml, /href="#\/changes"/);
+     assert.match(reportHtml, /href="#\/report"/);
+-    assert.match(reportHtml, /href="#\/graph"/);
+-    const order = ['Home', 'Changes', 'Report', 'Graph'].map((label) =>
+-      reportHtml.indexOf(`>${label}<`),
+-    );
++    const order = ['Home', 'Changes', 'Report'].map((label) => reportHtml.indexOf(`>${label}<`));
+     assert.deepEqual(
+       order,
+       [...order].sort((a, b) => a - b),
+@@ -254,9 +245,6 @@ describe('inlined dashboard data', () => {
+     const changesHtml = renderApp({ route: { name: 'changes' }, documents: inlineDocuments });
+     assert.match(changesHtml, /Changes/);
+ 
+-    const graphHtml = renderApp({ route: { name: 'graph' }, documents: inlineDocuments });
+-    assert.match(graphHtml, /Capability archive/);
+-
+     const changeHtml = renderApp({
+       route: { name: 'change', folderKey: '010-active-change' },
+       documents: inlineDocuments,
+@@ -393,8 +381,8 @@ describe('live dashboard data', () => {
+         pending.push({ url: input, resolve });
+       });
+     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
+-    const first = data.load({ name: 'graph' });
+-    const second = data.load({ name: 'graph' });
++    const first = data.load({ name: 'changes' });
++    const second = data.load({ name: 'changes' });
+     assert.equal(pending.length, 2);
+ 
+     pending[1]?.resolve(jsonResponse({ capabilities: [], changes: [], edges: [], marker: 'new' }));
+@@ -409,7 +397,7 @@ describe('live dashboard data', () => {
+   it('closes the one event source and stops refreshing', async () => {
+     const { calls, fetch } = recordingFetch(liveDocuments());
+     const data = createDashboardData({ fetch, eventSource: FakeEventSource });
+-    await data.load({ name: 'graph' });
++    await data.load({ name: 'changes' });
+     const source = FakeEventSource.instances[0];
+     assert.ok(source);
+     assert.equal(source.closed, false);
+diff --git a/tests/ui-docs.test.tsx b/tests/ui-docs.test.tsx
+index ff6761ed5..f24277b11 100644
+--- a/tests/ui-docs.test.tsx
++++ b/tests/ui-docs.test.tsx
+@@ -68,7 +68,7 @@ describe('docs index view', () => {
+     assert.match(html, /href="#\/docs\/adrs\/003"/);
+   });
+ 
+-  it('adds the Docs nav link after Graph and marks it active on every docs route', () => {
++  it('adds the Docs nav link after Report and marks it active on every docs route', () => {
+     const routes: readonly Route[] = [
+       { name: 'docs' },
+       { name: 'docs-capability', capability: 'pricing' },
+@@ -76,9 +76,9 @@ describe('docs index view', () => {
+     ];
+     for (const route of routes) {
+       const html = renderDocs(route);
+-      const graph = html.indexOf('href="#/graph"');
++      const report = html.indexOf('href="#/report"');
+       const docs = html.indexOf('href="#/docs"');
+-      assert.ok(graph >= 0 && docs > graph, 'the Docs link should follow the Graph link');
++      assert.ok(report >= 0 && docs > report, 'the Docs link should follow the Report link');
+       assert.match(html, /<a href="#\/docs" aria-current="page">/);
+     }
+   });
+diff --git a/tests/ui-frame.test.tsx b/tests/ui-frame.test.tsx
+index a50f40527..608922889 100644
+--- a/tests/ui-frame.test.tsx
++++ b/tests/ui-frame.test.tsx
+@@ -38,7 +38,7 @@ scenario(
+   async ({ run, then }) => {
+     const pages = run(4);
+     await then(
+-      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report`, `Graph` at `#/graph` and `Docs` at `#/docs`, in that order',
++      'the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report` and `Docs` at `#/docs`, in that order',
+       () =>
+         assert.deepEqual(
+           pages.map(({ label, href }) => [label, href]),
+@@ -46,7 +46,6 @@ scenario(
+             ['Home', '#/'],
+             ['Changes', '#/changes'],
+             ['Report', '#/report'],
+-            ['Graph', '#/graph'],
+             ['Docs', '#/docs'],
+           ],
+         ),
+@@ -54,7 +53,7 @@ scenario(
+     await then('only `Home` carries the 4', () =>
+       assert.deepEqual(
+         pages.map((page) => page.waiting),
+-        [4, undefined, undefined, undefined, undefined],
++        [4, undefined, undefined, undefined],
+       ),
+     );
+   },
+diff --git a/tests/ui-status-theme.test.tsx b/tests/ui-status-theme.test.tsx
+index f77490b95..81d327ded 100644
+--- a/tests/ui-status-theme.test.tsx
++++ b/tests/ui-status-theme.test.tsx
+@@ -394,33 +394,6 @@ describe('dashboard theme files', () => {
+     assert.deepEqual(offenders, []);
+   });
+ 
+-  it('colors the graph parts that had no color before', async () => {
+-    const css = stripComments(await fs.readFile(STYLES_PATH, 'utf8'));
+-    assert.match(css, /\.graph-svg text\s*\{[^}]*fill:\s*var\(--fg\)/);
+-    assert.match(css, /\.graph-band rect\s*\{[^}]*fill:\s*var\(--pill\)/);
+-    assert.match(
+-      css,
+-      /\.graph-lane-line\s*,\s*\.graph-group-divider\s*\{[^}]*stroke:\s*var\(--line\)/,
+-    );
+-    assert.match(css, /\.graph-mark-connector\s*\{[^}]*stroke:\s*var\(--muted\)/);
+-  });
+-
+-  it('replaces graph literal colors with tokens', async () => {
+-    const mark = await fs.readFile(path.join(SRC_DIR, 'graph', 'ChangeMark.tsx'), 'utf8');
+-    assert.ok(mark.includes("? 'var(--accent)' : 'var(--blue-fg)'"));
+-    const canvas = await fs.readFile(path.join(SRC_DIR, 'graph', 'GraphCanvas.tsx'), 'utf8');
+-    for (const snippet of [
+-      'fill="var(--accent)"',
+-      'fill="var(--muted)"',
+-      'fill="var(--pill)"',
+-      'stroke="var(--muted)"',
+-      'fill="var(--accent-soft)"',
+-      'stroke="var(--accent)"',
+-    ]) {
+-      assert.ok(canvas.includes(snippet), `GraphCanvas should contain ${snippet}`);
+-    }
+-  });
+-
+   it('ships the shared theme files and font licences', async () => {
+     for (const name of ['tokens.css', 'fonts.css']) {
+       const stat = await fs.stat(path.join(THEME_DIR, name));

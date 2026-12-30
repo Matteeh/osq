@@ -1,9 +1,8 @@
-/** The seven views the dashboard can show. */
+/** The views the dashboard can show. */
 export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'changes' }
   | { readonly name: 'report' }
-  | { readonly name: 'graph' }
   | { readonly name: 'docs' }
   | { readonly name: 'docs-capability'; readonly capability: string }
   | { readonly name: 'docs-adr'; readonly number: string }
@@ -12,7 +11,6 @@ export type Route =
 export const HOME_ROUTE: Route = { name: 'home' };
 export const CHANGES_ROUTE: Route = { name: 'changes' };
 export const REPORT_ROUTE: Route = { name: 'report' };
-export const GRAPH_ROUTE: Route = { name: 'graph' };
 export const DOCS_ROUTE: Route = { name: 'docs' };
 
 const CHANGES_PATH = '/changes';
@@ -32,7 +30,6 @@ export function routeToHash(route: Route): string {
   if (route.name === 'home') return `${HASH_PREFIX}/`;
   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
   if (route.name === 'report') return `${HASH_PREFIX}/report`;
-  if (route.name === 'graph') return `${HASH_PREFIX}/graph`;
   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
   if (route.name === 'docs-capability') {
     return `${HASH_PREFIX}${DOCS_CAPABILITY_PREFIX}${encodeURIComponent(route.capability)}`;
@@ -71,7 +68,6 @@ export function parseHash(hash: string): Route | null {
   if (!raw.startsWith('/')) return null;
   if (raw === CHANGES_PATH) return CHANGES_ROUTE;
   if (raw === '/report') return REPORT_ROUTE;
-  if (raw === '/graph') return GRAPH_ROUTE;
   if (raw === DOCS_PATH) return DOCS_ROUTE;
   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {
     const capability = decodeFolderKey(raw.slice(DOCS_CAPABILITY_PREFIX.length));
@@ -86,7 +82,12 @@ export function parseHash(hash: string): Route | null {
   return folderKey === null ? null : { name: 'change', folderKey };
 }
 
-/** Resolve a hash to a route, falling back to the home view. */
+/**
+ * Resolve a hash to a route, falling back to the home view.
+ *
+ * @scenario web-inspection: Address of each view
+ * @adr 013
+ */
 export function resolveRoute(hash: string): Route {
   return parseHash(hash) ?? HOME_ROUTE;
 }

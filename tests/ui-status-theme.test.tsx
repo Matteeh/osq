@@ -394,33 +394,6 @@ describe('dashboard theme files', () => {
     assert.deepEqual(offenders, []);
   });
 
-  it('colors the graph parts that had no color before', async () => {
-    const css = stripComments(await fs.readFile(STYLES_PATH, 'utf8'));
-    assert.match(css, /\.graph-svg text\s*\{[^}]*fill:\s*var\(--fg\)/);
-    assert.match(css, /\.graph-band rect\s*\{[^}]*fill:\s*var\(--pill\)/);
-    assert.match(
-      css,
-      /\.graph-lane-line\s*,\s*\.graph-group-divider\s*\{[^}]*stroke:\s*var\(--line\)/,
-    );
-    assert.match(css, /\.graph-mark-connector\s*\{[^}]*stroke:\s*var\(--muted\)/);
-  });
-
-  it('replaces graph literal colors with tokens', async () => {
-    const mark = await fs.readFile(path.join(SRC_DIR, 'graph', 'ChangeMark.tsx'), 'utf8');
-    assert.ok(mark.includes("? 'var(--accent)' : 'var(--blue-fg)'"));
-    const canvas = await fs.readFile(path.join(SRC_DIR, 'graph', 'GraphCanvas.tsx'), 'utf8');
-    for (const snippet of [
-      'fill="var(--accent)"',
-      'fill="var(--muted)"',
-      'fill="var(--pill)"',
-      'stroke="var(--muted)"',
-      'fill="var(--accent-soft)"',
-      'stroke="var(--accent)"',
-    ]) {
-      assert.ok(canvas.includes(snippet), `GraphCanvas should contain ${snippet}`);
-    }
-  });
-
   it('ships the shared theme files and font licences', async () => {
     for (const name of ['tokens.css', 'fonts.css']) {
       const stat = await fs.stat(path.join(THEME_DIR, name));

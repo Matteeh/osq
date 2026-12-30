@@ -68,7 +68,7 @@ describe('docs index view', () => {
     assert.match(html, /href="#\/docs\/adrs\/003"/);
   });
 
-  it('adds the Docs nav link after Graph and marks it active on every docs route', () => {
+  it('adds the Docs nav link after Report and marks it active on every docs route', () => {
     const routes: readonly Route[] = [
       { name: 'docs' },
       { name: 'docs-capability', capability: 'pricing' },
@@ -76,9 +76,9 @@ describe('docs index view', () => {
     ];
     for (const route of routes) {
       const html = renderDocs(route);
-      const graph = html.indexOf('href="#/graph"');
+      const report = html.indexOf('href="#/report"');
       const docs = html.indexOf('href="#/docs"');
-      assert.ok(graph >= 0 && docs > graph, 'the Docs link should follow the Graph link');
+      assert.ok(report >= 0 && docs > report, 'the Docs link should follow the Report link');
       assert.match(html, /<a href="#\/docs" aria-current="page">/);
     }
   });

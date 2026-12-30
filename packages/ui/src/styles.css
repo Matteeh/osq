@@ -131,35 +131,3 @@ thead th {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-
-.graph-svg text {
-  fill: var(--fg);
-}
-
-.graph-band rect {
-  fill: var(--pill);
-}
-
-.graph-lane-line,
-.graph-group-divider {
-  stroke: var(--line);
-}
-
-.graph-mark-connector {
-  stroke: var(--muted);
-}
-
-.graph-edge-depends,
-.graph-edge-reads {
-  fill: none;
-  stroke-width: 1.25px;
-}
-
-.graph-edge-depends {
-  stroke: var(--accent);
-}
-
-.graph-edge-reads {
-  stroke: var(--muted);
-  stroke-dasharray: 4 3;
-}

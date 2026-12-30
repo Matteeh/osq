@@ -120,9 +120,10 @@ an EventSource.
 The UI SHALL import `MetricsReport`, `Inbox`, `WebGraph`, and `WebChange` using
 `import type` only. No module below `src/` SHALL import from `packages/ui`, and
 no module below `packages/ui` SHALL import a runtime value from `src/`. The
-application SHALL use a small hash route for home, changes list, report, graph,
+application SHALL use a small hash route for home, changes list, report, docs
 and change views, with no routing or state-management dependency. The empty
-hash and `#/` SHALL open home, and an unknown hash SHALL fall back to home.
+hash and `#/` SHALL open home, and an unknown hash, such as the address of a
+view that is gone, SHALL open home.
 
 On a `changed` event, the data layer SHALL refetch report, graph, and inbox plus
 the open change when its id is listed or the id list is empty. It SHALL not
@@ -139,6 +140,20 @@ interpret paths, markers, or event payloads as application state.
 #### Scenario: Architecture boundary
 - **WHEN** import-graph verification scans CLI and UI sources
 - **THEN** dependency direction and type-only core imports satisfy the one-way boundary
+
+#### Scenario: Address of each view
+- **WHEN** the dashboard is opened at the address below
+- **THEN** this view opens:
+
+| address | view |
+| --- | --- |
+| none | `home` |
+| `#/` | `home` |
+| `#/changes` | `changes` |
+| `#/changes/010-active-change` | `change` |
+| `#/report` | `report` |
+| `#/docs` | `docs` |
+| `#/graph` | `home` |
 
 ### Requirement: Delivery report visualization
 The report view SHALL render five question-labeled inline SVG charts from the
@@ -180,44 +195,6 @@ generations.
 #### Scenario: Many changes
 - **WHEN** the report renders fifty changes
 - **THEN** the cost chart has fifty labeled bar rows and the writes chart's axis labels do not overlap
-
-### Requirement: Capability archive graph visualization
-The graph view SHALL use application-owned inline SVG with one horizontal lane
-per current capability and archived changes ordered left to right by change
-number, so that a change without a recorded landed date still gets a mark.
-A change mark SHALL connect every lane named by its writes edges. Active
-changes SHALL occupy a visually distinct right edge. Rejected changes SHALL be
-hidden by default and exposed by a labeled toggle. Lane labels SHALL show the
-complete capability name.
-
-Depends-on and reads edges SHALL use distinguishable, visibly stroked styles
-and independent visibility controls. A fill control SHALL switch change marks
-between observed cost and attempt encodings while retaining an unavailable
-treatment for absent coverage. Hover or keyboard focus SHALL expose title,
-landed date or its absence, planner, tasks, attempts, cost, and coverage.
-Activating a change SHALL navigate to its change route; activating a lane label
-SHALL expose the current complete capability spec text contained in the graph
-document.
-
-The graph SHALL remain operable through labeled controls and focusable nodes,
-and its SVG region SHALL scroll horizontally instead of collapsing below the
-usable narrow-window width.
-
-#### Scenario: Writes span capability lanes
-- **WHEN** one change has two writes edges
-- **THEN** one focusable change mark visibly connects both lanes and its accessible label names both writes
-
-#### Scenario: Edge and encoding controls
-- **WHEN** reads, dependencies, rejected visibility, or fill metric is toggled
-- **THEN** the requested visual layer changes without mutating source data
-
-#### Scenario: Living capability text
-- **WHEN** a lane label is activated
-- **THEN** the graph view displays that capability node's current complete spec text
-
-#### Scenario: Undated archived changes
-- **WHEN** archived changes lack a landed time and depend on each other
-- **THEN** each gets a mark in change-number order and their dependency edge is drawn
 
 ### Requirement: Change evidence visualization
 The change view SHALL render the brief body when present and otherwise the
@@ -466,27 +443,6 @@ defaulting to `setInterval`, beside `watch` and `schedule`.
 #### Scenario: Server closes the poll
 - **WHEN** the server closes
 - **THEN** the poll timer is cancelled and the current watcher is closed
-
-### Requirement: Capability groups in the graph
-Each `WebCapabilityNode` SHALL carry `group`: its living sidecar's group, or
-null when it has no sidecar or the sidecar has a problem. When at least one
-capability has a group, the graph layout SHALL order lanes by group name,
-with capabilities without a group last under `ungrouped`, keeping the
-capability order within a group, and the canvas SHALL draw one group header
-row above each group's lanes, labelled with the group name. When no
-capability has a group, the lanes and the canvas SHALL be exactly as before.
-
-#### Scenario: Grouped lanes
-- **WHEN** the graph holds `pricing` with group `inventory`, `cli` with group `platform`, and `orders` without one
-- **THEN** the lanes run `pricing`, `cli`, `orders` under the headers `inventory`, `platform`, and `ungrouped`
-
-#### Scenario: No groups
-- **WHEN** no capability has a group
-- **THEN** the layout equals the layout before this change and no group header is drawn
-
-#### Scenario: Group in the web data
-- **WHEN** the web graph document is built for a project whose `pricing` sidecar says `group: inventory`
-- **THEN** the `pricing` capability node has `group: "inventory"`, and a capability without a sidecar has `group: null`
 
 ### Requirement: System graph document
 `getSystemGraph(projectRoot, config)` SHALL derive a `SystemGraph` document,
@@ -1190,7 +1146,7 @@ home route.
 | `#/docs/capabilities/a%2Fb` | home |
 
 ### Requirement: Docs view
-The dashboard SHALL add a `Docs` link to its navigation, after `Graph`. On
+The dashboard SHALL add a `Docs` link to its navigation, after `Report`. On
 `#/docs` it SHALL list the groups of the docs site in order, each a heading
 with a link per capability and its purpose, then the ADRs, each a link with
 its number, title and status. A capability route SHALL show the capability
@@ -2071,7 +2027,7 @@ pixels.
 
 #### Scenario: Menu of the dashboard
 - **WHEN** the menu is built while 4 things need a person
-- **THEN** the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report`, `Graph` at `#/graph` and `Docs` at `#/docs`, in that order
+- **THEN** the entries are `Home` at `#/`, `Changes` at `#/changes`, `Report` at `#/report` and `Docs` at `#/docs`, in that order
 - **AND** only `Home` carries the 4
 
 #### Scenario: Menu entry and title of a route
@@ -2084,7 +2040,6 @@ pixels.
 | `#/changes` | `Changes` | `Changes · osq` |
 | `#/changes/445-ui-home-loop` | `Changes` | `445-ui-home-loop · osq` |
 | `#/report` | `Report` | `Report · osq` |
-| `#/graph` | `Graph` | `Graph · osq` |
 | `#/docs` | `Docs` | `Docs · osq` |
 | `#/docs/capabilities/pricing` | `Docs` | `pricing · osq` |
 | `#/docs/adrs/020` | `Docs` | `ADR 020 · osq` |
@@ -2100,3 +2055,12 @@ pixels.
 - **THEN** the screen is replaced by an alert with `This screen could not be shown`, the error text and a `Try again` button
 - **AND** without an error the screen is drawn as it is
 - **AND** new documents give the screen another try, and the same ones do not
+
+### Requirement: Capability group in the graph document
+Each `WebCapabilityNode` SHALL carry `group`: its living sidecar's group, or
+null when it has no sidecar or the sidecar has a problem.
+
+#### Scenario: Group of a capability node
+- **WHEN** the graph document is built for a project whose `pricing` sidecar says `group: inventory`, whose `orders` has no sidecar and whose `broken` sidecar says `group: 7`
+- **THEN** `pricing` has the group `inventory`
+- **AND** `orders` and `broken` have the group null

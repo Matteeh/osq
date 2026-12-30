@@ -4,13 +4,12 @@ import { type Route, routeToHash } from '../router.js';
 
 /** The frame model: which menu entry, title and documents belong to a route. No I/O, no React. */
 
-type MenuId = 'home' | 'changes' | 'report' | 'graph' | 'docs';
+type MenuId = 'home' | 'changes' | 'report' | 'docs';
 
 const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
   { id: 'changes', label: 'Changes', icon: 'list' },
   { id: 'report', label: 'Report', icon: 'chart' },
-  { id: 'graph', label: 'Graph', icon: 'git' },
   { id: 'docs', label: 'Docs', icon: 'book' },
 ];
 
@@ -68,8 +67,6 @@ export function screenReady(route: Route, documents: DashboardSnapshot): boolean
       return documents.graph !== null;
     case 'report':
       return documents.report !== null && documents.graph !== null;
-    case 'graph':
-      return documents.graph !== null;
     case 'docs':
       return Boolean(documents.docs);
   }

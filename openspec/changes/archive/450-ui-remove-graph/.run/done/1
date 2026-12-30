@@ -1,0 +1,46 @@
+---
+scope_resolver: 2
+scope_hash: sha256:7de35006f754034f553d33f79cbf8d6fc85595bb02c5762640a38f8c76b00272
+exit_code: 0
+scope_files:
+  packages/ui/src/app.tsx: sha256:1faa8f9408ea94a70e55c2d67ca87b896b300353fb40cf8b9c7770ff207f8bfb
+  packages/ui/src/contracts.ts: sha256:038a7dfe592d12718d2c83836173974df0f0587191b89ef89eb1b89857ee5844
+  packages/ui/src/data-guards.ts: sha256:d2145fa7a36b442c66dd75b723ab9aa6b6911519a7831bff5baf1e79aa9f6dbf
+  packages/ui/src/data.ts: sha256:db7d00ad69db64c2fdfffcebf3aadd78ef4b4ff8a66a9a766fe8d6e72d5bcb0a
+  packages/ui/src/format.ts: sha256:a8d111249e06c79b964538a1aa3064dc14f1fc047f3ca1da9c14db6eef1e2855
+  packages/ui/src/frame/frame-model.ts: sha256:d2a880e2c64869ce205287b78d8fca7550621cb7727aa517ec5c8448fdb907c6
+  packages/ui/src/look.css: sha256:1c8ecb62d17650cb0f8458321f514b34b88ac0202fe64fcc9598757118853285
+  packages/ui/src/main.tsx: sha256:42890d887181c12acaacd90efaef02bbeaf682fc754ec3d1d9ce707ce43e261c
+  packages/ui/src/router.ts: sha256:19cb4e5ae52d79a68f70b522c51a8d93325eb31bcc14a82cfa45020ffd1e37c7
+  packages/ui/src/status.tsx: sha256:d34d3bcbd23dc94eab030560eaf3ccf7033f0cc64182174246739b8a56ea2479
+  packages/ui/src/styles.css: sha256:13311d452a85e89efff2139a63cc0abe6bc049fde1105577c18fd31bae7fed85
+  tests/ui-actions.test.tsx: sha256:720ff5313515fe6a06d92052b8b920b988e41b1fcdc975c682ce27ecf2ecb8f6
+  tests/ui-addresses.test.tsx: sha256:b66a1160323ac9b5ccaeb930cc19dd22e46cf618991c94520d8b4f82fc50050c
+  tests/ui-autopilot-stop.test.tsx: sha256:d0d47148b186f285cfb61ffed4d26a21b2635206da10fb8d826f5a73a7693e8d
+  tests/ui-change-view.test.tsx: sha256:9b60a36e66c9e4fdd25e3166bd5ba97bb89932c467c40ed07f1a2c873612983b
+  tests/ui-change.test.tsx: sha256:a95f27dca93d52dd3c6f04957716b2e1e9f831fb6f5aad1f45b6e0b43d59f439
+  tests/ui-changes.test.tsx: sha256:e8996e4a6e4f64f710585644e6e6c18466d7c925135a2d4ea4fbb2cbfcaa6511
+  tests/ui-data.test.tsx: sha256:d7c520c71383f6e8d4c36125552233dde76b56d39e28bbf4bf1536defcb3f467
+  tests/ui-dev-proxy.test.tsx: sha256:475c77a136e61cb16555b4f1862e91059f78ce38e49ca08ec79eaaed5048fdc7
+  tests/ui-docs-data.test.tsx: sha256:5ff3fdbd936872f4941b39f08e4b2dcf5a2c8d1e1f0c731dfe5b7d3f9814ce7e
+  tests/ui-docs.test.tsx: sha256:c23d11d8d659c6d28db05244dfd7136d717b43de5630c8795ba512c5a2c89d24
+  tests/ui-frame.test.tsx: sha256:c56b802a561a6a003cd9c0378b818a36391a6bd5349c23b6c1f7a2cd6501a581
+  tests/ui-home-loop.test.tsx: sha256:e37f7b6cf0c64b07525cff6268c98194677167fd49c879bee39402dd8419539e
+  tests/ui-home-paused.test.tsx: sha256:889a64ddaabc5f8cdf23718adcafe4aea46173ce9ab2cec96e8efe1216679fbd
+  tests/ui-home.test.tsx: sha256:5355b139d2196728b53a34db475328e54b1f47ee346a92b02bd4d750ae30b293
+  tests/ui-land.test.tsx: sha256:5e69c8190a8c7e89c7365ef1c5561ef997d3abf66574f51dec761445ddcb419d
+  tests/ui-look.test.tsx: sha256:78bc84db58d20af71f7fc27a1e67ba1fddc0e67185cf605b790d82c7b8b64ee4
+  tests/ui-notices.test.tsx: sha256:c0f0c799ea13e12221b7544c0417575b3acdd906c0f143d90a31690f5a36a00b
+  tests/ui-overlap-label.test.tsx: sha256:5a53b14369616fcfc543b694ef38a7b092c5c5247d6f06aa25c0936d31f8e3c8
+  tests/ui-page-model.test.tsx: sha256:615af0170860ee44d829d3fb47cbe4debf9ef7691f3acedcd787179f0f8874d2
+  tests/ui-report.test.tsx: sha256:99358ead2d8cc083bdf8e8c48e70715881a4c087214b4d04c496f675dd14f0f6
+  tests/ui-review.test.tsx: sha256:fbaca61d7c354a6f6f6ca43a576b3e972bf3ffe00e90a99030d3d8f13960a1c2
+  tests/ui-runs-after-reapproved.test.tsx: sha256:2d7d7cd23318e36b761fb166dbeb0198437b8783632ee9143758ff13441bda0f
+  tests/ui-runs-after.test.tsx: sha256:5c03b90c2f816e4fe3b6c44b69771c0d1b967371af7fdb1a0bf78021aa2a03c4
+  tests/ui-server.test.tsx: sha256:7f1f5b068a4ab7e87e28d6c182c550e37ebe9026372a46d2269f4dca23e18bd4
+  tests/ui-start-planning.test.tsx: sha256:499957e2f229c4f1c765b06243c53cfe465285cfa7c2d6cd91890803d7aeba1a
+  tests/ui-status-theme.test.tsx: sha256:6b08b22517cb69bf4088041a5c7ba4d62c4a0ce379893934469dbc4fca3601fc
+  tests/ui-status.test.tsx: sha256:18c14444bdd3762232475267779d48815b9a892479ab3e17d9b167c33d05395e
+  tests/web-capability-group.test.ts: sha256:09162904f183ce841d6d6f20e1ee1bcc33c5ab1a74715e89e06de9e6a3b2232e
+---
+2026-12-30T20:29:46.354Z
