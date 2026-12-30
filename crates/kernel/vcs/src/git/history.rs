@@ -108,6 +108,17 @@ pub(super) fn diff_stat(
     Ok(output.as_deref().map(parse_diff_stat))
 }
 
+/// Reads every path one rev changed since its merge base with another.
+pub(super) fn changed_paths(
+    vcs: &GitVcs,
+    from: &str,
+    to: &str,
+) -> Result<Option<Vec<String>>, VcsError> {
+    let range = format!("{from}...{to}");
+    let output = vcs.read(&["diff", "--name-only", "--no-renames", "-z", &range])?;
+    Ok(output.map(|text| text.split_terminator('\0').map(str::to_owned).collect()))
+}
+
 /// Reads the trailer values on the commits one rev has that another lacks.
 pub(super) fn trailer_values(
     vcs: &GitVcs,

@@ -287,6 +287,17 @@ pub trait Vcs {
         exclude: &[&str],
     ) -> Result<Option<DiffStat>, VcsError>;
 
+    /// Every path `to` changed since its merge base with `from`, in git's
+    /// order, a rename as both of its paths; none when git cannot compare
+    /// the two.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/changed-paths
+    fn changed_paths(&self, from: &str, to: &str) -> Result<Option<Vec<String>>, VcsError>;
+
     /// The trimmed value of every `key` trailer on the commits `to` has that
     /// `from` lacks, newest commit first.
     ///

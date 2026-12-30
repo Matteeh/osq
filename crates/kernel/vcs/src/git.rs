@@ -382,6 +382,17 @@ impl Vcs for GitVcs {
         history::diff_stat(self, from, to, exclude)
     }
 
+    /// Every path one rev changed since its merge base with another.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`VcsError::Spawn`] when the git program cannot start.
+    ///
+    /// Implements: rust-vcs/changed-paths
+    fn changed_paths(&self, from: &str, to: &str) -> Result<Option<Vec<String>>, VcsError> {
+        history::changed_paths(self, from, to)
+    }
+
     /// The trailer values on the commits one rev has that another lacks.
     ///
     /// # Errors

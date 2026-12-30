@@ -232,6 +232,52 @@ fn candidates_by_config() {
     );
 }
 
+/// The mode `003-changes` gets with the given patterns, when its proposal
+/// says `auto`.
+fn mode_with(root: &Path, patterns: &str) -> LandMode {
+    write_file(
+        root,
+        "osq.toml",
+        &format!("{GIT_ON}[land]\nmanualFor = {patterns}\n"),
+    );
+    let config = load_config(root).expect("the osq.toml reads");
+    let found = land_candidates(root, &config).expect("the candidates read");
+    assert_eq!(found.len(), 1);
+    found[0].candidate.mode
+}
+
+/// Proves every row of "Changes a person lands".
+///
+/// Covers: rust-loop/changes-a-person-lands
+#[test]
+fn changes_a_person_lands() {
+    let root = scratch("land_candidates", "manual-for");
+    repository(&root, &[("osq.toml", GIT_ON), ("old.txt", "moved\n")]);
+    let (tree, _) = add_row(&root, "002-auto");
+    write_file(&tree, "packages/ui/src/app.tsx", "a screen\n");
+    git(&tree, &["mv", "old.txt", "new.txt"]);
+    commit(&tree, "the work");
+    write_file(&root, "docs/index.html", "only main changed this\n");
+    commit(&root, "main moves on");
+
+    let rows = [
+        ("[]", LandMode::Auto),
+        ("[\"packages/**\"]", LandMode::Manual),
+        ("[\"docs/**\"]", LandMode::Auto),
+        ("[\"docs/**\", \"packages/ui/\"]", LandMode::Manual),
+        ("[\"packages/*\"]", LandMode::Auto),
+        ("[\"old.txt\"]", LandMode::Manual),
+    ];
+    for (patterns, mode) in rows {
+        assert_eq!(mode_with(&root, patterns), mode, "{patterns}");
+    }
+
+    git(&root, &["checkout", "-q", "--orphan", "lone"]);
+    git(&root, &["commit", "-q", "-m", "a history of its own"]);
+    git(&root, &["branch", "-q", "-M", "lone", "main"]);
+    assert_eq!(mode_with(&root, "[\"docs/**\"]"), LandMode::Manual);
+}
+
 /// Proves a root outside a repository with git on lists no candidate.
 ///
 /// Covers: rust-loop/candidates-by-config

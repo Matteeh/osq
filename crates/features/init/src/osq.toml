@@ -110,9 +110,11 @@ harness = "pi"
 ## [bannedWords] is empty by default; each entry names a word and the paths it
 ## covers.
 
-## [land] says how a change lands when its proposal names no land mode.
+## [land] says how a change lands when its proposal names no land mode, and
+## which paths a person lands every change of, such as "web/**".
 # [land]
 # default = "auto"
+# manualFor = []
 
 ## [watch] says how often the loop wakes when no file changes, and how the background service restarts, stops and logs.
 # [watch]

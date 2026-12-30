@@ -1,0 +1,37 @@
+---
+scope_resolver: 2
+scope_hash: sha256:7e3f9892631d667534dec183c103370935b943ba6a0d66a017320f6bf6f11009
+exit_code: 0
+scope_files:
+  crates/features/init/src/osq.toml: sha256:418982fcdf3f14c557321d576b9a3cc6630e2096b6a6876fef2a3914deb40235
+  crates/kernel/config/src/blocks/land.rs: sha256:f078a600cf7d5e35a76a7d625b968ac760fc9337eae2150c24ca4cb581f2cea2
+  crates/kernel/config/tests/config_land.rs: sha256:b4c6a1bcd035594c1bb05c7c40454cdc7679a691c9feaeda3fc84a15b40fe7b2
+  crates/kernel/loop/src/land.rs: sha256:f9a010c6ca1a586045889bab68e44857082fe8cd8c53cc6df8780e4372eddbab
+  crates/kernel/loop/tests/land_candidates.rs: sha256:31acd5f9efeaf0904fb9d181579b4e04852a1300f4e9c54e052170732e67192b
+  crates/kernel/vcs/src/awaited/approval.rs: sha256:6523cc5dee02f7c372f7d41d5e5d2d187d20987f129c66870696497845a2d175
+  crates/kernel/vcs/src/awaited/capabilities.rs: sha256:836f34e201e1012b6537b9bf07e37e8001530e1b25d64c722c118f872a62d2cd
+  crates/kernel/vcs/src/awaited/lines.rs: sha256:3fd0074651bd22f01e2cb9e9968f82394e3d6a580f36d271b3266d3f744e4458
+  crates/kernel/vcs/src/awaited/mod.rs: sha256:8f19215108427762c4bc5bfd727ae0262ac96c7c409d2bdb0a5edf31308ffd61
+  crates/kernel/vcs/src/awaited/recorded.rs: sha256:fb8618aa941e57aa636a278bbb7f3eaf3920e26834b96e94c7abff1f3174049a
+  crates/kernel/vcs/src/awaited/types.rs: sha256:a9da2ae85a5d545e975dfee69e918d81aace3cf6984441a939421f3fadf181d5
+  crates/kernel/vcs/src/dependency.rs: sha256:3fadb721285e11df83e40c60ad8408b35c67077f8e4eff56e27067475cc67022
+  crates/kernel/vcs/src/error.rs: sha256:5c2fe2700f54d88a818c02d36e891d3dde6c2a056217606bc72c697188fa49ea
+  crates/kernel/vcs/src/git.rs: sha256:0bbb5d23255493b0bc11f93b5afb79171782c290b6b552581d656f51e3b63d62
+  crates/kernel/vcs/src/git/history.rs: sha256:3a33865aa1100d3e4ee2fbb14e796f91be572abb4b711ab8d916e2648ddc4c62
+  crates/kernel/vcs/src/git/merge.rs: sha256:1b2195cab36f872b605b579fdabe791caecc457026cae44f664b60b0176c5261
+  crates/kernel/vcs/src/git/patch_and_discard.rs: sha256:7c54a61696e8fbd01d77cf699cdd478089b08e0f4247281563842d5a56ed0eb7
+  crates/kernel/vcs/src/git/remote.rs: sha256:f16aefae7230f8d8302f774e625d0e54b2373f6be0fbaa0da95577490ec4ff33
+  crates/kernel/vcs/src/git/run.rs: sha256:f5b4bea4423a0f35ae18bb5820c45df08481292f6f1bae216f331530adb6a9d2
+  crates/kernel/vcs/src/git/setup.rs: sha256:bfc134768903a181f39c5a0962fbe36588e8addaf14d3954682b248cc60c9449
+  crates/kernel/vcs/src/git/state.rs: sha256:fdd73142c48761abd93b58d567c07a9acfbc33eeaeef11fb98a4b1cd05760458
+  crates/kernel/vcs/src/git/trial.rs: sha256:9a512dcceea7e38dbcd258bc6b44324637a0e03873beca481a1a8dc9db83ac7f
+  crates/kernel/vcs/src/git/write.rs: sha256:9a1ceb3aa038c84193a10dc408d09ce86f2fb860f70111f6dcb864c331842ae1
+  crates/kernel/vcs/src/lib.rs: sha256:bd79bf427a15f0c7f43e1098eb5fdd873bd6486602b689096f683c0ccf5c76d2
+  crates/kernel/vcs/src/port.rs: sha256:b06af9e692744616914cc23e119f9c00bbee9552ce76da1ef3e40e0c11d3a064
+  crates/kernel/vcs/src/project_root.rs: sha256:33f2f26e8ed60ee44f574ad6a0cc8b33dbe34d99710eaba30c8c8de1d9185e17
+  crates/kernel/vcs/src/record.rs: sha256:a882af799c25d5cf3f923395ba638bd311b713e4513e698797a1ab46008a5975
+  crates/kernel/vcs/src/stacked.rs: sha256:f59511f8498d6289700a94d322c66316495952c8da53d307673b361ff2b80cd3
+  crates/kernel/vcs/tests/history_reads.rs: sha256:8a4c75ba2dd2663d13e2c0bc5726b564e11232a3641979ca90d6af308b469a90
+  decisions/031-rust-loop-pass.md: sha256:739e1511712f44e2f94725795cc1b850d3b51cc3ae2b11c19a47efc697084682
+---
+2026-12-30T22:20:25.798Z

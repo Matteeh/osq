@@ -1,0 +1,378 @@
+diff --git a/crates/features/init/src/osq.toml b/crates/features/init/src/osq.toml
+index 91844d7e1..8a5886310 100644
+--- a/crates/features/init/src/osq.toml
++++ b/crates/features/init/src/osq.toml
+@@ -110,9 +110,11 @@ harness = "pi"
+ ## [bannedWords] is empty by default; each entry names a word and the paths it
+ ## covers.
+ 
+-## [land] says how a change lands when its proposal names no land mode.
++## [land] says how a change lands when its proposal names no land mode, and
++## which paths a person lands every change of, such as "web/**".
+ # [land]
+ # default = "auto"
++# manualFor = []
+ 
+ ## [watch] says how often the loop wakes when no file changes, and how the background service restarts, stops and logs.
+ # [watch]
+diff --git a/crates/kernel/config/src/blocks/land.rs b/crates/kernel/config/src/blocks/land.rs
+index 6c46ad723..598dcf143 100644
+--- a/crates/kernel/config/src/blocks/land.rs
++++ b/crates/kernel/config/src/blocks/land.rs
+@@ -8,7 +8,7 @@ use crate::error::ConfigError;
+ use super::value::{self, A_STRING};
+ 
+ /// The `land` keys `osq.toml` may hold.
+-const KEYS: &[&str] = &["default"];
++const KEYS: &[&str] = &["default", "manualFor"];
+ 
+ /// The mode a change takes when its proposal names none.
+ const DEFAULT_LAND_MODE: LandMode = LandMode::Auto;
+@@ -16,19 +16,25 @@ const DEFAULT_LAND_MODE: LandMode = LandMode::Auto;
+ /// The `reason` text for a `land.default` value outside `auto` and `manual`.
+ const MUST_BE_AUTO_OR_MANUAL: &str = "must be \"auto\" or \"manual\"";
+ 
++/// The `reason` text for a faulty `land.manualFor`.
++const MUST_BE_SCOPE_PATTERNS: &str = "must be a list of scope patterns, each not blank";
++
+ /// The land settings `osq.toml`'s `[land]` table holds.
+ ///
+ /// Implements: rust-config/land-settings
+-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++#[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct LandConfig {
+     /// The mode a change takes when its proposal names none.
+     pub default: LandMode,
++    /// The paths a person lands every change of, whatever its proposal says.
++    pub manual_for: Vec<String>,
+ }
+ 
+ impl Default for LandConfig {
+     fn default() -> Self {
+         Self {
+             default: DEFAULT_LAND_MODE,
++            manual_for: Vec::new(),
+         }
+     }
+ }
+@@ -54,6 +60,7 @@ pub(crate) fn read_land(raw: Option<&Value>) -> Result<LandConfig, ConfigError>
+     value::check_keys(table, KEYS, "land")?;
+     Ok(LandConfig {
+         default: default_mode(table)?,
++        manual_for: manual_for(table)?,
+     })
+ }
+ 
+@@ -80,3 +87,31 @@ fn default_mode(table: &Table) -> Result<LandMode, ConfigError> {
+         reason: MUST_BE_AUTO_OR_MANUAL.to_owned(),
+     })
+ }
++
++/// Reads `land.manualFor`, empty when unset.
++///
++/// # Errors
++///
++/// Returns `ConfigError::InvalidValue` for every value that is not an array
++/// of strings that are not blank.
++///
++/// Implements: rust-config/land-settings
++fn manual_for(table: &Table) -> Result<Vec<String>, ConfigError> {
++    let invalid = || ConfigError::InvalidValue {
++        key: "land.manualFor".to_owned(),
++        reason: MUST_BE_SCOPE_PATTERNS.to_owned(),
++    };
++    let Some(value) = table.get("manualFor") else {
++        return Ok(Vec::new());
++    };
++    let Value::Array(entries) = value else {
++        return Err(invalid());
++    };
++    entries
++        .iter()
++        .map(|entry| match entry {
++            Value::String(path) if !path.trim().is_empty() => Ok(path.clone()),
++            _ => Err(invalid()),
++        })
++        .collect()
++}
+diff --git a/crates/kernel/config/tests/config_land.rs b/crates/kernel/config/tests/config_land.rs
+index b57472d17..71e7adab3 100644
+--- a/crates/kernel/config/tests/config_land.rs
++++ b/crates/kernel/config/tests/config_land.rs
+@@ -15,7 +15,8 @@ fn land_default() {
+         assert_eq!(
+             config.land,
+             LandConfig {
+-                default: LandMode::Auto
++                default: LandMode::Auto,
++                manual_for: Vec::new(),
+             }
+         );
+     }
+@@ -72,3 +73,26 @@ fn land_errors() {
+         );
+     }
+ }
++
++/// Proves the patterns of `land.manualFor` are kept in order, and that every
++/// other value is refused.
++///
++/// Covers: rust-config/paths-a-person-lands
++#[test]
++fn paths_a_person_lands() {
++    let config =
++        parse_config("[land]\nmanualFor = [\"packages/**\", \"docs/\"]").expect("the paths read");
++    assert_eq!(config.land.manual_for, ["packages/**", "docs/"]);
++    assert_eq!(config.land.default, LandMode::Auto);
++
++    for value in ["\"packages/**\"", "[1]", "[\"packages/**\", \" \"]"] {
++        assert_eq!(
++            parse_config(&format!("[land]\nmanualFor = {value}")).expect_err("the value must fail"),
++            ConfigError::InvalidValue {
++                key: "land.manualFor".to_owned(),
++                reason: "must be a list of scope patterns, each not blank".to_owned(),
++            },
++            "{value}"
++        );
++    }
++}
+diff --git a/crates/kernel/loop/src/land.rs b/crates/kernel/loop/src/land.rs
+index 03c8d0472..feee59670 100644
+--- a/crates/kernel/loop/src/land.rs
++++ b/crates/kernel/loop/src/land.rs
+@@ -6,7 +6,7 @@ use std::cmp::Ordering;
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+-use osq_core::{LandCandidate, LandMode};
++use osq_core::{LandCandidate, LandMode, scope_covers_path};
+ use osq_kernel_config::Config;
+ use osq_kernel_specs::{LandField, read_proposal, read_proposal_land};
+ use osq_kernel_storage::{ChangeEntry, Location, list_changes, read_land_facts};
+@@ -111,17 +111,38 @@ fn change_of(
+     {
+         return Ok(None);
+     }
+-    let branch_tip = vcs
+-        .commit_of(&format!("osq/{folder}"))
+-        .map_err(PassError::Vcs)?;
++    let branch = format!("osq/{folder}");
++    let branch_tip = vcs.commit_of(&branch).map_err(PassError::Vcs)?;
++    let mut candidate = candidate(folder, &folder_path, entries, config.land.default);
++    if waits_for_a_person(vcs, default_branch, &branch, &config.land.manual_for)? {
++        candidate.mode = LandMode::Manual;
++    }
+     Ok(Some(ArchivedChange {
+         folder: folder.to_owned(),
+-        candidate: candidate(folder, &folder_path, entries, config.land.default),
++        candidate,
+         default_tip: default_tip.map(str::to_owned),
+         branch_tip,
+     }))
+ }
+ 
++/// Whether a branch changed a path the config keeps for a person to land.
++///
++/// A branch git cannot compare waits too, since nobody knows what it changed.
++fn waits_for_a_person(
++    vcs: &GitVcs,
++    default_branch: &str,
++    branch: &str,
++    patterns: &[String],
++) -> Result<bool, PassError> {
++    if patterns.is_empty() {
++        return Ok(false);
++    }
++    let changed = vcs
++        .changed_paths(default_branch, branch)
++        .map_err(PassError::Vcs)?;
++    Ok(changed.is_none_or(|paths| paths.iter().any(|path| scope_covers_path(patterns, path))))
++}
++
+ /// The land candidate an archived folder holds.
+ fn candidate(
+     folder: &str,
+diff --git a/crates/kernel/loop/tests/land_candidates.rs b/crates/kernel/loop/tests/land_candidates.rs
+index b3843623b..e57424bc6 100644
+--- a/crates/kernel/loop/tests/land_candidates.rs
++++ b/crates/kernel/loop/tests/land_candidates.rs
+@@ -232,6 +232,52 @@ fn candidates_by_config() {
+     );
+ }
+ 
++/// The mode `003-changes` gets with the given patterns, when its proposal
++/// says `auto`.
++fn mode_with(root: &Path, patterns: &str) -> LandMode {
++    write_file(
++        root,
++        "osq.toml",
++        &format!("{GIT_ON}[land]\nmanualFor = {patterns}\n"),
++    );
++    let config = load_config(root).expect("the osq.toml reads");
++    let found = land_candidates(root, &config).expect("the candidates read");
++    assert_eq!(found.len(), 1);
++    found[0].candidate.mode
++}
++
++/// Proves every row of "Changes a person lands".
++///
++/// Covers: rust-loop/changes-a-person-lands
++#[test]
++fn changes_a_person_lands() {
++    let root = scratch("land_candidates", "manual-for");
++    repository(&root, &[("osq.toml", GIT_ON), ("old.txt", "moved\n")]);
++    let (tree, _) = add_row(&root, "002-auto");
++    write_file(&tree, "packages/ui/src/app.tsx", "a screen\n");
++    git(&tree, &["mv", "old.txt", "new.txt"]);
++    commit(&tree, "the work");
++    write_file(&root, "docs/index.html", "only main changed this\n");
++    commit(&root, "main moves on");
++
++    let rows = [
++        ("[]", LandMode::Auto),
++        ("[\"packages/**\"]", LandMode::Manual),
++        ("[\"docs/**\"]", LandMode::Auto),
++        ("[\"docs/**\", \"packages/ui/\"]", LandMode::Manual),
++        ("[\"packages/*\"]", LandMode::Auto),
++        ("[\"old.txt\"]", LandMode::Manual),
++    ];
++    for (patterns, mode) in rows {
++        assert_eq!(mode_with(&root, patterns), mode, "{patterns}");
++    }
++
++    git(&root, &["checkout", "-q", "--orphan", "lone"]);
++    git(&root, &["commit", "-q", "-m", "a history of its own"]);
++    git(&root, &["branch", "-q", "-M", "lone", "main"]);
++    assert_eq!(mode_with(&root, "[\"docs/**\"]"), LandMode::Manual);
++}
++
+ /// Proves a root outside a repository with git on lists no candidate.
+ ///
+ /// Covers: rust-loop/candidates-by-config
+diff --git a/crates/kernel/vcs/src/git.rs b/crates/kernel/vcs/src/git.rs
+index ff973336b..3236fde0b 100644
+--- a/crates/kernel/vcs/src/git.rs
++++ b/crates/kernel/vcs/src/git.rs
+@@ -380,6 +380,17 @@ impl Vcs for GitVcs {
+         history::diff_stat(self, from, to, exclude)
+     }
+ 
++    /// Every path one rev changed since its merge base with another.
++    ///
++    /// # Errors
++    ///
++    /// Returns [`VcsError::Spawn`] when the git program cannot start.
++    ///
++    /// Implements: rust-vcs/changed-paths
++    fn changed_paths(&self, from: &str, to: &str) -> Result<Option<Vec<String>>, VcsError> {
++        history::changed_paths(self, from, to)
++    }
++
+     /// The trailer values on the commits one rev has that another lacks.
+     ///
+     /// # Errors
+diff --git a/crates/kernel/vcs/src/git/history.rs b/crates/kernel/vcs/src/git/history.rs
+index 9b2b8a519..e84598ad6 100644
+--- a/crates/kernel/vcs/src/git/history.rs
++++ b/crates/kernel/vcs/src/git/history.rs
+@@ -108,6 +108,17 @@ pub(super) fn diff_stat(
+     Ok(output.as_deref().map(parse_diff_stat))
+ }
+ 
++/// Reads every path one rev changed since its merge base with another.
++pub(super) fn changed_paths(
++    vcs: &GitVcs,
++    from: &str,
++    to: &str,
++) -> Result<Option<Vec<String>>, VcsError> {
++    let range = format!("{from}...{to}");
++    let output = vcs.read(&["diff", "--name-only", "--no-renames", "-z", &range])?;
++    Ok(output.map(|text| text.split_terminator('\0').map(str::to_owned).collect()))
++}
++
+ /// Reads the trailer values on the commits one rev has that another lacks.
+ pub(super) fn trailer_values(
+     vcs: &GitVcs,
+diff --git a/crates/kernel/vcs/src/port.rs b/crates/kernel/vcs/src/port.rs
+index 01a5e1a35..39f69dde9 100644
+--- a/crates/kernel/vcs/src/port.rs
++++ b/crates/kernel/vcs/src/port.rs
+@@ -276,6 +276,17 @@ pub trait Vcs {
+         exclude: &[&str],
+     ) -> Result<Option<DiffStat>, VcsError>;
+ 
++    /// Every path `to` changed since its merge base with `from`, in git's
++    /// order, a rename as both of its paths; none when git cannot compare
++    /// the two.
++    ///
++    /// # Errors
++    ///
++    /// Returns [`VcsError::Spawn`] when the git program cannot start.
++    ///
++    /// Implements: rust-vcs/changed-paths
++    fn changed_paths(&self, from: &str, to: &str) -> Result<Option<Vec<String>>, VcsError>;
++
+     /// The trimmed value of every `key` trailer on the commits `to` has that
+     /// `from` lacks, newest commit first.
+     ///
+diff --git a/crates/kernel/vcs/tests/history_reads.rs b/crates/kernel/vcs/tests/history_reads.rs
+index 292efad9d..36df9c3f5 100644
+--- a/crates/kernel/vcs/tests/history_reads.rs
++++ b/crates/kernel/vcs/tests/history_reads.rs
+@@ -80,6 +80,37 @@ fn assert_spawn(result: Result<(), VcsError>, expected: &str) {
+     assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
+ }
+ 
++/// Proves every row of "Changed paths".
++///
++/// Covers: rust-vcs/changed-paths
++#[test]
++fn changed_paths() {
++    let scratch = Scratch::new("history_reads_changed_paths");
++    let (root, _) = history_repository(&scratch);
++    let _ = scratch.git(&root, &["checkout", "-q", "feature"]);
++    let _ = scratch.git(&root, &["mv", "bin.dat", "ä b.dat"]);
++    let _ = scratch.git(&root, &["commit", "-q", "-am", "rename"]);
++    let _ = scratch.git(&root, &["branch", "renamed", "HEAD"]);
++    let vcs = scratch.vcs(&root);
++    let paths = |from: &str, to: &str| vcs.changed_paths(from, to).unwrap();
++    let some = |names: &[&str]| Some(names.iter().map(|name| (*name).to_owned()).collect());
++
++    assert_eq!(
++        paths("main", "renamed"),
++        some(&["a.txt", "skip/s.txt", "ä b.dat"])
++    );
++    assert_eq!(paths("renamed~1", "renamed"), some(&["bin.dat", "ä b.dat"]));
++    assert_eq!(paths("main", "main"), some(&[]));
++    assert_eq!(paths("main", "nope"), None);
++    assert_eq!(paths("main", "lone"), None);
++
++    let missing = GitVcs::new(root).with_program("/nonexistent/osq-missing-git");
++    assert_spawn(
++        missing.changed_paths("main", "feature").map(drop),
++        "/nonexistent/osq-missing-git -c core.quotepath=false diff --name-only --no-renames -z main...feature",
++    );
++}
++
+ /// Proves every read row of "Reads of the history repository".
+ ///
+ /// Covers: rust-vcs/reads-of-the-history-repository
+diff --git a/decisions/031-rust-loop-pass.md b/decisions/031-rust-loop-pass.md
+index 0d2359de9..27f0aef61 100644
+--- a/decisions/031-rust-loop-pass.md
++++ b/decisions/031-rust-loop-pass.md
+@@ -147,6 +147,14 @@ it, and a human lands it. Anything a machine can test belongs in the
+ proposal's `check:`, which runs at archive and at land, so ready to try is
+ only for what a human must judge.
+ 
++Amended 2026-12-31: `osq.toml` may also name paths a human lands every
++change of, as `land.manualFor`. An archived change whose branch changed such
++a path, or that git cannot compare with the default branch, is `manual`
++whatever its proposal says. The rule reads what the change did, so nobody
++has to remember it, and it only ever turns `auto` into `manual`. This is no
++new step between approve and land (ADR 006): the land tap is the human's
++answer, and nothing is recorded as verified.
++
+ ### 6. Six agent hook points
+ 
+ A configured agent plugs in at a named hook point:

@@ -968,9 +968,12 @@ The result is sorted by the folder's leading number, then by its name. The
 candidate is read from the archived folder in the worktree:
 
 - `id` is the folder's leading digits, or the folder name without any;
-- `mode` is the mode rust-specs `read_proposal_land` gives for
-  `proposal.md`, or the config's `land.default` when the key is absent or
-  invalid or the file does not read;
+- `mode` is `Manual` when the config's `land.manual_for` is not empty and
+  the branch changed a path one of its patterns covers, as rust-vcs
+  `changed_paths` from the default branch and rust-core `scope_covers_path`
+  say, or when git cannot compare the two; otherwise it is the mode
+  rust-specs `read_proposal_land` gives for `proposal.md`, or the config's
+  `land.default` when the key is absent or invalid or the file does not read;
 - `stopped` is whether `.run/regressed/change.md` exists;
 - `waiting_on` holds each id of the proposal's `depends_on`, read with
   rust-specs `read_proposal`, and then each folder of rust-storage
@@ -1003,6 +1006,22 @@ candidate is read from the archived folder in the worktree:
 |---|---|
 | `[vcs]\nenabled = true\n[land]\ndefault = "manual"` | `004-plain`'s mode is `Manual`, `002-auto`'s is `Auto` and `003-manual`'s is `Manual` |
 | `[vcs]\nenabled = false` | no candidate |
+
+#### Scenario: Changes a person lands
+- **GIVEN** an archived change whose proposal has `land: auto`, and whose branch adds `packages/ui/src/app.tsx` and renames `old.txt` to `new.txt`, while `main` alone changes `docs/index.html`
+- **WHEN** `land_candidates` runs with the row's `land.manualFor`
+- **THEN** the change's mode is the row's:
+
+| `manualFor` | Mode |
+|---|---|
+| `[]` | `Auto` |
+| `["packages/**"]` | `Manual` |
+| `["docs/**"]` | `Auto` |
+| `["docs/**", "packages/ui/"]` | `Manual` |
+| `["packages/*"]` | `Auto` |
+| `["old.txt"]` | `Manual` |
+
+With `["docs/**"]` and a `main` that shares no commit with the branch, it is `Manual`.
 
 ### Requirement: Land starts
 In the schedule step, after the starts rust-loop "Loop pass" describes and

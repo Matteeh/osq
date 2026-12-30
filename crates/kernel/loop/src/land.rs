@@ -6,7 +6,7 @@ use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{LandCandidate, LandMode};
+use osq_core::{LandCandidate, LandMode, scope_covers_path};
 use osq_kernel_config::Config;
 use osq_kernel_specs::{LandField, read_proposal, read_proposal_land};
 use osq_kernel_storage::{ChangeEntry, Location, list_changes, read_land_facts};
@@ -111,15 +111,36 @@ fn change_of(
     {
         return Ok(None);
     }
-    let branch_tip = vcs
-        .commit_of(&format!("osq/{folder}"))
-        .map_err(PassError::Vcs)?;
+    let branch = format!("osq/{folder}");
+    let branch_tip = vcs.commit_of(&branch).map_err(PassError::Vcs)?;
+    let mut candidate = candidate(folder, &folder_path, entries, config.land.default);
+    if waits_for_a_person(vcs, default_branch, &branch, &config.land.manual_for)? {
+        candidate.mode = LandMode::Manual;
+    }
     Ok(Some(ArchivedChange {
         folder: folder.to_owned(),
-        candidate: candidate(folder, &folder_path, entries, config.land.default),
+        candidate,
         default_tip: default_tip.map(str::to_owned),
         branch_tip,
     }))
+}
+
+/// Whether a branch changed a path the config keeps for a person to land.
+///
+/// A branch git cannot compare waits too, since nobody knows what it changed.
+fn waits_for_a_person(
+    vcs: &GitVcs,
+    default_branch: &str,
+    branch: &str,
+    patterns: &[String],
+) -> Result<bool, PassError> {
+    if patterns.is_empty() {
+        return Ok(false);
+    }
+    let changed = vcs
+        .changed_paths(default_branch, branch)
+        .map_err(PassError::Vcs)?;
+    Ok(changed.is_none_or(|paths| paths.iter().any(|path| scope_covers_path(patterns, path))))
 }
 
 /// The land candidate an archived folder holds.

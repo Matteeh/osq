@@ -80,6 +80,37 @@ fn assert_spawn(result: Result<(), VcsError>, expected: &str) {
     assert_eq!(source.kind(), std::io::ErrorKind::NotFound);
 }
 
+/// Proves every row of "Changed paths".
+///
+/// Covers: rust-vcs/changed-paths
+#[test]
+fn changed_paths() {
+    let scratch = Scratch::new("history_reads_changed_paths");
+    let (root, _) = history_repository(&scratch);
+    let _ = scratch.git(&root, &["checkout", "-q", "feature"]);
+    let _ = scratch.git(&root, &["mv", "bin.dat", "ä b.dat"]);
+    let _ = scratch.git(&root, &["commit", "-q", "-am", "rename"]);
+    let _ = scratch.git(&root, &["branch", "renamed", "HEAD"]);
+    let vcs = scratch.vcs(&root);
+    let paths = |from: &str, to: &str| vcs.changed_paths(from, to).unwrap();
+    let some = |names: &[&str]| Some(names.iter().map(|name| (*name).to_owned()).collect());
+
+    assert_eq!(
+        paths("main", "renamed"),
+        some(&["a.txt", "skip/s.txt", "ä b.dat"])
+    );
+    assert_eq!(paths("renamed~1", "renamed"), some(&["bin.dat", "ä b.dat"]));
+    assert_eq!(paths("main", "main"), some(&[]));
+    assert_eq!(paths("main", "nope"), None);
+    assert_eq!(paths("main", "lone"), None);
+
+    let missing = GitVcs::new(root).with_program("/nonexistent/osq-missing-git");
+    assert_spawn(
+        missing.changed_paths("main", "feature").map(drop),
+        "/nonexistent/osq-missing-git -c core.quotepath=false diff --name-only --no-renames -z main...feature",
+    );
+}
+
 /// Proves every read row of "Reads of the history repository".
 ///
 /// Covers: rust-vcs/reads-of-the-history-repository

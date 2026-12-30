@@ -147,6 +147,14 @@ it, and a human lands it. Anything a machine can test belongs in the
 proposal's `check:`, which runs at archive and at land, so ready to try is
 only for what a human must judge.
 
+Amended 2026-12-31: `osq.toml` may also name paths a human lands every
+change of, as `land.manualFor`. An archived change whose branch changed such
+a path, or that git cannot compare with the default branch, is `manual`
+whatever its proposal says. The rule reads what the change did, so nobody
+has to remember it, and it only ever turns `auto` into `manual`. This is no
+new step between approve and land (ADR 006): the land tap is the human's
+answer, and nothing is recorded as verified.
+
 ### 6. Six agent hook points
 
 A configured agent plugs in at a named hook point:

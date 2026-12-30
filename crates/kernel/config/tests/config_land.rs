@@ -15,7 +15,8 @@ fn land_default() {
         assert_eq!(
             config.land,
             LandConfig {
-                default: LandMode::Auto
+                default: LandMode::Auto,
+                manual_for: Vec::new(),
             }
         );
     }
@@ -69,6 +70,29 @@ fn land_errors() {
             parse_config(text).expect_err("the text must fail"),
             expected,
             "for {text:?}"
+        );
+    }
+}
+
+/// Proves the patterns of `land.manualFor` are kept in order, and that every
+/// other value is refused.
+///
+/// Covers: rust-config/paths-a-person-lands
+#[test]
+fn paths_a_person_lands() {
+    let config =
+        parse_config("[land]\nmanualFor = [\"packages/**\", \"docs/\"]").expect("the paths read");
+    assert_eq!(config.land.manual_for, ["packages/**", "docs/"]);
+    assert_eq!(config.land.default, LandMode::Auto);
+
+    for value in ["\"packages/**\"", "[1]", "[\"packages/**\", \" \"]"] {
+        assert_eq!(
+            parse_config(&format!("[land]\nmanualFor = {value}")).expect_err("the value must fail"),
+            ConfigError::InvalidValue {
+                key: "land.manualFor".to_owned(),
+                reason: "must be a list of scope patterns, each not blank".to_owned(),
+            },
+            "{value}"
         );
     }
 }
