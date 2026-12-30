@@ -3,9 +3,9 @@
 //! Implements: rust-show/show-text
 
 use std::fs;
-use std::path::Path;
 
 use osq_kernel_specs::{Rename, parse_delta, parse_frontmatter, read_proposal};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord, read_result_disclosures};
 use serde_json::Value;
 use yaml_rust2::Yaml;
 
@@ -136,47 +136,19 @@ pub(super) fn capabilities(change: &Change) -> Vec<Capability> {
 ///
 /// Implements: rust-show/show-text
 pub(super) fn disclosures(change: &Change) -> Vec<Disclosure> {
-    let dir = change.path.join(".run").join("results");
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<(u64, String)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            let number = result_number(&name)?;
-            Some((number, name))
-        })
-        .collect();
-    files.sort_by_key(|(number, _)| *number);
-    files
+    read_result_disclosures(&change.path)
         .into_iter()
-        .filter_map(|(_, name)| disclosure(&change.path, &name))
+        .filter_map(|found| {
+            if found.deviated.is_none() && found.outside_scope.is_none() {
+                return None;
+            }
+            Some(Disclosure {
+                task: found.task,
+                deviated: found.deviated,
+                outside_scope: found.outside_scope,
+            })
+        })
         .collect()
-}
-
-/// The numeric name of a `<n>.md` result file.
-fn result_number(name: &str) -> Option<u64> {
-    let stem = name.strip_suffix(".md")?;
-    if !stem.bytes().all(|byte| byte.is_ascii_digit()) {
-        return None;
-    }
-    stem.parse().ok()
-}
-
-/// One result file's disclosure, or none when it holds none.
-fn disclosure(folder: &Path, name: &str) -> Option<Disclosure> {
-    let path = folder.join(".run").join("results").join(name);
-    let text = fs::read_to_string(path).ok()?;
-    let sections = osq_kernel_storage::parse_result_sections(&text);
-    if sections.deviated.is_none() && sections.outside_scope.is_none() {
-        return None;
-    }
-    Some(Disclosure {
-        task: name.strip_suffix(".md").unwrap_or(name).to_owned(),
-        deviated: sections.deviated,
-        outside_scope: sections.outside_scope,
-    })
 }
 
 /// The last completed sync and the stop recorded after it.
@@ -186,8 +158,7 @@ fn disclosure(folder: &Path, name: &str) -> Option<Disclosure> {
 ///
 /// Implements: rust-show/show-json
 pub(super) fn sync(change: &Change) -> SyncState {
-    let path = change.path.join(".run").join("events").join("change.jsonl");
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = ChangeState::at(&change.path).events(EventStream::Change) else {
         return SyncState::default();
     };
     let mut sync_index = None;
@@ -260,8 +231,7 @@ fn data(event: &serde_json::Map<String, Value>) -> Option<&serde_json::Map<Strin
 ///
 /// Implements: rust-show/show-text
 pub(super) fn halt(change: &Change) -> Option<Halt> {
-    let path = change.path.join(".run").join("regressed").join("change.md");
-    let text = fs::read_to_string(path).ok()?;
+    let text = ChangeState::at(&change.path).read(StateRecord::Regressed("change"))?;
     let (reason, body) = match parse_frontmatter(&text) {
         Ok(frontmatter) => (
             frontmatter

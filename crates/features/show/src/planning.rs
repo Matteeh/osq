@@ -1,8 +1,8 @@
 //! The planning sessions section of one change.
 
-use std::fs;
 use std::path::Path;
 
+use osq_kernel_storage::{ChangeState, StateRecord};
 use serde_json::Value;
 
 use crate::model::Change;
@@ -72,10 +72,10 @@ pub(crate) fn section(change: &Change) -> Vec<String> {
     lines
 }
 
-/// Reads and correlates a change's `.run/plan.jsonl` into start-ordered sessions.
+/// Reads and correlates a change's plan log into start-ordered sessions.
 /// Implements: rust-show/show-json
 pub(crate) fn sessions(folder: &Path) -> Vec<Session> {
-    let Ok(text) = fs::read_to_string(folder.join(".run").join("plan.jsonl")) else {
+    let Some(text) = ChangeState::at(folder).read(StateRecord::PlanLog) else {
         return Vec::new();
     };
     correlate(&records(&text))

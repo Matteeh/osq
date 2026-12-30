@@ -1,9 +1,7 @@
 //! The rejected-change part of the status overview.
 
-use std::fs;
-
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::{ChangeEntry, Location};
+use osq_kernel_storage::{ChangeEntry, ChangeState, Location, StateRecord};
 use yaml_rust2::Yaml;
 
 use crate::facts::Facts;
@@ -51,8 +49,7 @@ fn title(entry: &ChangeEntry, facts: &Facts) -> String {
 
 /// The rejection marker's trimmed reason and timestamp.
 fn marker(entry: &ChangeEntry) -> (Option<String>, Option<String>) {
-    let path = entry.path.join(".run").join("rejected.md");
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = ChangeState::at(&entry.path).read(StateRecord::Rejection) else {
         return (None, None);
     };
     let Ok(frontmatter) = parse_frontmatter(&text) else {

@@ -2,7 +2,6 @@
 
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
 
 use serde_json::Value;
 
@@ -64,7 +63,7 @@ pub(crate) fn rows(change: &Change) -> Vec<Row> {
     }
     let events = read(change);
     let mut typed = Vec::new();
-    for stream in numeric_streams(change) {
+    for stream in events.numeric() {
         for event in events.for_task(&stream) {
             if event.kind == "recertification" {
                 typed.push(Typed {
@@ -77,30 +76,6 @@ pub(crate) fn rows(change: &Change) -> Vec<Row> {
     let mut rows: Vec<Row> = typed.iter().map(row).collect();
     rows.sort_by(compare_rows);
     rows
-}
-
-/// The numbered event streams, in TypeScript's file order.
-fn numeric_streams(change: &Change) -> Vec<String> {
-    let dir = change.path.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| name.strip_suffix(".jsonl").map(ToOwned::to_owned))
-        .filter(|name| name.bytes().all(|byte| byte.is_ascii_digit()))
-        .collect();
-    names.sort_by(|left, right| compare_streams(left, right));
-    names
-}
-
-/// Orders two stream names by their parsed leading number.
-fn compare_streams(left: &str, right: &str) -> Ordering {
-    match (leading_number(left), leading_number(right)) {
-        (Some(left), Some(right)) => left.partial_cmp(&right).unwrap_or(Ordering::Equal),
-        _ => left.cmp(right),
-    }
 }
 
 /// The leading digits of a name, as a number for ordering.

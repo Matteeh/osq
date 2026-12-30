@@ -14,7 +14,9 @@ use osq_core::{LandMode, StackCircle, TaskStatus};
 use osq_kernel_specs::{
     LandField, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
 };
-use osq_kernel_storage::{Location, archive_tried, parse_result_sections};
+use osq_kernel_storage::{
+    ChangeState, Location, StateRecord, archive_tried, parse_result_sections,
+};
 use osq_kernel_vcs::Awaited;
 use yaml_rust2::Yaml;
 
@@ -95,9 +97,9 @@ pub(crate) struct Task {
     pub(crate) dead: Option<Marker>,
     /// The regressed marker, when the file exists.
     pub(crate) regressed: Option<Marker>,
-    /// Whether `.run/done/<n>` exists.
+    /// Whether the task's done marker exists.
     pub(crate) done: bool,
-    /// Whether `.run/running/<n>.pid` exists.
+    /// Whether the task's running marker exists.
     pub(crate) running: bool,
     /// The trimmed result file body, when non-empty.
     pub(crate) result: Option<String>,
@@ -205,7 +207,7 @@ pub(crate) fn read(
     let approved_hash = approved_hash(folder);
     let writes = written_capabilities(folder);
     let tasks = tasks(folder)?;
-    let change_regressed = read_marker(&marker_path(folder, "regressed", "change"));
+    let change_regressed = read_marker(&ChangeState::at(folder), StateRecord::Regressed("change"));
     let unmet = if found.location == Location::Active {
         dependency::unmet(
             folder.parent().unwrap_or_else(|| Path::new("")),
@@ -351,9 +353,9 @@ fn id(folder: &str) -> String {
     }
 }
 
-/// The trimmed `.run/approved` seal, or `None` when absent or empty.
+/// The trimmed approval seal, or `None` when absent or empty.
 fn approved_hash(folder: &Path) -> Option<String> {
-    let text = fs::read_to_string(folder.join(".run").join("approved")).ok()?;
+    let text = ChangeState::at(folder).read(StateRecord::Approval)?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
@@ -416,17 +418,14 @@ fn leading_number(text: &str) -> Option<u128> {
 /// Reads one task file, its markers, result and disclosures.
 fn read_task(folder: &Path, number: &str, path: &Path) -> Result<Task, String> {
     let plan = read_task_file(path).map_err(|error| error.to_string())?;
-    let done = folder.join(".run").join("done").join(number).exists();
-    let running = folder
-        .join(".run")
-        .join("running")
-        .join(format!("{number}.pid"))
-        .exists();
-    let dead = read_marker(&marker_path(folder, "dead", number));
-    let regressed = read_marker(&marker_path(folder, "regressed", number));
+    let state = ChangeState::at(folder);
+    let done = state.has(StateRecord::Done(number));
+    let running = state.has(StateRecord::Running(number));
+    let dead = read_marker(&state, StateRecord::Dead(number));
+    let regressed = read_marker(&state, StateRecord::Regressed(number));
     let state_status = state_status(done, running, dead.as_ref(), regressed.as_ref());
     let status = display_status(done, running, dead.as_ref(), regressed.as_ref());
-    let result = result(folder, number);
+    let result = result(&state, number);
     let disclosures = result.as_deref().and_then(disclosures);
     Ok(Task {
         number: number.to_owned(),
@@ -487,17 +486,12 @@ fn state_status(
     }
 }
 
-/// The marker file path of one target in one marker folder.
-fn marker_path(folder: &Path, kind: &str, target: &str) -> PathBuf {
-    folder.join(".run").join(kind).join(format!("{target}.md"))
-}
-
-/// Reads one halt marker, or `None` when its file does not exist.
-fn read_marker(path: &Path) -> Option<Marker> {
-    if !path.exists() {
+/// Reads one halt marker, or `None` when it does not exist.
+fn read_marker(state: &ChangeState, record: StateRecord<'_>) -> Option<Marker> {
+    if !state.has(record) {
         return None;
     }
-    let text = fs::read_to_string(path).unwrap_or_default();
+    let text = state.read(record).unwrap_or_default();
     let (data, body) = match parse_frontmatter(&text) {
         Ok(frontmatter) => (Some(frontmatter.data), frontmatter.body),
         Err(_) => (None, text),
@@ -527,14 +521,8 @@ fn bool_field(data: Option<&yaml_rust2::yaml::Hash>, key: &str) -> bool {
 }
 
 /// The trimmed result file body, or `None` when absent or empty.
-fn result(folder: &Path, number: &str) -> Option<String> {
-    let text = fs::read_to_string(
-        folder
-            .join(".run")
-            .join("results")
-            .join(format!("{number}.md")),
-    )
-    .ok()?;
+fn result(state: &ChangeState, number: &str) -> Option<String> {
+    let text = state.read(StateRecord::Result(number))?;
     trimmed(&text)
 }
 

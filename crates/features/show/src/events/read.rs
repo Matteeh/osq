@@ -1,8 +1,9 @@
-//! Reading every `.run/events/*.jsonl` stream of one change.
+//! Reading every event stream of one change.
 
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::fs;
+
+use osq_kernel_storage::ChangeState;
 
 use crate::model::Change;
 
@@ -22,32 +23,27 @@ impl Events {
     pub(crate) fn for_task(&self, task_number: &str) -> &[Event] {
         self.streams.get(task_number).map_or(&[], Vec::as_slice)
     }
+
+    /// The task stream names that are all digits, in leading-number order.
+    pub(crate) fn numeric(&self) -> Vec<String> {
+        let mut names: Vec<String> = self
+            .streams
+            .keys()
+            .filter(|name| name.bytes().all(|byte| byte.is_ascii_digit()))
+            .cloned()
+            .collect();
+        names.sort_by(|left, right| compare_files(left, right));
+        names
+    }
 }
 
-/// Reads every `.run/events/*.jsonl` stream of a change.
+/// Reads every event stream of a change.
 pub(crate) fn read(change: &Change) -> Events {
-    let dir = change.path.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return Events::default();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| {
-            name.rsplit_once('.')
-                .is_some_and(|(_, extension)| extension == "jsonl")
-        })
-        .collect();
-    names.sort_by(|left, right| compare_files(left, right));
+    let mut streams = ChangeState::at(&change.path).event_streams();
+    streams.sort_by(|(left, _), (right, _)| compare_files(left, right));
 
     let mut events = Events::default();
-    for name in names {
-        let task_number = name
-            .strip_suffix(".jsonl")
-            .map_or_else(|| name.clone(), ToOwned::to_owned);
-        let Ok(text) = fs::read_to_string(dir.join(&name)) else {
-            continue;
-        };
+    for (task_number, text) in streams {
         let mut stream = Vec::new();
         for line in text.split('\n') {
             let trimmed = line.trim();

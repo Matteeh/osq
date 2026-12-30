@@ -25,7 +25,8 @@ impl EventStream<'_> {
     /// The file name of this stream under `.run/events/`.
     ///
     /// Implements: rust-storage/event-append
-    fn file_name(self) -> String {
+    /// Implements: rust-storage/change-event-streams
+    pub(super) fn file_name(self) -> String {
         match self {
             Self::Change => String::from("change.jsonl"),
             Self::Task(task) => format!("{task}.jsonl"),

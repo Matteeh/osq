@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 use osq_core::{FeatureError, StackCircle};
 use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_storage::{
-    ArchivedEvents, ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, TreeCandidate,
-    change_trees, list_changes, list_tree_changes, read_archived_events, read_autopilot_marker,
-    read_change, read_plan_run, read_stack_circles, read_usage_pause,
+    ArchivedEvents, ChangeEntry, ChangeSnapshot, ChangeTree, Location, PauseRecord, StateRecord,
+    TreeCandidate, change_trees, list_changes, list_tree_changes, read_archived_events,
+    read_autopilot_marker, read_change, read_plan_run, read_stack_circles, read_usage_pause,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root, stacked_root};
 
@@ -274,7 +274,7 @@ fn archived_changes(
             .map_err(|error| failed(error.to_string()))?;
         let approved = exists
             && vcs
-                .show(&branch, &format!("{path}/.run/approved"))
+                .show(&branch, &StateRecord::Approval.path_in(&path))
                 .map_err(|error| failed(error.to_string()))?
                 .is_some();
         archived.push(ArchivedChange {

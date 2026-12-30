@@ -13,6 +13,8 @@ mod events;
 mod lock;
 /// Writing a marker with its event.
 mod marker;
+/// Reading the records and event streams of a change.
+mod records;
 
 use std::path::{Path, PathBuf};
 
@@ -20,6 +22,7 @@ pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;
 pub use lock::ChangeLockFile;
 pub use marker::Marker;
+pub use records::StateRecord;
 
 /// The value through which other crates reach what osq records about one change.
 ///
@@ -67,7 +70,7 @@ impl ChangeState {
     /// Implements: rust-storage/change-state
     #[must_use]
     pub fn is_approved(&self) -> bool {
-        self.folder.join(".run").join("approved").exists()
+        self.has(StateRecord::Approval)
     }
 
     /// The change folder this value names.

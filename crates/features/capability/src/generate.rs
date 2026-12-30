@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_specs::{LivingSpec, read_living_spec};
-use osq_kernel_storage::{Location, find_change, list_changes};
+use osq_kernel_storage::{ChangeState, Location, find_change, list_changes};
 
 use crate::map::MoveTarget;
 use crate::naming::find_naming_files;
@@ -238,7 +238,7 @@ pub(crate) fn generate_move(
     let entry = find_change(&listing, change_id, false, &[Location::Active])
         .map_err(|error| error.to_string())?;
     let folder: PathBuf = entry.path.clone();
-    if folder.join(".run").join("approved").exists() {
+    if ChangeState::at(&folder).is_approved() {
         return Err(format!(
             "change {} is approved; generate the move into an unapproved change",
             entry.folder

@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use osq_core::{ChangeId, parse_change_id};
+use osq_kernel_storage::ChangeState;
 
 /// Every dependency not yet done, in the order the proposal names them.
 pub(crate) fn unmet(changes_dir: &Path, depends_on: &[String]) -> Vec<String> {
@@ -33,7 +34,7 @@ fn done(changes_dir: &Path, dependency: &str) -> bool {
     if task_files.is_empty() {
         return false;
     }
-    let done = directory_names(&folder.join(".run").join("done"));
+    let done = ChangeState::at(&folder).done_tasks();
     task_files
         .iter()
         .all(|task| done.iter().any(|entry| entry == task))

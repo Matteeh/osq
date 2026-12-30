@@ -2,12 +2,13 @@
 //!
 //! Implements: rust-show/graph-changes
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::TaskStatus;
 use osq_kernel_specs::read_proposal;
-use osq_kernel_storage::{ChangeEntry, ChangeTimes, Location, read_change_times, read_planner};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, ChangeTimes, Location, read_change_times, read_planner,
+};
 
 use crate::document;
 use crate::document::value::{optional_number, optional_string, unsigned};
@@ -116,14 +117,7 @@ fn needs_model(entry: &ChangeEntry, main_landed: &[String]) -> bool {
     if entry.location != Location::Archived {
         return true;
     }
-    let marked = ["dead", "regressed"].iter().any(|kind| {
-        let dir = entry.path.join(".run").join(kind);
-        fs::read_dir(dir).is_ok_and(|entries| {
-            entries
-                .flatten()
-                .any(|entry| entry.file_name().to_string_lossy().ends_with(".md"))
-        })
-    });
+    let marked = ChangeState::at(&entry.path).has_halt();
     !main_landed.contains(&entry.folder) || marked
 }
 

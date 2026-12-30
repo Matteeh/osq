@@ -1,7 +1,8 @@
 //! The last-sync and sync-stop lines of a worktree change.
 
-use std::fs;
+use std::path::Path;
 
+use osq_kernel_storage::{ChangeState, EventStream};
 use serde_json::{Map, Value};
 
 use crate::events::js_number;
@@ -68,10 +69,9 @@ pub(crate) fn lines(change: &Change) -> Vec<String> {
     lines
 }
 
-/// Reads a change's `change.jsonl`, keeping its last sync and a later stop.
-fn read(folder: &std::path::Path) -> State {
-    let path = folder.join(".run").join("events").join("change.jsonl");
-    let Ok(text) = fs::read_to_string(path) else {
+/// Reads a change's own event stream, keeping its last sync and a later stop.
+fn read(folder: &Path) -> State {
+    let Some(text) = ChangeState::at(folder).events(EventStream::Change) else {
         return State::default();
     };
     let mut state = State::default();
