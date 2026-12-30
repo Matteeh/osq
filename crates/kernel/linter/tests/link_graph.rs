@@ -759,6 +759,32 @@ fn link_graph_errors() {
         other => panic!("expected a manifest error, got {other:?}"),
     }
 
+    let root = scratch("link-graph-manifest-folder");
+    fs::create_dir_all(root.join("Cargo.toml")).expect("the manifest folder is created");
+    match scan_error(build(&root)) {
+        ScanError::Read { path, .. } => assert_eq!(root.join("Cargo.toml"), path),
+        other => panic!("expected a read error, got {other:?}"),
+    }
+
+    let root = scratch("link-graph-no-manifest");
+    write(
+        &root,
+        "openspec/specs/alpha/spec.md",
+        "# alpha Specification\n\n## Requirements\n\n### Requirement: Alpha\n\
+         The system SHALL alpha.\n",
+    );
+    let graph = build(&root).expect("the project builds");
+    assert!(
+        graph
+            .nodes()
+            .any(|node| node.id == NodeId::Capability("alpha".to_owned())),
+        "the capability node is present"
+    );
+    assert!(
+        !graph.nodes().any(|node| matches!(node.id, NodeId::File(_))),
+        "no file node is present"
+    );
+
     let root = scratch("link-graph-unparsable-source");
     workspace(&root);
     write(&root, "crates/one/src/lib.rs", "fn main( {\n");

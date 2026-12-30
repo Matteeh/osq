@@ -11,7 +11,7 @@ use super::GraphError;
 use super::{adr, specs};
 use crate::ScanError;
 use crate::tags::{CodeItem, CodeTags, Tag, TagKind, code_tags};
-use crate::workspace::{collect_rust_files, parse_members, read_text, relative_slash_path};
+use crate::workspace::{collect_rust_files, parse_members, relative_slash_path};
 
 /// Memoised code tags of each Rust source, keyed by source path.
 static TAGS: FileMemo<Result<CodeTags, ScanError>> = FileMemo::new();
@@ -19,7 +19,16 @@ static TAGS: FileMemo<Result<CodeTags, ScanError>> = FileMemo::new();
 /// Adds one `File` node and its item nodes and tag edges per workspace member.
 pub(super) fn add(graph: &mut Graph, root: &Path, adrs: &[Adr]) -> Result<(), GraphError> {
     let manifest_path = root.join("Cargo.toml");
-    let manifest = read_text(&manifest_path).map_err(GraphError::Scan)?;
+    let manifest = match std::fs::read_to_string(&manifest_path) {
+        Ok(manifest) => manifest,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(GraphError::Scan(ScanError::Read {
+                path: manifest_path,
+                message: error.to_string(),
+            }));
+        }
+    };
     let members = parse_members(&manifest).map_err(|message| {
         GraphError::Scan(ScanError::Manifest {
             path: manifest_path,

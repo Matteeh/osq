@@ -185,7 +185,8 @@ adds, in this order:
    `<capability>/<tag_id(name)>` and named by the scenario's name, all at
    that `spec.md` with no line. Then one `Group` node, with no location,
    per distinct group in the decision records' groups, in byte order.
-3. One `File` node per Rust file of the Cargo workspace at `root`: for
+3. One `File` node per Rust file of the Cargo workspace at `root`, and
+   none when `root` has no `Cargo.toml`: for
    each member, in the order the root `Cargo.toml` lists them, every
    `.rs` file under its `src/` and `tests/` folders, at any depth, except
    under `tests/fixtures/`, in byte order of their paths. Its key is the
@@ -302,6 +303,8 @@ the error it holds.
 | Project | Result |
 |---|---|
 | a `Cargo.toml` with no `[workspace]` table | a scan manifest error naming that `Cargo.toml` |
+| a `Cargo.toml` that is a folder | a scan read error naming that `Cargo.toml` |
+| no `Cargo.toml`, and one living spec `alpha` | a graph with the `Capability` node of `alpha` and no `File` node |
 | a member whose `src/lib.rs` holds `fn main( {\n` | a scan parse error naming that `lib.rs` |
 | a workspace whose `openspec/specs/alpha/spec.md` holds the bytes `0xff 0xfe` | a specs read error naming that `spec.md` |
 | a workspace with one member, no `decisions` folder and no `openspec` folder | a graph with no `Adr`, `Capability` or `Group` node |

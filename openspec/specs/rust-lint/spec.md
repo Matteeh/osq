@@ -822,3 +822,11 @@ command order.
 #### Scenario: Red verify after another task
 - **WHEN** `lint` runs as in "Red verify that starts green", where task 1 has the verify `cargo test -p delta` and `tests.modify: true`, and task 2 has the scope `crates/delta/Cargo.toml` and the verify `cargo test -p delta --test old --test two`
 - **THEN** the text warns about `Task in 2.md` when task 1's scope is `crates/delta/src/lib.rs` and not when it is `crates/delta/tests/two.rs`; and with task 1 alone, its scope `tests/new.test.ts` and its verify `node --test tests/old.test.ts tests/new.test.ts`, the output is `001-clean: valid\n`
+
+### Requirement: Lint without Rust
+`lint` SHALL check a change of a project that has no root `Cargo.toml` as it
+checks any other. Its link gates then see no Rust file, so they find nothing.
+
+#### Scenario: A project with only TypeScript
+- **WHEN** `lint` runs with the query `1` in a project that holds an empty `osq.toml`, a `package.json`, an empty `verify.cjs`, and a change `001-a` with the proposal, the task and the delta of the scenario's fixture, which adds the requirement "Greeting" to a new capability `greet`
+- **THEN** its output is `001-a: valid` and a newline, and with an empty line in place of the delta's `SHALL` sentence it fails, and every finding names the delta's file

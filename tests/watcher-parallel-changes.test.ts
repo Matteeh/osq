@@ -398,8 +398,9 @@ describe('Running lanes outlive a cycle and delay stopping', () => {
     await approveIntoWorktree(project, TWO.folder);
 
     const controller = new AbortController();
+    // The first spawn waits until its peer arrives, however slow the machine.
     const adapter = new LaneAdapter({
-      holdMs: 1000,
+      holdMs: 30_000,
       onSpawn: () => {
         if (adapter.spawns.length === 2) controller.abort();
       },
