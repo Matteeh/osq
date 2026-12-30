@@ -17,20 +17,20 @@ with that script's test.
 
 ### Requirement: Feature registry
 `features()` in `osq-cli` SHALL return one `Box<dyn Feature>` for every
-feature crate that implements `Feature`, and one for the server crate, in
+feature crate that implements `Feature`, and two for the server crate, in
 this order: `PlanFeature`,
 `ApproveFeature`, `RunFeature`, `ArchiveFeature`, `LandFeature`,
 `InboxFeature`, `ReportFeature`, `ShowFeature`, `LintFeature`,
 `DoctorFeature`, `RetryFeature`, `ManualFeature`, `InitFeature`,
-`WatchFeature`, `ServeFeature` and `CapabilityFeature`, each built with `new()` where its crate offers one, and
-`WatchFeature` and `ServeFeature` with `new(features)`, so the loop's
+`WatchFeature`, `ServeFeature`, `McpFeature` and `CapabilityFeature`, each built with `new()` where its crate offers one, and
+`WatchFeature`, `ServeFeature` and `McpFeature` with `new(features)`, so the loop's
 lanes and the server's calls build their features from this same registry. The registry is the one
 list of features; help and dispatch read only it; a crate with no `Feature`
 is not in it.
 
 #### Scenario: Registered features
 - **WHEN** a test reads `features()`
-- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch`, `serve` and `capability`, in that order
+- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch`, `serve`, `mcp` and `capability`, in that order
 
 #### Scenario: Run through the registry
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -45,6 +45,8 @@ is not in it.
 | `watch` | `watch failed: no openspec folder in <root>; run osq init first\n` |
 | `serve`, `--open` | `usage of serve: expected [--port <port>]\n` |
 | `serve` | `serve failed: no openspec folder in <root>; run osq init first\n` |
+| `mcp`, `--root` | `usage of mcp: expected [--cwd <dir>]\n` |
+| `mcp` | `mcp failed: no openspec folder in <root>; run osq init first\n` |
 | `capability`, `move` | `usage of capability: expected rename <old> <new> --change <id> \| split <old> --map <file> --change <id>\n` |
 
 ### Requirement: Command line result
@@ -313,6 +315,7 @@ the command gives no `Usage` error.
 | `init` | Setup and running | none | `--refresh-schema` |
 | `watch` | Setup and running | none | `--background`, `--stop` |
 | `serve` | Setup and running | none | `--port <port>` |
+| `mcp` | Setup and running | none | `--cwd <dir>` |
 | `capability` | Plumbing | `<old>`, `<new>` | `--change <id>`, `--map <file>` |
 
 #### Scenario: Every listed option is accepted
@@ -339,6 +342,7 @@ the command gives no `Usage` error.
 | `watch`, `--background` |
 | `watch`, `--stop` |
 | `serve`, `--port`, `0` |
+| `mcp`, `--cwd`, `.` |
 | `capability`, `rename`, `a`, `b`, `--change`, `1` |
 | `capability`, `split`, `a`, `--map`, `m.yml`, `--change`, `1` |
 
@@ -439,6 +443,11 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 
 | Operation | Access | Path |
 |---|---|---|
+| `list_files` | `Read` | none |
+| `read_file` | `Read` | none |
+| `write_file` | `Plan` | none |
+| `edit_file` | `Plan` | none |
+| `delete_file` | `Plan` | none |
 | `inbox` | `Read` | `inbox` |
 | `change` | `Read` | `changes/{change}` |
 
@@ -469,3 +478,38 @@ writes one file.
 #### Scenario: Damaged archived change
 - **WHEN** each of the five commands runs on a repository with the landed changes `001-landed` to `012-landed`, before and after `proposal.md` of `012-landed` becomes the bytes `FF FE` and a newline and its `change.jsonl` becomes `not json`
 - **THEN** it succeeds and prints the same both times
+
+### Requirement: Registry tools
+The tools of the features in `features()` SHALL be exactly those of the
+table below, with the names and descriptions TypeScript's `osq mcp` gives
+them, each input with a description. No tool SHALL approve, land, reject or
+retry, and no command or operation with `Human` or `Local` SHALL be reached
+as a tool, even by its name.
+
+#### Scenario: Tools of the registry
+- **WHEN** a test reads the tools of a `Dispatch` over `features()`
+- **THEN** they are these, in this order, an input with `?` being optional:
+
+| Tool | Inputs | Read only |
+|---|---|---|
+| `plan` | `change` | no |
+| `list_files` | `change` | yes |
+| `read_file` | `change`, `path` | yes |
+| `write_file` | `change`, `path`, `text` | no |
+| `edit_file` | `change`, `path`, `old_text`, `new_text` | no |
+| `delete_file` | `change`, `path` | no |
+| `query` | `select?` | yes |
+| `spec` | `capability?`, `requirement?` | yes |
+| `lint` | `change` | no |
+
+#### Scenario: No tool decides for a human
+- **WHEN** a test calls every command and operation of `features()` that is not in that table, by its name and as each kind of caller
+- **THEN** each gives `UnknownOperation`, `approve`, `land`, `reject`, `retry`, `manual` and `watch` are among them, and every tool has the access `Read` or `Plan`
+
+#### Scenario: Tools give what the command line prints
+- **WHEN** the tools `spec`, `query`, `lint` and `plan` are called in a project, each once with inputs that work and `spec` and `plan` with ones that name nothing, and `run_cli` runs the same command
+- **THEN** each tool's text is that stdout and stderr, and it failed exactly when the code is not 0
+
+#### Scenario: A planning session
+- **WHEN** the built `osq mcp` runs in a project whose change `001-demo` holds a `brief.md`, and gets, all before any answer, the handshake and calls of `plan`, `read_file` of `plan-prompt.md`, `write_file` and `read_file` of `tasks/1.md`, `write_file` of `../x.md` and `lint`, and stdin closes
+- **THEN** every line on stdout is JSON, each request has one answer, the prompt and the task read back as written, `../x.md` fails and is not written, `lint` reports the unfinished plan, and the command ends with code 0

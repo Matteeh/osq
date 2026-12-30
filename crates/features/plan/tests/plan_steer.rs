@@ -95,21 +95,16 @@ fn golden(name: &str) -> String {
 /// Covers: rust-plan/nothing-to-steer
 #[test]
 fn nothing_to_steer() {
-    let rows: [(&str, &str, &str); 3] = [
+    let rows: [(&str, &str, &str); 2] = [
         (
             "8",
             "008",
-            "No active change matching \"8\" needs steering; Rust osq plan 8 steers a change only.",
-        ),
-        (
-            "009-unapproved",
-            "009-unapproved",
-            "No active change matching \"009-unapproved\" needs steering; Rust osq plan 009-unapproved steers a change only.",
+            "No active change matching \"8\" needs a plan or steering.",
         ),
         (
             "99",
             "99",
-            "No active change matching \"99\" needs steering; Rust osq plan 99 steers a change only.",
+            "No active change matching \"99\" needs a plan or steering.",
         ),
     ];
     for (id, name, expected) in rows {

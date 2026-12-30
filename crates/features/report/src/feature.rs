@@ -1,6 +1,8 @@
 //! The report feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Access, Command, CommandGroup, CommandTool, Feature, FeatureError, Invocation, Output,
+};
 
 use crate::{query, report};
 
@@ -35,7 +37,12 @@ impl Feature for ReportFeature {
             )
             .in_group(CommandGroup::Inspection)
             .with_argument("[select]", "the read-only SELECT to run")
-            .with_option("--json", "print the rows as a JSON array of objects"),
+            .with_option("--json", "print the rows as a JSON array of objects")
+            .with_access(Access::Read)
+            .as_tool(
+                CommandTool::new("Run one read-only SELECT over the osq history tables")
+                    .with_optional_input("select", "the SELECT; without it, the tables are listed"),
+            ),
         ]
     }
 

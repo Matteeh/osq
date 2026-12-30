@@ -109,6 +109,7 @@ fn registered_features() {
             "init",
             "watch",
             "serve",
+            "mcp",
             "capability",
         ]
     );
@@ -122,7 +123,7 @@ fn run_through_the_registry() {
     let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("dispatch-run-through-the-registry");
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).expect("the scratch root is created");
-    let cases: [(&[&str], String); 8] = [
+    let cases: [(&[&str], String); 10] = [
         (
             &["run", "1"],
             "usage of run: expected <id> <task>\n".to_owned(),
@@ -154,6 +155,17 @@ fn run_through_the_registry() {
             &["serve"],
             format!(
                 "serve failed: no openspec folder in {}; run osq init first\n",
+                root.display()
+            ),
+        ),
+        (
+            &["mcp", "--root"],
+            "usage of mcp: expected [--cwd <dir>]\n".to_owned(),
+        ),
+        (
+            &["mcp"],
+            format!(
+                "mcp failed: no openspec folder in {}; run osq init first\n",
                 root.display()
             ),
         ),

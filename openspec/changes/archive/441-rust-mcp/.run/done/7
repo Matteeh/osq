@@ -1,0 +1,13 @@
+---
+scope_resolver: 2
+scope_hash: sha256:b8bdb2e257f2fc0e34d3585bed53ef617b475e2dd1f3aadd27ce228bff56e046
+exit_code: 0
+scope_files:
+  crates/apps/cli/src/lib.rs: sha256:e2180d0daf5b2205f7ce6a0b8e7b43e934d8b9c3ab2ea426b9e9cccb06291727
+  crates/apps/cli/tests/dispatch.rs: sha256:ca8f2d70ac01047e17f40334d7b5d82fff7953e2ec3fc2f2869a5074ef8d4ce9
+  crates/apps/cli/tests/mcp_cli.rs: sha256:cee8b7e088af42464759e496fb24d7c3384b120b10fbfb04059f95b86aa75a29
+  crates/apps/cli/tests/reference_table.rs: sha256:889598fd7e90a3cd6a8ebe988f412c2078219e18a3398d6cafec430ede2dad0b
+  decisions/034-rust-server.md: sha256:cb7e494914a3b8f9e32511a1dbd66448b3c18b909ff95393f3880f1b2726b25e
+  tests/rust-adrs.test.ts: sha256:13151312a0226aa4dc599c044bfafd7866cebefc909cf548d69071ac0a093065
+---
+2026-12-30T14:05:09.441Z

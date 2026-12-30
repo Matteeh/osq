@@ -1,7 +1,8 @@
 //! The lint feature's `Feature` implementation.
 
 use osq_core::{
-    Command, CommandGroup, EventKind, Feature, FeatureError, Invocation, Output, Reaction,
+    Access, Command, CommandGroup, CommandTool, EventKind, Feature, FeatureError, Invocation,
+    Output, Reaction,
 };
 
 use crate::lint;
@@ -34,7 +35,12 @@ impl Feature for LintFeature {
             .in_group(CommandGroup::Plumbing)
             .with_argument("[ids...]", "the change ids to lint")
             .with_option("--json", "print findings as JSON")
-            .with_option("--repository", "list every repository finding"),
+            .with_option("--repository", "list every repository finding")
+            .with_access(Access::Plan)
+            .as_tool(
+                CommandTool::new("Lint one change folder")
+                    .with_input("change", "the change's id or full folder name"),
+            ),
         ]
     }
 

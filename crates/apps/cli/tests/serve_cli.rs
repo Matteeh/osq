@@ -181,6 +181,11 @@ fn operations_of_the_registry() {
     assert_eq!(
         rows,
         [
+            ("list_files", Access::Read, None),
+            ("read_file", Access::Read, None),
+            ("write_file", Access::Plan, None),
+            ("edit_file", Access::Plan, None),
+            ("delete_file", Access::Plan, None),
             ("inbox", Access::Read, Some("inbox")),
             ("change", Access::Read, Some("changes/{change}")),
         ]

@@ -186,6 +186,10 @@ const ROWS: readonly RustAdrRow[] = [
       'crates/apps/server/tests/http.rs',
       'crates/kernel/linter/tests/rusqlite_users_corpus.rs',
       'crates/kernel/storage/tests/read_model_update_props.rs',
+      'crates/apps/server/tests/tools.rs',
+      'crates/apps/server/tests/mcp.rs',
+      'crates/apps/cli/tests/registry_tools.rs',
+      'crates/apps/cli/tests/mcp_cli.rs',
     ],
   },
   {

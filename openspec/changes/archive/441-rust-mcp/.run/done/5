@@ -1,0 +1,16 @@
+---
+scope_resolver: 2
+scope_hash: sha256:fcf21dc41af71c9ff0379bc33a5be361cad123073f842ebb460ffe30473e0137
+exit_code: 0
+scope_files:
+  crates/apps/cli/tests/registry_tools.rs: sha256:0d75c9bf7457a573c5ba19116f52f8bdf6a8cac6de932b1f0444b68dfd665a1b
+  crates/apps/server/src/dispatch.rs: sha256:a6f474c4fe0dda7e7ddd695fc4c3fb50d59474c1faf8ceeb302587ba2b814709
+  crates/apps/server/src/dispatch/tools.rs: sha256:c6c4cff22f4a1b0613c90c4397cfa2ea90dc1058eab6a39be1a9084151f40c0d
+  crates/apps/server/src/lib.rs: sha256:d84bbf3137a5cd614e1139ad15ca4e108ec8008297b2e9105479415679b7587a
+  crates/apps/server/tests/toolbox/mod.rs: sha256:6f26b379e6d232fc7ba8e1ebfe97469cd4084b6a90657eb27ea38a7703cc5df3
+  crates/apps/server/tests/tools.rs: sha256:1828e8e41c72b1d873ac9800f2c7fc495f3ca611f7ccea91f9928bb5acf519d4
+original_scope_hash: sha256:7227395355002f4ce183754673346c2d8d226f23058fd032a80a4213896dcbad
+recertified_at: 2026-12-30T14:01:26.792Z
+recertification_count: 1
+---
+2026-12-30T13:52:20.120Z

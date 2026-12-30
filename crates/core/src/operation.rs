@@ -10,6 +10,8 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::tool::ToolInput;
+
 /// Who may use a command or an operation through a server (ADR 034 section 3).
 ///
 /// Implements: rust-core/access
@@ -66,6 +68,8 @@ pub struct Operation {
     pub path: Option<String>,
     /// The input fields the operation takes, in call order.
     pub inputs: Vec<OperationInput>,
+    /// Whether an AI client may call the operation as a tool.
+    pub tool: bool,
 }
 
 impl Operation {
@@ -81,6 +85,7 @@ impl Operation {
             access: Access::default(),
             path: None,
             inputs: Vec::new(),
+            tool: false,
         }
     }
 
@@ -112,6 +117,30 @@ impl Operation {
             description: description.into(),
         });
         self
+    }
+
+    /// Marks the operation as a tool an AI client may call.
+    ///
+    /// Implements: rust-core/tools
+    #[must_use]
+    pub fn as_tool(mut self) -> Self {
+        self.tool = true;
+        self
+    }
+
+    /// The operation's inputs as tool inputs, each one required.
+    ///
+    /// Implements: rust-core/tools
+    #[must_use]
+    pub fn tool_inputs(&self) -> Vec<ToolInput> {
+        self.inputs
+            .iter()
+            .map(|input| ToolInput {
+                name: input.name.clone(),
+                description: input.description.clone(),
+                required: true,
+            })
+            .collect()
     }
 }
 

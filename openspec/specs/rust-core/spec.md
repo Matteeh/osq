@@ -707,7 +707,7 @@ not change, since none applies to all.
 | 031 | `031-rust-loop-pass.md` | `tests/rust-adrs.test.ts`, `crates/kernel/loop/tests/loop_dependencies.rs`, `crates/kernel/loop/tests/pass_steps.rs`, `crates/kernel/loop/tests/pass_conflicts.rs`, `crates/core/tests/land_schedule.rs`, `crates/kernel/loop/tests/land_candidates.rs`, `crates/kernel/loop/tests/pass_land.rs`, `crates/features/archive/tests/archive_reaction.rs`, `crates/features/archive/tests/archive_delivery.rs`, `crates/features/retry/tests/retry_conflict.rs`, `crates/features/retry/tests/retry_conflict_reopen.rs` |
 | 032 | `032-rust-loop-runtime.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/async_runtime_corpus.rs`, `crates/kernel/loop/tests/pass_lanes.rs`, `crates/kernel/loop/tests/loop_wake.rs`, `crates/kernel/loop/tests/loop_wake_files.rs`, `crates/kernel/linter/tests/notify_users_corpus.rs`, `crates/kernel/harnesses/tests/process_groups.rs`, `crates/kernel/harnesses/tests/process_stall.rs`, `crates/kernel/harnesses/tests/process_records.rs`, `crates/features/run/tests/run_stall.rs`, `crates/kernel/harnesses/tests/process_stop.rs`, `crates/kernel/loop/tests/reap_locks.rs`, `crates/kernel/loop/tests/reap_strays.rs`, `crates/kernel/loop/tests/pass_reap.rs`, `crates/features/run/tests/run_reaped.rs`, `crates/kernel/harnesses/tests/process_detached.rs`, `crates/kernel/harnesses/tests/process_follow.rs`, `crates/kernel/loop/tests/reap_adoption.rs`, `crates/kernel/loop/tests/pass_adoption.rs`, `crates/features/run/tests/run_adoption.rs`, `crates/features/watch/tests/watch_loop.rs`, `crates/features/watch/tests/watch_supervisor.rs`, `crates/features/watch/tests/watch_service.rs` |
 | 033 | `033-rust-autopilot.md` | `tests/rust-adrs.test.ts`, `crates/kernel/storage/tests/queue_approval.rs`, `crates/features/plan/tests/queue_approve.rs`, `crates/features/inbox/tests/inbox_queue.rs`, `crates/kernel/config/tests/planner_named.rs`, `crates/kernel/storage/tests/plan_run_record.rs`, `crates/features/plan/tests/plan_run_worker.rs`, `crates/features/plan/tests/plan_run_start.rs`, `crates/features/lint/tests/lint_plan_reaction.rs`, `crates/kernel/config/tests/config_autopilot.rs`, `crates/kernel/storage/tests/autopilot_records.rs`, `crates/features/plan/tests/queue_autopilot.rs`, `crates/kernel/loop/tests/pass_autopilot.rs`, `crates/features/approve/tests/approve_autopilot.rs`, `crates/features/doctor/tests/doctor_autopilot.rs`, `crates/features/inbox/tests/inbox_autopilot.rs` |
-| 034 | `034-rust-server.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/state_names_corpus.rs`, `crates/core/tests/operations.rs`, `crates/kernel/loop/tests/operation_entry.rs`, `crates/kernel/linter/tests/crate_layers_server.rs`, `crates/kernel/linter/tests/server_layers.rs`, `crates/kernel/linter/tests/server_layers_corpus.rs`, `crates/apps/server/tests/dispatch.rs`, `crates/apps/server/tests/http.rs`, `crates/kernel/linter/tests/rusqlite_users_corpus.rs`, `crates/kernel/storage/tests/read_model_update_props.rs` |
+| 034 | `034-rust-server.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/state_names_corpus.rs`, `crates/core/tests/operations.rs`, `crates/kernel/loop/tests/operation_entry.rs`, `crates/kernel/linter/tests/crate_layers_server.rs`, `crates/kernel/linter/tests/server_layers.rs`, `crates/kernel/linter/tests/server_layers_corpus.rs`, `crates/apps/server/tests/dispatch.rs`, `crates/apps/server/tests/http.rs`, `crates/kernel/linter/tests/rusqlite_users_corpus.rs`, `crates/kernel/storage/tests/read_model_update_props.rs`, `crates/apps/server/tests/tools.rs`, `crates/apps/server/tests/mcp.rs`, `crates/apps/cli/tests/registry_tools.rs`, `crates/apps/cli/tests/mcp_cli.rs` |
 | 035 | `035-rust-state-database.md` | `tests/rust-adrs.test.ts`, `crates/kernel/linter/tests/state_names_corpus.rs` |
 
 #### Scenario: Rules block without the Rust ADRs
@@ -2066,3 +2066,24 @@ each variant is `#[non_exhaustive]`, and `stderr()` is empty for each.
 | `FeatureError::unknown_operation("greet")` | `unknown operation: greet` |
 | `FeatureError::not_found("no change matches 7")` | `no change matches 7` |
 | `FeatureError::conflict("two changes match 7")` | `two changes match 7` |
+
+### Requirement: Tools
+`osq-core` SHALL hold, with no IO, what marks a command or an operation as a
+tool an AI client may call (ADR 034 section 6). An item that is not marked is
+no tool.
+
+- `CommandTool`, with the public fields `description` and `inputs:
+  Vec<ToolInput>`, is built with `CommandTool::new(description)` and the
+  builders `with_input(name, description)` and `with_optional_input(name,
+  description)`, which append a `ToolInput { name, description, required }`.
+  The inputs are the command's arguments, in order. Both structs SHALL be
+  `#[non_exhaustive]` and derive `Clone`, `Debug`, `PartialEq` and `Eq`.
+- `Command` SHALL hold a public `tool: Option<CommandTool>`, `None` from
+  `new` and set by the builder `as_tool(tool)`.
+- `Operation` SHALL hold a public `tool: bool`, false from `new` and set by
+  the builder `as_tool()`. `tool_inputs()` SHALL give its inputs as
+  `ToolInput`s, each one required.
+
+#### Scenario: Tool marks
+- **WHEN** a test outside `osq-core` builds a command, then marks it with a `CommandTool` that has the input `name` and the optional input `greeting`, and builds an operation with the input `name`, then marks it
+- **THEN** neither is a tool before its mark; the command then holds the description and both inputs in order, `name` required and `greeting` not; and the operation is a tool whose `tool_inputs()` is `name`, required

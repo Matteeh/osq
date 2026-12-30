@@ -4,9 +4,11 @@
 
 mod arguments;
 mod feature;
+mod files;
 mod new;
 mod next;
 mod queue;
+mod resume;
 mod run;
 mod steer;
 mod trees;

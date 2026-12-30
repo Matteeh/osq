@@ -89,7 +89,7 @@ fn steering_refuses_an_id_that_is_not_a_change_id() {
         ),
         (
             "009-unapproved-x",
-            "No active change matching \"009-unapproved-x\" needs steering; Rust osq plan 009-unapproved-x steers a change only.",
+            "No active change matching \"009-unapproved-x\" needs a plan or steering.",
         ),
     ];
     for (index, (id, expected)) in rows.into_iter().enumerate() {

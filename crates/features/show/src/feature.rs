@@ -1,8 +1,8 @@
 //! The show feature's `Feature` implementation.
 
 use osq_core::{
-    Access, Call, Command, CommandGroup, Feature, FeatureError, Invocation, Operation, Output,
-    Reply,
+    Access, Call, Command, CommandGroup, CommandTool, Feature, FeatureError, Invocation, Operation,
+    Output, Reply,
 };
 
 use crate::{document, facts, json, lookup, model, spec, status, text};
@@ -41,7 +41,15 @@ impl Feature for ShowFeature {
             )
             .in_group(CommandGroup::Inspection)
             .with_argument("[capability]", "the capability's name")
-            .with_argument("[requirement]", "the requirement's name"),
+            .with_argument("[requirement]", "the requirement's name")
+            .with_access(Access::Read)
+            .as_tool(
+                CommandTool::new(
+                    "List living capabilities and requirements, or print one requirement",
+                )
+                .with_optional_input("capability", "the capability's name")
+                .with_optional_input("requirement", "the requirement's name"),
+            ),
             Command::new(
                 "status",
                 "show status overview of change folders and tasks",

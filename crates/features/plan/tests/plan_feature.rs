@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, CommandGroup, Feature, Invocation};
+use osq_core::{Access, Command, CommandGroup, CommandTool, Feature, Invocation};
 use osq_feature_plan::PlanFeature;
 
 /// Creates an empty scratch root for one test, removing any left-over folder.
@@ -65,7 +65,12 @@ fn plan_feature_commands() {
             "-p, --print",
             "output opening prompt strictly to stdout without launching session",
         )
-        .with_option("--brief <file>", "brief file path or - for stdin"),
+        .with_option("--brief <file>", "brief file path or - for stdin")
+        .with_access(Access::Plan)
+        .as_tool(
+            CommandTool::new("Prepare a change and hand off to your planning tool")
+                .with_input("change", "the change's id or full folder name"),
+        ),
         "the plan command"
     );
 }

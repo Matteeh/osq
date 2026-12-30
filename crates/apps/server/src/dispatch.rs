@@ -10,8 +10,10 @@ use osq_kernel_loop::{OperationRun, Registry, run_operation};
 use serde_json::Value;
 
 mod project;
+mod tools;
 
 pub use project::Project;
+pub use tools::{Tool, ToolAnswer};
 
 /// Who asks the server, as the transport proved it (ADR 034 section 3).
 ///

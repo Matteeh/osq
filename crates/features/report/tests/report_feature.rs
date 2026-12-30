@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use osq_core::{Command, CommandGroup, Feature, Invocation};
+use osq_core::{Access, Command, CommandGroup, CommandTool, Feature, Invocation};
 use osq_feature_report::ReportFeature;
 
 /// The `history` fixture every argument case runs against.
@@ -36,7 +36,12 @@ fn report_feature_commands() {
             )
             .in_group(CommandGroup::Inspection)
             .with_argument("[select]", "the read-only SELECT to run")
-            .with_option("--json", "print the rows as a JSON array of objects"),
+            .with_option("--json", "print the rows as a JSON array of objects")
+            .with_access(Access::Read)
+            .as_tool(
+                CommandTool::new("Run one read-only SELECT over the osq history tables")
+                    .with_optional_input("select", "the SELECT; without it, the tables are listed"),
+            ),
         ]
     );
     assert_eq!(commands[0].name, "report");

@@ -14,6 +14,10 @@ checks:
   - crates/apps/server/tests/http.rs
   - crates/kernel/linter/tests/rusqlite_users_corpus.rs
   - crates/kernel/storage/tests/read_model_update_props.rs
+  - crates/apps/server/tests/tools.rs
+  - crates/apps/server/tests/mcp.rs
+  - crates/apps/cli/tests/registry_tools.rs
+  - crates/apps/cli/tests/mcp_cli.rs
 ---
 # 034. Rust server
 
@@ -186,8 +190,8 @@ by config. The runtime starts only for the commands that serve, so
 - The tool list and each tool's input schema are built from the operations and
   commands marked for MCP. No tool is written twice. The nine tools of ADR 015
   keep their names, and a command's tool returns the text the CLI prints.
-- `osq mcp` over stdio comes first. With a server configured it forwards to
-  that server, as today.
+- `osq mcp` over stdio comes first. With a server configured it refuses to
+  start, until Rust commands can reach a server.
 - MCP over HTTP is the same module mounted at `/p/<project>/mcp`, behind the
   same host and origin guard, in its own later change. On the private network
   it gives an AI client less than the forwarded CLI already can. A server the
@@ -291,6 +295,11 @@ over several machines waits for it.
 - `crates/apps/server/tests/http.rs` proves that the host guard comes before every path.
 - `crates/kernel/linter/tests/rusqlite_users_corpus.rs` proves that only the storage kernel depends on `rusqlite`.
 - `crates/kernel/storage/tests/read_model_update_props.rs` proves that an updated read model equals a new one.
+- `crates/apps/cli/tests/registry_tools.rs` proves over the whole registry
+  that no tool reaches `Human` or `Local`.
+- `crates/apps/server/tests/tools.rs`, `mcp.rs` there and
+  `crates/apps/cli/tests/mcp_cli.rs` prove that MCP answers both protocol
+  versions with tools built from the registry.
 
 Not enforced yet, each with the work that will enforce it. Each adds its tests
 to this ADR's `checks`:
@@ -298,11 +307,9 @@ to this ADR's `checks`:
 | Rule | Enforced by |
 | --- | --- |
 | Origin and token guard every write; one tap at a time | `rust-server-actions` |
-| MCP cannot reach `Human` or `Local` | `rust-mcp`, a test over the whole registry |
 | `/api` answers match TypeScript's | `rust-server-documents`, fixtures printed by the TypeScript server |
 | A file change reaches a connected browser | `rust-server-events` |
 | A tap and a forwarded command run `run_command` | `rust-server-actions` |
-| MCP answers both protocol versions, with tools built from the registry | `rust-mcp` |
 | A release build holds the dashboard, and any other build needs no Node | `rust-server-ui` |
 
 ## Consequences

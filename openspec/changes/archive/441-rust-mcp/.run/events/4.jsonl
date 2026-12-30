@@ -1,0 +1,108 @@
+{"data":{"command":"cargo test -p osq-feature-plan --test plan_again --test plan_steer --test plan_change_ids","exitCode":101,"expected":"red","log":".run/logs/4-1.log","mismatch":false,"output":"error: no test target named `plan_again` in `osq-feature-plan` package\nhelp: available test targets:\n    golden_folder\n    golden_sections\n    next_number_trees\n    plan_arguments\n    plan_brief\n    plan_brief_stdin\n    plan_brief_texts\n    plan_change_ids\n    plan_feature\n    plan_files\n    plan_folder\n    plan_nested_root\n    plan_next\n    plan_next_failures\n    plan_next_named\n    plan_print\n    plan_run_start\n    plan_run_worker\n    plan_steer\n    plan_steer_trees\n    prompt_config\n    prompt_disclosures\n    prompt_history\n    prompt_record\n    prompt_sections\n    prompt_sections_corpus\n    queue_approve\n    queue_autopilot\n    queue_corpus\n    queue_golden\n    queue_items\n    queue_states\n    queue_trees\n","phase":"pre_spawn","task":"4"},"timestamp":"2026-12-30T13:35:23.546Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-30T13:35:23.627Z","type":"started"}
+{"data":{"summary":"openspec/changes/441-rust-mcp/.run/results/4.md","tool":"read"},"timestamp":"2026-12-30T13:40:15.426Z","type":"tool"}
+{"data":{"summary":"openspec/changes/441-rust-mcp/proposal.md","tool":"read"},"timestamp":"2026-12-30T13:40:15.439Z","type":"tool"}
+{"data":{"summary":"openspec/changes/441-rust-mcp/tasks/4.md","tool":"read"},"timestamp":"2026-12-30T13:40:15.446Z","type":"tool"}
+{"data":{"summary":"openspec/changes/441-rust-mcp/specs/rust-plan/spec.md","tool":"read"},"timestamp":"2026-12-30T13:40:15.452Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":178,"cost":0.0027665999999999997,"promptTokens":17672,"reasoningTokens":15,"totalTokens":17850},"timestamp":"2026-12-30T13:40:15.459Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/src/lib.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.466Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/new.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.473Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/steer.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.479Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/next.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.486Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/next/handoff.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.492Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":192,"cost":0.0035186999999999996,"promptTokens":22650,"reasoningTokens":10,"totalTokens":22842},"timestamp":"2026-12-30T13:40:15.499Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/tests/plan_steer.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.506Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/tests/plan_change_ids.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.512Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/steer/lookup.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.519Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/next/prompt.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.525Z","type":"tool"}
+{"data":{"cachedTokens":17792,"candidateTokens":166,"cost":0.002064876,"promptTokens":12578,"reasoningTokens":42,"totalTokens":12744},"timestamp":"2026-12-30T13:40:15.532Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/src/steer/triggers.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.539Z","type":"tool"}
+{"data":{"summary":"crates/features/plan/src/steer/prompt.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.553Z","type":"tool"}
+{"data":{"summary":"find crates/features/plan/tests/fixtures/steer-project -maxd","tool":"shell"},"timestamp":"2026-12-30T13:40:15.565Z","type":"tool"}
+{"data":{"cachedTokens":0,"candidateTokens":168,"cost":0.00590415,"promptTokens":36617,"reasoningTokens":518,"totalTokens":36785},"timestamp":"2026-12-30T13:40:15.578Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/src/files.rs","tool":"read"},"timestamp":"2026-12-30T13:40:15.590Z","type":"tool"}
+{"data":{"summary":"find crates/features/plan/tests/fixtures/plan-repo -type f |","tool":"shell"},"timestamp":"2026-12-30T13:40:15.606Z","type":"tool"}
+{"data":{"summary":"find crates/features/plan/tests/fixtures/steer-project -type","tool":"shell"},"timestamp":"2026-12-30T13:40:15.620Z","type":"tool"}
+{"data":{"cachedTokens":22784,"candidateTokens":298,"cost":0.0031664519999999997,"promptTokens":19242,"reasoningTokens":55,"totalTokens":19540},"timestamp":"2026-12-30T13:40:15.633Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' crates/features/plan/tests/plan_next.rs; ech","tool":"shell"},"timestamp":"2026-12-30T13:40:15.647Z","type":"tool"}
+{"data":{"summary":"cat crates/features/plan/tests/fixtures/plan-created/005-bet","tool":"shell"},"timestamp":"2026-12-30T13:40:15.664Z","type":"tool"}
+{"data":{"cachedTokens":30464,"candidateTokens":255,"cost":0.003098892,"promptTokens":18530,"reasoningTokens":125,"totalTokens":18785},"timestamp":"2026-12-30T13:40:15.677Z","type":"tokens"}
+{"data":{"summary":"osq spec rust-plan \"Plan handoff\"; echo ===; osq spec rust-p","tool":"shell"},"timestamp":"2026-12-30T13:40:15.684Z","type":"tool"}
+{"data":{"summary":"grep -rn \"pub struct ChangeSnapshot\\|pub struct ChangeEntry\\","tool":"shell"},"timestamp":"2026-12-30T13:40:15.690Z","type":"tool"}
+{"data":{"cachedTokens":49280,"candidateTokens":138,"cost":0.00110064,"promptTokens":4168,"reasoningTokens":408,"totalTokens":4306},"timestamp":"2026-12-30T13:40:15.697Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,180p' crates/kernel/storage/src/read/snapshot.rs; ","tool":"shell"},"timestamp":"2026-12-30T13:40:15.704Z","type":"tool"}
+{"data":{"summary":"sed -n '1,220p' crates/features/plan/src/trees.rs; echo ===;","tool":"shell"},"timestamp":"2026-12-30T13:40:15.710Z","type":"tool"}
+{"data":{"cachedTokens":53888,"candidateTokens":187,"cost":0.001218114,"promptTokens":2819,"reasoningTokens":869,"totalTokens":3006},"timestamp":"2026-12-30T13:40:15.717Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,340p' crates/features/plan/tests/plan_steer_trees.","tool":"shell"},"timestamp":"2026-12-30T13:40:15.723Z","type":"tool"}
+{"data":{"summary":"sed -n '1,260p' crates/kernel/storage/src/read/tree.rs 2>/de","tool":"shell"},"timestamp":"2026-12-30T13:40:15.730Z","type":"tool"}
+{"data":{"cachedTokens":36608,"candidateTokens":143,"cost":0.004967723999999999,"promptTokens":27242,"reasoningTokens":1143,"totalTokens":27385},"timestamp":"2026-12-30T13:40:15.737Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,160p' crates/kernel/storage/src/read/trees.rs","tool":"shell"},"timestamp":"2026-12-30T13:40:15.743Z","type":"tool"}
+{"data":{"cachedTokens":57728,"candidateTokens":57,"cost":0.001722084,"promptTokens":10098,"reasoningTokens":0,"totalTokens":10155},"timestamp":"2026-12-30T13:40:15.750Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,160p' crates/features/plan/src/next/select.rs; ech","tool":"shell"},"timestamp":"2026-12-30T13:40:15.756Z","type":"tool"}
+{"data":{"summary":"grep -rn \"depends_on\" crates/ --include=*.rs | head -80","tool":"shell"},"timestamp":"2026-12-30T13:40:15.763Z","type":"tool"}
+{"data":{"cachedTokens":67712,"candidateTokens":131,"cost":0.0008994359999999999,"promptTokens":1366,"reasoningTokens":688,"totalTokens":1497},"timestamp":"2026-12-30T13:40:15.769Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"pub fn parse_change_id\\|struct ChangeId\\|enum Chan","tool":"shell"},"timestamp":"2026-12-30T13:40:15.776Z","type":"tool"}
+{"data":{"summary":"grep -rln \"fn parse_change_id\" crates/; grep -rn \"fn parse_c","tool":"shell"},"timestamp":"2026-12-30T13:40:15.783Z","type":"tool"}
+{"data":{"cachedTokens":63744,"candidateTokens":161,"cost":0.001926282,"promptTokens":9999,"reasoningTokens":231,"totalTokens":10160},"timestamp":"2026-12-30T13:40:15.789Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,170p' crates/kernel/storage/src/read/listing.rs","tool":"shell"},"timestamp":"2026-12-30T13:40:15.796Z","type":"tool"}
+{"data":{"cachedTokens":69888,"candidateTokens":57,"cost":0.002223714,"promptTokens":6539,"reasoningTokens":1665,"totalTokens":6596},"timestamp":"2026-12-30T13:40:15.803Z","type":"tokens"}
+{"data":{"text":"Next I will register the new `resume` module in `crates/features/plan/src/lib.rs` and create `resume.rs` to rebuild and write `plan-prompt.md` for unapproved changes, then update steering to route there."},"timestamp":"2026-12-30T13:40:15.809Z","type":"text"}
+{"data":{"summary":"crates/features/plan/src/lib.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.816Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/lib.rs"},"timestamp":"2026-12-30T13:40:15.822Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/src/resume.rs","tool":"write"},"timestamp":"2026-12-30T13:40:15.829Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/resume.rs"},"timestamp":"2026-12-30T13:40:15.836Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/src/steer.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.842Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/steer.rs"},"timestamp":"2026-12-30T13:40:15.849Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/src/steer.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.856Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/steer.rs"},"timestamp":"2026-12-30T13:40:15.862Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/src/steer.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.869Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/steer.rs"},"timestamp":"2026-12-30T13:40:15.875Z","type":"file_changed"}
+{"data":{"cachedTokens":73728,"candidateTokens":1509,"cost":0.003150234,"promptTokens":5435,"reasoningTokens":2014,"totalTokens":6944},"timestamp":"2026-12-30T13:40:15.882Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/tests/plan_steer.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.888Z","type":"tool"}
+{"data":{"path":"crates/features/plan/tests/plan_steer.rs"},"timestamp":"2026-12-30T13:40:15.895Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/tests/plan_change_ids.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:15.901Z","type":"tool"}
+{"data":{"path":"crates/features/plan/tests/plan_change_ids.rs"},"timestamp":"2026-12-30T13:40:15.908Z","type":"file_changed"}
+{"data":{"summary":"grep -rn \"needs steering; Rust osq\\|needs a plan or steering","tool":"shell"},"timestamp":"2026-12-30T13:40:15.914Z","type":"tool"}
+{"data":{"cachedTokens":42368,"candidateTokens":488,"cost":0.006501204,"promptTokens":40434,"reasoningTokens":27,"totalTokens":40922},"timestamp":"2026-12-30T13:40:15.921Z","type":"tokens"}
+{"data":{"summary":"cat crates/features/plan/tests/fixtures/plan-created/005-bet","tool":"shell"},"timestamp":"2026-12-30T13:40:15.928Z","type":"tool"}
+{"data":{"cachedTokens":83200,"candidateTokens":146,"cost":0.00052065,"promptTokens":311,"reasoningTokens":228,"totalTokens":457},"timestamp":"2026-12-30T13:40:15.938Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/tests/plan_again.rs","tool":"write"},"timestamp":"2026-12-30T13:40:15.949Z","type":"tool"}
+{"data":{"path":"crates/features/plan/tests/plan_again.rs"},"timestamp":"2026-12-30T13:40:15.955Z","type":"file_changed"}
+{"data":{"cachedTokens":79104,"candidateTokens":2009,"cost":0.003043962,"promptTokens":5811,"reasoningTokens":1216,"totalTokens":7820},"timestamp":"2026-12-30T13:40:15.962Z","type":"tokens"}
+{"data":{"summary":"cargo test -p osq-feature-plan --test plan_again --test plan","tool":"shell"},"timestamp":"2026-12-30T13:40:15.969Z","type":"tool"}
+{"data":{"cachedTokens":84736,"candidateTokens":80,"cost":0.000906408,"promptTokens":3432,"reasoningTokens":149,"totalTokens":3512},"timestamp":"2026-12-30T13:40:15.975Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' scripts/verify-rust.sh","tool":"shell"},"timestamp":"2026-12-30T13:40:15.982Z","type":"tool"}
+{"data":{"cachedTokens":83840,"candidateTokens":51,"cost":0.00157692,"promptTokens":5224,"reasoningTokens":852,"totalTokens":5275},"timestamp":"2026-12-30T13:40:15.989Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,260p' scripts/mutants-rust.sh","tool":"shell"},"timestamp":"2026-12-30T13:40:15.995Z","type":"tool"}
+{"data":{"cachedTokens":78080,"candidateTokens":52,"cost":0.00228054,"promptTokens":13270,"reasoningTokens":41,"totalTokens":13322},"timestamp":"2026-12-30T13:40:16.002Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,115p' crates/core/src/change_id.rs","tool":"shell"},"timestamp":"2026-12-30T13:40:16.009Z","type":"tool"}
+{"data":{"cachedTokens":88064,"candidateTokens":53,"cost":0.001296792,"promptTokens":3660,"reasoningTokens":753,"totalTokens":3713},"timestamp":"2026-12-30T13:40:16.015Z","type":"tokens"}
+{"data":{"summary":"grep -n \"brief\\|plan-prompt\\|replan\\|openingPrompt\\|depends_","tool":"shell"},"timestamp":"2026-12-30T13:40:16.022Z","type":"tool"}
+{"data":{"cachedTokens":91392,"candidateTokens":71,"cost":0.000812376,"promptTokens":2056,"reasoningTokens":312,"totalTokens":2127},"timestamp":"2026-12-30T13:40:16.030Z","type":"tokens"}
+{"data":{"summary":"sed -n '90,210p' src/cli/plan.ts","tool":"shell"},"timestamp":"2026-12-30T13:40:16.043Z","type":"tool"}
+{"data":{"cachedTokens":93824,"candidateTokens":51,"cost":0.0003629219999999999,"promptTokens":303,"reasoningTokens":9,"totalTokens":354},"timestamp":"2026-12-30T13:40:16.050Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"fn change_ids\" -A60 crates/kernel/specs/src; sed -","tool":"shell"},"timestamp":"2026-12-30T13:40:16.056Z","type":"tool"}
+{"data":{"cachedTokens":91648,"candidateTokens":83,"cost":0.001576644,"promptTokens":3562,"reasoningTokens":1196,"totalTokens":3645},"timestamp":"2026-12-30T13:40:16.063Z","type":"tokens"}
+{"data":{"summary":"crates/features/plan/src/resume.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:16.069Z","type":"tool"}
+{"data":{"path":"crates/features/plan/src/resume.rs"},"timestamp":"2026-12-30T13:40:16.076Z","type":"file_changed"}
+{"data":{"summary":"crates/features/plan/tests/plan_again.rs","tool":"edit"},"timestamp":"2026-12-30T13:40:16.083Z","type":"tool"}
+{"data":{"path":"crates/features/plan/tests/plan_again.rs"},"timestamp":"2026-12-30T13:40:16.089Z","type":"file_changed"}
+{"data":{"cachedTokens":94080,"candidateTokens":512,"cost":0.00134559,"promptTokens":4329,"reasoningTokens":178,"totalTokens":4841},"timestamp":"2026-12-30T13:40:16.102Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo test -p osq-feature-plan --test pla","tool":"shell"},"timestamp":"2026-12-30T13:40:16.116Z","type":"tool"}
+{"data":{"cachedTokens":89856,"candidateTokens":85,"cost":0.001754868,"promptTokens":9294,"reasoningTokens":67,"totalTokens":9379},"timestamp":"2026-12-30T13:40:16.129Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-feature-plan -f crates/features/plan/sr","tool":"shell"},"timestamp":"2026-12-30T13:40:16.141Z","type":"tool"}
+{"data":{"cachedTokens":94976,"candidateTokens":98,"cost":0.001057728,"promptTokens":4684,"reasoningTokens":19,"totalTokens":4782},"timestamp":"2026-12-30T13:40:16.154Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-feature-plan -f crates/features/plan/sr","tool":"shell"},"timestamp":"2026-12-30T13:40:16.168Z","type":"tool"}
+{"data":{"cachedTokens":99072,"candidateTokens":99,"cost":0.000484266,"promptTokens":763,"reasoningTokens":22,"totalTokens":862},"timestamp":"2026-12-30T13:40:16.181Z","type":"tokens"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/441-rust-mcp sh scripts/verify-r","tool":"shell"},"timestamp":"2026-12-30T13:40:16.195Z","type":"tool"}
+{"data":{"cachedTokens":99584,"candidateTokens":77,"cost":0.000432402,"promptTokens":435,"reasoningTokens":37,"totalTokens":512},"timestamp":"2026-12-30T13:40:16.208Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/441-rust-mcp/.run/results/4.md","tool":"write"},"timestamp":"2026-12-30T13:40:16.221Z","type":"tool"}
+{"data":{"path":"openspec/changes/441-rust-mcp/.run/results/4.md"},"timestamp":"2026-12-30T13:40:16.227Z","type":"file_changed"}
+{"data":{"cachedTokens":99840,"candidateTokens":311,"cost":0.00328872,"promptTokens":18004,"reasoningTokens":170,"totalTokens":18315},"timestamp":"2026-12-30T13:40:16.234Z","type":"tokens"}
+{"data":{"text":"Implemented task 4:\n\n- Added `crates/features/plan/src/resume.rs` to prepare an unapproved change again from its `brief.md`, proposal title, archived `depends_on` entries, and current sections.\n- Updated `steer.rs` to route unapproved root changes with briefs to preparation and to use the new refusal text.\n- Added `tests/plan_again.rs` proving both required scenarios.\n- Updated `plan_steer.rs` and `plan_change_ids.rs` as specified.\n- Wrote `openspec/changes/441-rust-mcp/.run/results/4.md`.\n- Ran `cargo fmt --all`, the task verify command, and `OSQ_CHANGE=openspec/changes/441-rust-mcp sh scripts/verify-rust.sh`; all passed."},"timestamp":"2026-12-30T13:40:16.241Z","type":"text"}
+{"data":{"cachedTokens":123162,"candidateTokens":185,"cost":0.0010890660000000135,"promptTokens":89,"reasoningTokens":0,"totalTokens":274},"timestamp":"2026-12-30T13:40:16.247Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-30T13:40:16.254Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/features/plan/src/lib.rs' 'crates/features/plan/src/resume.rs' 'crates/features/plan/src/steer.rs' 'crates/features/plan/tests/plan_again.rs' 'crates/features/plan/tests/plan_change_ids.rs' 'crates/features/plan/tests/plan_steer.rs'","duration":0,"exitCode":0,"files":["crates/features/plan/src/lib.rs","crates/features/plan/src/resume.rs","crates/features/plan/src/steer.rs","crates/features/plan/tests/plan_again.rs","crates/features/plan/tests/plan_change_ids.rs","crates/features/plan/tests/plan_steer.rs"],"timedOut":false},"timestamp":"2026-12-30T13:40:17.071Z","type":"format_ran"}
+{"data":{"command":"cargo test -p osq-feature-plan --test plan_again --test plan_steer --test plan_change_ids","exitCode":0,"log":".run/logs/4-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.02s\n     Running tests/plan_again.rs (target/debug/deps/plan_again-8c9f5e8931d00f3e)\n\nrunning 2 tests\ntest a_plan_without_a_readable_proposal ... ok\ntest a_plan_prepared_again ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/plan_change_ids.rs (target/debug/deps/plan_change_ids-d8f3925bc41b8350)\n\nrunning 1 test\ntest steering_refuses_an_id_that_is_not_a_change_id ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/plan_steer.rs (target/debug/deps/plan_steer-0750e43cb5270b30)\n\nrunning 3 tests\ntest steering_handoff_with_the_slash_command ... ok\ntest nothing_to_steer ... ok\ntest steering_equals_typescripts ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s\n\n","task":"4"},"timestamp":"2026-12-30T13:40:17.214Z","type":"verify_ran"}
+{"data":{"task":"4"},"timestamp":"2026-12-30T13:40:57.426Z","type":"done"}
+{"data":{"command":"cargo test -p osq-feature-plan --test plan_again --test plan_steer --test plan_change_ids","duration":0.18,"exitCode":0,"log":".run/logs/4-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.04s\n     Running tests/plan_again.rs (target/debug/deps/plan_again-8c9f5e8931d00f3e)\n\nrunning 2 tests\ntest a_plan_without_a_readable_proposal ... ok\ntest a_plan_prepared_again ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n     Running tests/plan_change_ids.rs (target/debug/deps/plan_change_ids-d8f3925bc41b8350)\n\nrunning 1 test\ntest steering_refuses_an_id_that_is_not_a_change_id ... ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s\n\n     Running tests/plan_steer.rs (target/debug/deps/plan_steer-0750e43cb5270b30)\n\nrunning 3 tests\ntest steering_handoff_with_the_slash_command ... ok\ntest nothing_to_steer ... ok\ntest steering_equals_typescripts ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s\n\n"},"timestamp":"2026-12-30T14:05:14.355Z","type":"verify_ran"}

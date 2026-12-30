@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use crate::command::{CommandArgument, CommandGroup, CommandOption};
 use crate::event::{Envelope, EventKind};
 use crate::operation::{Access, Call, Operation, Reply};
+use crate::tool::CommandTool;
 
 /// One feature: its name, its commands and how it runs one.
 ///
@@ -109,6 +110,8 @@ pub struct Command {
     pub options: Vec<CommandOption>,
     /// Who may use the command through a server.
     pub access: Access,
+    /// What the command is when an AI client may call it as a tool.
+    pub tool: Option<CommandTool>,
 }
 
 impl Command {
@@ -133,6 +136,7 @@ impl Command {
             arguments: Vec::new(),
             options: Vec::new(),
             access: Access::default(),
+            tool: None,
         }
     }
 
@@ -179,6 +183,15 @@ impl Command {
             term: term.into(),
             description: description.into(),
         });
+        self
+    }
+
+    /// Marks the command as a tool an AI client may call.
+    ///
+    /// Implements: rust-core/tools
+    #[must_use]
+    pub fn as_tool(mut self, tool: CommandTool) -> Self {
+        self.tool = Some(tool);
         self
     }
 }

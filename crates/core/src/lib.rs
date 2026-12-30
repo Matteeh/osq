@@ -18,6 +18,7 @@ pub mod scope;
 pub mod seal;
 pub mod stack_circle;
 pub mod stack_cut;
+pub mod tool;
 
 pub use change::{ApproveError, Approved, ArchiveError, Archived, Change, Draft};
 pub use change_id::{ChangeId, ChangeIdError, ChangeNotFound, parse_change_id};
@@ -51,3 +52,4 @@ pub use stack_cut::{
     DependencyState, StackCut, StackedOnLine, decide_stack_cut, parse_stacked_on,
     stack_archive_checks,
 };
+pub use tool::{CommandTool, ToolInput};

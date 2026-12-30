@@ -19,7 +19,7 @@ struct Row {
 }
 
 /// The reference table of every registered command, in registry and command order.
-const TABLE: [Row; 23] = [
+const TABLE: [Row; 24] = [
     Row {
         name: "queue",
         group: CommandGroup::Plumbing,
@@ -158,6 +158,12 @@ const TABLE: [Row; 23] = [
         options: &["--port <port>"],
     },
     Row {
+        name: "mcp",
+        group: CommandGroup::SetupAndRunning,
+        arguments: &[],
+        options: &["--cwd <dir>"],
+    },
+    Row {
         name: "capability",
         group: CommandGroup::Plumbing,
         arguments: &["<old>", "<new>"],
@@ -166,7 +172,7 @@ const TABLE: [Row; 23] = [
 ];
 
 /// The arguments of every accepted-option run, one row each.
-const ACCEPTED: [&[&str]; 20] = [
+const ACCEPTED: [&[&str]; 21] = [
     &["plan", "--next"],
     &["plan", "--next", "x", "--replan"],
     &["plan", "1", "--print"],
@@ -185,6 +191,7 @@ const ACCEPTED: [&[&str]; 20] = [
     &["watch", "--background"],
     &["watch", "--stop"],
     &["serve", "--port", "0"],
+    &["mcp", "--cwd", "."],
     &["capability", "rename", "a", "b", "--change", "1"],
     &[
         "capability",

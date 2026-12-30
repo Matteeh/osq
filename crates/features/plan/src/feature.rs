@@ -3,11 +3,14 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Access, Call, Command, CommandGroup, CommandTool, Feature, FeatureError, Invocation, Operation,
+    Output, Reply,
+};
 
 use crate::arguments::{Arguments, parse};
 use crate::run;
-use crate::{new, next, queue, steer};
+use crate::{files, new, next, queue, steer};
 
 /// The plan feature.
 ///
@@ -85,8 +88,31 @@ impl Feature for PlanFeature {
                 "-p, --print",
                 "output opening prompt strictly to stdout without launching session",
             )
-            .with_option("--brief <file>", "brief file path or - for stdin"),
+            .with_option("--brief <file>", "brief file path or - for stdin")
+            .with_access(Access::Plan)
+            .as_tool(
+                CommandTool::new("Prepare a change and hand off to your planning tool")
+                    .with_input("change", "the change's id or full folder name"),
+            ),
         ]
+    }
+
+    /// The five plan file operations on a change that waits for approval.
+    ///
+    /// Implements: rust-plan/plan-file-operations
+    fn operations(&self) -> Vec<Operation> {
+        files::operations()
+    }
+
+    /// Answers one of the five plan file operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusals "Plan file operations" gives.
+    ///
+    /// Implements: rust-plan/plan-file-operations
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        files::call(call)
     }
 
     /// Runs `queue` or `plan`, refusing an unknown command or arguments.

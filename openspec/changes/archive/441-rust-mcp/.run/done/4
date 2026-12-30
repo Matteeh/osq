@@ -1,0 +1,13 @@
+---
+scope_resolver: 2
+scope_hash: sha256:4af83754378c6b41bdc98693622571a9ab7d2cfeeb53ba2ce48612d21cb4f366
+exit_code: 0
+scope_files:
+  crates/features/plan/src/lib.rs: sha256:f882c2b900e01e3803a24203ab518ed92c535619d3c43bcf9cff4c72ccee7cb3
+  crates/features/plan/src/resume.rs: sha256:0b9e2335f3ecb80d9ca9d5fee171fbf055dc0d68ad1e7299f82fba6477d179fb
+  crates/features/plan/src/steer.rs: sha256:621018b455825b5c138e65f023b1742dc6001afa5757c509be3e3df87bd20a2c
+  crates/features/plan/tests/plan_again.rs: sha256:c5689485376b4c4ec99fa0f25709ae0023e0497710c34d12ae0fd18bd12035cc
+  crates/features/plan/tests/plan_change_ids.rs: sha256:0e79f39a2c6fe30242e1ec266f029cf64c65e05f9080981366e5bbd76945253f
+  crates/features/plan/tests/plan_steer.rs: sha256:5e71bcafe920ace87adac693111444268bab4f49f6a90a17cb6f494b15d4b4ad
+---
+2026-12-30T13:40:57.405Z

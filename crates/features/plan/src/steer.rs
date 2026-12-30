@@ -12,6 +12,7 @@ use osq_kernel_config::Config;
 use osq_kernel_storage::{ChangeSnapshot, Location, changes_named};
 
 use crate::next::handoff;
+use crate::resume;
 
 use self::lookup::Found;
 use self::prompt::Steer;
@@ -54,11 +55,13 @@ fn steer(
     let snapshot = read(found)?;
     let triggers = triggers::derive(&snapshot);
     if triggers.is_empty() {
-        return Err(if found.named {
-            approved(&snapshot)
-        } else {
-            nothing(id, None)
-        });
+        if found.named {
+            return Err(approved(&snapshot));
+        }
+        if !snapshot.approved && snapshot.brief {
+            return resume::prepare_again(root, &found.entry, &snapshot, print);
+        }
+        return Err(nothing(id, None));
     }
     finish(root, config, found, &snapshot, &triggers, id, print)
 }
@@ -150,9 +153,7 @@ fn nothing(id: &str, refused: Option<&ChangeIdError>) -> FeatureError {
         Some(error) => FeatureError::failed("plan", error.to_string()),
         None => FeatureError::failed(
             "plan",
-            format!(
-                "No active change matching \"{id}\" needs steering; Rust osq plan {id} steers a change only."
-            ),
+            format!("No active change matching \"{id}\" needs a plan or steering."),
         ),
     }
 }
