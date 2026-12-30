@@ -3,7 +3,8 @@
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::Awaited;
+use osq_kernel_vcs::Awaited;
+
 use crate::approve::worktree::text::change_id;
 
 /// The copy's `.run/stacked-on` body, with no newline after its last line.

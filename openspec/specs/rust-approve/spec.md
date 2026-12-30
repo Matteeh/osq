@@ -634,66 +634,13 @@ delivered (ADR 030).
 With git on, as "Worktree approval" says, once the refusals "Approval
 refusals with git on" names have passed and "Rejected branch claim" has
 renamed any rejected branch, `approve` SHALL work out what the change waits
-for as TypeScript's `awaitedForApproval` in `src/core/spec/stack-overlap.ts`
-does, except that no overlap makes it wait for a change that already waits
-for it. When that is not empty, it SHALL record a stacked approval as
-TypeScript's `recordStackedApproval` in `src/core/spec/stack-dependencies.ts`
-does, in place of the branch and worktree "Worktree approval" makes.
-
-The reads:
-
-- The changes are rust-storage `list_tree_changes` of `change_trees` for
-  the root, the worktrees rust-vcs `worktree_list` gives, and the folders
-  directly under rust-vcs `stacked_root`. A folder's path is the path of
-  the first of these changes with that folder name. A `depends_on` entry
-  names the first change whose folder matches it as "Approve lookup"
-  matches a query. An entry that names none is left out.
-- A change's delta capabilities are the names of the folders directly
-  under its `specs/`.
-- A folder `<f>` reads, as TypeScript's `readDependencyState` gives it,
-  with its hash:
-  - landed when the default branch, read as "Approval refusals with git
-    on" reads it, holds `openspec/changes/archive/<f>`;
-  - otherwise, when the branch `osq/<f>` exists: archived when it holds
-    `openspec/changes/archive/<f>/.run/approved`, approved when it holds
-    `openspec/changes/<f>/.run/approved`, and unapproved otherwise, with
-    that marker's text from rust-vcs `show`, trimmed, as its hash;
-  - otherwise approved, with the first of these files that exists, trimmed,
-    as its hash: `<f>/openspec/changes/<f>/.run/approved` under
-    `stacked_root`, then the root's `openspec/changes/<f>/.run/approved`,
-    then its `openspec/changes/archive/<f>/.run/approved`;
-  - otherwise unapproved.
-  A folder is awaited when it reads approved or archived.
-- A `.run/stacked-on` line, split on whitespace, is an overlap line when
-  it has a folder, a hash, the word `overlap` and a fourth word. Its
-  capabilities are that word's `,`-separated parts, empty ones left out.
-  Every other line is passed over.
-- The awaited entries of a change folder at `<p>` are, in order:
-  - each `depends_on` entry of `<p>/proposal.md` that names an awaited
-    folder not named yet, as a declared entry with that folder's hash;
-  - then each overlap line of `<p>/.run/stacked-on` whose folder no
-    earlier entry names and is awaited, as an overlap entry with the
-    line's hash and capabilities.
-- The overlaps are each other awaited change folder, once per name, that
-  shares a delta capability with the change, as an overlap entry with its
-  hash and the shared capabilities, sorted. The overlaps are sorted by
-  folder name. A change with no delta capability has none.
-- The closure of a folder `<f>` is every folder reached by following
-  awaited entries from `<f>`'s path, then from each folder reached, leaving
-  out `<f>`. A folder with no path adds nothing.
-- A folder already waits for the change when an awaited entry names the
-  change's folder, counting the entries at its own path and at the path of
-  every folder in its closure. An entry that names the change's folder counts
-  here whatever that folder reads, since a change being approved reads
-  unapproved.
-- Every overlap entry whose folder already waits for the change is dropped
-  first: from the overlaps, and from the overlap lines the checkout's
-  `.run/stacked-on` kept from an earlier approval. A dropped folder is no
-  endpoint. A declared entry is never dropped.
-- What the change waits for is the awaited entries of the checkout's change
-  folder. After them come each of the overlaps that no earlier entry names
-  and that no closure of another endpoint holds, where the endpoints are the
-  folders of those entries and of the overlaps, each once.
+for with rust-vcs "Awaited for approval", over rust-storage
+`list_tree_changes` of `change_trees` for the root, the worktrees rust-vcs
+`worktree_list` gives and the folders directly under rust-vcs `stacked_root`,
+with the `HOME` variable as the home folder. When that is not empty, it SHALL
+record a stacked approval as TypeScript's `recordStackedApproval` in
+`src/core/spec/stack-dependencies.ts` does, in place of the branch and worktree
+"Worktree approval" makes.
 
 With `<stacked>` the folder `<folder>` under `stacked_root` for `vcs`, the
 folder `project_git_root` gives and the `HOME` variable, empty when unset,

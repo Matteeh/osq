@@ -8,7 +8,9 @@ use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
     read_stack_circles,
 };
-use osq_kernel_vcs::{DiffStat, GitVcs, Vcs, Worktree, project_git_root, stacked_root};
+use osq_kernel_vcs::{
+    Awaited, AwaitedReads, DiffStat, GitVcs, Vcs, Worktree, project_git_root, stacked_root,
+};
 
 use crate::lookup::Found;
 
@@ -206,6 +208,41 @@ impl Facts {
             .iter()
             .map(PathBuf::as_path)
             .find(|root| entry.path.starts_with(root))
+    }
+
+    /// The changes an active folder waits for, or none when git is off.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::failed`] for a git read that fails.
+    ///
+    /// Implements: rust-show/show-runs-after
+    pub(crate) fn runs_after(
+        &self,
+        found: &Found,
+        approved: bool,
+    ) -> Result<Vec<Awaited>, FeatureError> {
+        if !self.config.vcs.enabled || found.location != Location::Active {
+            return Ok(Vec::new());
+        }
+        let Some(git) = &self.git else {
+            return Ok(Vec::new());
+        };
+        let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+        let reads = AwaitedReads::new(
+            &git.vcs,
+            &self.config.vcs,
+            &git.repo_root,
+            &home,
+            &self.entries,
+        )
+        .map_err(|error| failed(error.to_string()))?;
+        let awaited = if approved {
+            reads.recorded(&found.path)
+        } else {
+            reads.for_approval(&found.path, &found.folder)
+        };
+        awaited.map_err(|error| failed(error.to_string()))
     }
 
     /// The archived folders the default branch holds, or none when git is off.

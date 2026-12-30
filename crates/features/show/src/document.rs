@@ -38,8 +38,11 @@ pub(crate) fn change(root: &Path, selector: &str) -> Result<serde_json::Value, F
     let facts = facts::read(root).map_err(as_change_failure)?;
     let found = resolve(&facts, selector)?;
     let land = facts.land(&found).map_err(as_change_failure)?;
-    let change = model::read(&found, &facts, land.as_ref())
+    let mut change = model::read(&found, &facts, land.as_ref())
         .map_err(|message| FeatureError::failed("change", message))?;
+    change.runs_after = facts
+        .runs_after(&found, change.approved_hash.is_some())
+        .map_err(as_change_failure)?;
     let now_ms = clock::now_ms();
     let document = build(root, &change, land.as_ref(), now_ms, facts.notice_limits());
     let text = render(&document);
@@ -159,7 +162,7 @@ fn build(
     now_ms: i64,
     limits: &NoticeLimits,
 ) -> Value {
-    Value::object(vec![
+    let mut fields = vec![
         ("folderKey", Value::string(change.folder.clone())),
         ("id", optional_number(numeric_id(&change.folder))),
         ("slug", Value::string(slug(&change.folder))),
@@ -184,7 +187,11 @@ fn build(
         ("writes", Value::strings(&change.writes)),
         ("asOf", Value::string(timestamp_text(now_ms))),
         ("tasks", task::array(root, change, now_ms)),
-    ])
+    ];
+    if !change.runs_after.is_empty() {
+        fields.push(("runsAfter", crate::runs_after::value(&change.runs_after)));
+    }
+    Value::object(fields)
 }
 
 /// The text of `brief.md` below its frontmatter, or `None` without the file.

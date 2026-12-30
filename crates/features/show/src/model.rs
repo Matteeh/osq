@@ -15,6 +15,7 @@ use osq_kernel_specs::{
     LandField, parse_frontmatter, read_proposal, read_proposal_land, read_task_file,
 };
 use osq_kernel_storage::{Location, archive_tried, parse_result_sections};
+use osq_kernel_vcs::Awaited;
 use yaml_rust2::Yaml;
 
 use crate::facts::{Facts, LandFacts};
@@ -171,6 +172,8 @@ pub(crate) struct Change {
     pub(crate) tasks: Vec<Task>,
     /// What the change needs next, absent for a rejected change.
     pub(crate) next: Option<NextStep>,
+    /// The changes an active change runs after, empty when none.
+    pub(crate) runs_after: Vec<Awaited>,
     /// Whether this change is archived.
     pub(crate) archived: bool,
 }
@@ -260,6 +263,7 @@ pub(crate) fn read(
         after_landing,
         tasks,
         next,
+        runs_after: Vec::new(),
         archived: found.location == Location::Archived,
     })
 }

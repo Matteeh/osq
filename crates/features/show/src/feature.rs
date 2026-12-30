@@ -156,8 +156,9 @@ impl Feature for ShowFeature {
         let facts = facts::read(&invocation.root)?;
         let found = lookup::resolve(&invocation.root, id, facts.entries())?;
         let land = facts.land(&found)?;
-        let change = model::read(&found, &facts, land.as_ref())
+        let mut change = model::read(&found, &facts, land.as_ref())
             .map_err(|message| FeatureError::failed("show", message))?;
+        change.runs_after = facts.runs_after(&found, change.approved_hash.is_some())?;
         let body = if json_output {
             json::format(&change, land.as_ref())
         } else {

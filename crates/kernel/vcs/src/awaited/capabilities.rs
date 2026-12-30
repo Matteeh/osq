@@ -1,11 +1,11 @@
-//! The delta capabilities a change folder names under its `specs/` folder.
+//! Reading the delta capabilities a change folder names under its `specs/`.
 
 use std::collections::BTreeSet;
 use std::path::Path;
 
 /// The names of the folders directly under `folder/specs`, sorted.
 ///
-/// Implements: rust-approve/stacked-approval
+/// Implements: rust-vcs/awaited-for-approval
 pub(super) fn read(folder: &Path) -> BTreeSet<String> {
     let Ok(entries) = std::fs::read_dir(folder.join("specs")) else {
         return BTreeSet::new();

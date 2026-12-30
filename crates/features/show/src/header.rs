@@ -36,6 +36,9 @@ pub(crate) fn lines(change: &Change) -> Vec<String> {
         }
     }
     lines.push(format!("Depends on: {}", list(&change.depends_on)));
+    if let Some(line) = crate::runs_after::line(&change.runs_after) {
+        lines.push(line);
+    }
     lines.push("Features:".to_owned());
     lines.push(format!("  Reads: {}", list(&change.reads)));
     lines.push(format!("  Writes: {}", list(&change.writes)));

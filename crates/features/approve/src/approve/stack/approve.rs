@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_storage::{ChangeEntry, write_durable};
-use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
+use osq_kernel_vcs::{Awaited, GitVcs, Vcs, stacked_root};
 
 use super::super::{failed, worktree};
-use super::{Awaited, text};
+use super::text;
 
 /// Records `entry` as a stacked approval and returns the lines it prints.
 ///

@@ -1,0 +1,17 @@
+---
+scope_resolver: 2
+scope_hash: sha256:44e902dc91909e6fc044c4f2deb88dbeb46884f28c0b3f7be744a6947e87de57
+exit_code: 0
+scope_files:
+  crates/kernel/vcs/Cargo.toml: sha256:98b15d3844383a35edd7fc7f43e5eb36241a7a6e465e629ba1d8f104bfdce2cc
+  crates/kernel/vcs/src/awaited/approval.rs: sha256:6523cc5dee02f7c372f7d41d5e5d2d187d20987f129c66870696497845a2d175
+  crates/kernel/vcs/src/awaited/capabilities.rs: sha256:836f34e201e1012b6537b9bf07e37e8001530e1b25d64c722c118f872a62d2cd
+  crates/kernel/vcs/src/awaited/lines.rs: sha256:3fd0074651bd22f01e2cb9e9968f82394e3d6a580f36d271b3266d3f744e4458
+  crates/kernel/vcs/src/awaited/mod.rs: sha256:8f19215108427762c4bc5bfd727ae0262ac96c7c409d2bdb0a5edf31308ffd61
+  crates/kernel/vcs/src/awaited/recorded.rs: sha256:fb8618aa941e57aa636a278bbb7f3eaf3920e26834b96e94c7abff1f3174049a
+  crates/kernel/vcs/src/awaited/types.rs: sha256:a9da2ae85a5d545e975dfee69e918d81aace3cf6984441a939421f3fadf181d5
+  crates/kernel/vcs/src/dependency.rs: sha256:3fadb721285e11df83e40c60ad8408b35c67077f8e4eff56e27067475cc67022
+  crates/kernel/vcs/src/lib.rs: sha256:f979ce021f5c6cf65121f148f10f10c438b828fadc8cbbb8c4251296dd6819c7
+  crates/kernel/vcs/tests/awaited_changes.rs: sha256:dcd58ae0aa9f117589f63772d397f5115f4bc7eecf9a0e3340513a7b66873309
+---
+2026-12-30T18:05:26.618Z

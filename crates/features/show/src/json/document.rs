@@ -69,6 +69,9 @@ fn tail(change: &Change, facts: Option<&LandFacts>, events: &Events) -> Vec<(&'s
     if let Some(after) = &change.after_landing {
         fields.push(("afterLanding", Value::string(after.clone())));
     }
+    if !change.runs_after.is_empty() {
+        fields.push(("runsAfter", crate::runs_after::value(&change.runs_after)));
+    }
     if !change.archived {
         return fields;
     }

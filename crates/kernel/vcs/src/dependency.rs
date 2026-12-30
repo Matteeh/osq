@@ -18,10 +18,14 @@ use crate::{GitVcs, Vcs, VcsError};
 const FALLBACK_BRANCH: &str = "main";
 
 /// The repository's default branch, as `read_dependency_state` reads it.
-///
-fn default_branch(vcs: &GitVcs, config: &VcsConfig) -> Result<String, VcsError> {
+pub(crate) fn default_branch(vcs: &GitVcs, config: &VcsConfig) -> Result<String, VcsError> {
     let fallback = config.default_branch.as_deref().unwrap_or(FALLBACK_BRANCH);
     vcs.default_branch(fallback)
+}
+
+/// The `.run/stacked-on` text of `folder`, or none when it cannot be read.
+pub(crate) fn read_stacked_on(folder: &Path) -> Option<String> {
+    std::fs::read_to_string(folder.join(".run/stacked-on")).ok()
 }
 
 /// Reads the state of the change `folder`, as TypeScript's
@@ -129,7 +133,7 @@ pub fn read_stack_cut(
     home: &Path,
     copy: &Path,
 ) -> Result<StackCut, VcsError> {
-    let Ok(text) = std::fs::read_to_string(copy.join(".run/stacked-on")) else {
+    let Some(text) = read_stacked_on(copy) else {
         return Ok(StackCut::Wait);
     };
     let lines = parse_stacked_on(&text);

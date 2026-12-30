@@ -119,7 +119,9 @@ path, which is TypeScript's text after its `Show error: ` prefix.
 ### Requirement: Show text
 `show` SHALL return `Output::text` holding TypeScript's `formatShowText`
 for the found change and one newline, as `osq show <id>` prints it with
-vcs off, with the lines of "Show notices" before the digest. Event data values print as JavaScript's `String()` prints them,
+vcs off, with the line of
+"Show runs after" below `Depends on:` and the lines of "Show notices" before the
+digest. Event data values print as JavaScript's `String()` prints them,
 keys in file order. The goldens in `tests/fixtures/golden/` are
 TypeScript's output for `tests/fixtures/show-project`, printed by
 `print-goldens.mjs.txt` beside them, which adds the notice lines TypeScript's
@@ -515,8 +517,8 @@ when absent: `id`, `folderName`, `folderPath` (the found folder's path),
 `features` (`reads`, `writes`), `goal`, `contract`, `nonGoals`, `delta`,
 `tasks`, `planningSessions`, `recertifications`, `timeline`; then, for an
 active or archived change, `next` (`state`, `command`, `detail`) and
-`afterLanding` when the after-landing steps are not empty; then, for an
-archived change, `validation` when its change stream holds a
+`afterLanding` when the after-landing steps are not empty; then `runsAfter`, as
+"Show runs after" says; then, for an archived change, `validation` when its change stream holds a
 `validator_ran` event, `land`, and `verification` when its events hold a
 check or verification row; and last `digest`, the approval digest of a
 change without an approval seal and `null` for every other change.
@@ -535,8 +537,8 @@ JavaScript prints the same 64-bit float: `1.0` in a file prints `1`. Event
 data and `validation` keep the file's keys in JavaScript's own-property
 order: keys that are canonical array indexes first, ascending, then the
 others in file order, a repeated key keeping its first place and its last
-value. A task's `scenarios` and the `runsAfter` member are never printed,
-as the text view prints neither.
+value. A task's `scenarios` are never printed, as the text view does not
+print them.
 
 The goldens in `tests/fixtures/json-golden/` are TypeScript's output,
 printed by `print-json-goldens.mjs.txt` beside them, with the scratch base
@@ -654,8 +656,7 @@ be read `FeatureError::failed`.
 
 ### Requirement: Change document
 The document of a change SHALL be the one TypeScript's `getWebChange` gives for
-`/api/changes/<id>`, with the same members and values, without `runsAfter`,
-which a client treats as optional. Its members are:
+`/api/changes/<id>`, with the same members and values. Its members are:
 
 - `folderKey`, the folder name; `id`, its leading number or null; `slug`, the
   name after that number and a hyphen; `title`, else the folder name; `state`
@@ -678,6 +679,7 @@ which a client treats as optional. Its members are:
   `running`.
 - `asOf`, the time of the call as `YYYY-MM-DDTHH:MM:SS.mmmZ`.
 - `tasks`, as "Change document tasks" says.
+- `runsAfter`, as "Show runs after" says.
 
 The fixtures in `tests/fixtures/document-golden/` are TypeScript's output,
 printed by the script `print-document-goldens.mjs.txt` beside them with the
@@ -836,3 +838,31 @@ notice line. `show --json` does not change.
 #### Scenario: Notices of an open plan
 - **WHEN** a copy of `show-project` has the notice settings `maxShown = 1`, `maxTasks = 1` and `rulePaths = ["src/beta.ts"]`, and `007-unplanned` has the one assumption `It is fast.`
 - **THEN** `show` prints for `001-active` the lines `Notices:`, `  RED scope reaches osq's rules — task 3: src/beta.ts` and `  6 more: removes requirements, departs from an ADR, 3 tasks, package.json in scope, tests.modify, new capability` before its `Change:` line, and for `007-unplanned` the lines `Notices: Nothing unusual` and `  GREY 1 assumption — It is fast.`; their documents have `unusual` true and false, and the first `maxShown` 1 and the first notice `rules_path`; and `002-approved` and `011-rejected` have no notice line and a null review
+
+### Requirement: Show runs after
+With git on, `show` SHALL say what an active change waits for: the entries of
+rust-vcs "Awaited changes" once it is approved, and of "Awaited for approval"
+before that. With git off, and for a change that is not active or waits for
+nothing, there SHALL be no line and no member.
+
+The text SHALL have the line `Runs after: <entries>` right after
+`Depends on:`, the entries joined by `, `: `<folder> (depends_on)`, or
+`<folder> (also writes <capabilities>)` with the capabilities joined by `, `
+and `; approved again since` before the closing bracket when the entry is
+`reapproved`. `show --json` and the change document SHALL have `runsAfter`, one
+object per entry with `folder`, `capabilities`, null for a declared entry, and
+`reapproved`, true, only when it is.
+
+#### Scenario: A change that runs after another
+- **WHEN** `001-a` is approved and writes `orders`, and `show`, `show --json` and the change document read `002-b` as the row says
+- **THEN** all three say the same:
+
+| `002-b` | Line | `runsAfter` |
+|---|---|---|
+| not approved, writes `orders` | `Runs after: 001-a (also writes orders)` | `[{"folder":"001-a","capabilities":["orders"]}]` |
+| not approved, writes `billing`, depends on `001` | `Runs after: 001-a (depends_on)` | `[{"folder":"001-a","capabilities":null}]` |
+| not approved, writes `billing` | none | none |
+| approved, with the line `001-a sealed overlap orders`, `001-a`'s hash | `Runs after: 001-a (also writes orders)` | `[{"folder":"001-a","capabilities":["orders"]}]` |
+| approved, with the line `001-a old overlap orders` | `Runs after: 001-a (also writes orders; approved again since)` | `[{"folder":"001-a","capabilities":["orders"],"reapproved":true}]` |
+| archived | none | none |
+| not approved, depends on `001`, git off | none | none |

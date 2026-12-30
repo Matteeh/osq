@@ -2,6 +2,7 @@
 //!
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
+mod awaited;
 mod dependency;
 mod error;
 mod git;
@@ -10,6 +11,7 @@ mod project_root;
 mod record;
 mod stacked;
 
+pub use awaited::{Awaited, AwaitedReads};
 pub use dependency::{read_dependency_state, read_stack_cut};
 pub use error::VcsError;
 pub use git::GitVcs;
