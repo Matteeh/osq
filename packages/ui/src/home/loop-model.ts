@@ -14,7 +14,8 @@ type WebChangeNode = WebGraph['changes'][number];
 
 export type LoopStepId = 'idea' | 'plan' | 'approve' | 'build' | 'check' | 'land';
 
-const STEPS: readonly { id: LoopStepId; name: string; note: string; yours?: boolean }[] = [
+/** The six steps of the loop, in order. */
+export const STEPS: readonly { id: LoopStepId; name: string; note: string; yours?: boolean }[] = [
   { id: 'idea', name: 'Idea', note: 'You say what you want' },
   { id: 'plan', name: 'Plan', note: 'An agent writes the plan' },
   { id: 'approve', name: 'Approve', note: 'You read the plan and say yes', yours: true },

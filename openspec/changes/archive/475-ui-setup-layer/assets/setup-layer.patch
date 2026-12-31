@@ -1,0 +1,966 @@
+diff --git a/packages/design/css/loop.css b/packages/design/css/loop.css
+index 7670e7f6..6344e97e 100644
+--- a/packages/design/css/loop.css
++++ b/packages/design/css/loop.css
+@@ -121,6 +121,46 @@
+   color: var(--fg);
+ }
+ 
++/* What works on a step: one line that opens. Dashed does not run. */
++.osq-loop-part {
++  border: 1px solid var(--line);
++  border-radius: var(--r2);
++  font-size: var(--t1);
++  line-height: 1.4;
++  overflow-wrap: anywhere;
++}
++.osq-loop-part.off {
++  border: 1px dashed var(--edge);
++}
++.osq-loop-part > summary {
++  display: flex;
++  flex-wrap: wrap;
++  align-items: center;
++  justify-content: space-between;
++  gap: 0 var(--s2);
++  min-height: var(--tap);
++  padding: var(--s1) 10px;
++  cursor: pointer;
++}
++.osq-loop-part > summary:hover b {
++  color: var(--accent);
++}
++.osq-loop-part b {
++  font-weight: 600;
++}
++.osq-loop-part span,
++.osq-loop-part.off b {
++  color: var(--muted);
++}
++.osq-loop-part > :not(summary) {
++  margin: 0;
++  padding: 0 10px var(--s2);
++}
++.osq-loop-part > .osq-raw {
++  margin: 0 10px var(--s2);
++  padding: var(--s1) var(--s2);
++}
++
+ /* The arrow to the next step lies in the gap. Right is as drawn; the others turn it. */
+ .osq-loop-step::after {
+   content: "";
+@@ -133,6 +173,9 @@
+   clip-path: polygon(0 40%, 19px 40%, 19px 0, 100% 50%, 19px 100%, 19px 60%, 0 60%);
+ }
+ @container (min-width: 641px) {
++  .osq-loop-step:nth-child(n + 4):has(.osq-loop-part) {
++    align-self: start;
++  }
+   .osq-loop-step:nth-child(4) {
+     grid-area: 2 / 3;
+   }
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index 2d1b439d..65501ef6 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -26,10 +26,22 @@ import {
+   TaskList,
+ } from '../react/index.js';
+ import { Section } from './parts.js';
+-import { c, columns, links, loop, numbers, talk, team, text, touches } from './sample.js';
++import {
++  c,
++  columns,
++  links,
++  loop,
++  loopParts,
++  numbers,
++  talk,
++  team,
++  text,
++  touches,
++} from './sample.js';
+ 
+ const no = () => {};
+ const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
++const worked = quiet.map((step) => ({ ...step, pace: undefined, parts: loopParts }));
+ 
+ /** What the app is made of: changes, the picture, agents and the side panel. */
+ export function Pieces() {
+@@ -155,6 +167,7 @@ export function Pieces() {
+         <div className="frame phone">
+           <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
+         </div>
++        <LoopPicture label="What works on it" steps={worked} moreHref="#all" legend="Dashed: off" />
+       </Section>
+       <Section title="Numbers" note="One colour, and every value written out.">
+         <Figures items={numbers.figures} />
+diff --git a/packages/design/gallery/sample.ts b/packages/design/gallery/sample.ts
+index 4da22f86..059de943 100644
+--- a/packages/design/gallery/sample.ts
++++ b/packages/design/gallery/sample.ts
+@@ -2,6 +2,7 @@ import type {
+   AgentSummary,
+   ChangeSummary,
+   LoopChange,
++  LoopPart,
+   LoopStep,
+   Page,
+   PartLink,
+@@ -165,6 +166,19 @@ const at = (change: ChangeSummary, waits?: boolean): LoopChange => ({
+   waits,
+ });
+ 
++/** What works on a step: one that runs, and one that is off. */
++export const loopParts: LoopPart[] = [
++  {
++    id: 'format',
++    name: 'Format',
++    tag: 'Script',
++    note: 'Tidies the files the task changed.',
++    detail: 'rustfmt {files}',
++    facts: ['Change it in osq.toml: [format]'],
++  },
++  { id: 'validator', name: 'Validator', tag: 'Off', note: 'Reads the code.', facts: [], off: true },
++];
++
+ /** A busy loop: every state a change can be drawn in, and one crowded step. */
+ export const loop: LoopStep[] = [
+   { id: 'idea', name: 'Idea', note: 'You say what you want', changes: [] },
+diff --git a/packages/design/react/loop.tsx b/packages/design/react/loop.tsx
+index 616b51e4..03740830 100644
+--- a/packages/design/react/loop.tsx
++++ b/packages/design/react/loop.tsx
+@@ -1,4 +1,4 @@
+-import { type Tone, cx } from './basics.js';
++import { Raw, type Tone, cx } from './basics.js';
+ 
+ /** One change in the loop. The model builds these words; the component only draws them. */
+ export interface LoopChange {
+@@ -13,6 +13,22 @@ export interface LoopChange {
+   waits?: boolean;
+ }
+ 
++/** Something that works on a step: an agent, a script, a check, or a person. */
++export interface LoopPart {
++  id: string;
++  name: string;
++  /** Who does it, or why nobody does, in one or two words. */
++  tag: string;
++  /** What it does. */
++  note: string;
++  /** What it runs with, exactly as it is set. */
++  detail?: string;
++  /** What else there is to know, one line each. */
++  facts: readonly string[];
++  /** It does not run. */
++  off?: boolean;
++}
++
+ export interface LoopStep {
+   id: string;
+   name: string;
+@@ -25,6 +41,8 @@ export interface LoopStep {
+   /** How long this step usually takes, and what goes wrong on it. */
+   pace?: string;
+   changes: readonly LoopChange[];
++  /** Drawn instead of the changes: what works on this step. */
++  parts?: readonly LoopPart[];
+ }
+ 
+ const SHOWN = 2;
+@@ -41,6 +59,22 @@ function LoopItem({ change }: { change: LoopChange }) {
+   );
+ }
+ 
++function LoopPartBox({ part }: { part: LoopPart }) {
++  return (
++    <details className={cx('osq-loop-part', part.off && 'off')}>
++      <summary>
++        <b>{part.name}</b>
++        <span>{part.tag}</span>
++      </summary>
++      <p>{part.note}</p>
++      {part.detail && <Raw code>{part.detail}</Raw>}
++      {part.facts.map((fact) => (
++        <p key={fact}>{fact}</p>
++      ))}
++    </details>
++  );
++}
++
+ function LoopBox({ step, moreHref }: { step: LoopStep; moreHref: string }) {
+   const more = step.changes.length - SHOWN;
+   return (
+@@ -55,6 +89,9 @@ function LoopBox({ step, moreHref }: { step: LoopStep; moreHref: string }) {
+       </div>
+       <p className="osq-note">{step.crowded ?? step.note}</p>
+       {step.pace && <p className="osq-loop-pace">{step.pace}</p>}
++      {step.parts?.map((part) => (
++        <LoopPartBox key={part.id} part={part} />
++      ))}
+       {step.changes.slice(0, SHOWN).map((change) => (
+         <LoopItem key={change.id} change={change} />
+       ))}
+@@ -70,16 +107,19 @@ function LoopBox({ step, moreHref }: { step: LoopStep; moreHref: string }) {
+ 
+ /**
+  * The loop every change goes round, with each open change on the step it is at.
+- * Six steps make a ring on a wide box, and one column on a narrow one.
++ * Six steps make a ring on a wide box, and one column on a narrow one. A step
++ * can show what works on it instead: one line each, which opens to the rest.
+  *
+  * @scenario web-inspection: Loop picture drawn
++ * @scenario web-inspection: Loop parts drawn
+  * @adr 036
+  */
+ export function LoopPicture({
+   label,
+   steps,
+   moreHref,
+-}: { label: string; steps: readonly LoopStep[]; moreHref: string }) {
++  legend = 'Each small square is a change. A filled one waits for you, a hollow one does not.',
++}: { label: string; steps: readonly LoopStep[]; moreHref: string; legend?: string }) {
+   return (
+     <div className="osq-loop">
+       <ol aria-label={label}>
+@@ -87,9 +127,7 @@ export function LoopPicture({
+           <LoopBox key={step.id} step={step} moreHref={moreHref} />
+         ))}
+       </ol>
+-      <p className="osq-note">
+-        Each small square is a change. A filled one waits for you, a hollow one does not.
+-      </p>
++      <p className="osq-note">{legend}</p>
+     </div>
+   );
+ }
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 673527cd..a154ecb9 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -42,8 +42,10 @@ function HomeRoute({
+   if (documents.inbox === null) {
+     return <EmptyState>No inbox is available yet.</EmptyState>;
+   }
+-  const { inbox, graph, steps } = documents;
+-  return <HomeView inbox={inbox} graph={graph} steps={steps} onNavigate={onNavigate} />;
++  const { inbox, graph, steps, setup } = documents;
++  return (
++    <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} onNavigate={onNavigate} />
++  );
+ }
+ 
+ function ChangesRoute({
+diff --git a/packages/ui/src/contracts.ts b/packages/ui/src/contracts.ts
+index 4ef614fb..24ca4d7f 100644
+--- a/packages/ui/src/contracts.ts
++++ b/packages/ui/src/contracts.ts
+@@ -69,6 +69,24 @@ export interface StepsDocument {
+   }[];
+ }
+ 
++/**
++ * What works on each step of the loop, as `/api/setup` sends it. `idle` is set
++ * in `osq.toml`, but osq does not run it.
++ */
++export interface SetupDocument {
++  readonly parts: readonly {
++    readonly at: string;
++    readonly id: string;
++    readonly kind: 'you' | 'agent' | 'script' | 'osq';
++    readonly name: string;
++    readonly note: string;
++    readonly state: 'on' | 'off' | 'idle';
++    readonly detail: string | null;
++    readonly setting: string | null;
++    readonly stops: readonly string[];
++  }[];
++}
++
+ /**
+  * Optional typed documents inlined into the served page. Each field is
+  * authoritative only when present; a fully supplied route never touches the
+diff --git a/packages/ui/src/data-guards.ts b/packages/ui/src/data-guards.ts
+index a138bf71..01b5aaec 100644
+--- a/packages/ui/src/data-guards.ts
++++ b/packages/ui/src/data-guards.ts
+@@ -2,6 +2,7 @@ import type {
+   DocsSite,
+   Inbox,
+   MetricsReport,
++  SetupDocument,
+   StepsDocument,
+   WebChange,
+   WebGraph,
+@@ -36,6 +37,11 @@ export const isSteps = (value: unknown): value is StepsDocument =>
+   Array.isArray(value.changes) &&
+   value.changes.every((change) => isObject(change) && Array.isArray(change.stops));
+ 
++export const isSetup = (value: unknown): value is SetupDocument =>
++  isObject(value) &&
++  Array.isArray(value.parts) &&
++  value.parts.every((part) => isObject(part) && Array.isArray(part.stops));
++
+ export const isDocs = (value: unknown): value is DocsSite =>
+   isObject(value) &&
+   'version' in value &&
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index 275879e2..33773a10 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -1,6 +1,6 @@
+-import type { DocsSite, StepsDocument } from './contracts.js';
++import type { DocsSite, SetupDocument, StepsDocument } from './contracts.js';
+ import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
+-import { isChange, isDocs, isGraph, isInbox, isObject, isReport, isSteps } from './data-guards.js';
++import * as is from './data-guards.js';
+ import type { Route } from './router.js';
+ 
+ /** The minimal response contract the data layer needs from `fetch`. */
+@@ -35,6 +35,7 @@ export interface DashboardSnapshot {
+   readonly docs?: DocsSite | null;
+   /** Null when the server has no such document, like the TypeScript one. */
+   readonly steps?: StepsDocument | null;
++  readonly setup?: SetupDocument | null;
+ }
+ 
+ export interface DashboardDataOptions {
+@@ -78,7 +79,7 @@ export function parseChangedIds(data: string): number[] | null {
+   } catch {
+     return null;
+   }
+-  if (!isObject(parsed) || !Array.isArray(parsed.ids)) return null;
++  if (!is.isObject(parsed) || !Array.isArray(parsed.ids)) return null;
+   const ids = new Set<number>();
+   for (const value of parsed.ids) {
+     if (typeof value !== 'number' || !Number.isInteger(value)) return null;
+@@ -142,33 +143,33 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+ 
+   function getReport(): Promise<MetricsReport> {
+     if (inline?.report) return Promise.resolve(inline.report);
+-    return fetchDocument(`${base}/api/report`, isReport);
++    return fetchDocument(`${base}/api/report`, is.isReport);
+   }
+ 
+   function getGraph(): Promise<WebGraph> {
+     if (inline?.graph) return Promise.resolve(inline.graph);
+-    return fetchDocument(`${base}/api/graph`, isGraph);
++    return fetchDocument(`${base}/api/graph`, is.isGraph);
+   }
+ 
+   function getInbox(): Promise<Inbox> {
+     if (inline?.inbox) return Promise.resolve(inline.inbox);
+-    return fetchDocument(`${base}/api/inbox`, isInbox);
++    return fetchDocument(`${base}/api/inbox`, is.isInbox);
+   }
+ 
+   function getChange(folderKey: string): Promise<WebChange> {
+     const inlined = inline?.changes?.[folderKey];
+     if (inlined) return Promise.resolve(inlined);
+-    return fetchDocument(`${base}/api/changes/${encodeURIComponent(folderKey)}`, isChange);
++    return fetchDocument(`${base}/api/changes/${encodeURIComponent(folderKey)}`, is.isChange);
+   }
+ 
+   function getDocs(): Promise<DocsSite> {
+-    return fetchDocument(`${base}/api/docs`, isDocs);
++    return fetchDocument(`${base}/api/docs`, is.isDocs);
+   }
+ 
+   /** Only a picture gets less without it, so a server that lacks it is no error. */
+-  function getSteps(): Promise<StepsDocument | null> {
++  function getExtra<T>(path: string, valid: (value: unknown) => value is T): Promise<T | null> {
+     if (inline !== null) return Promise.resolve(null);
+-    return fetchDocument(`${base}/api/steps`, isSteps).catch(() => null);
++    return fetchDocument(`${base}${path}`, valid).catch(() => null);
+   }
+ 
+   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
+@@ -186,7 +187,9 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     if (route !== next) return first;
+     const second = await run(() => getGraph().then((graph) => ({ graph })));
+     if (route !== next) return second;
+-    return run(() => getSteps().then((steps) => ({ steps })));
++    const third = await run(() => getExtra('/api/steps', is.isSteps).then((steps) => ({ steps })));
++    if (route !== next) return third;
++    return run(() => getExtra('/api/setup', is.isSetup).then((setup) => ({ setup })));
+   }
+ 
+   async function loadSystem(): Promise<Partial<DashboardSnapshot>> {
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index 4b96e75f..e43e11f7 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -1,12 +1,10 @@
+-import type { ReactElement } from 'react';
+-import { LoopPicture } from '../../../design/react/loop.js';
+-import type { Inbox, StepsDocument, WebGraph } from '../contracts.js';
+-import { CHANGES_ROUTE, type Route, routeToHash } from '../router.js';
++import { type ReactElement, useState } from 'react';
++import type { Inbox, SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
++import type { Route } from '../router.js';
+ import { LandedGroup } from './LandedGroup.js';
++import { type LoopLayer, LoopSection } from './LoopSection.js';
+ import { NeedsYouGroup } from './NeedsYouGroup.js';
+ import { RunningGroup } from './RunningGroup.js';
+-import { loopSteps } from './loop-model.js';
+-import { whereItHurts } from './pace-model.js';
+ 
+ export interface HomeViewProps {
+   readonly inbox: Inbox;
+@@ -14,42 +12,15 @@ export interface HomeViewProps {
+   readonly graph?: WebGraph | null;
+   /** Null while it loads, and on a server that lacks it. */
+   readonly steps?: StepsDocument | null;
++  /** Null while it loads, and on a server that lacks it. */
++  readonly setup?: SetupDocument | null;
+   readonly onNavigate: (route: Route) => void;
+ }
+ 
+-function Loop({
+-  graph,
+-  steps,
+-}: { readonly graph: WebGraph | null; readonly steps: StepsDocument | null }): ReactElement {
+-  const hurts = steps === null ? [] : whereItHurts(steps);
+-  return (
+-    <section className="home-loop" aria-labelledby="home-loop-title">
+-      <h2 id="home-loop-title" className="osq-heading">
+-        Where every change is
+-      </h2>
+-      {graph !== null && steps !== null && hurts.length > 0 ? (
+-        <div className="home-hurts">
+-          <p className="osq-text">{hurts.join(' ')}</p>
+-          <p className="osq-note">{`From the last ${steps.changes.length} finished changes`}</p>
+-        </div>
+-      ) : null}
+-      {graph === null ? (
+-        <p className="osq-note">The picture is on its way.</p>
+-      ) : (
+-        <LoopPicture
+-          label="The loop"
+-          steps={loopSteps(graph.changes, steps)}
+-          moreHref={routeToHash(CHANGES_ROUTE)}
+-        />
+-      )}
+-    </section>
+-  );
+-}
+-
+ /**
+  * The home route: what needs a person first, then the loop with every open
+- * change on it, then what runs and what landed. The three lists come from the
+- * same projection as the CLI inbox.
++ * change or everything that works on one, then what runs and what landed. The
++ * three lists come from the same projection as the CLI inbox.
+  *
+  * @scenario web-inspection: Home in order
+  * @scenario web-inspection: Home before the picture
+@@ -61,12 +32,14 @@ export function HomeView({
+   inbox,
+   graph = null,
+   steps = null,
++  setup = null,
+   onNavigate,
+ }: HomeViewProps): ReactElement {
++  const [layer, setLayer] = useState<LoopLayer>('now');
+   return (
+     <section className="view home-view osq" aria-label="Home">
+       <NeedsYouGroup items={inbox.needsYou} onNavigate={onNavigate} />
+-      <Loop graph={graph} steps={steps} />
++      <LoopSection {...{ graph, steps, setup, layer }} onLayer={setLayer} />
+       <RunningGroup items={inbox.running} onNavigate={onNavigate} />
+       <LandedGroup items={inbox.landed} onNavigate={onNavigate} />
+     </section>
+diff --git a/packages/ui/src/home/LoopSection.tsx b/packages/ui/src/home/LoopSection.tsx
+new file mode 100644
+index 00000000..08cca466
+--- /dev/null
++++ b/packages/ui/src/home/LoopSection.tsx
+@@ -0,0 +1,89 @@
++import type { ReactElement } from 'react';
++import { Segmented } from '../../../design/react/form.js';
++import { LoopPicture } from '../../../design/react/loop.js';
++import type { SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
++import { CHANGES_ROUTE, routeToHash } from '../router.js';
++import { loopSteps } from './loop-model.js';
++import { whereItHurts } from './pace-model.js';
++import { setupSteps, setupSummary } from './setup-model.js';
++
++export type LoopLayer = 'now' | 'setup';
++
++export interface LoopSectionProps {
++  readonly graph: WebGraph | null;
++  readonly steps: StepsDocument | null;
++  readonly setup: SetupDocument | null;
++  readonly layer: LoopLayer;
++  readonly onLayer: (layer: LoopLayer) => void;
++}
++
++const LAYERS: readonly { id: LoopLayer; label: string }[] = [
++  { id: 'now', label: 'Now' },
++  { id: 'setup', label: 'Set up' },
++];
++
++const MORE = routeToHash(CHANGES_ROUTE);
++
++function Now({ graph, steps }: Pick<LoopSectionProps, 'graph' | 'steps'>): ReactElement {
++  if (graph === null) return <p className="osq-note">The picture is on its way.</p>;
++  const hurts = steps === null ? [] : whereItHurts(steps);
++  return (
++    <>
++      {steps !== null && hurts.length > 0 ? (
++        <div className="home-hurts">
++          <p className="osq-text">{hurts.join(' ')}</p>
++          <p className="osq-note">{`From the last ${steps.changes.length} finished changes`}</p>
++        </div>
++      ) : null}
++      <LoopPicture label="The loop" steps={loopSteps(graph.changes, steps)} moreHref={MORE} />
++    </>
++  );
++}
++
++function SetUp({
++  setup,
++  steps,
++}: { readonly setup: SetupDocument; readonly steps: StepsDocument | null }): ReactElement {
++  return (
++    <>
++      <p className="osq-text home-hurts">{setupSummary(setup)}</p>
++      <LoopPicture
++        label="What works on each step"
++        steps={setupSteps(setup, steps)}
++        moreHref={MORE}
++        legend="Press a line to see what it does and where to change it. A dashed one does not run."
++      />
++    </>
++  );
++}
++
++/**
++ * The loop with one layer on it: where every change is, or what works on each
++ * step. A server that does not know its setup shows the first one only.
++ *
++ * @scenario web-inspection: Set up on the home view
++ * @adr 020
++ * @adr 036
++ */
++export function LoopSection({
++  graph,
++  steps,
++  setup,
++  layer,
++  onLayer,
++}: LoopSectionProps): ReactElement {
++  const setsUp = setup !== null && layer === 'setup';
++  return (
++    <section className="home-loop" aria-labelledby="home-loop-title">
++      <div className="osq-row apart home-loop-top">
++        <h2 id="home-loop-title" className="osq-heading">
++          {setsUp ? 'What works on a change' : 'Where every change is'}
++        </h2>
++        {setup !== null ? (
++          <Segmented label="What to show" options={LAYERS} value={layer} onChange={onLayer} />
++        ) : null}
++      </div>
++      {setsUp ? <SetUp setup={setup} steps={steps} /> : <Now graph={graph} steps={steps} />}
++    </section>
++  );
++}
+diff --git a/packages/ui/src/home/home.css b/packages/ui/src/home/home.css
+index b15a9c43..16d58e49 100644
+--- a/packages/ui/src/home/home.css
++++ b/packages/ui/src/home/home.css
+@@ -12,7 +12,15 @@
+   min-width: 0;
+ }
+ 
+-.home-hurts {
++.home-loop-top {
++  margin-bottom: var(--s3);
++}
++
++.home-view .home-loop-top .osq-heading {
++  margin: 0;
++}
++
++.home-view .home-hurts {
+   margin-bottom: var(--s4);
+ }
+ 
+diff --git a/packages/ui/src/home/index.ts b/packages/ui/src/home/index.ts
+index ca263021..8f70c438 100644
+--- a/packages/ui/src/home/index.ts
++++ b/packages/ui/src/home/index.ts
+@@ -4,4 +4,6 @@ export { RunningGroup, type RunningGroupProps } from './RunningGroup.js';
+ export { LandedGroup, type LandedGroupProps } from './LandedGroup.js';
+ export { loopSteps, loopStepOf, type LoopStepId } from './loop-model.js';
+ export { stepPaces, whereItHurts, paceText, type StepPace } from './pace-model.js';
++export { setupSteps, setupSummary } from './setup-model.js';
++export { LoopSection, type LoopSectionProps, type LoopLayer } from './LoopSection.js';
+ export { needsYouKindLabel } from './labels.js';
+diff --git a/packages/ui/src/home/loop-model.ts b/packages/ui/src/home/loop-model.ts
+index 76b055a3..da4b1015 100644
+--- a/packages/ui/src/home/loop-model.ts
++++ b/packages/ui/src/home/loop-model.ts
+@@ -14,7 +14,8 @@ type WebChangeNode = WebGraph['changes'][number];
+ 
+ export type LoopStepId = 'idea' | 'plan' | 'approve' | 'build' | 'check' | 'land';
+ 
+-const STEPS: readonly { id: LoopStepId; name: string; note: string; yours?: boolean }[] = [
++/** The six steps of the loop, in order. */
++export const STEPS: readonly { id: LoopStepId; name: string; note: string; yours?: boolean }[] = [
+   { id: 'idea', name: 'Idea', note: 'You say what you want' },
+   { id: 'plan', name: 'Plan', note: 'An agent writes the plan' },
+   { id: 'approve', name: 'Approve', note: 'You read the plan and say yes', yours: true },
+diff --git a/packages/ui/src/home/setup-model.ts b/packages/ui/src/home/setup-model.ts
+new file mode 100644
+index 00000000..dfb4cc00
+--- /dev/null
++++ b/packages/ui/src/home/setup-model.ts
+@@ -0,0 +1,92 @@
++import type { LoopPart, LoopStep } from '../../../design/react/loop.js';
++import type { SetupDocument, StepsDocument } from '../contracts.js';
++import { count } from '../report/words.js';
++import { STEPS } from './loop-model.js';
++
++/**
++ * What works on each step of the loop, and how often it stopped a change: pure
++ * functions with no I/O, no clock and no React.
++ */
++
++type Part = SetupDocument['parts'][number];
++
++const KIND: Record<Part['kind'], string> = {
++  you: 'Your tap',
++  agent: 'Agent',
++  script: 'Script',
++  osq: 'osq',
++};
++
++/** What a part that does not run says instead of who does it. */
++const NOT_ON: Record<Exclude<Part['state'], 'on'>, string> = {
++  off: 'Off',
++  idle: 'Does not run',
++};
++
++/** How often each reason stopped one of the finished changes. */
++function stopCounts(steps: StepsDocument | null): Map<string, number> {
++  const counts = new Map<string, number>();
++  for (const { reason } of steps?.changes.flatMap((change) => change.stops) ?? []) {
++    counts.set(reason, (counts.get(reason) ?? 0) + 1);
++  }
++  return counts;
++}
++
++function loopPart(part: Part, index: number, stops: ReadonlyMap<string, number>): LoopPart {
++  const stopped = part.stops.reduce((sum, reason) => sum + (stops.get(reason) ?? 0), 0);
++  return {
++    id: `${part.id}-${index}`,
++    name: part.name,
++    tag: part.state === 'on' ? KIND[part.kind] : NOT_ON[part.state],
++    note: part.note,
++    detail: part.detail ?? undefined,
++    facts: [
++      ...(part.state === 'idle' ? ['It is set, but osq does not run it.'] : []),
++      ...(stopped > 0 ? [`Stopped work ${count(stopped, 'time')} lately.`] : []),
++      ...(part.setting === null ? [] : [`Change it in osq.toml: ${part.setting}`]),
++    ],
++    off: part.state !== 'on',
++  };
++}
++
++/**
++ * The six steps, each with everything that works on it.
++ *
++ * @scenario web-inspection: Set up on the loop
++ * @adr 020
++ */
++export function setupSteps(setup: SetupDocument, steps: StepsDocument | null): LoopStep[] {
++  const stops = stopCounts(steps);
++  return STEPS.map((step) => ({
++    ...step,
++    changes: [],
++    parts: setup.parts
++      .filter((part) => part.at === step.id)
++      .map((part, index) => loopPart(part, index, stops)),
++  }));
++}
++
++/** `A`, `A and B`, or `A, B and C`. */
++function inWords(names: readonly string[]): string {
++  const [last = '', ...before] = [...names].reverse();
++  return before.length === 0 ? last : `${before.reverse().join(', ')} and ${last}`;
++}
++
++/**
++ * What is worth knowing at a glance: what osq.toml sets that nothing runs, and
++ * what is still free to set.
++ *
++ * @scenario web-inspection: Set up in one line
++ * @adr 020
++ */
++export function setupSummary({ parts }: SetupDocument): string {
++  const names = (state: Part['state']) =>
++    parts.filter((part) => part.state === state).map((part) => part.name);
++  const idle = names('idle');
++  const off = names('off');
++  return [
++    ...(idle.length > 0 ? [`Set, but osq does not run it: ${inWords(idle)}.`] : []),
++    ...(off.length > 0 ? [`Off: ${inWords(off)}.`] : []),
++    ...(idle.length + off.length === 0 ? ['Everything you can set is on.'] : []),
++  ].join(' ');
++}
+diff --git a/tests/ui-home-loop.test.tsx b/tests/ui-home-loop.test.tsx
+index a339050a..aa056271 100644
+--- a/tests/ui-home-loop.test.tsx
++++ b/tests/ui-home-loop.test.tsx
+@@ -166,8 +166,8 @@ async function loadHome(): Promise<{ calls: string[]; drawn: DashboardSnapshot[]
+ 
+ scenario('web-inspection', 'Home loads its list first', { covers: loadHome }, async (test) => {
+   const { calls, drawn } = await test.run();
+-  await test.then('it asks for the inbox, then the graph, then the step times', () =>
+-    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']),
++  await test.then('it asks for the inbox, then the graph, then the step times and the setup', () =>
++    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps', '/api/setup']),
+   );
+   await test.then(
+     'the first update holds the inbox without a graph, and the ones after it both',
+@@ -178,6 +178,7 @@ scenario('web-inspection', 'Home loads its list first', { covers: loadHome }, as
+           [true, false],
+           [true, true],
+           [true, true],
++          [true, true],
+         ],
+       ),
+   );
+diff --git a/tests/ui-home-setup.test.tsx b/tests/ui-home-setup.test.tsx
+new file mode 100644
+index 00000000..eaaad006
+--- /dev/null
++++ b/tests/ui-home-setup.test.tsx
+@@ -0,0 +1,196 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { LoopPicture } from '../packages/design/react/index.js';
++import type { SetupDocument, StepsDocument, WebGraph } from '../packages/ui/src/contracts.js';
++import { createDashboardData } from '../packages/ui/src/data.js';
++import {
++  type LoopLayer,
++  LoopSection,
++  setupSteps,
++  setupSummary,
++} from '../packages/ui/src/home/index.js';
++
++type Part = SetupDocument['parts'][number];
++
++const part = (id: string, more: Partial<Part> = {}): Part => ({
++  at: 'build',
++  id,
++  kind: 'osq',
++  name: id,
++  note: `What ${id} does`,
++  state: 'on',
++  detail: null,
++  setting: null,
++  stops: [],
++  ...more,
++});
++
++const SETUP: SetupDocument = {
++  parts: [
++    part('Coder', { kind: 'agent', detail: 'pi, m1', setting: '[executor]', stops: ['blocked'] }),
++    part('File check', { stops: ['scope_violation', 'vcs_violation'] }),
++    part('Format', { kind: 'script', state: 'off', setting: '[format]' }),
++    part('Validator', { at: 'check', kind: 'agent', state: 'idle', setting: '[validator]' }),
++    part('You', { at: 'land', kind: 'you' }),
++  ],
++};
++
++const stop = (reason: string) => ({ task: '1', reason, at: '2026-12-01T10:00:00.000Z' });
++const STEPS = {
++  changes: [
++    { change: '1', stops: [stop('scope_violation'), stop('vcs_violation')] },
++    { change: '2', stops: [stop('blocked'), stop('change_verify_red')] },
++  ],
++} as unknown as StepsDocument;
++
++scenario('web-inspection', 'Set up on the loop', { covers: setupSteps }, async (test) => {
++  const steps = test.run(SETUP, STEPS);
++  const partOf = (name: string) =>
++    steps.flatMap((step) => step.parts ?? []).find((found) => found.name === name);
++  await test.then('each part is on its own step, and no step has a change', () => {
++    assert.deepEqual(
++      steps.map(({ id, parts }) => [id, parts?.map(({ name }) => name)]),
++      [
++        ['idea', []],
++        ['plan', []],
++        ['approve', []],
++        ['build', ['Coder', 'File check', 'Format']],
++        ['check', ['Validator']],
++        ['land', ['You']],
++      ],
++    );
++    assert.ok(steps.every((step) => step.changes.length === 0));
++  });
++  await test.then(
++    'their tags are `Agent`, `osq`, `Off`, `Does not run` and `Your tap`, and only the third and the fourth are off',
++    () =>
++      assert.deepEqual(
++        steps.flatMap((step) => step.parts?.map(({ tag, off }) => [tag, off]) ?? []),
++        [
++          ['Agent', false],
++          ['osq', false],
++          ['Off', true],
++          ['Does not run', true],
++          ['Your tap', false],
++        ],
++      ),
++  );
++  await test.then(
++    'Coder says `Stopped work 1 time lately.` and `Change it in osq.toml: [executor]`, and File check says 2 times',
++    () => {
++      assert.deepEqual(partOf('Coder')?.facts, [
++        'Stopped work 1 time lately.',
++        'Change it in osq.toml: [executor]',
++      ]);
++      assert.deepEqual(partOf('File check')?.facts, ['Stopped work 2 times lately.']);
++    },
++  );
++  await test.then('Validator says `It is set, but osq does not run it.` first', () =>
++    assert.equal(partOf('Validator')?.facts[0], 'It is set, but osq does not run it.'),
++  );
++  await test.then('without the step times no part says how often it stopped work', () =>
++    assert.doesNotMatch(JSON.stringify(test.run(SETUP, null)), /Stopped/),
++  );
++});
++
++scenario('web-inspection', 'Set up in one line', { covers: setupSummary }, async (test) => {
++  await test.each('the line is:', (row) => {
++    const named = (names: string, state: Part['state']) =>
++      names === 'none' ? [] : names.split(', ').map((name) => part(name, { state }));
++    const parts = [part('Coder'), ...named(row.idle, 'idle'), ...named(row.off, 'off')];
++    assert.equal(test.run({ parts }), row.line);
++  });
++});
++
++const GRAPH = { capabilities: [], edges: [], changes: [] } as unknown as WebGraph;
++
++const drawLoop = (layer: LoopLayer, setup: SetupDocument | null): string =>
++  renderToStaticMarkup(
++    <LoopSection graph={GRAPH} steps={null} setup={setup} layer={layer} onLayer={() => {}} />,
++  );
++
++scenario('web-inspection', 'Set up on the home view', { covers: drawLoop }, async (test) => {
++  await test.then('with it, a choice between Now and Set up stands beside the heading', () => {
++    const html = test.run('now', SETUP);
++    assert.match(html, /role="radiogroup" aria-label="What to show"/);
++    assert.match(html, /Where every change is/);
++    assert.match(html, /<ol aria-label="The loop">/);
++  });
++  await test.then('Set up draws `What works on a change`, its line and every part', () => {
++    const html = test.run('setup', SETUP);
++    assert.match(html, /What works on a change/);
++    assert.ok(html.includes(setupSummary(SETUP)));
++    for (const { name } of SETUP.parts) assert.ok(html.includes(`<b>${name}</b>`), name);
++  });
++  await test.then('without it, there is no choice and the loop shows every change', () => {
++    const html = test.run('setup', null);
++    assert.doesNotMatch(html, /radiogroup/);
++    assert.match(html, /<ol aria-label="The loop">/);
++  });
++});
++
++/** Load home from a server that answers `setup` at its own path. */
++async function loadSetup(setup: unknown): Promise<unknown> {
++  const documents: Record<string, unknown> = {
++    '/api/inbox': { needsYou: [], running: [], landed: [] },
++    '/api/graph': GRAPH,
++    '/api/setup': setup,
++  };
++  const data = createDashboardData({
++    inline: null,
++    global: {},
++    fetch: async (input) => ({
++      ok: documents[input] !== undefined,
++      status: documents[input] === undefined ? 404 : 200,
++      json: async () => documents[input],
++    }),
++  });
++  const snapshot = await data.load({ name: 'home' });
++  data.close();
++  assert.ok(snapshot.graph, 'home is loaded');
++  return snapshot.setup;
++}
++
++scenario('web-inspection', 'Server without a setup', { covers: loadSetup }, async (test) => {
++  await test.then('home loads without an error and without a setup', async () => {
++    assert.equal(await test.run(undefined), null);
++    assert.equal(await test.run({ parts: 'none' }), null);
++  });
++  await test.then('a server that has one gives it to home', async () =>
++    assert.deepEqual(await test.run(SETUP), SETUP),
++  );
++});
++
++function drawParts(): string {
++  const base = { id: 'a', name: 'Format', tag: 'Script', note: 'Tidies files', facts: ['One'] };
++  const off = { id: 'b', name: 'Validator', tag: 'Off', note: 'Reads code', facts: [], off: true };
++  const step = { id: 'build', name: 'Build', note: 'One task at a time', changes: [] };
++  return renderToStaticMarkup(
++    <LoopPicture
++      label="Parts"
++      legend="Dashed is off"
++      moreHref="#all"
++      steps={[{ ...step, parts: [{ ...base, detail: 'fmt <files>' }, off] }]}
++    />,
++  );
++}
++
++scenario('web-inspection', 'Loop parts drawn', { covers: drawParts }, async ({ run, then }) => {
++  const html = run();
++  const [format = '', validator = ''] = html.split('<details').slice(1);
++  await then('each part is a line of its own with its name and tag, closed at first', () => {
++    assert.match(format, /<summary><b>Format<\/b><span>Script<\/span><\/summary>/);
++    assert.match(validator, /<summary><b>Validator<\/b><span>Off<\/span><\/summary>/);
++    assert.doesNotMatch(html, /<details[^>]* open/);
++  });
++  await then('it opens to its note, its detail as written and its facts', () => {
++    assert.match(format, /Tidies files.*<pre[^>]*>fmt &lt;files&gt;<\/pre>.*One/);
++    assert.doesNotMatch(validator, /<pre/);
++  });
++  await then('only the part that is off is dashed, and the line below is `Dashed is off`', () => {
++    assert.doesNotMatch(format, /class="[^"]*off/);
++    assert.match(html, /class="osq-loop-part off"/);
++    assert.ok(html.endsWith('Dashed is off</p></div>'));
++  });
++});
+diff --git a/tests/ui-server.test.tsx b/tests/ui-server.test.tsx
+index 628090f9..c09b0d3f 100644
+--- a/tests/ui-server.test.tsx
++++ b/tests/ui-server.test.tsx
+@@ -173,10 +173,13 @@ describe('dashboard data base', () => {
+     assert.deepEqual(calls, ['/p/osq/api/report', '/p/osq/api/graph']);
+ 
+     await data.load({ name: 'home' });
+-    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph', '/p/osq/api/steps']);
++    assert.deepEqual(
++      calls.slice(2),
++      ['inbox', 'graph', 'steps', 'setup'].map((name) => `/p/osq/api/${name}`),
++    );
+ 
+     await data.load({ name: 'change', folderKey: '010-active-change' });
+-    assert.equal(calls[5], '/p/osq/api/changes/010-active-change');
++    assert.equal(calls[6], '/p/osq/api/changes/010-active-change');
+ 
+     assert.equal(FakeEventSource.instances[0]?.url, '/p/osq/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+@@ -192,7 +195,7 @@ describe('dashboard data base', () => {
+ 
+     await data.load({ name: 'home' });
+ 
+-    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']);
++    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps', '/api/setup']);
+     assert.equal(FakeEventSource.instances[0]?.url, '/api/events');
+     assert.ok(calls.every((url) => !url.includes('api/server')));
+   });

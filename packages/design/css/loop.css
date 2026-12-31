@@ -121,6 +121,46 @@
   color: var(--fg);
 }
 
+/* What works on a step: one line that opens. Dashed does not run. */
+.osq-loop-part {
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  font-size: var(--t1);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.osq-loop-part.off {
+  border: 1px dashed var(--edge);
+}
+.osq-loop-part > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s2);
+  min-height: var(--tap);
+  padding: var(--s1) 10px;
+  cursor: pointer;
+}
+.osq-loop-part > summary:hover b {
+  color: var(--accent);
+}
+.osq-loop-part b {
+  font-weight: 600;
+}
+.osq-loop-part span,
+.osq-loop-part.off b {
+  color: var(--muted);
+}
+.osq-loop-part > :not(summary) {
+  margin: 0;
+  padding: 0 10px var(--s2);
+}
+.osq-loop-part > .osq-raw {
+  margin: 0 10px var(--s2);
+  padding: var(--s1) var(--s2);
+}
+
 /* The arrow to the next step lies in the gap. Right is as drawn; the others turn it. */
 .osq-loop-step::after {
   content: "";
@@ -133,6 +173,9 @@
   clip-path: polygon(0 40%, 19px 40%, 19px 0, 100% 50%, 19px 100%, 19px 60%, 0 60%);
 }
 @container (min-width: 641px) {
+  .osq-loop-step:nth-child(n + 4):has(.osq-loop-part) {
+    align-self: start;
+  }
   .osq-loop-step:nth-child(4) {
     grid-area: 2 / 3;
   }

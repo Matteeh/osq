@@ -70,6 +70,24 @@ export interface StepsDocument {
 }
 
 /**
+ * What works on each step of the loop, as `/api/setup` sends it. `idle` is set
+ * in `osq.toml`, but osq does not run it.
+ */
+export interface SetupDocument {
+  readonly parts: readonly {
+    readonly at: string;
+    readonly id: string;
+    readonly kind: 'you' | 'agent' | 'script' | 'osq';
+    readonly name: string;
+    readonly note: string;
+    readonly state: 'on' | 'off' | 'idle';
+    readonly detail: string | null;
+    readonly setting: string | null;
+    readonly stops: readonly string[];
+  }[];
+}
+
+/**
  * Optional typed documents inlined into the served page. Each field is
  * authoritative only when present; a fully supplied route never touches the
  * network or opens an event stream.

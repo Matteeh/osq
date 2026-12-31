@@ -173,10 +173,13 @@ describe('dashboard data base', () => {
     assert.deepEqual(calls, ['/p/osq/api/report', '/p/osq/api/graph']);
 
     await data.load({ name: 'home' });
-    assert.deepEqual(calls.slice(2), ['/p/osq/api/inbox', '/p/osq/api/graph', '/p/osq/api/steps']);
+    assert.deepEqual(
+      calls.slice(2),
+      ['inbox', 'graph', 'steps', 'setup'].map((name) => `/p/osq/api/${name}`),
+    );
 
     await data.load({ name: 'change', folderKey: '010-active-change' });
-    assert.equal(calls[5], '/p/osq/api/changes/010-active-change');
+    assert.equal(calls[6], '/p/osq/api/changes/010-active-change');
 
     assert.equal(FakeEventSource.instances[0]?.url, '/p/osq/api/events');
     assert.ok(calls.every((url) => !url.includes('api/server')));
@@ -192,7 +195,7 @@ describe('dashboard data base', () => {
 
     await data.load({ name: 'home' });
 
-    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']);
+    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps', '/api/setup']);
     assert.equal(FakeEventSource.instances[0]?.url, '/api/events');
     assert.ok(calls.every((url) => !url.includes('api/server')));
   });

@@ -1,0 +1,79 @@
+---
+scope_resolver: 2
+scope_hash: sha256:6d1d35454cd6337e5502ebfbb1fc08b832d31073adbca66d3cb1b37248f0fc49
+exit_code: 0
+scope_files:
+  packages/design/css/agent.css: sha256:057b6225b1d101ea97257900d17337d2d21184959d3c222313fd35b9fd1f261d
+  packages/design/css/base.css: sha256:b27869595b8f7c9cc2c9286ec9600ae9e2eb37146ce47886fdfd29327f4038b9
+  packages/design/css/controls.css: sha256:5201e5553295a4003b4065f3e1d4fc69b01568bc11a5c551e594c666dbac2ccd
+  packages/design/css/figures.css: sha256:d1e97f5555ae36621c4626a9d5376c085a308794df1b02e46d186934be20ba12
+  packages/design/css/loop.css: sha256:b0dcbb4331ac57a180616fbc4b0cf7bd179493eeaaa7b95090e8e591dc15d6c7
+  packages/design/css/picture.css: sha256:551c371b59ef90fe45f51a5bfdd332952c9814df8c2d2e326ba12703a2d6e1da
+  packages/design/css/prose.css: sha256:81c8c0bb786c215713d0e64bdaa8fb92b6aaea19bfabd9c4a799d8d78ff5fdb5
+  packages/design/css/read.css: sha256:2f53dde94ee3b5898d858edc7480722036a09381fe9ed50418200ab088804c03
+  packages/design/css/scale.css: sha256:f5a7cfd80fada91da0b4f3bf362435c200fce8b1a8251b3e2960bf04cebed553
+  packages/design/css/shell.css: sha256:216b0d34fb43c8c07f76721c88c07a0468a8338509ae61e22c9819dc9f9fdf4d
+  packages/design/css/show.css: sha256:cd48073ada90c5ed75aa1abfcdde027f9ec00f101e0abfdfa2ada5544397941c
+  packages/design/css/talk.css: sha256:8f386d395294b3c881d298d136ea1f8c6dc3639bc46dd27c8c6438d78d3a5f9e
+  packages/design/gallery/basics.tsx: sha256:d7b44593821cce89d6f8ea36d19fd4db35a4ac555e96632fa68f58b0250fa55c
+  packages/design/gallery/demo.tsx: sha256:d38e79f106defd4b84b9ab92f1df13d8337fce052506b1ff9686cab51894fb44
+  packages/design/gallery/forms.tsx: sha256:dc87abdbef49cbc7cc66eaaee1a6b4c710ba34400c7e1927d23498dad7962124
+  packages/design/gallery/gallery.css: sha256:e160e9d2c8a8c79de9909e965e6a4a0bf7f2286f6abe894950e0321350d19bdd
+  packages/design/gallery/gallery.tsx: sha256:dd2c7acd57bcdd9415192c181d52372a2d7e08aac286aac320ed905724cae22f
+  packages/design/gallery/index.html: sha256:36444520a8eae0a5dc8f0193efdcf0cf9a0f7e951d2966a77185f7079b49b316
+  packages/design/gallery/main.tsx: sha256:707ce38808b648f03da02e2b5824ff4c6af2d9871f371a5a3d8b0a5679c28980
+  packages/design/gallery/parts.tsx: sha256:499b74ea5bbaa0a6fcaae440858d9f827fe3a9b5312f20bbcdee4301ce0e1a53
+  packages/design/gallery/pieces.tsx: sha256:c9817a2a9c2722ee64e092dd3adfc5d47a7351131fce077a65d98841a09d2480
+  packages/design/gallery/sample.ts: sha256:b5a12d85f9c1a3e43de2b4550880752a4b1d5f80eb9737ad7fb527382ba6fc78
+  packages/design/icons.ts: sha256:8f3da38218435bf5118ffa56688eedddae244b06c0406eb950f6c1a81a0461ac
+  packages/design/index.css: sha256:9c3d983455fe291b8a95d32de3987a2f6b33d18d2812f58d336295ca36d434e5
+  packages/design/node_modules/.bin/tsc: sha256:568a6f960e4d76e450be46aae3f9c327ae31787880cce7deae5a3cca7fa9f761
+  packages/design/node_modules/.bin/tsserver: sha256:a9e624105eb050c1787b0355723f33dda0a442e4e9f793be33421a0dbd1392af
+  packages/design/node_modules/.bin/vite: sha256:5a839987f39377b78d7174b7ed9944dd7e6e3a800b2f16f5c1436d8664890661
+  packages/design/package.json: sha256:4c8151e2b14b582b43b84dcd9548bd0911285900847ed080b1830d2da052d973
+  packages/design/react/agent.tsx: sha256:fd21123b7064b827d51c942076315e805d8b4032729b5c28b1f61d78f3a95fec
+  packages/design/react/basics.tsx: sha256:db248c65712258d2d2400a810cbf247a92e705c6840f41b6cc08e4b37f23d199
+  packages/design/react/change.tsx: sha256:8362a7036629777c24c61c09a052239df33cd7e5813b6d03b99e1df953a0b26a
+  packages/design/react/figures.tsx: sha256:45a6cb609e46feeb9e36eceb5ab1d879bce68df931fcd36a4bcbdb7d7dfcb67f
+  packages/design/react/form.tsx: sha256:e57a1e5754473bf633c84e60e2b532e8e1ce0223309dff58b7cb3a7f26165404
+  packages/design/react/index.ts: sha256:48b6aab7c06c1f7c6b2d4ffad23406e3f157d584874707c39708ef73176e4000
+  packages/design/react/loop.tsx: sha256:5619318301b3bf174e050df864ea16e1eeb8e6cf3641c8127fe353509226e97f
+  packages/design/react/menu.tsx: sha256:a4c43d22a5a4d3fbee24928e003c97a93dcbc3c4e279e7fa0ce586a063a5e96c
+  packages/design/react/picture-model.ts: sha256:6f9dff453e068c73e0954217072ab6631c29d8efc554b96d1014f85472c15fac
+  packages/design/react/picture.tsx: sha256:afb1c317f370191f5908852dcfc2f697455b3d8226f99b06d0d1d6f00b0e9ec3
+  packages/design/react/prose-model.ts: sha256:475446e075043577898bdace028a16d29cf79ba3234b5b1ef06188b12577299a
+  packages/design/react/prose.tsx: sha256:0330db816abfd5d2cbdbcd3737cdb4a174e984b01790039966321c397474bff0
+  packages/design/react/shell.tsx: sha256:8cbc0883a09b343d94abcb70a7d986835eb2883ad57557c020361a36d9ebea7f
+  packages/design/react/talk.tsx: sha256:7e808aefb554a23f08befe2a8afd32b12e83b545cd0fe01c934910ed50496923
+  packages/design/theme/fonts.css: sha256:1902cb1fe6594c34117748f4063682729cff235a7ea1ad951666111ade8213ca
+  packages/design/theme/host-grotesk-latin-500-normal.woff2: sha256:f0ed67e22922ca7d77363ab42e5981f2c92cf96c517d2a3a9621cdf09e6769b7
+  packages/design/theme/host-grotesk-latin-600-normal.woff2: sha256:be6b550178aff1ae9cf95c2efa5ad761c05557fc1d1ce129fe341b97b76e9d5e
+  packages/design/theme/ibm-plex-mono-latin-400-normal.woff2: sha256:c1dd3fcb62def1a5bfc5147830295744a4e106bd9d354c7520b9c4a94387ec34
+  packages/design/theme/ibm-plex-sans-latin-400-normal.woff2: sha256:f543dd7f3d94a815974c60aa4520f52ff7faa31b6edd4f892ed65a79e78a3d6e
+  packages/design/theme/ibm-plex-sans-latin-600-normal.woff2: sha256:7b697ff95225ccf0ea2d2a168a16886d2051020d2e5bb7ca412db1f24c135ce5
+  packages/design/theme/tokens.css: sha256:6cbe8c4f72c5a4518e7cb802b683301f1057da3c6e9b761748449d01d8b89b33
+  packages/design/tsconfig.json: sha256:b745cdc879e338a5b6c9307b4d18808975e9447a94e0a6f47b462136d66d5146
+  packages/ui/src/app.tsx: sha256:dda5f58932aad6686194a309efbd09662aedc71611b09b1d2b8342789f6c268e
+  packages/ui/src/contracts.ts: sha256:d2538be7778c891d70919ce75defa11c403cb413ab8bcf35dbe3d3b0b7e11532
+  packages/ui/src/data-guards.ts: sha256:5eedb1a3eb2f72c61bdfd4d94659e3a1c06beda4ba3b453195967441c7fa049e
+  packages/ui/src/data.ts: sha256:78763a2c54ea1e9e66336f59bd8285fa4c42a2854f12e069ab83cf99f7613702
+  packages/ui/src/format.ts: sha256:a8d111249e06c79b964538a1aa3064dc14f1fc047f3ca1da9c14db6eef1e2855
+  packages/ui/src/home/HomeView.tsx: sha256:7c814467669af901e98c44f972a6b21710965d376b93de474a80dfeeb59ad336
+  packages/ui/src/home/LandedGroup.tsx: sha256:ca4317292e7e106a9d3bc609799dfefc29caf13501b0a614b120f8dcbf38225d
+  packages/ui/src/home/LoopSection.tsx: sha256:ce0c8eb57b0ac3f39608dc0cf04bd7479256cb0511bc261d85a091317e6d2a01
+  packages/ui/src/home/NeedsYouGroup.tsx: sha256:46d33e3ef096dda5b27c774d0c42725ddc34aeb9498e06def2c32d280f32c691
+  packages/ui/src/home/RunningGroup.tsx: sha256:3a3fbcb16f5a36522df2d5ada76164504d0724a5775e1e8aabe219c15498d71d
+  packages/ui/src/home/format.ts: sha256:4893026025e9e4ad26200ba81aaf7d706d6d8672f1364f93873d808d4fb9b374
+  packages/ui/src/home/home.css: sha256:cc7472a4197dace2a7e908bddebd7b48672272a4b10ddd4383bda38bc6f69b99
+  packages/ui/src/home/index.ts: sha256:3acf5506d1577c3305497a188b39e09e6d221de32b0c3c48d92d49e6284e6213
+  packages/ui/src/home/labels.ts: sha256:1042a1dbf5913203da7fdcb122425e9a9d50ddc3ccd5168c9b5881483d28fe7a
+  packages/ui/src/home/loop-model.ts: sha256:1f99791ca17cbc5edf7b01f973d5600f32bf5a7ce9db0e6ef38b06867ad809bb
+  packages/ui/src/home/needs-you-model.ts: sha256:12a1a3975c8b3b42404958a2c3a1138234151338640b19e24d4036341e13ceea
+  packages/ui/src/home/pace-model.ts: sha256:4f84dfb4dae77634fec3ab2f2c3831766f96a97390b3f168118450555007207f
+  packages/ui/src/home/setup-model.ts: sha256:24a69253c705a5b70d8cbd980dfa66de5a6acfa6da52cee88d2d06477b975983
+  packages/ui/src/router.ts: sha256:039c4eb0016258ed8d9578cb175a50cc4d82927bc63113676e967e48101a62a8
+  tests/ui-home-loop.test.tsx: sha256:d47474e88c283aa80442e79f3483f0eb1c3606379bc43cc36a93f9628fb18732
+  tests/ui-home-setup.test.tsx: sha256:abb6e1bcc72a01ca28f351f9137070d035dfeb31682775658da9e997935f3b61
+  tests/ui-server.test.tsx: sha256:f8d8ae67bb79b0d99ee9778ea7fdac32c03978f50f2e6481928364853b2ad0d0
+---
+2026-12-31T01:51:02.499Z

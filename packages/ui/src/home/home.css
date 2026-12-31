@@ -12,7 +12,15 @@
   min-width: 0;
 }
 
-.home-hurts {
+.home-loop-top {
+  margin-bottom: var(--s3);
+}
+
+.home-view .home-loop-top .osq-heading {
+  margin: 0;
+}
+
+.home-view .home-hurts {
   margin-bottom: var(--s4);
 }
 

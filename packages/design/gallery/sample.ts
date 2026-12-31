@@ -2,6 +2,7 @@ import type {
   AgentSummary,
   ChangeSummary,
   LoopChange,
+  LoopPart,
   LoopStep,
   Page,
   PartLink,
@@ -164,6 +165,19 @@ const at = (change: ChangeSummary, waits?: boolean): LoopChange => ({
   href: `#${change.id}`,
   waits,
 });
+
+/** What works on a step: one that runs, and one that is off. */
+export const loopParts: LoopPart[] = [
+  {
+    id: 'format',
+    name: 'Format',
+    tag: 'Script',
+    note: 'Tidies the files the task changed.',
+    detail: 'rustfmt {files}',
+    facts: ['Change it in osq.toml: [format]'],
+  },
+  { id: 'validator', name: 'Validator', tag: 'Off', note: 'Reads the code.', facts: [], off: true },
+];
 
 /** A busy loop: every state a change can be drawn in, and one crowded step. */
 export const loop: LoopStep[] = [

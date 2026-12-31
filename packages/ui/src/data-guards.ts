@@ -2,6 +2,7 @@ import type {
   DocsSite,
   Inbox,
   MetricsReport,
+  SetupDocument,
   StepsDocument,
   WebChange,
   WebGraph,
@@ -35,6 +36,11 @@ export const isSteps = (value: unknown): value is StepsDocument =>
   isObject(value) &&
   Array.isArray(value.changes) &&
   value.changes.every((change) => isObject(change) && Array.isArray(change.stops));
+
+export const isSetup = (value: unknown): value is SetupDocument =>
+  isObject(value) &&
+  Array.isArray(value.parts) &&
+  value.parts.every((part) => isObject(part) && Array.isArray(part.stops));
 
 export const isDocs = (value: unknown): value is DocsSite =>
   isObject(value) &&

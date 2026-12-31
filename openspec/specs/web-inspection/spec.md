@@ -1847,7 +1847,12 @@ wider than 640px six steps make a ring of two rows, and in a narrower one they
 make a column. A step SHALL show its name, its note, one small square per
 change, and links to its first two changes with their number, title and status.
 More than two SHALL be counted in one link to every change. A crowded step SHALL
-say so instead of its note. A line below SHALL say what the squares mean.
+say so instead of its note. A line below SHALL say what the
+squares mean, unless the picture is given another one.
+
+A step that is given parts SHALL show them instead of changes: one line each
+with a name and a tag, which opens to its note, its detail exactly as written
+and its facts. A part that is off SHALL have a dashed border.
 
 #### Scenario: Loop picture drawn
 - **WHEN** it draws an empty Build step and a crowded Land step with four changes, under the name `The loop`
@@ -1855,6 +1860,12 @@ say so instead of its note. A line below SHALL say what the squares mean.
 - **AND** the empty step says its note and holds no link
 - **AND** the crowded step says `Crowded: 4 wait for you` instead of its note
 - **AND** it links its first two changes with number, title and status, then `2 more` to every change
+
+#### Scenario: Loop parts drawn
+- **WHEN** a step has the part Format, tagged `Script` with a detail, and Validator, tagged `Off` and off, with the line `Dashed is off`
+- **THEN** each part is a line of its own with its name and tag, closed at first
+- **AND** it opens to its note, its detail as written and its facts
+- **AND** only the part that is off is dashed, and the line below is `Dashed is off`
 
 ### Requirement: Loop on the home view
 The home view SHALL place every open change of the graph document on one of six
@@ -1907,7 +1918,7 @@ crowded. Idea holds no change, because no document holds ideas yet.
 
 #### Scenario: Home loads its list first
 - **WHEN** the data module loads the home route
-- **THEN** it asks for the inbox, then the graph, then the step times
+- **THEN** it asks for the inbox, then the graph, then the step times and the setup
 - **AND** the first update holds the inbox without a graph, and the ones after it both
 
 ### Requirement: Dashboard development server
@@ -2331,3 +2342,43 @@ page as it is, with no error.
 - **WHEN** the conversation of `001-demo` is read from a server with the project `shop`
 - **THEN** it asks for `changes/001-demo/talk` and gives the messages
 - **AND** a server that refuses, answers something else or cannot be reached gives none
+
+### Requirement: Set up on the loop
+The home view SHALL offer a second layer on the loop, Set up, that shows what
+works on each step, from the document at `/api/setup`. A part's tag SHALL say who does it: `Your
+tap`, `Agent`, `Script` or `osq`; or `Off` when nobody set it and `Does not run`
+when `osq.toml` sets it and osq does not run it. A part SHALL say how often it
+stopped one of the changes at `/api/steps`, and which key of `osq.toml` changes
+it. One line above the loop SHALL name every part that is set and does not run,
+and every part that is off. Nothing here writes a setting. A server that has no
+such document SHALL show the loop without the choice, with no error.
+
+#### Scenario: Set up on the loop
+- **GIVEN** on Build the agent Coder, which stops for `blocked`, File check of osq, which stops for `scope_violation` and `vcs_violation`, and the script Format, which is off; on Check the idle agent Validator; on Land a tap of yours
+- **WHEN** two finished changes stopped once for each of `scope_violation`, `vcs_violation`, `blocked` and `change_verify_red`
+- **THEN** each part is on its own step, and no step has a change
+- **AND** their tags are `Agent`, `osq`, `Off`, `Does not run` and `Your tap`, and only the third and the fourth are off
+- **AND** Coder says `Stopped work 1 time lately.` and `Change it in osq.toml: [executor]`, and File check says 2 times
+- **AND** Validator says `It is set, but osq does not run it.` first
+- **AND** without the step times no part says how often it stopped work
+
+#### Scenario: Set up in one line
+- **WHEN** these parts are idle and off
+- **THEN** the line is:
+  | idle | off | line |
+  | --- | --- | --- |
+  | none | none | Everything you can set is on. |
+  | A | none | Set, but osq does not run it: A. |
+  | none | A, B | Off: A and B. |
+  | A, B, C | D | Set, but osq does not run it: A, B and C. Off: D. |
+
+#### Scenario: Set up on the home view
+- **WHEN** the loop is drawn with a setup, and without one
+- **THEN** with it, a choice between Now and Set up stands beside the heading
+- **AND** Set up draws `What works on a change`, its line and every part
+- **AND** without it, there is no choice and the loop shows every change
+
+#### Scenario: Server without a setup
+- **WHEN** home loads from a server that answers 404, or something else, at `/api/setup`
+- **THEN** home loads without an error and without a setup
+- **AND** a server that has one gives it to home

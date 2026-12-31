@@ -26,10 +26,22 @@ import {
   TaskList,
 } from '../react/index.js';
 import { Section } from './parts.js';
-import { c, columns, links, loop, numbers, talk, team, text, touches } from './sample.js';
+import {
+  c,
+  columns,
+  links,
+  loop,
+  loopParts,
+  numbers,
+  talk,
+  team,
+  text,
+  touches,
+} from './sample.js';
 
 const no = () => {};
 const quiet = loop.map((step) => ({ ...step, changes: [], crowded: undefined }));
+const worked = quiet.map((step) => ({ ...step, pace: undefined, parts: loopParts }));
 
 /** What the app is made of: changes, the picture, agents and the side panel. */
 export function Pieces() {
@@ -155,6 +167,7 @@ export function Pieces() {
         <div className="frame phone">
           <LoopPicture label="An empty loop" steps={quiet} moreHref="#all" />
         </div>
+        <LoopPicture label="What works on it" steps={worked} moreHref="#all" legend="Dashed: off" />
       </Section>
       <Section title="Numbers" note="One colour, and every value written out.">
         <Figures items={numbers.figures} />

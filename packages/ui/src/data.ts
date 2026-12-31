@@ -1,6 +1,6 @@
-import type { DocsSite, StepsDocument } from './contracts.js';
+import type { DocsSite, SetupDocument, StepsDocument } from './contracts.js';
 import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
-import { isChange, isDocs, isGraph, isInbox, isObject, isReport, isSteps } from './data-guards.js';
+import * as is from './data-guards.js';
 import type { Route } from './router.js';
 
 /** The minimal response contract the data layer needs from `fetch`. */
@@ -35,6 +35,7 @@ export interface DashboardSnapshot {
   readonly docs?: DocsSite | null;
   /** Null when the server has no such document, like the TypeScript one. */
   readonly steps?: StepsDocument | null;
+  readonly setup?: SetupDocument | null;
 }
 
 export interface DashboardDataOptions {
@@ -78,7 +79,7 @@ export function parseChangedIds(data: string): number[] | null {
   } catch {
     return null;
   }
-  if (!isObject(parsed) || !Array.isArray(parsed.ids)) return null;
+  if (!is.isObject(parsed) || !Array.isArray(parsed.ids)) return null;
   const ids = new Set<number>();
   for (const value of parsed.ids) {
     if (typeof value !== 'number' || !Number.isInteger(value)) return null;
@@ -142,33 +143,33 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
 
   function getReport(): Promise<MetricsReport> {
     if (inline?.report) return Promise.resolve(inline.report);
-    return fetchDocument(`${base}/api/report`, isReport);
+    return fetchDocument(`${base}/api/report`, is.isReport);
   }
 
   function getGraph(): Promise<WebGraph> {
     if (inline?.graph) return Promise.resolve(inline.graph);
-    return fetchDocument(`${base}/api/graph`, isGraph);
+    return fetchDocument(`${base}/api/graph`, is.isGraph);
   }
 
   function getInbox(): Promise<Inbox> {
     if (inline?.inbox) return Promise.resolve(inline.inbox);
-    return fetchDocument(`${base}/api/inbox`, isInbox);
+    return fetchDocument(`${base}/api/inbox`, is.isInbox);
   }
 
   function getChange(folderKey: string): Promise<WebChange> {
     const inlined = inline?.changes?.[folderKey];
     if (inlined) return Promise.resolve(inlined);
-    return fetchDocument(`${base}/api/changes/${encodeURIComponent(folderKey)}`, isChange);
+    return fetchDocument(`${base}/api/changes/${encodeURIComponent(folderKey)}`, is.isChange);
   }
 
   function getDocs(): Promise<DocsSite> {
-    return fetchDocument(`${base}/api/docs`, isDocs);
+    return fetchDocument(`${base}/api/docs`, is.isDocs);
   }
 
   /** Only a picture gets less without it, so a server that lacks it is no error. */
-  function getSteps(): Promise<StepsDocument | null> {
+  function getExtra<T>(path: string, valid: (value: unknown) => value is T): Promise<T | null> {
     if (inline !== null) return Promise.resolve(null);
-    return fetchDocument(`${base}/api/steps`, isSteps).catch(() => null);
+    return fetchDocument(`${base}${path}`, valid).catch(() => null);
   }
 
   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
@@ -186,7 +187,9 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     if (route !== next) return first;
     const second = await run(() => getGraph().then((graph) => ({ graph })));
     if (route !== next) return second;
-    return run(() => getSteps().then((steps) => ({ steps })));
+    const third = await run(() => getExtra('/api/steps', is.isSteps).then((steps) => ({ steps })));
+    if (route !== next) return third;
+    return run(() => getExtra('/api/setup', is.isSetup).then((setup) => ({ setup })));
   }
 
   async function loadSystem(): Promise<Partial<DashboardSnapshot>> {

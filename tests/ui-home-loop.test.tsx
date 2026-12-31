@@ -166,8 +166,8 @@ async function loadHome(): Promise<{ calls: string[]; drawn: DashboardSnapshot[]
 
 scenario('web-inspection', 'Home loads its list first', { covers: loadHome }, async (test) => {
   const { calls, drawn } = await test.run();
-  await test.then('it asks for the inbox, then the graph, then the step times', () =>
-    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps']),
+  await test.then('it asks for the inbox, then the graph, then the step times and the setup', () =>
+    assert.deepEqual(calls, ['/api/inbox', '/api/graph', '/api/steps', '/api/setup']),
   );
   await test.then(
     'the first update holds the inbox without a graph, and the ones after it both',
@@ -176,6 +176,7 @@ scenario('web-inspection', 'Home loads its list first', { covers: loadHome }, as
         drawn.map(({ inbox, graph }) => [inbox !== null, graph !== null]),
         [
           [true, false],
+          [true, true],
           [true, true],
           [true, true],
         ],
