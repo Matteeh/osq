@@ -3,7 +3,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
+use osq_kernel_storage::{
+    ChangeState, EventStream, StateRecord, is_state_path, remove_autopilot_stop,
+};
 
 /// A fresh scratch folder for one test row.
 fn scratch(name: &str) -> PathBuf {
@@ -82,6 +84,26 @@ fn record_rows() -> Vec<RecordRow> {
             name: "PlanLog",
             record: StateRecord::PlanLog,
             file: ".run/plan.jsonl",
+        },
+        RecordRow {
+            name: "PlanRun",
+            record: StateRecord::PlanRun,
+            file: ".run/plan-run.md",
+        },
+        RecordRow {
+            name: "Base",
+            record: StateRecord::Base,
+            file: ".run/base",
+        },
+        RecordRow {
+            name: "RequirementsBase",
+            record: StateRecord::RequirementsBase,
+            file: ".run/requirements-base",
+        },
+        RecordRow {
+            name: "StackedOn",
+            record: StateRecord::StackedOn,
+            file: ".run/stacked-on",
         },
     ]
 }
@@ -201,6 +223,93 @@ fn done_tasks_and_halts() {
         assert_eq!(state.done_tasks(), done, "{} done tasks", row.name);
         assert_eq!(state.has_halt(), row.halt, "{} halt", row.name);
     }
+}
+
+/// One row of the "State paths of a change" table.
+struct StatePathRow {
+    /// The row's path.
+    path: &'static str,
+    /// Whether the path is osq state.
+    state: bool,
+}
+
+/// Every row of the "State paths of a change" table, in its order.
+fn state_path_rows() -> [StatePathRow; 7] {
+    [
+        StatePathRow {
+            path: ".run",
+            state: true,
+        },
+        StatePathRow {
+            path: ".run/approved",
+            state: true,
+        },
+        StatePathRow {
+            path: ".run/events/1.jsonl",
+            state: true,
+        },
+        StatePathRow {
+            path: "proposal.md",
+            state: false,
+        },
+        StatePathRow {
+            path: "adr/.run/notes.md",
+            state: false,
+        },
+        StatePathRow {
+            path: ".running",
+            state: false,
+        },
+        StatePathRow {
+            path: "",
+            state: false,
+        },
+    ]
+}
+
+/// Proves which paths of a change folder are osq state and where logs go.
+///
+/// Covers: rust-storage/state-paths-of-a-change
+#[test]
+fn state_paths_of_a_change() {
+    for row in state_path_rows() {
+        assert_eq!(
+            is_state_path(row.path),
+            row.state,
+            "is_state_path({:?})",
+            row.path
+        );
+    }
+    let change = Path::new("changes/001-a");
+    assert_eq!(
+        ChangeState::at(change).log_folder(),
+        change.join(".run").join("logs")
+    );
+    let untouched = scratch("log_folder_creates_nothing");
+    let folder = ChangeState::at(&untouched).log_folder();
+    assert_eq!(folder, untouched.join(".run").join("logs"));
+    assert!(
+        !untouched.join(".run").exists(),
+        "log_folder must create nothing"
+    );
+}
+
+/// Proves removing an autopilot stop ignores a missing file and reports other errors.
+///
+/// Covers: rust-storage/a-removed-autopilot-stop
+#[test]
+fn a_removed_autopilot_stop() {
+    let root = scratch("remove_autopilot_stop");
+    let stop = root.join("openspec").join(".run").join("autopilot-stop.md");
+    write(&stop, "---\nreason: halted\n---\n");
+    remove_autopilot_stop(&root).expect("remove the stop");
+    assert!(!stop.exists(), "the stop is gone");
+    remove_autopilot_stop(&root).expect("removing a missing stop is no error");
+    fs::create_dir_all(&stop).expect("put a folder in the stop's place");
+    assert!(
+        remove_autopilot_stop(&root).is_err(),
+        "removing a folder at the stop's path gives an error"
+    );
 }
 
 /// Proves the event streams and the texts a change's events folder gives.

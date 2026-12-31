@@ -17,7 +17,9 @@ use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::{Limits, ManualEdits, Timeouts, VcsConfig, load_config};
-use osq_kernel_storage::{LandFacts, Location, list_changes, read_land_facts};
+use osq_kernel_storage::{
+    ChangeState, LandFacts, Location, StateRecord, list_changes, read_land_facts,
+};
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, sync_change};
 use osq_kernel_vcs::{FastForward, GitVcs, Vcs, Worktree, project_git_root};
 
@@ -338,11 +340,8 @@ fn check_refusals(
     }
 
     if let Some(change) = &located.worktree {
-        let marker = change_archive(change, &located.folder)
-            .join(".run")
-            .join("regressed")
-            .join("change.md");
-        let marker = fs::read_to_string(marker).ok();
+        let marker = ChangeState::at(&change_archive(change, &located.folder))
+            .read(StateRecord::Regressed("change"));
         if let Some(message) = checks::failed_archive_commit(&located.folder, marker.as_deref()) {
             return Err(failed(message));
         }
@@ -498,7 +497,7 @@ fn compared_changes(
         let approved = vcs
             .show(
                 &format!("osq/{}", change.folder),
-                &format!("{archived}/.run/approved"),
+                &StateRecord::Approval.path_in(&archived),
             )
             .map_err(|error| failed(error.to_string()))?
             .is_some();

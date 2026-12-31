@@ -10,6 +10,7 @@ use osq_core::{
     DependencyState, StackCut, decide_stack_cut, parse_stacked_on, stack_archive_checks,
 };
 use osq_kernel_config::VcsConfig;
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use crate::stacked::stacked_root;
 use crate::{GitVcs, Vcs, VcsError};
@@ -23,9 +24,9 @@ pub(crate) fn default_branch(vcs: &GitVcs, config: &VcsConfig) -> Result<String,
     vcs.default_branch(fallback)
 }
 
-/// The `.run/stacked-on` text of `folder`, or none when it cannot be read.
+/// The stacked-on record's text of `folder`, or none when it cannot be read.
 pub(crate) fn read_stacked_on(folder: &Path) -> Option<String> {
-    std::fs::read_to_string(folder.join(".run/stacked-on")).ok()
+    ChangeState::at(folder).read(StateRecord::StackedOn)
 }
 
 /// Reads the state of the change `folder`, as TypeScript's
@@ -57,7 +58,7 @@ pub fn read_dependency_state(
     // Read the stacked copy's marker before looking for the branch: a stacked
     // cut commits the approval on the branch before it removes the stacked
     // copy, so reading it later would see `Unapproved` in the middle of a cut.
-    let stacked = read_trimmed(&stacked_marker(config, repo, home, folder));
+    let stacked = read_approval(&stacked_folder(config, repo, home, folder));
     let branch = format!("osq/{folder}");
     if branch_exists(vcs, &branch)? {
         return match branch_state(vcs, &branch, &changes, &archive)? {
@@ -79,10 +80,10 @@ fn branch_state(
     changes: &str,
     archive: &str,
 ) -> Result<DependencyState, VcsError> {
-    if let Some(hash) = vcs.show(branch, &format!("{archive}/.run/approved"))? {
+    if let Some(hash) = vcs.show(branch, &StateRecord::Approval.path_in(archive))? {
         return Ok(DependencyState::Archived(hash.trim().to_owned()));
     }
-    if let Some(hash) = vcs.show(branch, &format!("{changes}/.run/approved"))? {
+    if let Some(hash) = vcs.show(branch, &StateRecord::Approval.path_in(changes))? {
         return Ok(DependencyState::Approved(hash.trim().to_owned()));
     }
     Ok(DependencyState::Unapproved)
@@ -97,31 +98,25 @@ fn branch_exists(vcs: &GitVcs, branch: &str) -> Result<bool, VcsError> {
         .any(|found| found == branch))
 }
 
-/// The stacked copy's approval marker for `folder`.
-fn stacked_marker(config: &VcsConfig, repo: &Path, home: &Path, folder: &str) -> PathBuf {
+/// The stacked copy's change folder for `folder`.
+fn stacked_folder(config: &VcsConfig, repo: &Path, home: &Path, folder: &str) -> PathBuf {
     stacked_root(config, repo, home)
         .join(folder)
         .join("openspec/changes")
         .join(folder)
-        .join(".run/approved")
 }
 
 /// The trimmed hash the first approval marker in the checkout holds, or none.
 fn on_disk(repo: &Path, folder: &str) -> Option<String> {
     let changes = repo.join("openspec").join("changes");
-    let candidates = [
-        changes.join(folder).join(".run/approved"),
-        changes.join("archive").join(folder).join(".run/approved"),
-    ];
-    candidates.iter().find_map(|path| read_trimmed(path))
+    let candidates = [changes.join(folder), changes.join("archive").join(folder)];
+    candidates.iter().find_map(|path| read_approval(path))
 }
 
-/// One file's text without its surrounding whitespace, or none when it cannot
-/// be read.
-///
-fn read_trimmed(path: &Path) -> Option<String> {
-    std::fs::read_to_string(path)
-        .ok()
+/// One change folder's trimmed approval, or none when it cannot be read.
+fn read_approval(folder: &Path) -> Option<String> {
+    ChangeState::at(folder)
+        .read(StateRecord::Approval)
         .map(|text| text.trim().to_owned())
 }
 

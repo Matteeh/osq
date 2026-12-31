@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_config::{Timeouts, VcsConfig};
+use osq_kernel_storage::ChangeState;
 use osq_kernel_vcs::{Vcs, stacked_root};
 
 use super::git_vcs;
@@ -95,11 +96,11 @@ fn copy_logs(repo_root: &Path, target: &Path, folder: &str) -> Result<(), String
     if !checkout.is_dir() {
         return Ok(());
     }
-    let source = target.join(&archive).join(".run").join("logs");
+    let source = ChangeState::at(&target.join(&archive)).log_folder();
     if !source.is_dir() {
         return Ok(());
     }
-    let destination = checkout.join(".run").join("logs");
+    let destination = ChangeState::at(&checkout).log_folder();
     copy_tree(&source, &destination).map_err(|error| error.to_string())
 }
 

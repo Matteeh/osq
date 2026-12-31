@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: sha256:2145651cfb332d1d2d8563280a0957527d85f2df8bf8fb14ce570bab579b4bd5
+exit_code: 0
+scope_files:
+  crates/kernel/linter/src/state_names.rs: sha256:34e055e23cc9d7a77b4bf64740e8c98ededcc1beaf317cf44ea9bea8d4bc358b
+  crates/kernel/vcs/src/dependency.rs: sha256:e77d21a7b966ba0497826f452b724748c948e5510ac99782440319aa19ae19d1
+---
+2026-12-31T00:39:36.630Z

@@ -1,0 +1,13 @@
+---
+scope_resolver: 2
+scope_hash: sha256:07009534d96c4abb8fa4dffca0408da7f8ae9053c6e542e2ef7b8c1c33668973
+exit_code: 0
+scope_files:
+  crates/kernel/storage/src/lib.rs: sha256:3ee258e7f8548528b55e7875bc4b01303a92613b617599ee255f03eab58e4496
+  crates/kernel/storage/src/read/autopilot.rs: sha256:8376ed743ace1215c9497d13f22b718789154081e1da0d0806f2895102b38f93
+  crates/kernel/storage/src/read/mod.rs: sha256:86d80edbd031a103756d6b5465a5f5f66931a3f834bee88384084cb0229f93c3
+  crates/kernel/storage/src/state.rs: sha256:e81eae61a81ef6e8ee6f07dd4d9270e6a3334a9cbdccca1c00af0cb656ed5479
+  crates/kernel/storage/src/state/records.rs: sha256:96dad9daefbd3ec6e907b09249f2af247329f01c8c1a2eba147c09c3ebb63062
+  crates/kernel/storage/tests/change_records.rs: sha256:dc2252906216a4cb959bf6f005384f36fb5c2e1c5edb5374659b6cde5498efde
+---
+2026-12-31T00:30:33.847Z

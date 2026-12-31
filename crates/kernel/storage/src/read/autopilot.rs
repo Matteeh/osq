@@ -84,6 +84,27 @@ pub fn write_autopilot_stop(project_root: &Path, stop: &AutopilotStop) -> io::Re
     write_durable(&folder.join("autopilot-stop.md"), text.as_bytes())
 }
 
+/// Removes `<project_root>/openspec/.run/autopilot-stop.md`.
+///
+/// A missing file is no error.
+///
+/// # Errors
+///
+/// Returns any error other than the stop not being there.
+///
+/// Implements: rust-storage/autopilot-stop-removal
+pub fn remove_autopilot_stop(project_root: &Path) -> io::Result<()> {
+    let path = project_root
+        .join("openspec")
+        .join(".run")
+        .join("autopilot-stop.md");
+    match fs::remove_file(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// The exact bytes of a marker TypeScript writes.
 fn marker_text(marker: &AutopilotMarker) -> String {
     let mut text = String::from("---\n");

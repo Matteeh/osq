@@ -2989,6 +2989,10 @@ be an enum exported from the crate root that derives `Clone`, `Copy`, `Debug`,
 | `Result(&str)`, the task | `.run/results/<task>.md` |
 | `Rejection` | `.run/rejected.md` |
 | `PlanLog` | `.run/plan.jsonl` |
+| `PlanRun` | `.run/plan-run.md` |
+| `Base` | `.run/base` |
+| `RequirementsBase` | `.run/requirements-base` |
+| `StackedOn` | `.run/stacked-on` |
 
 - `ChangeState::has(&self, record: StateRecord<'_>) -> bool` gives whether the record exists.
 - `ChangeState::read(&self, record: StateRecord<'_>) -> Option<String>` gives its text unchanged, and none when it is missing or not UTF-8.
@@ -3082,3 +3086,33 @@ over, and a missing file gives no message.
 #### Scenario: Messages of a planner stream
 - **WHEN** `read_planner_talk` reads a folder without a stream, and then one whose stream holds, a minute apart, the text `From before`, a `plan_asked` with `Make it small`, the text `Reading` with a tool event and a damaged line, the text `Done`, a `plan_asked` without notes and a `plan_asked` with `Why?`
 - **THEN** the first gives nothing, and the second gives the planner's `From before`, the person's `Make it small`, the planner's `Done` and the person's `Why?`, each with the time of its event
+
+### Requirement: Change state paths
+The storage kernel SHALL say which paths of a change folder are osq's own, so
+no other crate needs the name of the folder that holds them:
+
+- `is_state_path(path: &str) -> bool`, exported from the crate root, takes a path relative to a change folder, with `/`. It gives whether the first part of the path is `.run`.
+- `ChangeState::log_folder(&self) -> PathBuf` gives the change's `.run/logs`, which git ignores. It creates nothing.
+
+#### Scenario: State paths of a change
+- **WHEN** a test asks `is_state_path` about the row's path
+- **THEN** it gets the row's answer, and the log folder of the change `changes/001-a` is `changes/001-a/.run/logs`:
+
+| Path | State |
+|---|---|
+| `.run` | true |
+| `.run/approved` | true |
+| `.run/events/1.jsonl` | true |
+| `proposal.md` | false |
+| `adr/.run/notes.md` | false |
+| `.running` | false |
+| empty | false |
+
+### Requirement: Autopilot stop removal
+`remove_autopilot_stop(project_root: &Path) -> io::Result<()>`, exported from
+the crate root, SHALL remove `openspec/.run/autopilot-stop.md`. A missing file
+is no error, and any other error is given to the caller.
+
+#### Scenario: A removed autopilot stop
+- **WHEN** a test removes the stop of a project that has one, removes it again, and then puts a folder in its place and removes it a third time
+- **THEN** the file is gone after the first call, the second gives no error, and the third gives an error

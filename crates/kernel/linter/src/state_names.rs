@@ -171,7 +171,6 @@ pub const ACCEPTED_STATE_NAMES: &[(&str, usize)] = &[
     ("crates/core", 1),
     ("crates/features/approve", 17),
     ("crates/features/archive", 7),
-    ("crates/features/land", 4),
     ("crates/features/plan", 8),
     ("crates/features/retry", 16),
     ("crates/features/run", 28),
@@ -179,5 +178,4 @@ pub const ACCEPTED_STATE_NAMES: &[(&str, usize)] = &[
     ("crates/kernel/linter", 1),
     ("crates/kernel/loop", 8),
     ("crates/kernel/sync", 7),
-    ("crates/kernel/vcs", 1),
 ];

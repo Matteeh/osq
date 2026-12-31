@@ -43,8 +43,8 @@ pub use read::{
     read_rejection_planner, read_result_disclosures, read_retry_context, read_running_lock,
     read_server_record, read_stack_circles, read_step_times, read_stream_activity,
     read_task_event_files, read_task_history, read_task_sizes, read_usage_pause, read_watch_state,
-    timestamp_ms, timestamp_text, validator_failing, watch_state_dir, write_autopilot_marker,
-    write_autopilot_stop, write_plan_run, write_queue_approval,
+    remove_autopilot_stop, timestamp_ms, timestamp_text, validator_failing, watch_state_dir,
+    write_autopilot_marker, write_autopilot_stop, write_plan_run, write_queue_approval,
 };
 pub use scope::{
     DoneMarkerError, DoneScope, RefreshDoneMarkerError, ScopeFile, ScopeHash,
@@ -53,5 +53,6 @@ pub use scope::{
 };
 pub use state::{
     ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventStream, Marker, StateRecord,
+    is_state_path,
 };
 pub use write::{append_line, write_durable};

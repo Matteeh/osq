@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::LandFacts;
+use osq_kernel_storage::{LandFacts, is_state_path};
 use osq_kernel_vcs::StatusEntry;
 
 /// One worktree change as the earlier-change rule compares it.
@@ -96,11 +96,11 @@ pub(crate) fn unclean_sync(path: &Path, status: &[StatusEntry], archived: &str) 
 /// Implements: rust-land/sync-command
 fn sync_dirt(status: &[StatusEntry], archived: &str) -> Vec<String> {
     let tasks = format!("{archived}/tasks.md");
-    let run = format!("{archived}/.run/");
+    let prefix = format!("{archived}/");
     let mut dirt = BTreeSet::new();
     for entry in status {
         for candidate in std::iter::once(&entry.path).chain(entry.from.iter()) {
-            if candidate == &tasks || candidate.starts_with(&run) {
+            if candidate == &tasks || candidate.strip_prefix(&prefix).is_some_and(is_state_path) {
                 continue;
             }
             dirt.insert(candidate.clone());

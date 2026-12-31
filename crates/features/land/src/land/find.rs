@@ -1,6 +1,7 @@
 //! Matching a query against worktree change folders.
 
 use osq_core::parse_change_id;
+use osq_kernel_storage::ChangeState;
 
 /// One osq worktree and the change folder its branch names.
 #[derive(Clone, Debug)]
@@ -62,15 +63,14 @@ pub(crate) fn approved_change<'a>(
     changes.iter().find(|change| {
         change.active
             && matches_folder(&change.folder, query)
-            && change
-                .path
-                .join("openspec")
-                .join("changes")
-                .join(&change.folder)
-                .join(".run")
-                .join("approved")
-                .symlink_metadata()
-                .is_ok()
+            && ChangeState::at(
+                &change
+                    .path
+                    .join("openspec")
+                    .join("changes")
+                    .join(&change.folder),
+            )
+            .is_approved()
     })
 }
 

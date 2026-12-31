@@ -22,7 +22,7 @@ pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;
 pub use lock::ChangeLockFile;
 pub use marker::Marker;
-pub use records::StateRecord;
+pub use records::{StateRecord, is_state_path};
 
 /// The value through which other crates reach what osq records about one change.
 ///

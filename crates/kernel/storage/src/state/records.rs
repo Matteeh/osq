@@ -1,9 +1,19 @@
 //! Reading what osq records about one change by name.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{ChangeState, EventStream};
+
+/// Gives whether `path`, relative to a change folder with `/`, is osq state.
+///
+/// A path is state when its first part is `.run`.
+///
+/// Implements: rust-storage/change-state-paths
+#[must_use]
+pub fn is_state_path(path: &str) -> bool {
+    path.split('/').next() == Some(".run")
+}
 
 /// One thing osq records about a change besides its events.
 ///
@@ -26,6 +36,14 @@ pub enum StateRecord<'a> {
     Rejection,
     /// The change's plan log, `.run/plan.jsonl`.
     PlanLog,
+    /// The change's plan run record, `.run/plan-run.md`.
+    PlanRun,
+    /// The change's base record, `.run/base`.
+    Base,
+    /// The change's requirements base record, `.run/requirements-base`.
+    RequirementsBase,
+    /// The change's stacked-on record, `.run/stacked-on`.
+    StackedOn,
 }
 
 impl StateRecord<'_> {
@@ -42,6 +60,10 @@ impl StateRecord<'_> {
             Self::Result(task) => format!(".run/results/{task}.md"),
             Self::Rejection => String::from(".run/rejected.md"),
             Self::PlanLog => String::from(".run/plan.jsonl"),
+            Self::PlanRun => String::from(".run/plan-run.md"),
+            Self::Base => String::from(".run/base"),
+            Self::RequirementsBase => String::from(".run/requirements-base"),
+            Self::StackedOn => String::from(".run/stacked-on"),
         }
     }
 
@@ -69,6 +91,14 @@ impl ChangeState {
     #[must_use]
     pub fn read(&self, record: StateRecord<'_>) -> Option<String> {
         fs::read_to_string(self.folder().join(record.path())).ok()
+    }
+
+    /// Gives the change's `.run/logs`, which git ignores, creating nothing.
+    ///
+    /// Implements: rust-storage/change-state-paths
+    #[must_use]
+    pub fn log_folder(&self) -> PathBuf {
+        self.folder().join(".run").join("logs")
     }
 
     /// Gives the names in `.run/done/` in byte order.

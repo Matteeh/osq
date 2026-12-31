@@ -99,7 +99,8 @@ mod watch;
 
 pub use archived_events::{ArchivedEvents, read_archived_events};
 pub use autopilot::{
-    AutopilotMarker, read_autopilot_marker, write_autopilot_marker, write_autopilot_stop,
+    AutopilotMarker, read_autopilot_marker, remove_autopilot_stop, write_autopilot_marker,
+    write_autopilot_stop,
 };
 pub use change_files::{ChangeFiles, DoneMarker, LockFile, read_change_files};
 pub use coverage::{
