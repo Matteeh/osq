@@ -237,6 +237,7 @@ fn cursors_that_do_not_read() {
 fn one_holder_at_a_time() {
     let root = scratch("one_holder");
     let change = root.join("openspec/changes/001-a");
+    fs::create_dir_all(&change).expect("create the change folder");
     let state = ChangeState::at(&change);
     let mut first = state.open_lock().expect("open the first lock");
     assert_eq!(first.holder(), Some(String::new()));
@@ -269,6 +270,7 @@ fn one_holder_at_a_time() {
 fn ignore_rules_beside_the_lock() {
     let root = scratch("ignore_rules");
     let change = root.join("openspec/changes/001-a");
+    fs::create_dir_all(&change).expect("create the change folder");
     let state = ChangeState::at(&change);
     let lock = state.open_lock().expect("open the lock");
     drop(lock);
@@ -295,4 +297,7 @@ fn locks_that_do_not_open() {
     let change = root.join("openspec/changes/001-a");
     fs::create_dir_all(change.join(".run/delivery.lock")).expect("create the lock folder");
     assert!(ChangeState::at(&change).open_lock().is_err());
+    let missing = root.join("openspec/changes/002-b");
+    assert!(ChangeState::at(&missing).open_lock().is_err());
+    assert!(!missing.exists(), "the missing change folder stays missing");
 }

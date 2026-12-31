@@ -22,7 +22,7 @@ impl ChangeState {
     /// Opens `.run/delivery.lock` without truncating it.
     ///
     /// Creates the lock file, the `.run/` folder and its `.gitignore` when
-    /// they are missing.
+    /// they are missing. It never creates the change folder itself.
     ///
     /// # Errors
     ///
@@ -32,7 +32,11 @@ impl ChangeState {
     /// Implements: rust-storage/change-lock-file
     pub fn open_lock(&self) -> io::Result<ChangeLockFile> {
         let run = self.folder().join(".run");
-        fs::create_dir_all(&run)?;
+        match fs::create_dir(&run) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
         ensure_ignored(&run)?;
         let file = OpenOptions::new()
             .read(true)

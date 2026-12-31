@@ -11,20 +11,23 @@ use delivery_support::{
 use osq_core::{Command, EventKind, Feature, FeatureError, Invocation, Output, Reaction};
 use osq_kernel_loop::run_command;
 
-/// A feature that moves `001-a` into the archive when it reacts.
+/// A feature that moves one change folder into the archive when it reacts.
 #[derive(Clone)]
 struct Mover {
     /// Whether the move ends with a failed reaction.
     fail: bool,
+    /// The name of the change folder it moves.
+    moves: String,
     /// The change folders `react` was called for, in order.
     calls: Arc<Mutex<Vec<String>>>,
 }
 
 impl Mover {
-    /// Builds a mover that fails after moving when `fail` is set.
-    fn new(fail: bool) -> Self {
+    /// Builds a mover that moves `moves` and fails after moving when `fail` is set.
+    fn new(fail: bool, moves: &str) -> Self {
         Self {
             fail,
+            moves: moves.to_owned(),
             calls: Arc::new(Mutex::new(Vec::new())),
         }
     }
@@ -56,7 +59,7 @@ impl Feature for Mover {
         vec![EventKind::Rejected]
     }
 
-    /// Moves `001-a` into the archive, then gives the row's result.
+    /// Moves its folder into the archive on `001-a`, then gives the row's result.
     fn react(&self, reaction: &Reaction<'_>) -> Result<Output, FeatureError> {
         let folder = folder_name(reaction.change);
         self.calls
@@ -64,13 +67,11 @@ impl Feature for Mover {
             .expect("the call log is writable")
             .push(folder.clone());
         if folder == "001-a" {
-            let archive = reaction
-                .root
-                .join("openspec")
-                .join("changes")
-                .join("archive");
+            let changes = reaction.root.join("openspec").join("changes");
+            let archive = changes.join("archive");
             fs::create_dir_all(&archive).expect("the archive folder is created");
-            fs::rename(reaction.change, archive.join(&folder)).expect("the change folder is moved");
+            fs::rename(changes.join(&self.moves), archive.join(&self.moves))
+                .expect("the change folder is moved");
             if self.fail {
                 return Err(FeatureError::failed("mover", "no"));
             }
@@ -96,7 +97,7 @@ fn moved_row(row: &str, fail: bool) {
     let two = active_change(&root, "002-b");
     write_events(&two, "change.jsonl", &[rejected("3")]);
 
-    let mover = Mover::new(fail);
+    let mover = Mover::new(fail, "001-a");
     let seen = TestFeature::new("seen").kinds(&[EventKind::Rejected]);
     let features: Vec<Box<dyn Feature>> = vec![Box::new(mover.clone()), Box::new(seen.clone())];
     let run = run_command(&features, &Invocation::new(&root, "noop", Vec::new()));
@@ -122,6 +123,29 @@ fn moved_row(row: &str, fail: bool) {
     } else {
         assert_eq!(run.failures.len(), 0);
     }
+}
+
+/// Proves delivery passes over a change another reaction moved before its turn.
+///
+/// Covers: rust-loop/a-change-moved-before-its-turn
+#[test]
+fn change_moved_before_its_turn() {
+    let root = scratch("delivery_moved", "before-its-turn");
+    let one = active_change(&root, "001-a");
+    write_events(&one, "change.jsonl", &[rejected("1")]);
+    let two = active_change(&root, "002-b");
+    write_events(&two, "change.jsonl", &[rejected("2")]);
+
+    let mover = Mover::new(false, "002-b");
+    let seen = TestFeature::new("seen").kinds(&[EventKind::Rejected]);
+    let features: Vec<Box<dyn Feature>> = vec![Box::new(mover.clone()), Box::new(seen.clone())];
+    let run = run_command(&features, &Invocation::new(&root, "noop", Vec::new()));
+
+    assert_eq!(mover.recorded(), ["001-a"]);
+    assert_eq!(seen_changes(&seen), ["001-a"]);
+    assert_eq!(run.warnings, Vec::<String>::new());
+    assert_eq!(run.failures.len(), 0);
+    assert!(!root.join("openspec").join("changes").join("002-b").exists());
 }
 
 /// The change folders the `seen` feature reacted to, in order.

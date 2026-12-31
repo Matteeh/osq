@@ -202,7 +202,9 @@ lock" on the change folder with `WhenBusy::Skip` and the holder
 `LockHolder::now(HolderKind::Command)`. It SHALL hold the lock until
 delivery to that change ends, and take it once per change. A lock held by
 another open handle, `LockOutcome::Skipped`, SHALL deliver nothing to that
-change and give no failure and no warning, since the holder delivers. A
+change and give no failure and no warning, since the holder delivers. The same
+holds when the lock cannot be taken because the change folder is gone: the
+change was moved after delivery listed it, for example by its archive. Any other
 `ChangeLockError::Io` SHALL give one failure for the feature `delivery`
 whose message is `delivery lock of <change folder> could not be taken:
 <error>`, with the error's message, and deliver nothing to that change.
@@ -214,6 +216,10 @@ whose message is `delivery lock of <change folder> could not be taken:
 #### Scenario: Lock error
 - **WHEN** `001-a`'s `.run/delivery.lock` is a folder and delivery runs with a feature reacting to `rejected`
 - **THEN** it gives one failure for the feature `delivery` and the change `001-a` whose message starts with `delivery lock of 001-a could not be taken: `, and calls no `react`
+
+#### Scenario: A change moved before its turn
+- **WHEN** `001-a` and `002-b` each hold a `rejected` event, and delivery runs with a feature whose reaction to `001-a` moves `002-b` into the archive
+- **THEN** the feature is called only for `001-a`, delivery gives no failure and no warning, and `openspec/changes/002-b/` does not exist
 
 ### Requirement: Reaction failures
 `ReactionFailure` SHALL be public, derive `Debug`, `Clone`, `PartialEq` and
@@ -237,7 +243,7 @@ error is the `FeatureError`'s display. It SHALL display as
 `take_change_lock(change: &Path, name: &str, holder: &LockHolder, when_busy: WhenBusy) -> Result<LockOutcome, ChangeLockError>`
 in `osq-kernel-loop` SHALL be the one lock every writer of a change takes,
 as ADR 031 section 3 decides. It opens `<change>/.run/delivery.lock`,
-creating `.run/` and the file when missing, never truncating it on open and
+creating `.run/` and the file when missing but never the change folder, never truncating it on open and
 never deleting it, and takes an exclusive lock on it with std
 `File::try_lock`. `name` is the change folder's name, used in texts.
 

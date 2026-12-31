@@ -21,6 +21,8 @@ enum BusyStep {
 
 /// Takes the one lock every writer of a change takes.
 ///
+/// It never creates the change folder.
+///
 /// # Errors
 ///
 /// Returns [`ChangeLockError::Busy`] when the lock stays held, and

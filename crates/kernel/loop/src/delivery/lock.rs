@@ -20,7 +20,8 @@ fn command_holder() -> LockHolder {
 pub(crate) enum DeliveryLock {
     /// The lock is held until the [`ChangeLock`] is dropped.
     Held(ChangeLock),
-    /// Another handle holds the lock, so the holder delivers.
+    /// Another handle holds the lock, or the change folder is gone because the
+    /// change moved after delivery listed it, so delivery delivers nothing.
     Skipped,
     /// The lock could not be taken, with the failure to report.
     Failed(ReactionFailure),
@@ -34,6 +35,7 @@ pub(crate) fn take(change: &Path, name: &str) -> DeliveryLock {
     match take_change_lock(change, name, &holder, WhenBusy::Skip) {
         Ok(LockOutcome::Held(lock)) => DeliveryLock::Held(lock),
         Ok(LockOutcome::Skipped) => DeliveryLock::Skipped,
+        Err(_) if !change.exists() => DeliveryLock::Skipped,
         Err(error) => failed(name, &error),
     }
 }
