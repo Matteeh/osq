@@ -1,11 +1,11 @@
 //! The task's event stream and the cutoff an automatic budget counts from.
 
 use std::cmp::Ordering;
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::FailureReason;
 use osq_core::{Envelope, Event, parse_event_line};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 /// One task's readable events, in file order.
 pub(super) struct Stream {
@@ -14,15 +14,13 @@ pub(super) struct Stream {
 }
 
 impl Stream {
-    /// Reads the lines of `.run/events/<task>.jsonl` that rust-core accepts.
+    /// Reads the lines of `task`'s stream that rust-core accepts.
     ///
     /// Implements: rust-retry/dead-reaction
     pub(super) fn read(change: &Path, task: &str) -> Self {
-        let path = change
-            .join(".run")
-            .join("events")
-            .join(format!("{task}.jsonl"));
-        let text = fs::read_to_string(path).unwrap_or_default();
+        let text = ChangeState::at(change)
+            .events(EventStream::Task(task))
+            .unwrap_or_default();
         let events = text
             .lines()
             .filter_map(|line| parse_event_line(line).ok())
@@ -95,12 +93,11 @@ impl Stream {
     }
 }
 
-/// The `.run/manifest.json` `approvedAt` string, when the file holds one.
+/// The manifest's `approvedAt` string, when it holds one.
 ///
 /// Implements: rust-retry/dead-reaction
 fn approved_at(change: &Path) -> Option<String> {
-    let path = change.join(".run").join("manifest.json");
-    let text = fs::read_to_string(path).ok()?;
+    let text = ChangeState::at(change).read(StateRecord::Manifest)?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     value.get("approvedAt")?.as_str().map(str::to_owned)
 }

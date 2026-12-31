@@ -5,6 +5,7 @@ use std::path::Path;
 
 use osq_core::{FeatureError, TaskId, scope_covers_path};
 use osq_kernel_specs::read_task_file;
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use super::super::text;
 
@@ -14,7 +15,7 @@ pub(super) struct Task {
     pub(super) id: TaskId,
     /// The task file's scope entries.
     pub(super) scope: Vec<String>,
-    /// Whether `.run/done/<id>` exists.
+    /// Whether the task's done record exists.
     pub(super) done: bool,
 }
 
@@ -52,7 +53,7 @@ pub(super) fn read(change: &Path) -> Result<Vec<Task>, FeatureError> {
         };
         let plan = read_task_file(&path).map_err(|error| text::failed(error.to_string()))?;
         let id = TaskId::new(id);
-        let done = change.join(".run").join("done").join(id.as_str()).is_file();
+        let done = ChangeState::at(change).has(StateRecord::Done(id.as_str()));
         tasks.push((
             id.clone(),
             Task {

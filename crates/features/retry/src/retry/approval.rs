@@ -1,10 +1,9 @@
 //! Refusing a change whose approval marker is missing or stale.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_kernel_storage::change_folder_seal;
+use osq_kernel_storage::{ChangeState, StateRecord, change_folder_seal};
 
 use super::text;
 
@@ -12,14 +11,15 @@ use super::text;
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error with the command `retry` when `.run/approved` is
-/// missing or blank, when the folder cannot be sealed, or when the trimmed
-/// marker is not the folder's current seal.
+/// Returns a `Failed` error with the command `retry` when the approval record
+/// is missing or blank, when the folder cannot be sealed, or when the trimmed
+/// record is not the folder's current seal.
 ///
 /// Implements: rust-retry/retry-refusals
 pub(crate) fn check(folder: &Path, id: &str) -> Result<(), FeatureError> {
-    let marker = folder.join(".run").join("approved");
-    let approved = fs::read_to_string(&marker).unwrap_or_default();
+    let approved = ChangeState::at(folder)
+        .read(StateRecord::Approval)
+        .unwrap_or_default();
     let approved = approved.trim();
     if approved.is_empty() {
         return Err(text::not_approved(id));

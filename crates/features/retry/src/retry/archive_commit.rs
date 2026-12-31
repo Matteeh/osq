@@ -7,11 +7,12 @@ use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeEntry, read_change};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, EventStream, StateCopy, StateRecord, read_change,
+};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs, VcsError};
 
 use super::args::CHANGE;
-use super::record::Snapshot;
 use super::text;
 use super::vcs_detail;
 
@@ -38,7 +39,7 @@ pub(crate) fn run(
     entry: &ChangeEntry,
     id: &str,
     config: &Config,
-    snapshot: &Snapshot,
+    copy: &StateCopy,
 ) -> Result<(), FeatureError> {
     let vcs = GitVcs::new(tree_root).with_timeouts(&config.timeouts);
     let status = vcs.status().map_err(|error| failed(&error))?;
@@ -49,13 +50,13 @@ pub(crate) fn run(
     for path in &selected {
         restore_deleted(&vcs, tree_root, path)?;
     }
-    let title = read_change(entry).ok().and_then(|snapshot| snapshot.title);
+    let title = read_change(entry).ok().and_then(|change| change.title);
     let author = config.vcs.author.as_deref().unwrap_or_default();
     let message = message(id, title.as_deref(), &archive_path, &entry.folder);
     match vcs.commit(&refs, &message, author) {
         Ok(_) => Ok(()),
         Err(error) => {
-            restore_snapshot(&vcs, tree_root, folder, snapshot);
+            restore_snapshot(&vcs, tree_root, folder, copy);
             Err(failed(&error))
         }
     }
@@ -81,34 +82,18 @@ fn restore_deleted(vcs: &GitVcs, root: &Path, path: &str) -> Result<(), FeatureE
     staged.map_err(|error| failed(&error))
 }
 
-/// Puts the archived folder's record files back as they were before the retry.
+/// Puts the archived folder's record files back and stages them for git.
 ///
 /// Implements: rust-retry/archived-retry
-fn restore_snapshot(vcs: &GitVcs, root: &Path, folder: &Path, snapshot: &Snapshot) {
-    let regressed = folder.join(".run").join("regressed");
-    let _ = fs::remove_dir_all(&regressed);
-    let _ = fs::create_dir_all(&regressed);
-    for (name, contents) in &snapshot.regressed {
-        let _ = fs::write(regressed.join(name), contents);
-    }
-    let events = folder
-        .join(".run")
-        .join("events")
-        .join(format!("{CHANGE}.jsonl"));
-    match &snapshot.events {
-        Some(contents) => {
-            if let Some(parent) = events.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            let _ = fs::write(&events, contents);
-        }
-        None => {
-            let _ = fs::remove_file(&events);
-        }
-    }
-    let regressed_path = relative(root, &regressed);
-    let events_path = relative(root, &events);
-    let _ = vcs.stage(&[&regressed_path, &events_path]);
+fn restore_snapshot(vcs: &GitVcs, root: &Path, folder: &Path, copy: &StateCopy) {
+    let folder_name = relative(root, folder);
+    ChangeState::at(folder).put_back(copy);
+    let marker = StateRecord::Regressed(CHANGE).path_in(&folder_name);
+    let halt_folder = marker
+        .rsplit_once('/')
+        .map_or(folder_name.as_str(), |(folder, _)| folder);
+    let events = EventStream::Change.path_in(&folder_name);
+    let _ = vcs.stage(&[halt_folder, events.as_str()]);
 }
 
 /// Every status path and old path of a rename under one of `prefixes`.

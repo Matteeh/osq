@@ -3,7 +3,6 @@
 mod fields;
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
@@ -11,7 +10,7 @@ use osq_core::event::{Event, RecertificationData, RecertificationOutcome, Requeu
 use osq_kernel_config::load_config;
 use osq_kernel_harnesses::{VerifyRequest, run_verify};
 use osq_kernel_specs::read_task_file;
-use osq_kernel_storage::{refresh_done_marker, task_scope_hash};
+use osq_kernel_storage::{ChangeState, StateRecord, refresh_done_marker, task_scope_hash};
 
 use super::marker::{Failure, Recertified};
 use super::record::{self, Recorded};
@@ -59,10 +58,14 @@ pub(crate) fn run(
         refresh_done_marker(folder, task, &recertified.recorded_hash, &current, &now)
             .map_err(|error| text::failed(error.to_string()))?;
     }
-    let marker = fs::read_to_string(folder.join(".run/regressed").join(format!("{task}.md")))
-        .map_err(|error| text::failed(format!("cannot read the regressed marker: {error}")))?;
+    let regressed = StateRecord::Regressed(task);
+    let marker = ChangeState::at(folder).read(regressed).ok_or_else(|| {
+        text::failed(format!(
+            "cannot read {}",
+            folder.join(regressed.path()).display()
+        ))
+    })?;
     let facts = fields::facts(&marker);
-    let retained = retain(folder, task, failure.ordinal, passed)?;
     let output = excerpt::tail_verify_output(
         &outcome.output,
         config.limits.marker_output_lines,
@@ -87,49 +90,23 @@ pub(crate) fn run(
         reason: (!passed).then_some(RequeueReason::ScopeRegression),
         automatic: None,
     };
-    record::append_line(folder, task, Event::Recertification(event))?;
+    let mut records = vec![regressed];
+    if !passed {
+        records.push(StateRecord::Done(task));
+    }
+    let retained = record::keep(
+        folder,
+        task,
+        &records,
+        failure.ordinal,
+        Event::Recertification(event),
+    )?;
     let text = if passed {
         text::recertified(id, task, &retained)
     } else {
         text::requeued(id, task, failure.ordinal + 1, &retained)
     };
     Ok(Recorded { text, retained })
-}
-
-/// Retains the regressed marker and, when requeued, the done marker.
-///
-/// # Errors
-///
-/// Returns a `Failed` error with the command `retry` when a marker cannot be
-/// renamed.
-///
-/// Implements: rust-retry/scope-recertification
-fn retain(
-    folder: &Path,
-    task: &str,
-    ordinal: u64,
-    passed: bool,
-) -> Result<Vec<String>, FeatureError> {
-    let run = folder.join(".run");
-    let mut retained = Vec::new();
-    record::retain(
-        &run.join("regressed").join(format!("{task}.md")),
-        &run.join("regressed").join(format!("{task}.{ordinal}.md")),
-        folder,
-        &mut retained,
-    )?;
-    if !passed {
-        let done_path = run.join("done").join(task);
-        if done_path.exists() {
-            record::retain(
-                &done_path,
-                &run.join("done").join(format!("{task}.{ordinal}")),
-                folder,
-                &mut retained,
-            )?;
-        }
-    }
-    Ok(retained)
 }
 
 /// The change folder as an absolute path for `OSQ_CHANGE`.

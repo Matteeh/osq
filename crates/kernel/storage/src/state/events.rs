@@ -21,7 +21,19 @@ pub enum EventStream<'a> {
     Planner,
 }
 
-impl EventStream<'_> {
+impl<'a> EventStream<'a> {
+    /// Gives `Change` for `change` and a task's stream for any other target.
+    ///
+    /// Implements: rust-storage/event-append
+    #[must_use]
+    pub fn of(target: &'a str) -> Self {
+        if target == "change" {
+            Self::Change
+        } else {
+            Self::Task(target)
+        }
+    }
+
     /// The file name of this stream under `.run/events/`.
     ///
     /// Implements: rust-storage/event-append

@@ -5,6 +5,8 @@
 //! a change's folder, and its parts hold the event, marker, cursor and lock
 //! operations built on it.
 
+/// Copying records and streams to put them back.
+mod copy;
 /// Reading and writing delivery cursors.
 mod cursor;
 /// Appending events to a change's streams.
@@ -24,6 +26,7 @@ mod write;
 
 use std::path::{Path, PathBuf};
 
+pub use copy::StateCopy;
 pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;
 pub use lock::ChangeLockFile;

@@ -1,16 +1,15 @@
 //! Marking a task that failed the same way twice as stuck.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::StuckData;
 use osq_core::{Event, FeatureError};
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
 
-use super::super::{record, text};
+use super::super::record;
 
 /// Marks a task stuck when its active and highest retained fingerprints match.
 ///
@@ -35,18 +34,20 @@ pub(super) fn mark(change: &Path, task: &str, marker: &str) -> Result<bool, Feat
     if bool_field(&data, "stuck") {
         return Ok(true);
     }
-    let path = change.join(".run").join("dead").join(format!("{task}.md"));
+    let dead = StateRecord::Dead(task);
     let updated = marker.replacen("\n---", "\nstuck: true\n---", 1);
-    write_durable(&path, updated.as_bytes())
-        .map_err(|error| text::failed(format!("cannot write {}: {error}", path.display())))?;
-    record::append_line(
-        change,
-        task,
-        Event::Stuck(StuckData {
-            task: task.to_owned(),
-            fingerprint,
-        }),
-    )?;
+    let event = Event::Stuck(StuckData {
+        task: task.to_owned(),
+        fingerprint,
+    });
+    ChangeState::at(change)
+        .write_with_event(
+            dead,
+            &updated,
+            EventStream::Task(task),
+            &record::envelope(event),
+        )
+        .map_err(|error| record::write_error(&change.join(dead.path()), &error))?;
     Ok(true)
 }
 
@@ -65,27 +66,14 @@ fn data(marker: &str) -> Option<Hash> {
 ///
 /// Implements: rust-retry/stuck-tasks
 fn highest_retained(change: &Path, task: &str) -> Option<String> {
-    let dir = change.join(".run").join("dead");
-    let prefix = format!("{task}.");
-    let (_, name) = fs::read_dir(&dir)
-        .ok()?
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name();
-            let name = name.to_str()?;
-            let number = retained_number(name, &prefix)?;
-            Some((number, name.to_owned()))
-        })
-        .max_by_key(|(number, _)| *number)?;
-    let marker = fs::read_to_string(dir.join(name)).ok()?;
+    let state = ChangeState::at(change);
+    let kept = state.last_kept(StateRecord::Dead(task));
+    if kept == 0 {
+        return None;
+    }
+    let name = format!("{task}.{kept}");
+    let marker = state.read(StateRecord::Dead(&name))?;
     data(&marker).and_then(|data| string_field(&data, "fingerprint"))
-}
-
-/// The `<n>` of a `<task>.<n>.md` name, or none for any other name.
-///
-/// Implements: rust-retry/stuck-tasks
-fn retained_number(name: &str, prefix: &str) -> Option<u64> {
-    name.strip_prefix(prefix)?.strip_suffix(".md")?.parse().ok()
 }
 
 /// A non-empty string frontmatter field, or none.

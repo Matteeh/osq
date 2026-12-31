@@ -5,12 +5,13 @@ use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
+use osq_kernel_storage::is_state_path;
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::archive_commit::relative;
 use super::{args, text};
 
-/// The only uncommitted plan file a retry tolerates besides the folder's `.run`.
+/// The only uncommitted plan file a retry tolerates besides the folder's state.
 const TASKS_FILE: &str = "tasks.md";
 
 /// Refuses a worktree change whose plan edits are not committed, naming them.
@@ -48,18 +49,21 @@ pub(crate) fn check(
 /// Implements: rust-retry/plan-edits-refusal
 fn edits(status: &[osq_kernel_vcs::StatusEntry], change: &str) -> BTreeSet<String> {
     let prefix = format!("{change}/");
-    let run_prefix = format!("{change}/.run/");
     let tasks = format!("{change}/{TASKS_FILE}");
     let mut edits = BTreeSet::new();
     for entry in status {
         let candidates = std::iter::once(&entry.path).chain(entry.from.iter());
         for candidate in candidates {
-            if *candidate == tasks || candidate.starts_with(&run_prefix) {
+            if *candidate == tasks {
                 continue;
             }
-            if let Some(edit) = candidate.strip_prefix(&prefix) {
-                edits.insert(edit.to_owned());
+            let Some(edit) = candidate.strip_prefix(&prefix) else {
+                continue;
+            };
+            if is_state_path(edit) {
+                continue;
             }
+            edits.insert(edit.to_owned());
         }
     }
     edits

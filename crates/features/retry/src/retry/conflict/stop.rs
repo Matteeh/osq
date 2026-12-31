@@ -1,15 +1,12 @@
 //! Recording the stops a conflict reaction gives.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{
-    Envelope, Event, RegressedData, RegressionReason, SyncStopReason, event_line,
-};
-use osq_kernel_storage::{append_line, write_durable};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, SyncStopReason};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
-use super::super::{args, text, time};
+use super::super::{args, record as records, time};
 
 /// Records the planning stop for the conflicted paths no task owns.
 ///
@@ -45,8 +42,15 @@ pub(super) fn record(
     reason: SyncStopReason,
     message: &str,
 ) -> Result<(), FeatureError> {
-    write_regressed(change, reason, message)?;
-    append_event(change, reason, message)
+    let marker = StateRecord::Regressed(args::CHANGE);
+    let content = format!("---\nreason: {}\n---\n{message}\n", reason.as_str());
+    let envelope = Envelope {
+        timestamp: time::format_utc(time::now_ms()),
+        event: stop_event(reason, message),
+    };
+    ChangeState::at(change)
+        .write_with_event(marker, &content, EventStream::Change, &envelope)
+        .map_err(|error| records::write_error(&change.join(marker.path()), &error))
 }
 
 /// The stop message for the conflicted paths that need planning.
@@ -60,54 +64,27 @@ fn message(folder: &str, paths: &[String], default: &str) -> String {
     )
 }
 
-/// Writes `.run/regressed/change.md` for the stop.
+/// The `regressed` event a sync stop records.
 ///
 /// Implements: rust-retry/conflict-reaction
-fn write_regressed(
-    change: &Path,
-    reason: SyncStopReason,
-    message: &str,
-) -> Result<(), FeatureError> {
-    let path = change.join(".run").join("regressed").join("change.md");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| write_error(&path, &error))?;
-    }
-    write_durable(
-        &path,
-        format!("---\nreason: {}\n---\n{message}\n", reason.as_str()).as_bytes(),
-    )
-    .map_err(|error| write_error(&path, &error))
-}
-
-/// Appends the stop's `regressed` event with the current time.
-///
-/// Implements: rust-retry/conflict-reaction
-fn append_event(change: &Path, reason: SyncStopReason, message: &str) -> Result<(), FeatureError> {
-    let path = change.join(".run").join("events").join("change.jsonl");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| write_error(&path, &error))?;
-    }
-    let envelope = Envelope {
-        timestamp: time::format_utc(time::now_ms()),
-        event: Event::Regressed(RegressedData {
-            task: Some("change".to_owned()),
-            exit_code: None,
-            duration: None,
-            command: None,
-            differing_paths: None,
-            missing_paths: None,
-            reason: Some(regression(reason)),
-            attribution: None,
-            recorded_hash: None,
-            current_hash: None,
-            recorded_resolver: None,
-            current_resolver: None,
-            output: Some(message.to_owned()),
-            timed_out: None,
-            verification_passed: None,
-        }),
-    };
-    append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
+fn stop_event(reason: SyncStopReason, message: &str) -> Event {
+    Event::Regressed(RegressedData {
+        task: Some(args::CHANGE.to_owned()),
+        exit_code: None,
+        duration: None,
+        command: None,
+        differing_paths: None,
+        missing_paths: None,
+        reason: Some(regression(reason)),
+        attribution: None,
+        recorded_hash: None,
+        current_hash: None,
+        recorded_resolver: None,
+        current_resolver: None,
+        output: Some(message.to_owned()),
+        timed_out: None,
+        verification_passed: None,
+    })
 }
 
 /// The regression reason that carries a sync stop reason.
@@ -118,11 +95,4 @@ fn regression(reason: SyncStopReason) -> RegressionReason {
         .into_iter()
         .find(|candidate| candidate.as_str() == reason.as_str())
         .expect("every sync stop reason names a regression reason")
-}
-
-/// The failed error for a path that could not be written.
-///
-/// Implements: rust-retry/conflict-reaction
-fn write_error(path: &Path, error: &std::io::Error) -> FeatureError {
-    text::failed(format!("cannot write {}: {error}", path.display()))
 }

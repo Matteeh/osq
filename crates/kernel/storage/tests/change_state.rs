@@ -94,6 +94,9 @@ fn events_by_stream() {
         (EventStream::Task("12"), "12.jsonl"),
         (EventStream::Planner, "planner.jsonl"),
     ];
+    assert_eq!(EventStream::of("change"), EventStream::Change);
+    assert_eq!(EventStream::of("12"), EventStream::Task("12"));
+    assert_eq!(EventStream::of("planner"), EventStream::Task("planner"));
     for (index, (stream, file)) in rows.iter().enumerate() {
         let root = scratch(&format!("events_by_stream_{index}"));
         let change = root.join("openspec/changes/001-a");

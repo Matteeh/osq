@@ -5,10 +5,10 @@ use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_config::Gates;
-use osq_kernel_storage::{read_usage_pause, timestamp_ms, write_durable};
+use osq_kernel_storage::{ChangeState, StateRecord, read_usage_pause, timestamp_ms};
 
 use super::stream::Stream;
-use super::{super::text, super::time};
+use super::{super::record, super::time};
 
 /// Whether the provider budget has a retry left at or after the cutoff.
 ///
@@ -43,9 +43,10 @@ pub(super) fn hold(
     if covered(change, until_ms) {
         return Ok(());
     }
-    let path = change.join(".run").join("paused.md");
-    write_durable(&path, content(task, &until).as_bytes())
-        .map_err(|error| text::failed(format!("cannot write {}: {error}", path.display())))
+    let pause = StateRecord::Pause;
+    ChangeState::at(change)
+        .write(pause, &content(task, &until))
+        .map_err(|error| record::write_error(&change.join(pause.path()), &error))
 }
 
 /// Whether the folder's pause already lasts at least until `until_ms`.
@@ -57,7 +58,7 @@ fn covered(change: &Path, until_ms: i64) -> bool {
         .is_some_and(|at| at.cmp(&until_ms) != Ordering::Less)
 }
 
-/// The bytes `.run/paused.md` holds for a provider wait.
+/// The bytes the pause record holds for a provider wait.
 ///
 /// Implements: rust-retry/provider-retry
 fn content(task: &str, until: &str) -> String {

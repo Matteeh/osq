@@ -1,0 +1,16 @@
+---
+scope_resolver: 2
+scope_hash: sha256:c29340797aeaa01531f4eac0279b3f1e21c2f46c2f5b64b6afca935a5ebbefcf
+exit_code: 0
+scope_files:
+  crates/features/retry/src/retry.rs: sha256:f89b1695cce6a4d6324ecbef92dff2f9debc526618051b8a2e5cd2f6a6cebfa9
+  crates/features/retry/src/retry/archive_commit.rs: sha256:286a0ae34c9b2883ec03b6380eb7870082cee9e57e9a0dd3ce93aed954a11d76
+  crates/features/retry/src/retry/conflict.rs: sha256:b1304d2808d975ca8e54287f5c328e54b8c692263cce6522713ece6e4f262404
+  crates/features/retry/src/retry/conflict/reopen.rs: sha256:ca6de89d7b4a77b173ab96a7906306458501229a86e54a7ab10e167cb231ccf5
+  crates/features/retry/src/retry/conflict/stop.rs: sha256:ab5430a07921835bdd7459a402cc0dcc74905b4a65aa7d17eee079d62f434edc
+  crates/features/retry/src/retry/conflict/sync.rs: sha256:a0033b63ec09bd1aa78d41262ab719640aad01df3d3cd79167aca68696e2e243
+  crates/features/retry/src/retry/conflict/tasks.rs: sha256:89d1e97bc843908c1573172c5db614fe20976b7da0fa03df22e2dc7bf193e020
+  crates/features/retry/src/retry/record.rs: sha256:d32ae628156567d00b435e0594d85620e6daf8e734f4dbd54231ec6fe2f08bb3
+  crates/kernel/linter/src/state_names.rs: sha256:3bdcedc16741f6ffd3fb771cdd7d936351ace9488c3243bd3577f941af32bf64
+---
+2026-12-31T03:21:25.437Z

@@ -1,10 +1,10 @@
 //! Retiring the steering triggers an `approved` event names.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::Event;
 use osq_core::{Envelope, FeatureError, parse_event_line};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 use super::args::CHANGE;
 
@@ -49,25 +49,22 @@ fn retired(change: &Path, target: &str, approved: &str) -> bool {
     failure_at_or_after(change, target, approved)
 }
 
-/// Whether `.run/regressed/<target>.md` or a task's dead marker exists.
+/// Whether the regressed record or a task's dead record exists.
 ///
 /// Implements: rust-retry/approval-reaction
 fn has_marker(change: &Path, target: &str) -> bool {
-    let run = change.join(".run");
-    let regressed = run.join("regressed").join(format!("{target}.md"));
-    regressed.exists()
-        || (target != CHANGE && run.join("dead").join(format!("{target}.md")).exists())
+    let state = ChangeState::at(change);
+    state.has(StateRecord::Regressed(target))
+        || (target != CHANGE && state.has(StateRecord::Dead(target)))
 }
 
 /// Whether the target's stream records a failure for it at or after the event.
 ///
 /// Implements: rust-retry/approval-reaction
 fn failure_at_or_after(change: &Path, target: &str, approved: &str) -> bool {
-    let path = change
-        .join(".run")
-        .join("events")
-        .join(format!("{target}.jsonl"));
-    let text = fs::read_to_string(path).unwrap_or_default();
+    let text = ChangeState::at(change)
+        .events(EventStream::of(target))
+        .unwrap_or_default();
     text.lines().any(|line| {
         let Ok(envelope) = parse_event_line(line) else {
             return false;

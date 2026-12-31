@@ -4,13 +4,13 @@ mod provider;
 mod stream;
 mod stuck;
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::FailureReason;
 use osq_core::{Envelope, Event, FeatureError};
 use osq_kernel_config::load_config;
 use osq_kernel_specs::parse_frontmatter;
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use super::text;
 
@@ -46,14 +46,7 @@ pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(),
     if config.gates.auto_retries == 0 {
         return Ok(());
     }
-    let marker_path = change
-        .join(".run")
-        .join("dead")
-        .join(format!("{}.md", dead.task));
-    if !marker_path.is_file() {
-        return Ok(());
-    }
-    let Ok(marker) = fs::read_to_string(&marker_path) else {
+    let Some(marker) = ChangeState::at(change).read(StateRecord::Dead(&dead.task)) else {
         return Ok(());
     };
     let Some(reason) = marker_reason(&marker) else {

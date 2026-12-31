@@ -10,9 +10,11 @@ use std::path::Path;
 use osq_core::event::Event;
 use osq_core::{Envelope, FeatureError};
 use osq_kernel_config::load_config;
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_sync::TrialMerge;
 use osq_kernel_vcs::{GitVcs, Vcs, project_git_root};
 
+use super::args::CHANGE;
 use super::text;
 
 /// The default branch a sync takes in when the config names none.
@@ -57,12 +59,7 @@ pub(crate) fn run(root: &Path, change: &Path, envelope: &Envelope) -> Result<(),
     if conflict.against != default {
         return Ok(());
     }
-    if change
-        .join(".run")
-        .join("regressed")
-        .join("change.md")
-        .exists()
-    {
+    if ChangeState::at(change).has(StateRecord::Regressed(CHANGE)) {
         return Ok(());
     }
     let folder = change.file_name().unwrap_or_default().to_string_lossy();

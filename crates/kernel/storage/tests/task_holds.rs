@@ -271,6 +271,39 @@ fn holders_that_read() {
     }
 }
 
+/// Proves running task names and the pid older records name.
+///
+/// Covers: rust-storage/tasks-that-run
+#[test]
+fn tasks_that_run() {
+    let change = scratch("tasks_that_run");
+    let state = ChangeState::at(&change);
+    assert_eq!(state.running_tasks(), Vec::<String>::new());
+    let rows: [(&str, &str, Option<i64>); 4] = [
+        ("1", "{\"pid\":12}", Some(12)),
+        ("10", "{\"pid\":-1,\"startedAt\":5}", Some(-1)),
+        ("2", "{\"startedAt\":5}", None),
+        ("3", "text", None),
+    ];
+    for (task, text, _) in rows {
+        write(&change.join(format!(".run/running/{task}.pid")), text);
+    }
+    write(&change.join(".run/running/2.process.json"), "{}");
+    assert_eq!(
+        state.running_tasks(),
+        vec![
+            String::from("1"),
+            String::from("10"),
+            String::from("2"),
+            String::from("3"),
+        ]
+    );
+    for (task, text, pid) in rows {
+        assert_eq!(state.task_pid(task), pid, "task {task} text {text:?}");
+    }
+    assert_eq!(state.task_pid("4"), None);
+}
+
 /// Proves where a run's working files are and that asking creates nothing.
 ///
 /// Covers: rust-storage/working-files-of-a-run

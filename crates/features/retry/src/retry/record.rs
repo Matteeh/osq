@@ -1,11 +1,12 @@
 //! Renaming the active markers into history and recording the retry.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{Envelope, Event, RetryData, event_line};
+use osq_core::event::{Envelope, Event, RetryData};
 use osq_kernel_config::Config;
+use osq_kernel_storage::{ChangeState, EventStream, StateCopy, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::args::CHANGE;
@@ -13,39 +14,23 @@ use super::marker::Failure;
 use super::text;
 use super::time;
 
-/// The archived folder's record files as they were before the retry.
-pub(crate) struct Snapshot {
-    /// Every file in `.run/regressed/`, by name and bytes.
-    pub(crate) regressed: Vec<(String, Vec<u8>)>,
-    /// `.run/events/change.jsonl`, or none when it was absent.
-    pub(crate) events: Option<Vec<u8>>,
-}
-
-/// Reads the record files a failed archive retry must put back.
+/// Copies the record files an archive retry must put back if its commit fails.
 ///
 /// Implements: rust-retry/archived-retry
-pub(crate) fn snapshot(folder: &Path) -> Snapshot {
-    let regressed = folder.join(".run").join("regressed");
-    let mut files = Vec::new();
-    if let Ok(entries) = fs::read_dir(&regressed) {
-        for entry in entries.flatten() {
-            let name = entry.file_name().into_string();
-            if let (Ok(name), Ok(contents)) = (name, fs::read(entry.path())) {
-                files.push((name, contents));
-            }
-        }
-    }
-    let events = fs::read(
-        folder
-            .join(".run")
-            .join("events")
-            .join(format!("{CHANGE}.jsonl")),
+pub(crate) fn snapshot(folder: &Path) -> StateCopy {
+    let state = ChangeState::at(folder);
+    let kept = state
+        .last_kept(StateRecord::Dead(CHANGE))
+        .max(state.last_kept(StateRecord::Regressed(CHANGE)))
+        + 1;
+    let name = format!("{CHANGE}.{kept}");
+    state.copy(
+        &[
+            StateRecord::Regressed(CHANGE),
+            StateRecord::Regressed(&name),
+        ],
+        &[EventStream::Change],
     )
-    .ok();
-    Snapshot {
-        regressed: files,
-        events,
-    }
 }
 
 /// The printed retry and the files the record retained.
@@ -72,42 +57,47 @@ pub(crate) fn record(
     failure: &Failure,
     automatic: Option<bool>,
 ) -> Result<Recorded, FeatureError> {
-    let run = folder.join(".run");
-    let mut retained = Vec::new();
+    let mut records = Vec::new();
     if failure.has_regressed {
-        retain(
-            &run.join("regressed").join(format!("{target}.md")),
-            &run.join("regressed")
-                .join(format!("{target}.{}.md", failure.ordinal)),
-            folder,
-            &mut retained,
-        )?;
+        records.push(StateRecord::Regressed(target));
     }
     if failure.has_dead {
-        retain(
-            &run.join("dead").join(format!("{target}.md")),
-            &run.join("dead")
-                .join(format!("{target}.{}.md", failure.ordinal)),
-            folder,
-            &mut retained,
-        )?;
+        records.push(StateRecord::Dead(target));
     }
     if target != CHANGE && failure.has_regressed {
-        let done = run.join("done").join(target);
-        if done.exists() {
-            retain(
-                &done,
-                &run.join("done")
-                    .join(format!("{target}.{}", failure.ordinal)),
-                folder,
-                &mut retained,
-            )?;
-        }
+        records.push(StateRecord::Done(target));
     }
     let attempt = failure.ordinal + 1;
-    append_event(folder, target, failure.reason, attempt, automatic)?;
+    let event = Event::Retry(RetryData {
+        target: target.to_owned(),
+        reason: failure.reason,
+        attempt,
+        automatic,
+    });
+    let retained = keep(folder, target, &records, failure.ordinal, event)?;
     let text = text::retried(id, target, failure.reason.as_str(), attempt, &retained);
     Ok(Recorded { text, retained })
+}
+
+/// Keeps `records` as `ordinal`, appends `event` and gives the kept paths.
+///
+/// # Errors
+///
+/// Returns a `Failed` error with the command `retry` when a record cannot be
+/// moved or the event cannot be written.
+///
+/// Implements: rust-retry/retry-record
+/// Implements: rust-retry/scope-recertification
+pub(crate) fn keep(
+    folder: &Path,
+    target: &str,
+    records: &[StateRecord<'_>],
+    ordinal: u64,
+    event: Event,
+) -> Result<Vec<String>, FeatureError> {
+    ChangeState::at(folder)
+        .keep(records, ordinal, EventStream::of(target), &envelope(event))
+        .map_err(|_| text::failed(format!("cannot keep the records of {target}")))
 }
 
 /// Commits an archived retry's marker, event and retained files.
@@ -132,10 +122,9 @@ pub(crate) fn commit(
             "vcs.author is required when vcs.enabled is true",
         ));
     };
-    let files = commit_files(folder, retained);
-    let paths: Vec<String> = files.iter().map(|path| relative(tree, path)).collect();
-    let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
-    let earlier = paths
+    let files = commit_files(tree, folder, retained);
+    let refs: Vec<&str> = files.iter().map(String::as_str).collect();
+    let earlier = files
         .iter()
         .map(|path| vcs.show("HEAD", path))
         .collect::<Result<Vec<_>, _>>()
@@ -143,7 +132,7 @@ pub(crate) fn commit(
     match vcs.commit(&refs, &format!("osq: {id} land retry"), author) {
         Ok(_) => Ok(()),
         Err(error) => {
-            restore_all(&files, &earlier);
+            restore_all(tree, &files, &earlier);
             let _ = vcs.stage(&refs);
             Err(text::commit_failed(&error.to_string()))
         }
@@ -153,109 +142,67 @@ pub(crate) fn commit(
 /// The active marker, the change event and every retained file.
 ///
 /// Implements: rust-retry/archived-retry
-fn commit_files(folder: &Path, retained: &[String]) -> Vec<PathBuf> {
-    let run = folder.join(".run");
+fn commit_files(tree: &Path, folder: &Path, retained: &[String]) -> Vec<String> {
+    let change = relative(tree, folder);
     let mut files = vec![
-        run.join("regressed").join(format!("{CHANGE}.md")),
-        run.join("events").join(format!("{CHANGE}.jsonl")),
+        StateRecord::Regressed(CHANGE).path_in(&change),
+        EventStream::Change.path_in(&change),
     ];
-    files.extend(retained.iter().map(|path| folder.join(path)));
+    for path in retained {
+        let full = match StateRecord::at(path) {
+            Some(record) => record.path_in(&change),
+            None => format!("{change}/{path}"),
+        };
+        files.push(full);
+    }
     files
 }
 
 /// Puts each file back as `HEAD` holds it, removing one `HEAD` lacks.
 ///
 /// Implements: rust-retry/archived-retry
-fn restore_all(files: &[PathBuf], earlier: &[Option<String>]) {
+fn restore_all(tree: &Path, files: &[String], earlier: &[Option<String>]) {
     for (path, text) in files.iter().zip(earlier) {
+        let target = tree.join(path);
         match text {
             Some(text) => {
-                if let Some(parent) = path.parent() {
+                if let Some(parent) = target.parent() {
                     let _ = fs::create_dir_all(parent);
                 }
-                let _ = fs::write(path, text);
+                let _ = fs::write(&target, text);
             }
             None => {
-                let _ = fs::remove_file(path);
+                let _ = fs::remove_file(&target);
             }
         }
     }
 }
 
-/// Renames one marker and records its path relative to the change folder.
-///
-/// Implements: rust-retry/retry-record
-/// Implements: rust-retry/scope-recertification
-pub(crate) fn retain(
-    from: &Path,
-    to: &Path,
-    folder: &Path,
-    retained: &mut Vec<String>,
-) -> Result<(), FeatureError> {
-    fs::rename(from, to).map_err(|error| {
-        text::failed(format!(
-            "cannot rename {} to {}: {error}",
-            from.display(),
-            to.display()
-        ))
-    })?;
-    retained.push(relative(folder, to));
-    Ok(())
-}
-
-/// `path` relative to `folder`, with `/` separators.
+/// `path` relative to `base`, with `/` separators.
 ///
 /// Implements: rust-retry/retry-record
 /// Implements: rust-retry/archived-retry
-fn relative(folder: &Path, path: &Path) -> String {
-    path.strip_prefix(folder)
+fn relative(base: &Path, path: &Path) -> String {
+    path.strip_prefix(base)
         .unwrap_or(path)
         .to_string_lossy()
         .replace('\\', "/")
 }
 
-/// Appends one `retry` event with the current time and the given `automatic`.
+/// `event` stamped with the current time.
 ///
 /// Implements: rust-retry/retry-record
 /// Implements: rust-retry/dead-reaction
-fn append_event(
-    folder: &Path,
-    target: &str,
-    reason: osq_core::event::FailureReason,
-    attempt: u64,
-    automatic: Option<bool>,
-) -> Result<(), FeatureError> {
-    append_line(
-        folder,
-        target,
-        Event::Retry(RetryData {
-            target: target.to_owned(),
-            reason,
-            attempt,
-            automatic,
-        }),
-    )
-}
-
-/// Appends one event line with the current time to the target's stream.
-///
-/// Implements: rust-retry/retry-record
-/// Implements: rust-retry/scope-recertification
-pub(crate) fn append_line(folder: &Path, target: &str, event: Event) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| write_error(&dir, &error))?;
-    let envelope = Envelope {
+pub(crate) fn envelope(event: Event) -> Envelope {
+    Envelope {
         timestamp: time::format_utc(time::now_ms()),
         event,
-    };
-    let path = dir.join(format!("{target}.jsonl"));
-    osq_kernel_storage::append_line(&path, &event_line(&envelope))
-        .map_err(|error| write_error(&path, &error))
+    }
 }
 
 /// The failed error for a path that could not be written.
 ///
 /// Implements: rust-retry/retry-record
-fn write_error(path: &Path, error: &std::io::Error) -> FeatureError {
+pub(crate) fn write_error(path: &Path, error: &std::io::Error) -> FeatureError {
     text::failed(format!("cannot write {}: {error}", path.display()))
 }

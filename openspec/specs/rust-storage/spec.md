@@ -2411,6 +2411,8 @@ None of them writes anything.
 stream's file under `.run/events/` through `append_line`, creating the folder
 when it is missing. `EventStream` SHALL be `Change`, `Task(&str)` with the
 task's number, or `Planner`.
+`EventStream::of(target: &str) -> EventStream<'_>` gives `Change` for `change`
+and `Task` of any other target.
 
 #### Scenario: Events by stream
 - **WHEN** a test appends two `rejected` events to the row's stream of a change with no `.run/` folder
@@ -2418,8 +2420,8 @@ task's number, or `Planner`.
 
 | Stream | File |
 |---|---|
-| `Change` | `change.jsonl` |
-| `Task("12")` | `12.jsonl` |
+| `Change`, which is `of("change")` | `change.jsonl` |
+| `Task("12")`, which is `of("12")` | `12.jsonl` |
 | `Planner` | `planner.jsonl` |
 
 `EventStream::path_in(self, change: &str) -> String` SHALL give the stream's
@@ -3005,6 +3007,7 @@ be an enum exported from the crate root that derives `Clone`, `Copy`, `Debug`,
 | `RequirementsBase` | `.run/requirements-base` |
 | `StackedOn` | `.run/stacked-on` |
 | `Pause` | `.run/paused.md` |
+| `Manifest` | `.run/manifest.json` |
 
 - `ChangeState::has(&self, record: StateRecord<'_>) -> bool` gives whether the record exists.
 - `ChangeState::read(&self, record: StateRecord<'_>) -> Option<String>` gives its text unchanged, and none when it is missing or not UTF-8.
@@ -3172,6 +3175,8 @@ derive `Clone`, `Copy`, `Debug`, `PartialEq` and `Eq`.
 - `ChangeState::hold_task(&self, task: &str, now_ms: i64) -> io::Result<TaskHold>` creates the record for this process and gives `Fresh`. When a record exists and can be adopted, it takes it over and gives `Adopted` with the earlier start time; of two processes that try, one gets it. Otherwise it gives `Busy` and changes nothing.
 - `ChangeState::can_adopt_task(&self, task: &str) -> bool` gives whether the record names this process or one that no longer runs, and `.run/output/<task>.jsonl` exists.
 - `ChangeState::task_holder(&self, task: &str) -> Option<TaskHolder>` gives the run the record names, and none when it is missing or does not read.
+- `ChangeState::running_tasks(&self) -> Vec<String>` gives the names of the tasks that have a `Running` record, in byte order.
+- `ChangeState::task_pid(&self, task: &str) -> Option<i64>` gives the number `pid` of a record that is a JSON object, whatever else it holds, as older records name it.
 - `ChangeState::release_task(&self, task: &str)` removes the record. A missing record is no error.
 
 #### Scenario: A task held once
@@ -3200,6 +3205,17 @@ derive `Clone`, `Copy`, `Debug`, `PartialEq` and `Eq`.
 | `12` | none |
 | empty | none |
 
+#### Scenario: Tasks that run
+- **WHEN** a test asks a change without records for its running tasks, writes the row's `Running` records and the process record `2`, and asks for the running tasks and each task's pid
+- **THEN** it first gets none, then `1`, `10`, `2` and `3`, and the row's pids. A task without a record has none:
+
+| Task | Text | Pid |
+|---|---|---|
+| `1` | `{"pid":12}` | 12 |
+| `10` | `{"pid":-1,"startedAt":5}` | -1 |
+| `2` | `{"startedAt":5}` | none |
+| `3` | `text` | none |
+
 ### Requirement: Run working files
 The files a run works with SHALL stay plain files that git ignores (ADR 035
 section 2). `ChangeState` gives their places and creates nothing:
@@ -3222,3 +3238,14 @@ none.
 #### Scenario: Logs that count up
 - **WHEN** a test writes a log for `2` and one for `change`, puts the files `2-x.log`, `2-.log`, `2-5.txt` and `12-1.log` and a folder `2-9.log` beside them, and writes another log for `2`. It then writes `mine` to `.gitignore` and writes a third log for `2`
 - **THEN** the logs of `2` are `2-1.log`, `2-2.log` and `2-3.log`, the one of `change` is `change-1.log`, each holds its output, and `.gitignore` first holds `*` and then stays `mine`
+
+### Requirement: State copies
+`ChangeState` SHALL copy some of a change's records and streams and put them
+back, for a command that undoes its writes when git refuses its commit:
+
+- `copy(&self, records: &[StateRecord<'_>], streams: &[EventStream<'_>]) -> StateCopy` copies each one as it is, a missing one as missing. `StateCopy` is exported from the crate root and derives `Clone`, `Debug`, `PartialEq` and `Eq`.
+- `put_back(&self, copy: &StateCopy)` makes each of them what it was, and removes those that were missing. It goes on past one it cannot write.
+
+#### Scenario: Records put back
+- **WHEN** a test copies the `Regressed("change")` and `Regressed("change.1")` records and the stream `Change` of a change that has a halt and one event, or neither, then writes another halt, keeps it as attempt 1 with an event, and puts the copy back
+- **THEN** the halt and the stream are what they were, `last_kept` of the halt is 0, and a new copy equals the first

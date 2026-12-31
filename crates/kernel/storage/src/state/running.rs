@@ -4,6 +4,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
+use super::records::folder_names;
 use super::{ChangeState, StateRecord};
 
 /// The folder the kernel reads its process table from.
@@ -80,6 +81,25 @@ impl ChangeState {
         Some(TaskHolder { pid, started_at })
     }
 
+    /// Gives the names of tasks that have a running record, in byte order.
+    ///
+    /// Implements: rust-storage/task-holds
+    #[must_use]
+    pub fn running_tasks(&self) -> Vec<String> {
+        folder_names(&self.folder().join(".run").join("running"))
+            .into_iter()
+            .filter_map(|name| name.strip_suffix(".pid").map(str::to_owned))
+            .collect()
+    }
+
+    /// Gives the `pid` number a running record holds, whatever else it holds.
+    ///
+    /// Implements: rust-storage/task-holds
+    #[must_use]
+    pub fn task_pid(&self, task: &str) -> Option<i64> {
+        parse_pid(&self.read(StateRecord::Running(task))?)
+    }
+
     /// Removes `task`'s record, tolerating a missing record.
     ///
     /// Implements: rust-storage/task-holds
@@ -145,6 +165,22 @@ fn adopting_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_os_string();
     name.push(".adopting");
     PathBuf::from(name)
+}
+
+/// Reads the `pid` number from a JSON object, whatever else it holds.
+///
+/// Implements: rust-storage/task-holds
+fn parse_pid(text: &str) -> Option<i64> {
+    let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
+    for field in inner.split(',') {
+        let Some((key, value)) = field.split_once(':') else {
+            continue;
+        };
+        if key.trim() == "\"pid\"" {
+            return value.trim().parse::<i64>().ok();
+        }
+    }
+    None
 }
 
 /// Reads the object rust-run writes into a record, or none for other text.

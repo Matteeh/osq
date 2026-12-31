@@ -116,6 +116,11 @@ fn record_rows() -> Vec<RecordRow> {
             record: StateRecord::Pause,
             file: ".run/paused.md",
         },
+        RecordRow {
+            name: "Manifest",
+            record: StateRecord::Manifest,
+            file: ".run/manifest.json",
+        },
     ]
 }
 
