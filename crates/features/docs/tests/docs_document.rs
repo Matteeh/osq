@@ -58,7 +58,6 @@ fn docs_operation_offered() {
     assert_eq!(feature.name(), "docs");
     assert!(feature.commands().is_empty(), "the feature has no commands");
     let operations = feature.operations();
-    assert_eq!(operations.len(), 1, "one operation is offered");
     assert_eq!(
         operations,
         vec![
@@ -67,10 +66,16 @@ fn docs_operation_offered() {
                 "Every capability and decision: rules, code, tests and recent changes",
             )
             .with_access(Access::Read)
-            .at_path("docs")
+            .at_path("docs"),
+            Operation::new("links", "Which parts of the software use which other parts")
+                .with_access(Access::Read)
+                .at_path("links"),
         ]
     );
-    assert!(operations[0].inputs.is_empty(), "no input is declared");
+    assert!(
+        operations.iter().all(|each| each.inputs.is_empty()),
+        "no input is declared"
+    );
 
     let root = fixture("golden");
     let unknown = feature

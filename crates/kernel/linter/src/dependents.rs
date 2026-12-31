@@ -32,3 +32,43 @@ pub fn workspace_direct_dependents(root: &Path, package: &str) -> Result<Vec<Str
     }
     Ok(dependents.into_iter().collect())
 }
+
+/// One workspace member and the other members it uses directly.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MemberUses {
+    /// The member's folder, as the workspace names it.
+    pub member: String,
+    /// The folders of the members it depends on, in manifest order.
+    pub uses: Vec<String>,
+}
+
+/// Returns, for every member of the workspace at `root`, the members it uses.
+///
+/// A member that only its tests need counts as well, because `Cargo.lock` does
+/// not tell the two apart.
+///
+/// # Errors
+///
+/// Returns `ScanError::Read` for a missing or unreadable manifest or lock, and
+/// `ScanError::Manifest` for a member manifest without a package name.
+///
+/// Implements: rust-linter/member-uses
+pub fn workspace_member_uses(root: &Path) -> Result<Vec<MemberUses>, ScanError> {
+    let mut named = Vec::new();
+    for member in workspace_members(root)? {
+        let name = member_package_name(&root.join(&member).join(MANIFEST))?;
+        named.push((member, name));
+    }
+    let graph = parse_lock(&read_text(&root.join(LOCK))?);
+    Ok(named
+        .iter()
+        .map(|(member, name)| MemberUses {
+            member: member.clone(),
+            uses: named
+                .iter()
+                .filter(|(_, used)| graph.get(name).is_some_and(|names| names.contains(used)))
+                .map(|(used, _)| used.clone())
+                .collect(),
+        })
+        .collect())
+}

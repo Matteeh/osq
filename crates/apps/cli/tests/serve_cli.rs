@@ -218,6 +218,7 @@ fn operations_of_the_registry() {
             ("actions", Access::Read, None),
             ("setup", Access::Read, Some("setup")),
             ("docs", Access::Read, Some("docs")),
+            ("links", Access::Read, Some("links")),
         ]
     );
 }

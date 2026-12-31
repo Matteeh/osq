@@ -1,0 +1,404 @@
+diff --git a/crates/apps/cli/tests/serve_cli.rs b/crates/apps/cli/tests/serve_cli.rs
+index 573f0ea1..5d2134c5 100644
+--- a/crates/apps/cli/tests/serve_cli.rs
++++ b/crates/apps/cli/tests/serve_cli.rs
+@@ -218,6 +218,7 @@ fn operations_of_the_registry() {
+             ("actions", Access::Read, None),
+             ("setup", Access::Read, Some("setup")),
+             ("docs", Access::Read, Some("docs")),
++            ("links", Access::Read, Some("links")),
+         ]
+     );
+ }
+diff --git a/crates/features/docs/src/feature.rs b/crates/features/docs/src/feature.rs
+index c3a29453..ffc8bb10 100644
+--- a/crates/features/docs/src/feature.rs
++++ b/crates/features/docs/src/feature.rs
+@@ -4,7 +4,7 @@ use osq_core::{
+     Access, Call, Command, Feature, FeatureError, Invocation, Operation, Output, Reply,
+ };
+ 
+-use crate::docs;
++use crate::{docs, links};
+ 
+ /// The docs feature: a unit struct with no state (ADR 028).
+ ///
+@@ -30,9 +30,10 @@ impl Feature for DocsFeature {
+         Vec::new()
+     }
+ 
+-    /// The single `docs` operation.
++    /// The `docs`, then `links` operations.
+     ///
+     /// Implements: rust-docs/docs-operation
++    /// Implements: rust-docs/links-operation
+     fn operations(&self) -> Vec<Operation> {
+         vec![
+             Operation::new(
+@@ -41,24 +42,30 @@ impl Feature for DocsFeature {
+             )
+             .with_access(Access::Read)
+             .at_path("docs"),
++            Operation::new("links", "Which parts of the software use which other parts")
++                .with_access(Access::Read)
++                .at_path("links"),
+         ]
+     }
+ 
+-    /// Answers the `docs` operation with the docs document of the root.
++    /// Answers `docs` and `links` with their document of the root.
+     ///
+     /// # Errors
+     ///
+     /// Returns [`FeatureError::unknown_operation`] for another operation and
+-    /// [`FeatureError::failed`] when the document cannot be serialized.
++    /// [`FeatureError::failed`] when a document cannot be built.
+     ///
+     /// Implements: rust-docs/docs-operation
++    /// Implements: rust-docs/links-operation
+     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+-        if call.operation != "docs" {
+-            return Err(FeatureError::unknown_operation(call.operation.as_str()));
++        match call.operation.as_str() {
++            "docs" => docs::document(&call.root)
++                .map_err(|error| FeatureError::failed("docs", error.to_string())),
++            "links" => links::document(&call.root)
++                .map_err(|error| FeatureError::failed("links", error.to_string())),
++            other => return Err(FeatureError::unknown_operation(other)),
+         }
+-        docs::document(&call.root)
+-            .map(Reply::json)
+-            .map_err(|error| FeatureError::failed("docs", error.to_string()))
++        .map(Reply::json)
+     }
+ 
+     /// Runs no command: every command name is unknown.
+diff --git a/crates/features/docs/src/lib.rs b/crates/features/docs/src/lib.rs
+index f5bf8ce9..dadecab1 100644
+--- a/crates/features/docs/src/lib.rs
++++ b/crates/features/docs/src/lib.rs
+@@ -5,5 +5,6 @@
+ 
+ mod docs;
+ mod feature;
++mod links;
+ 
+ pub use feature::DocsFeature;
+diff --git a/crates/features/docs/src/links.rs b/crates/features/docs/src/links.rs
+new file mode 100644
+index 00000000..bd440fd1
+--- /dev/null
++++ b/crates/features/docs/src/links.rs
+@@ -0,0 +1,49 @@
++//! The links document: which parts of the software use which other parts.
++//!
++//! Implements: rust-docs/links-operation
++
++use std::collections::{BTreeMap, BTreeSet};
++use std::path::Path;
++
++use osq_kernel_linter::{ScanError, workspace_member_uses};
++use osq_kernel_specs::{CapabilityOwnership, owner_capabilities, read_capability_ownership};
++use serde_json::{Value, json};
++
++/// Builds the `links` document of one root, by capability name.
++///
++/// A project without a Rust workspace has no parts here, because osq reads uses
++/// from `Cargo.lock` only.
++///
++/// # Errors
++///
++/// Returns the `ScanError` of a workspace whose manifests or lock do not read.
++///
++/// Implements: rust-docs/links-operation
++pub(crate) fn document(root: &Path) -> Result<Value, ScanError> {
++    if !root.join("Cargo.toml").is_file() {
++        return Ok(json!({ "parts": [] }));
++    }
++    let owners = read_capability_ownership(&root.join("openspec").join("specs"));
++    let mut parts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
++    for member in workspace_member_uses(root)? {
++        let used: Vec<String> = member
++            .uses
++            .iter()
++            .flat_map(|folder| owners_of(&owners, folder))
++            .collect();
++        for owner in owners_of(&owners, &member.member) {
++            let others = used.iter().filter(|name| **name != owner).cloned();
++            parts.entry(owner.clone()).or_default().extend(others);
++        }
++    }
++    let parts: Vec<Value> = parts
++        .iter()
++        .map(|(name, uses)| json!({ "name": name, "uses": uses }))
++        .collect();
++    Ok(json!({ "parts": parts }))
++}
++
++/// The capabilities that own a workspace member, by its manifest.
++fn owners_of(owners: &[CapabilityOwnership], member: &str) -> Vec<String> {
++    owner_capabilities(owners, &format!("{member}/Cargo.toml"))
++}
+diff --git a/crates/features/docs/tests/docs_document.rs b/crates/features/docs/tests/docs_document.rs
+index 4caa982b..02e93646 100644
+--- a/crates/features/docs/tests/docs_document.rs
++++ b/crates/features/docs/tests/docs_document.rs
+@@ -58,7 +58,6 @@ fn docs_operation_offered() {
+     assert_eq!(feature.name(), "docs");
+     assert!(feature.commands().is_empty(), "the feature has no commands");
+     let operations = feature.operations();
+-    assert_eq!(operations.len(), 1, "one operation is offered");
+     assert_eq!(
+         operations,
+         vec![
+@@ -67,10 +66,16 @@ fn docs_operation_offered() {
+                 "Every capability and decision: rules, code, tests and recent changes",
+             )
+             .with_access(Access::Read)
+-            .at_path("docs")
++            .at_path("docs"),
++            Operation::new("links", "Which parts of the software use which other parts")
++                .with_access(Access::Read)
++                .at_path("links"),
+         ]
+     );
+-    assert!(operations[0].inputs.is_empty(), "no input is declared");
++    assert!(
++        operations.iter().all(|each| each.inputs.is_empty()),
++        "no input is declared"
++    );
+ 
+     let root = fixture("golden");
+     let unknown = feature
+diff --git a/crates/features/docs/tests/links_operation.rs b/crates/features/docs/tests/links_operation.rs
+new file mode 100644
+index 00000000..6af6655f
+--- /dev/null
++++ b/crates/features/docs/tests/links_operation.rs
+@@ -0,0 +1,105 @@
++//! Proves the links operation says which parts use which other parts.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::{Call, Feature};
++use osq_feature_docs::DocsFeature;
++use serde_json::{Value, json};
++
++/// Writes a file under `root`, creating its folders.
++fn write(root: &Path, relative: &str, text: &str) {
++    let path = root.join(relative);
++    fs::create_dir_all(path.parent().expect("the file has a parent"))
++        .expect("the parent folders are created");
++    fs::write(path, text).expect("the file is written");
++}
++
++/// A fresh scratch project.
++fn scratch(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("links_operation")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    fs::create_dir_all(&root).expect("the scratch root is created");
++    root
++}
++
++/// Writes a living capability that owns `globs`.
++fn capability(root: &Path, name: &str, globs: &str) {
++    write(
++        root,
++        &format!("openspec/specs/{name}/spec.md"),
++        &format!(
++            "# {name}\n\n## Requirements\n\n### Requirement: Code ownership\n<!-- source: {globs} -->\nIt SHALL own them.\n"
++        ),
++    );
++}
++
++/// Asks the operation on `root`.
++fn links(root: &Path) -> Value {
++    DocsFeature
++        .call(&Call::new(root, "links", json!({})))
++        .expect("the links operation answers")
++        .document
++}
++
++/// Proves the uses of each part, a part of two crates and a crate of no part.
++///
++/// Covers: rust-docs/parts-that-use-each-other
++#[test]
++fn parts_that_use_each_other() {
++    let root = scratch("parts");
++    write(
++        &root,
++        "Cargo.toml",
++        "[workspace]\nmembers = [\"shop\", \"mail\", \"price/a\", \"price/b\", \"lost\"]\n",
++    );
++    for member in ["shop", "mail", "price/a", "price/b", "lost"] {
++        let name = member.replace('/', "-");
++        write(
++            &root,
++            &format!("{member}/Cargo.toml"),
++            &format!("[package]\nname = \"{name}\"\n"),
++        );
++    }
++    write(
++        &root,
++        "Cargo.lock",
++        concat!(
++            "version = 4\n",
++            "[[package]]\nname = \"lost\"\ndependencies = [\"mail\"]\n",
++            "[[package]]\nname = \"mail\"\n",
++            "[[package]]\nname = \"price-a\"\ndependencies = [\"price-b\"]\n",
++            "[[package]]\nname = \"price-b\"\ndependencies = [\"mail\"]\n",
++            "[[package]]\nname = \"shop\"\ndependencies = [\"lost\", \"price-a\", \"price-b\", \"serde\"]\n",
++        ),
++    );
++    capability(&root, "selling", "shop/**");
++    capability(&root, "pricing", "price/**");
++    capability(&root, "letters", "mail/**");
++    capability(&root, "website", "web/**");
++    assert_eq!(
++        links(&root),
++        json!({ "parts": [
++            { "name": "letters", "uses": [] },
++            { "name": "pricing", "uses": ["letters"] },
++            { "name": "selling", "uses": ["pricing"] },
++        ] })
++    );
++}
++
++/// Proves a project without a workspace, and one that does not read.
++///
++/// Covers: rust-docs/links-of-other-projects
++#[test]
++fn links_of_other_projects() {
++    let root = scratch("other");
++    capability(&root, "website", "web/**");
++    assert_eq!(links(&root), json!({ "parts": [] }));
++    write(&root, "Cargo.toml", "[package]\nname = \"one\"\n");
++    let error = DocsFeature
++        .call(&Call::new(&root, "links", json!({})))
++        .expect_err("a workspace that does not read fails");
++    assert!(error.to_string().starts_with("links failed: "), "{error}");
++}
+diff --git a/crates/kernel/linter/src/dependents.rs b/crates/kernel/linter/src/dependents.rs
+index 713d87d7..2aaf64c5 100644
+--- a/crates/kernel/linter/src/dependents.rs
++++ b/crates/kernel/linter/src/dependents.rs
+@@ -32,3 +32,43 @@ pub fn workspace_direct_dependents(root: &Path, package: &str) -> Result<Vec<Str
+     }
+     Ok(dependents.into_iter().collect())
+ }
++
++/// One workspace member and the other members it uses directly.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct MemberUses {
++    /// The member's folder, as the workspace names it.
++    pub member: String,
++    /// The folders of the members it depends on, in manifest order.
++    pub uses: Vec<String>,
++}
++
++/// Returns, for every member of the workspace at `root`, the members it uses.
++///
++/// A member that only its tests need counts as well, because `Cargo.lock` does
++/// not tell the two apart.
++///
++/// # Errors
++///
++/// Returns `ScanError::Read` for a missing or unreadable manifest or lock, and
++/// `ScanError::Manifest` for a member manifest without a package name.
++///
++/// Implements: rust-linter/member-uses
++pub fn workspace_member_uses(root: &Path) -> Result<Vec<MemberUses>, ScanError> {
++    let mut named = Vec::new();
++    for member in workspace_members(root)? {
++        let name = member_package_name(&root.join(&member).join(MANIFEST))?;
++        named.push((member, name));
++    }
++    let graph = parse_lock(&read_text(&root.join(LOCK))?);
++    Ok(named
++        .iter()
++        .map(|(member, name)| MemberUses {
++            member: member.clone(),
++            uses: named
++                .iter()
++                .filter(|(_, used)| graph.get(name).is_some_and(|names| names.contains(used)))
++                .map(|(used, _)| used.clone())
++                .collect(),
++        })
++        .collect())
++}
+diff --git a/crates/kernel/linter/src/lib.rs b/crates/kernel/linter/src/lib.rs
+index 04481bcd..817654ed 100644
+--- a/crates/kernel/linter/src/lib.rs
++++ b/crates/kernel/linter/src/lib.rs
+@@ -20,7 +20,7 @@ pub use appends::{AppendCall, append_calls};
+ pub use async_runtimes::{AsyncDependency, workspace_async_runtimes};
+ pub use children::{UnboundedChild, unbounded_children, workspace_unbounded_children};
+ pub use crate_layers::{CrateFinding, CrateLayer, CrateProblem, workspace_crate_layers};
+-pub use dependents::workspace_direct_dependents;
++pub use dependents::{MemberUses, workspace_direct_dependents, workspace_member_uses};
+ pub use gates::{
+     CompleteCapabilities, LiveReferences, OwnedOnce, ScopedCapability, TaggedFunctions,
+     change_link_gates, link_gates,
+diff --git a/crates/kernel/linter/tests/direct_dependents.rs b/crates/kernel/linter/tests/direct_dependents.rs
+index e1b2f4a8..2d823442 100644
+--- a/crates/kernel/linter/tests/direct_dependents.rs
++++ b/crates/kernel/linter/tests/direct_dependents.rs
+@@ -1,6 +1,6 @@
+ //! Direct dependent workspace scan tests.
+ 
+-use osq_kernel_linter::{ScanError, workspace_direct_dependents};
++use osq_kernel_linter::{ScanError, workspace_direct_dependents, workspace_member_uses};
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+@@ -115,3 +115,47 @@ fn direct_dependents_are_sorted_and_exclude_indirect_reaches() {
+         dependents(&root, "notify")
+     );
+ }
++
++/// Covers: rust-linter/members-and-what-they-use
++#[test]
++fn members_and_what_they_use() {
++    let root = scratch("member-uses");
++    write_file(
++        &root,
++        "Cargo.toml",
++        "[workspace]\nmembers = [\"z\", \"a\", \"deep/b\"]\n",
++    );
++    for (member, name) in [("z", "top"), ("a", "middle"), ("deep/b", "low")] {
++        write_file(
++            &root,
++            &format!("{member}/Cargo.toml"),
++            &format!("[package]\nname = \"{name}\"\n"),
++        );
++    }
++    let missing = workspace_member_uses(&root).expect_err("there is no lock yet");
++    assert_names(&missing, &root.join("Cargo.lock"));
++    write_file(
++        &root,
++        "Cargo.lock",
++        concat!(
++            "version = 4\n",
++            "[[package]]\nname = \"low\"\ndependencies = [\"serde\"]\n",
++            "[[package]]\nname = \"middle\"\ndependencies = [\"low\"]\n",
++            "[[package]]\nname = \"serde\"\n",
++            "[[package]]\nname = \"top\"\ndependencies = [\"low\", \"middle\", \"serde\"]\n",
++        ),
++    );
++    let uses: Vec<(String, Vec<String>)> = workspace_member_uses(&root)
++        .expect("the workspace scans")
++        .into_iter()
++        .map(|entry| (entry.member, entry.uses))
++        .collect();
++    assert_eq!(
++        uses,
++        [
++            ("z".to_owned(), names(&["a", "deep/b"])),
++            ("a".to_owned(), names(&["deep/b"])),
++            ("deep/b".to_owned(), Vec::new()),
++        ]
++    );
++}

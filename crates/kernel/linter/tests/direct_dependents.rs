@@ -1,6 +1,6 @@
 //! Direct dependent workspace scan tests.
 
-use osq_kernel_linter::{ScanError, workspace_direct_dependents};
+use osq_kernel_linter::{ScanError, workspace_direct_dependents, workspace_member_uses};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -113,5 +113,49 @@ fn direct_dependents_are_sorted_and_exclude_indirect_reaches() {
     assert_eq!(
         names(&["osq-kernel-loop", "osq-server"]),
         dependents(&root, "notify")
+    );
+}
+
+/// Covers: rust-linter/members-and-what-they-use
+#[test]
+fn members_and_what_they_use() {
+    let root = scratch("member-uses");
+    write_file(
+        &root,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"z\", \"a\", \"deep/b\"]\n",
+    );
+    for (member, name) in [("z", "top"), ("a", "middle"), ("deep/b", "low")] {
+        write_file(
+            &root,
+            &format!("{member}/Cargo.toml"),
+            &format!("[package]\nname = \"{name}\"\n"),
+        );
+    }
+    let missing = workspace_member_uses(&root).expect_err("there is no lock yet");
+    assert_names(&missing, &root.join("Cargo.lock"));
+    write_file(
+        &root,
+        "Cargo.lock",
+        concat!(
+            "version = 4\n",
+            "[[package]]\nname = \"low\"\ndependencies = [\"serde\"]\n",
+            "[[package]]\nname = \"middle\"\ndependencies = [\"low\"]\n",
+            "[[package]]\nname = \"serde\"\n",
+            "[[package]]\nname = \"top\"\ndependencies = [\"low\", \"middle\", \"serde\"]\n",
+        ),
+    );
+    let uses: Vec<(String, Vec<String>)> = workspace_member_uses(&root)
+        .expect("the workspace scans")
+        .into_iter()
+        .map(|entry| (entry.member, entry.uses))
+        .collect();
+    assert_eq!(
+        uses,
+        [
+            ("z".to_owned(), names(&["a", "deep/b"])),
+            ("a".to_owned(), names(&["deep/b"])),
+            ("deep/b".to_owned(), Vec::new()),
+        ]
     );
 }

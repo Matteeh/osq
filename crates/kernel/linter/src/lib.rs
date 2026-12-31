@@ -20,7 +20,7 @@ pub use appends::{AppendCall, append_calls};
 pub use async_runtimes::{AsyncDependency, workspace_async_runtimes};
 pub use children::{UnboundedChild, unbounded_children, workspace_unbounded_children};
 pub use crate_layers::{CrateFinding, CrateLayer, CrateProblem, workspace_crate_layers};
-pub use dependents::workspace_direct_dependents;
+pub use dependents::{MemberUses, workspace_direct_dependents, workspace_member_uses};
 pub use gates::{
     CompleteCapabilities, LiveReferences, OwnedOnce, ScopedCapability, TaggedFunctions,
     change_link_gates, link_gates,

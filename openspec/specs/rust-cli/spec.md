@@ -467,6 +467,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `actions` | `Read` | none |
 | `setup` | `Read` | `setup` |
 | `docs` | `Read` | `docs` |
+| `links` | `Read` | `links` |
 
 #### Scenario: The served inbox
 - **WHEN** the built binary runs `serve --port 0` in a project folder named `box` whose change `001-first` waits for approval, with a home of its own, and a client reads the address it prints and gets `/p/box/api/inbox`

@@ -4,7 +4,7 @@ use osq_core::{
     Access, Call, Command, Feature, FeatureError, Invocation, Operation, Output, Reply,
 };
 
-use crate::docs;
+use crate::{docs, links};
 
 /// The docs feature: a unit struct with no state (ADR 028).
 ///
@@ -30,9 +30,10 @@ impl Feature for DocsFeature {
         Vec::new()
     }
 
-    /// The single `docs` operation.
+    /// The `docs`, then `links` operations.
     ///
     /// Implements: rust-docs/docs-operation
+    /// Implements: rust-docs/links-operation
     fn operations(&self) -> Vec<Operation> {
         vec![
             Operation::new(
@@ -41,24 +42,30 @@ impl Feature for DocsFeature {
             )
             .with_access(Access::Read)
             .at_path("docs"),
+            Operation::new("links", "Which parts of the software use which other parts")
+                .with_access(Access::Read)
+                .at_path("links"),
         ]
     }
 
-    /// Answers the `docs` operation with the docs document of the root.
+    /// Answers `docs` and `links` with their document of the root.
     ///
     /// # Errors
     ///
     /// Returns [`FeatureError::unknown_operation`] for another operation and
-    /// [`FeatureError::failed`] when the document cannot be serialized.
+    /// [`FeatureError::failed`] when a document cannot be built.
     ///
     /// Implements: rust-docs/docs-operation
+    /// Implements: rust-docs/links-operation
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
-        if call.operation != "docs" {
-            return Err(FeatureError::unknown_operation(call.operation.as_str()));
+        match call.operation.as_str() {
+            "docs" => docs::document(&call.root)
+                .map_err(|error| FeatureError::failed("docs", error.to_string())),
+            "links" => links::document(&call.root)
+                .map_err(|error| FeatureError::failed("links", error.to_string())),
+            other => return Err(FeatureError::unknown_operation(other)),
         }
-        docs::document(&call.root)
-            .map(Reply::json)
-            .map_err(|error| FeatureError::failed("docs", error.to_string()))
+        .map(Reply::json)
     }
 
     /// Runs no command: every command name is unknown.

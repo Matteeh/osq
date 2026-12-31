@@ -5,5 +5,6 @@
 
 mod docs;
 mod feature;
+mod links;
 
 pub use feature::DocsFeature;
