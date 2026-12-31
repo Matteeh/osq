@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, SystemTime};
 
 use osq_kernel_storage::{
     ChangeState, EventStream, StateRecord, is_state_path, remove_autopilot_stop,
@@ -66,6 +67,11 @@ fn record_rows() -> Vec<RecordRow> {
             file: ".run/dead/2.md",
         },
         RecordRow {
+            name: "DeadPatch",
+            record: StateRecord::DeadPatch("2"),
+            file: ".run/dead/2.patch",
+        },
+        RecordRow {
             name: "Regressed",
             record: StateRecord::Regressed("change"),
             file: ".run/regressed/change.md",
@@ -105,6 +111,11 @@ fn record_rows() -> Vec<RecordRow> {
             record: StateRecord::StackedOn,
             file: ".run/stacked-on",
         },
+        RecordRow {
+            name: "Pause",
+            record: StateRecord::Pause,
+            file: ".run/paused.md",
+        },
     ]
 }
 
@@ -141,10 +152,17 @@ fn one_record_at_a_time() {
                 candidate.name
             );
         }
+        assert_eq!(row.record.path(), row.file, "{} path", row.name);
         assert_eq!(
             row.record.path_in("a/001-b"),
             format!("a/001-b/{}", row.file),
-            "{} path",
+            "{} path_in",
+            row.name
+        );
+        assert_eq!(
+            StateRecord::at(row.file),
+            Some(row.record),
+            "{} at",
             row.name
         );
         assert_eq!(row.record.clone(), row.record, "{} clone", row.name);
@@ -158,6 +176,34 @@ fn one_record_at_a_time() {
         assert!(state.has(row.record), "{} exists with bad bytes", row.name);
         assert_eq!(state.read(row.record), None, "{} bad bytes", row.name);
     }
+}
+
+/// Proves files that are not records, and when a record was written.
+///
+/// Covers: rust-storage/files-that-are-no-record
+#[test]
+fn files_that_are_no_record() {
+    let paths = [
+        "approved",
+        ".run/other",
+        ".run/dead/2.txt",
+        ".run/running/2.json",
+        ".run/events/2.jsonl",
+    ];
+    for path in paths {
+        assert_eq!(StateRecord::at(path), None, "at({path:?})");
+    }
+    let change = scratch("files_that_are_no_record");
+    let state = ChangeState::at(&change);
+    write(&change.join(".run/results/2.md"), "text\n");
+    let written = state
+        .written_at(StateRecord::Result("2"))
+        .expect("the written result has a time");
+    let age = SystemTime::now()
+        .duration_since(written)
+        .expect("the write time is not in the future");
+    assert!(age < Duration::from_secs(60), "written {age:?} ago");
+    assert_eq!(state.written_at(StateRecord::Result("3")), None);
 }
 
 /// One row of the "Done tasks and halts" table.
@@ -267,7 +313,7 @@ fn state_path_rows() -> [StatePathRow; 7] {
     ]
 }
 
-/// Proves which paths of a change folder are osq state and where logs go.
+/// Proves which paths of a change folder are osq state.
 ///
 /// Covers: rust-storage/state-paths-of-a-change
 #[test]
@@ -280,18 +326,6 @@ fn state_paths_of_a_change() {
             row.path
         );
     }
-    let change = Path::new("changes/001-a");
-    assert_eq!(
-        ChangeState::at(change).log_folder(),
-        change.join(".run").join("logs")
-    );
-    let untouched = scratch("log_folder_creates_nothing");
-    let folder = ChangeState::at(&untouched).log_folder();
-    assert_eq!(folder, untouched.join(".run").join("logs"));
-    assert!(
-        !untouched.join(".run").exists(),
-        "log_folder must create nothing"
-    );
 }
 
 /// Proves removing an autopilot stop ignores a missing file and reports other errors.
@@ -310,6 +344,24 @@ fn a_removed_autopilot_stop() {
         remove_autopilot_stop(&root).is_err(),
         "removing a folder at the stop's path gives an error"
     );
+}
+
+/// Proves where each event stream lives in a change folder.
+///
+/// Covers: rust-storage/where-a-stream-is
+#[test]
+fn where_a_stream_is() {
+    let rows = [
+        (EventStream::Change, "change.jsonl"),
+        (EventStream::Task("2"), "2.jsonl"),
+        (EventStream::Planner, "planner.jsonl"),
+    ];
+    for (stream, file) in rows {
+        assert_eq!(
+            stream.path_in("a/001-b"),
+            format!("a/001-b/.run/events/{file}")
+        );
+    }
 }
 
 /// Proves the event streams and the texts a change's events folder gives.

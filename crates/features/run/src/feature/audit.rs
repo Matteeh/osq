@@ -10,15 +10,14 @@ mod json;
 mod label;
 mod marker;
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::{
-    ChangeEntry, DoneScope, differing_scope_paths, read_done_scope, refresh_done_marker,
-    task_scope_hash,
+    ChangeEntry, ChangeState, DoneScope, EventStream, StateRecord, differing_scope_paths,
+    read_done_scope, refresh_done_marker, task_scope_hash,
 };
 
 use super::{events, output, text, time, verdict};
@@ -53,8 +52,9 @@ pub(crate) fn run(
     commits: bool,
 ) -> Result<(), FeatureError> {
     let done = done_tasks(entry);
+    let state = ChangeState::at(&entry.path);
     for task in &done {
-        if regressed(entry, &task.id).exists() {
+        if state.has(StateRecord::Regressed(&task.id)) {
             return Err(failed(text::regressed(&task.id, &entry.folder)));
         }
         let current = task_scope_hash(root, &task.scope);
@@ -161,7 +161,7 @@ fn recertify(
         recorded_hash: &task.recorded.scope_hash,
         current_hash: &current.hash,
     })?;
-    events::append(&entry.path, &format!("{}.jsonl", task.id), event)
+    events::append(&entry.path, EventStream::Task(&task.id), event)
 }
 
 /// Writes a stale task's regression marker and appends its `regressed` event.
@@ -182,9 +182,7 @@ fn regress(
 ) -> Result<(), FeatureError> {
     let duration = json::duration(outcome.duration);
     let resolver = marker::recorded_resolver(&entry.path, &task.id);
-    marker::write(
-        &entry.path,
-        config,
+    let text = marker::content(
         &marker::Stale {
             task: &task.id,
             differing,
@@ -200,7 +198,8 @@ fn regress(
             log,
             recorded_resolver: resolver,
         },
-    )?;
+        config,
+    );
     let tail = output::tail_verify_output(
         &outcome.output,
         config.limits.marker_output_lines,
@@ -220,27 +219,20 @@ fn regress(
         output: &tail,
         recorded_resolver: resolver,
     })?;
-    events::append(&entry.path, &format!("{}.jsonl", task.id), event)
-}
-
-/// The marker's `.run/regressed/<task>.md` path.
-fn regressed(entry: &ChangeEntry, task: &str) -> std::path::PathBuf {
-    entry
-        .path
-        .join(".run")
-        .join("regressed")
-        .join(format!("{task}.md"))
+    events::append_with(
+        &entry.path,
+        StateRecord::Regressed(&task.id),
+        &text,
+        EventStream::Task(&task.id),
+        event,
+    )
 }
 
 /// Every done task whose marker and task file read, in numeric order.
 fn done_tasks(entry: &ChangeEntry) -> Vec<DoneTask> {
-    let dir = entry.path.join(".run").join("done");
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut ids: Vec<(u64, String)> = entries
-        .flatten()
-        .filter_map(|item| item.file_name().into_string().ok())
+    let mut ids: Vec<(u64, String)> = ChangeState::at(&entry.path)
+        .done_tasks()
+        .into_iter()
         .filter_map(|id| id.parse::<u64>().ok().map(|number| (number, id)))
         .collect();
     ids.sort_by_key(|(number, _)| *number);

@@ -1,10 +1,9 @@
 //! TypeScript's commit message and the trailers of a task's started events.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::{Event, StartedData, parse_event_line};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{ChangeState, EventStream, timestamp_ms};
 
 use super::time;
 
@@ -122,11 +121,7 @@ fn last_started(change: &Path, task: &str) -> Option<StartedData> {
 
 /// Every readable `started` event with its timestamp, in file order.
 fn started_events(change: &Path, task: &str) -> Vec<(String, Event)> {
-    let path = change
-        .join(".run")
-        .join("events")
-        .join(format!("{task}.jsonl"));
-    let Ok(content) = fs::read_to_string(path) else {
+    let Some(content) = ChangeState::at(change).events(EventStream::Task(task)) else {
         return Vec::new();
     };
     content

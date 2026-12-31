@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use osq_kernel_specs::{SpecsError, read_proposal, read_task_file};
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use statements::{Requirement, bounded_output, requirements};
 
@@ -98,11 +99,10 @@ fn build_prompt(
     let reads = read_proposal(&change.join("proposal.md"))
         .map(|proposal| proposal.reads)
         .unwrap_or_default();
-    let result = change
-        .join(".run")
-        .join("results")
-        .join(format!("{task}.md"));
-    let prior_result = result.exists().then(|| relative(project_root, &result));
+    let result = change.join(StateRecord::Result(task).path());
+    let prior_result = ChangeState::at(&change)
+        .has(StateRecord::Result(task))
+        .then(|| relative(project_root, &result));
     let deltas = delta_specs(project_root, &change);
     let living = living_specs(project_root, &deltas, &reads);
     let rules = capability_rules(project_root, &change, &deltas);

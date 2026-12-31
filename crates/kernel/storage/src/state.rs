@@ -9,12 +9,18 @@
 mod cursor;
 /// Appending events to a change's streams.
 mod events;
+/// Giving a run's working files and logs.
+mod files;
 /// Holding a change's lock file.
 mod lock;
 /// Writing a marker with its event.
 mod marker;
 /// Reading the records and event streams of a change.
 mod records;
+/// Holding a task for one run.
+mod running;
+/// Writing a record and keeping an ended attempt.
+mod write;
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +29,7 @@ pub use events::EventStream;
 pub use lock::ChangeLockFile;
 pub use marker::Marker;
 pub use records::{StateRecord, is_state_path};
+pub use running::{TaskHold, TaskHolder};
 
 /// The value through which other crates reach what osq records about one change.
 ///

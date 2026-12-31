@@ -1,13 +1,12 @@
 //! Committing a verified or dead task in its change's worktree.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::RegressionReason;
 use osq_kernel_config::Config;
 use osq_kernel_specs::{TaskFile, read_task_file};
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{halt, message, pause, scope, text};
@@ -71,12 +70,16 @@ pub(crate) fn dead_with(
     keep_patch: bool,
 ) -> Result<(), String> {
     let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
-    let dir = folder.join(".run").join("dead");
-    let patch_path = dir.join(format!("{task}.patch"));
-    if !(keep_patch && patch_path.exists()) {
+    let state = ChangeState::at(folder);
+    let patch_record = StateRecord::DeadPatch(task);
+    if !(keep_patch && state.has(patch_record)) {
         let patch = vcs.patch(None).map_err(|error| error.to_string())?;
-        fs::create_dir_all(&dir).map_err(|error| error.to_string())?;
-        fs::write(&patch_path, patch).map_err(|error| error.to_string())?;
+        state.write(patch_record, &patch).map_err(|error| {
+            format!(
+                "cannot write {}: {error}",
+                folder.join(patch_record.path()).display()
+            )
+        })?;
     }
     let status = vcs.status().map_err(|error| error.to_string())?;
     let outside = pause::outside_change(root, folder, &status);
@@ -111,9 +114,9 @@ pub(crate) fn dead_with(
 /// The three records a dead task commits when they exist.
 fn dead_records(change: &str, task: &str) -> [String; 3] {
     [
-        format!("{change}/.run/dead/{task}.md"),
-        format!("{change}/.run/dead/{task}.patch"),
-        format!("{change}/.run/events/{task}.jsonl"),
+        StateRecord::Dead(task).path_in(change),
+        StateRecord::DeadPatch(task).path_in(change),
+        EventStream::Task(task).path_in(change),
     ]
 }
 

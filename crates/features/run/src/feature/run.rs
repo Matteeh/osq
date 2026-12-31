@@ -5,18 +5,19 @@ mod dependencies;
 #[path = "manifests.rs"]
 mod manifests;
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::DeadReason;
 use osq_kernel_config::Config;
 use osq_kernel_specs::{TaskFile, read_task_file};
-use osq_kernel_storage::{ChangeEntry, change_folder_seal, read_retry_context};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, StateRecord, TaskHold, change_folder_seal, read_retry_context,
+};
 
 use super::{
-    adopt, audit, commit, dead, done, ended, format, lock, pre_spawn, refusals, scope, start, sync,
-    text, verdict, worktree,
+    adopt, audit, commit, dead, done, format, pre_spawn, refusals, scope, start, sync, text, time,
+    verdict, worktree,
 };
 use crate::prompt::{PriorAttempt, executor_prompt};
 
@@ -35,11 +36,15 @@ use crate::prompt::{PriorAttempt, executor_prompt};
 /// Implements: rust-run/task-output-files
 pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, FeatureError> {
     let (entry, config, tree_root) = refusals::check(root, id, task)?;
-    let acquired = lock::acquire(&entry.path, task)?;
+    let state = ChangeState::at(&entry.path);
+    let acquired = state.hold_task(task, time::now_ms()).map_err(|error| {
+        let path = entry.path.join(StateRecord::Running(task).path());
+        failed(format!("cannot write {}: {error}", path.display()))
+    })?;
     let commits = worktree::is_worktree(root, &tree_root);
     let outcome = match acquired {
-        lock::Acquired::Fresh => after_lock(&tree_root, &entry, task, &config, commits),
-        lock::Acquired::Adopted(started_at) => adopt::run(&adopt::Adopt {
+        TaskHold::Fresh => after_lock(&tree_root, &entry, task, &config, commits),
+        TaskHold::Adopted(started_at) => adopt::run(&adopt::Adopt {
             root: &tree_root,
             entry: &entry,
             task,
@@ -47,18 +52,18 @@ pub(crate) fn run_one(root: &Path, id: &str, task: &str) -> Result<String, Featu
             commits,
             started_at,
         }),
-        lock::Acquired::Busy => return Err(failed(text::already_running(task, &entry.folder))),
+        TaskHold::Busy => return Err(failed(text::already_running(task, &entry.folder))),
     };
     match outcome {
         Ok(output) => {
             scope::remove_output(&entry.path, task);
-            lock::release(&entry.path, task);
+            state.release_task(task);
             Ok(output)
         }
         Err(failure) => {
             if !failure.keeps() {
                 scope::remove_output(&entry.path, task);
-                lock::release(&entry.path, task);
+                state.release_task(task);
             }
             Err(failure.into_error())
         }
@@ -78,16 +83,9 @@ impl RunError {
     ///
     /// Implements: rust-run/run-lock
     pub(crate) fn keeping(entry: &ChangeEntry, task: &str, error: FeatureError) -> Self {
-        let dead = matches!(
-            ended::ending(&entry.path, task),
-            Some(ended::Ending::Dead(_))
-        );
-        let regressed = entry
-            .path
-            .join(".run")
-            .join("regressed")
-            .join("change.md")
-            .exists();
+        let state = ChangeState::at(&entry.path);
+        let dead = state.has(StateRecord::Dead(task));
+        let regressed = state.has(StateRecord::Regressed("change"));
         Self {
             error,
             keep: !dead && !regressed,
@@ -179,7 +177,7 @@ fn after_lock(
         prompt: &prompt,
     })?;
     let before = scope::read_before(&entry.path, task)
-        .ok_or_else(|| failed(format!(".run/output/{task}.before.json does not read")))?;
+        .ok_or_else(|| failed(format!("{} does not read", scope::before_name(task))))?;
     finish(Finish {
         root,
         entry,
@@ -304,12 +302,7 @@ fn stall_marker(config: &Config) -> String {
 
 /// Whether the result file was written at or after the start, within one second.
 fn result_written(entry: &ChangeEntry, task: &str, started_ms: i64) -> bool {
-    let path = entry
-        .path
-        .join(".run")
-        .join("results")
-        .join(format!("{task}.md"));
-    let Ok(modified) = fs::metadata(path).and_then(|metadata| metadata.modified()) else {
+    let Some(modified) = ChangeState::at(&entry.path).written_at(StateRecord::Result(task)) else {
         return false;
     };
     let Ok(elapsed) = modified.duration_since(std::time::UNIX_EPOCH) else {
@@ -333,9 +326,9 @@ pub(crate) fn check_approval(
     task: &str,
     death: &dead::Death<'_>,
 ) -> Result<(), FeatureError> {
-    let path = entry.path.join(".run").join("approved");
-    let approved = fs::read_to_string(&path)
-        .ok()
+    let state = ChangeState::at(&entry.path);
+    let approved = state
+        .read(StateRecord::Approval)
         .map(|text| text.trim().to_owned());
     let Some(approved) = approved else {
         return die(entry, task, &text::missing_approval(), death);

@@ -1,7 +1,8 @@
 //! Reading what osq records about one change by name.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::time::SystemTime;
 
 use super::{ChangeState, EventStream};
 
@@ -28,6 +29,8 @@ pub enum StateRecord<'a> {
     Running(&'a str),
     /// One task's dead marker, `.run/dead/<task>.md`.
     Dead(&'a str),
+    /// One task's dead patch, `.run/dead/<task>.patch`.
+    DeadPatch(&'a str),
     /// The task's or `change`'s regression marker, `.run/regressed/<target>.md`.
     Regressed(&'a str),
     /// One task's result, `.run/results/<task>.md`.
@@ -44,27 +47,51 @@ pub enum StateRecord<'a> {
     RequirementsBase,
     /// The change's stacked-on record, `.run/stacked-on`.
     StackedOn,
+    /// The change's pause marker, `.run/paused.md`.
+    Pause,
 }
 
-impl StateRecord<'_> {
+impl<'a> StateRecord<'a> {
+    /// The record's folder under `.run/`, its name, and its suffix.
+    ///
+    /// Implements: rust-storage/change-records
+    pub(super) fn parts(self) -> (&'static str, &'a str, &'static str) {
+        match self {
+            Self::Approval => ("", "approved", ""),
+            Self::Done(task) => ("done", task, ""),
+            Self::Running(task) => ("running", task, ".pid"),
+            Self::Dead(task) => ("dead", task, ".md"),
+            Self::DeadPatch(task) => ("dead", task, ".patch"),
+            Self::Regressed(target) => ("regressed", target, ".md"),
+            Self::Result(task) => ("results", task, ".md"),
+            Self::Rejection => ("", "rejected", ".md"),
+            Self::PlanLog => ("", "plan", ".jsonl"),
+            Self::PlanRun => ("", "plan-run", ".md"),
+            Self::Base => ("", "base", ""),
+            Self::RequirementsBase => ("", "requirements-base", ""),
+            Self::StackedOn => ("", "stacked-on", ""),
+            Self::Pause => ("", "paused", ".md"),
+        }
+    }
+
+    /// The path inside a change's folder for `file` under `folder`.
+    ///
+    /// Implements: rust-storage/change-records
+    fn in_run(folder: &str, file: &str) -> String {
+        if folder.is_empty() {
+            format!(".run/{file}")
+        } else {
+            format!(".run/{folder}/{file}")
+        }
+    }
+
     /// The record's file inside its change folder.
     ///
     /// Implements: rust-storage/change-records
-    fn path(self) -> String {
-        match self {
-            Self::Approval => String::from(".run/approved"),
-            Self::Done(task) => format!(".run/done/{task}"),
-            Self::Running(task) => format!(".run/running/{task}.pid"),
-            Self::Dead(task) => format!(".run/dead/{task}.md"),
-            Self::Regressed(target) => format!(".run/regressed/{target}.md"),
-            Self::Result(task) => format!(".run/results/{task}.md"),
-            Self::Rejection => String::from(".run/rejected.md"),
-            Self::PlanLog => String::from(".run/plan.jsonl"),
-            Self::PlanRun => String::from(".run/plan-run.md"),
-            Self::Base => String::from(".run/base"),
-            Self::RequirementsBase => String::from(".run/requirements-base"),
-            Self::StackedOn => String::from(".run/stacked-on"),
-        }
+    #[must_use]
+    pub fn path(self) -> String {
+        let (folder, name, suffix) = self.parts();
+        Self::in_run(folder, &format!("{name}{suffix}"))
     }
 
     /// The record's path in the change folder `change`.
@@ -73,6 +100,49 @@ impl StateRecord<'_> {
     #[must_use]
     pub fn path_in(self, change: &str) -> String {
         format!("{change}/{}", self.path())
+    }
+
+    /// The record's path for the kept attempt number `attempt`.
+    ///
+    /// Implements: rust-storage/kept-attempts
+    pub(super) fn kept_path(self, attempt: u64) -> String {
+        let (folder, name, suffix) = self.parts();
+        Self::in_run(folder, &format!("{name}.{attempt}{suffix}"))
+    }
+
+    /// The record whose file is at `path` in a change folder.
+    ///
+    /// Implements: rust-storage/change-records
+    #[must_use]
+    pub fn at(path: &'a str) -> Option<Self> {
+        let rest = path.strip_prefix(".run/")?;
+        let (folder, file) = rest.split_once('/').unwrap_or(("", rest));
+        match folder {
+            "done" => Some(Self::Done(file)),
+            "running" => Some(Self::Running(file.strip_suffix(".pid")?)),
+            "dead" => {
+                if let Some(task) = file.strip_suffix(".patch") {
+                    Some(Self::DeadPatch(task))
+                } else {
+                    Some(Self::Dead(file.strip_suffix(".md")?))
+                }
+            }
+            "regressed" => Some(Self::Regressed(file.strip_suffix(".md")?)),
+            "results" => Some(Self::Result(file.strip_suffix(".md")?)),
+            "" => [
+                Self::Approval,
+                Self::Rejection,
+                Self::PlanLog,
+                Self::PlanRun,
+                Self::Base,
+                Self::RequirementsBase,
+                Self::StackedOn,
+                Self::Pause,
+            ]
+            .into_iter()
+            .find(|record| record.path() == path),
+            _ => None,
+        }
     }
 }
 
@@ -93,12 +163,15 @@ impl ChangeState {
         fs::read_to_string(self.folder().join(record.path())).ok()
     }
 
-    /// Gives the change's `.run/logs`, which git ignores, creating nothing.
+    /// Gives when `record` was last written, and none when it is missing.
     ///
-    /// Implements: rust-storage/change-state-paths
+    /// Implements: rust-storage/change-records
     #[must_use]
-    pub fn log_folder(&self) -> PathBuf {
-        self.folder().join(".run").join("logs")
+    pub fn written_at(&self, record: StateRecord<'_>) -> Option<SystemTime> {
+        fs::metadata(self.folder().join(record.path()))
+            .ok()?
+            .modified()
+            .ok()
     }
 
     /// Gives the names in `.run/done/` in byte order.
@@ -159,7 +232,7 @@ impl ChangeState {
 ///
 /// Implements: rust-storage/change-records
 /// Implements: rust-storage/change-event-streams
-fn folder_names(folder: &Path) -> Vec<String> {
+pub(super) fn folder_names(folder: &Path) -> Vec<String> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
     };

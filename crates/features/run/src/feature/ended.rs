@@ -1,13 +1,12 @@
 //! Finishing the record of a task that ended before its run finished.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::{DeadReason, Event, parse_event_line};
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_task_file;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{catch_up, commit, dead, done, events, scope};
@@ -25,11 +24,11 @@ pub(crate) enum Ending {
 ///
 /// Implements: rust-run/ended-task-recovery
 pub(crate) fn ending(folder: &Path, task: &str) -> Option<Ending> {
-    let run = folder.join(".run");
-    if run.join("done").join(task).exists() {
+    let state = ChangeState::at(folder);
+    if state.has(StateRecord::Done(task)) {
         return Some(Ending::Done);
     }
-    if run.join("dead").join(format!("{task}.md")).exists() {
+    if state.has(StateRecord::Dead(task)) {
         return Some(Ending::Dead(dead_reason(folder, task)));
     }
     None
@@ -86,8 +85,8 @@ fn commit_missing(
     let status = vcs.status().map_err(|error| failed(error.to_string()))?;
     let change = scope::relative(root, &entry.path);
     let marker = match ending {
-        Ending::Done => format!("{change}/.run/done/{task}"),
-        Ending::Dead(_) => format!("{change}/.run/dead/{task}.md"),
+        Ending::Done => StateRecord::Done(task).path_in(&change),
+        Ending::Dead(_) => StateRecord::Dead(task).path_in(&change),
     };
     if !status.iter().any(|entry| entry.path == marker) {
         return Ok(());
@@ -112,11 +111,7 @@ fn commit_missing(
 /// Whether the task's event stream holds a matching event after its last
 /// `started` line.
 fn has_ending_event(folder: &Path, task: &str, matches: impl Fn(&Event) -> bool) -> bool {
-    let path = folder
-        .join(".run")
-        .join("events")
-        .join(format!("{task}.jsonl"));
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = ChangeState::at(folder).events(EventStream::Task(task)) else {
         return false;
     };
     let parsed: Vec<Event> = text

@@ -1,11 +1,9 @@
 //! The scope-regression marker TypeScript's `buildScopeRegressionMarker` writes.
 
-use std::fs;
 use std::path::Path;
 
-use osq_core::FeatureError;
 use osq_kernel_config::Config;
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use super::json;
 use super::label::Attribution;
@@ -44,18 +42,10 @@ pub(crate) struct Stale<'a> {
     pub(crate) recorded_resolver: Option<i64>,
 }
 
-/// Writes `.run/regressed/<task>.md` for one stale task.
+/// The marker's full text, with its excerpt and resolver fields.
 ///
 /// Implements: rust-storage/marker-writes
-pub(crate) fn write(folder: &Path, config: &Config, stale: &Stale<'_>) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("regressed");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join(format!("{}.md", stale.task));
-    write_durable(&path, content(stale, config).as_bytes()).map_err(|error| failed(&path, &error))
-}
-
-/// The marker's full text, with its excerpt and resolver fields.
-fn content(stale: &Stale<'_>, config: &Config) -> String {
+pub(crate) fn content(stale: &Stale<'_>, config: &Config) -> String {
     let resolver = stale
         .recorded_resolver
         .map_or_else(|| "null".to_owned(), |value| value.to_string());
@@ -85,15 +75,10 @@ fn content(stale: &Stale<'_>, config: &Config) -> String {
 
 /// The resolver version a done marker records, or none when it records none.
 pub(crate) fn recorded_resolver(folder: &Path, task: &str) -> Option<i64> {
-    let text = fs::read_to_string(folder.join(".run").join("done").join(task)).ok()?;
+    let text = ChangeState::at(folder).read(StateRecord::Done(task))?;
     let frontmatter = text.strip_prefix("---\n")?.split_once("\n---\n")?.0;
     frontmatter.lines().find_map(|line| {
         line.strip_prefix("scope_resolver:")
             .and_then(|value| value.trim().parse().ok())
     })
-}
-
-/// Builds the failed error for a marker path that could not be written.
-fn failed(path: &Path, error: &std::io::Error) -> FeatureError {
-    FeatureError::failed("run", format!("cannot write {}: {error}", path.display()))
 }

@@ -1,7 +1,5 @@
 //! Catching a worktree change up after a `commit_failed` halt.
 
-use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
@@ -10,8 +8,8 @@ use osq_core::event::{
 };
 use osq_kernel_config::Config;
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::ChangeEntry;
-use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
+use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{commit, events, halt, scope, text};
 
@@ -31,11 +29,15 @@ const REGRESSED: &str = "regressed";
 ///
 /// Implements: rust-run/commit-catch-up
 pub(crate) fn run(root: &Path, entry: &ChangeEntry, config: &Config) -> Result<(), FeatureError> {
-    let marker = entry.path.join(".run").join("regressed").join("change.md");
-    if !marker.exists() {
+    let state = ChangeState::at(&entry.path);
+    let record = StateRecord::Regressed(CHANGE);
+    if !state.has(record) {
         return Ok(());
     }
-    let content = fs::read_to_string(&marker).map_err(|error| failed(&marker, &error))?;
+    let marker = entry.path.join(record.path());
+    let content = state
+        .read(record)
+        .ok_or_else(|| failed_text(format!("cannot read {}", marker.display())))?;
     let reason = marker_reason(&content);
     if reason != RegressionReason::CommitFailed.as_str() {
         return Err(failed_text(refusal(&entry.folder, &reason)));
@@ -85,29 +87,32 @@ fn commit_pending(root: &Path, entry: &ChangeEntry, config: &Config) -> Result<(
 ///
 /// Implements: rust-run/commit-catch-up
 fn clear(entry: &ChangeEntry) -> Result<(), FeatureError> {
-    let run = entry.path.join(".run");
-    let dead = entries(&run.join("dead"));
-    let regressed = entries(&run.join("regressed"));
-    let ordinal = retained_ordinal(&dead, CHANGE).max(retained_ordinal(&regressed, CHANGE)) + 1;
-    let from = run.join("regressed").join(format!("{CHANGE}.md"));
-    let to = run.join("regressed").join(format!("{CHANGE}.{ordinal}.md"));
-    fs::rename(&from, &to).map_err(|error| {
-        failed_text(format!(
-            "cannot rename {} to {}: {error}",
-            from.display(),
-            to.display()
-        ))
-    })?;
-    events::append(
-        &entry.path,
-        &format!("{CHANGE}.jsonl"),
-        Event::Retry(RetryData {
-            target: CHANGE.to_owned(),
-            reason: FailureReason::CommitFailed,
-            attempt: ordinal + 1,
-            automatic: Some(true),
-        }),
-    )
+    let state = ChangeState::at(&entry.path);
+    let ordinal = state
+        .last_kept(StateRecord::Dead(CHANGE))
+        .max(state.last_kept(StateRecord::Regressed(CHANGE)))
+        + 1;
+    let event = Event::Retry(RetryData {
+        target: CHANGE.to_owned(),
+        reason: FailureReason::CommitFailed,
+        attempt: ordinal + 1,
+        automatic: Some(true),
+    });
+    let record = StateRecord::Regressed(CHANGE);
+    state
+        .keep(
+            &[record],
+            ordinal,
+            EventStream::Change,
+            &events::envelope(event),
+        )
+        .map_err(|error| {
+            failed_text(format!(
+                "cannot keep {}: {error}",
+                entry.path.join(record.path()).display()
+            ))
+        })?;
+    Ok(())
 }
 
 /// The frontmatter reason of a halt marker, or rust-retry's fallback.
@@ -125,8 +130,9 @@ fn marker_reason(content: &str) -> String {
 /// Implements: rust-run/commit-catch-up
 /// Implements: rust-run/ended-task-recovery
 pub(crate) fn dead_reason(folder: &Path, task: &str) -> String {
-    let path = folder.join(".run").join("dead").join(format!("{task}.md"));
-    let content = fs::read_to_string(path).unwrap_or_default();
+    let content = ChangeState::at(folder)
+        .read(StateRecord::Dead(task))
+        .unwrap_or_default();
     frontmatter_text(&content, "reason")
         .map(|reason| reason.trim().to_owned())
         .filter(|reason| !reason.is_empty())
@@ -150,8 +156,7 @@ fn frontmatter_text(content: &str, key: &str) -> Option<String> {
 ///
 /// Implements: rust-run/commit-catch-up
 fn commit_failed_count(folder: &Path) -> u64 {
-    let path = folder.join(".run").join("events").join("change.jsonl");
-    let Ok(content) = fs::read_to_string(path) else {
+    let Some(content) = ChangeState::at(folder).events(EventStream::Change) else {
         return 0;
     };
     let mut count = 0;
@@ -173,54 +178,11 @@ fn commit_failed_count(folder: &Path) -> u64 {
 /// The pending dead marker tasks status lists as untracked or added.
 ///
 /// Implements: rust-run/commit-catch-up
-fn pending_dead(status: &[StatusEntry], change: &str) -> Vec<String> {
-    let prefix = format!("{change}/.run/dead/");
-    let mut tasks = BTreeSet::new();
-    for entry in status {
-        if entry.code != "??" && !entry.code.starts_with('A') {
-            continue;
-        }
-        let Some(name) = entry.path.strip_prefix(&prefix) else {
-            continue;
-        };
-        let Some(task) = name.strip_suffix(".md") else {
-            continue;
-        };
-        if !task.is_empty() && task.bytes().all(|byte| byte.is_ascii_digit()) {
-            tasks.insert(task.to_owned());
-        }
-    }
-    let mut tasks: Vec<String> = tasks.into_iter().collect();
-    tasks.sort_by_key(|task| task.parse::<u128>().unwrap_or(u128::MAX));
-    tasks
-}
-
-/// The names directly under `dir`, or none without the folder.
-///
-/// Implements: rust-run/commit-catch-up
-fn entries(dir: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect()
-}
-
-/// The highest `n` of `<target>.<n>.md` among `entries`, or zero.
-///
-/// Implements: rust-run/commit-catch-up
-fn retained_ordinal(entries: &[String], target: &str) -> u64 {
-    let prefix = format!("{target}.");
-    entries
-        .iter()
-        .filter_map(|name| name.strip_prefix(&prefix))
-        .filter_map(|rest| rest.strip_suffix(".md"))
-        .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
-        .filter_map(|digits| digits.parse().ok())
-        .max()
-        .unwrap_or(0)
+fn pending_dead(status: &[osq_kernel_vcs::StatusEntry], change: &str) -> Vec<String> {
+    scope::pending(status, change, |record| match record {
+        StateRecord::Dead(task) => Some(task),
+        _ => None,
+    })
 }
 
 /// The refusal for a halt the catch-up may not clear.
@@ -237,11 +199,4 @@ fn refusal(folder: &str, reason: &str) -> String {
 /// Implements: rust-run/commit-catch-up
 fn failed_text(message: String) -> FeatureError {
     FeatureError::failed("run", message)
-}
-
-/// Builds the failed error for a path that could not be read.
-///
-/// Implements: rust-run/commit-catch-up
-fn failed(path: &Path, error: &std::io::Error) -> FeatureError {
-    failed_text(format!("cannot read {}: {error}", path.display()))
 }

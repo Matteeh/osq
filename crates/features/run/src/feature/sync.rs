@@ -1,12 +1,11 @@
 //! Taking the default branch into a worktree change's branch before a spawn.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::{RegressionReason, SyncStopReason};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeEntry, read_land_facts};
+use osq_kernel_storage::{ChangeEntry, ChangeState, read_land_facts};
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncRequest, sync_change};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
@@ -79,16 +78,10 @@ fn should_sync(entry: &ChangeEntry, attempt: u64) -> bool {
 ///
 /// Implements: rust-run/run-sync
 fn any_done(entry: &ChangeEntry) -> bool {
-    let dir = entry.path.join(".run").join("done");
-    let Ok(entries) = fs::read_dir(dir) else {
-        return false;
-    };
-    entries.filter_map(Result::ok).any(|entry| {
-        entry
-            .file_name()
-            .to_str()
-            .is_some_and(|name| name.parse::<u64>().is_ok())
-    })
+    ChangeState::at(&entry.path)
+        .done_tasks()
+        .iter()
+        .any(|name| name.parse::<u64>().is_ok())
 }
 
 /// Whether an awaited dependency's archive is missing from the default branch.

@@ -1,7 +1,6 @@
 //! The task's result, blocked check, two verifies and their dead markers.
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
@@ -10,9 +9,11 @@ use osq_core::event::DeadReason;
 use osq_kernel_config::Config;
 use osq_kernel_harnesses::{VerifyOutcome, VerifyRequest, run_verify_recorded};
 use osq_kernel_specs::{TaskFile, read_proposal};
-use osq_kernel_storage::{ChangeEntry, parse_result_sections};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, EventStream, StateRecord, parse_result_sections,
+};
 
-use super::{dead, events, log, output, pre_spawn};
+use super::{dead, events, output, pre_spawn};
 
 /// Judges a task that wrote a result file: blocked, then both verifies.
 ///
@@ -30,14 +31,11 @@ pub(crate) fn judge(
     config: &Config,
     death: &dead::Death<'_>,
 ) -> Result<(), FeatureError> {
-    let result_path = entry
-        .path
-        .join(".run")
-        .join("results")
-        .join(format!("{task}.md"));
-    let Ok(text) = fs::read_to_string(&result_path) else {
+    let state = ChangeState::at(&entry.path);
+    let Some(text) = state.read(StateRecord::Result(task)) else {
+        let path = StateRecord::Result(task).path();
         let marker = format!(
-            "---\nreason: no_result\n---\nAgent exited without writing result file at .run/results/{task}.md and produced no final text.\n"
+            "---\nreason: no_result\n---\nAgent exited without writing result file at {path} and produced no final text.\n"
         );
         return dead::kill(
             &entry.path,
@@ -146,15 +144,19 @@ pub(crate) fn verify(
     };
     let outcome = run_verify_recorded(&request, &record_path(entry, id))
         .map_err(|error| failed_error(error.to_string()))?;
-    let log = log::write_log(&entry.path, target, &outcome.output)?;
-    let stream = task.map_or_else(|| "change.jsonl".to_owned(), |task| format!("{task}.jsonl"));
+    let state = ChangeState::at(&entry.path);
+    let logs = state.log_folder();
+    let log = state
+        .write_log(target, &outcome.output)
+        .map_err(|error| failed_error(format!("cannot write {}: {error}", logs.display())))?;
+    let stream = task.map_or(EventStream::Change, EventStream::Task);
     let meta = pre_spawn.map_or_else(events::VerifyMeta::default, |start| {
         events::VerifyMeta::pre_spawn(start, &outcome)
     });
     events::verify_ran(
         &entry.path,
         &events::VerifyEvent {
-            stream: &stream,
+            stream,
             task,
             command,
             outcome: &outcome,
@@ -168,11 +170,7 @@ pub(crate) fn verify(
 
 /// The verify's process record beside the run lock, named for its task.
 fn record_path(entry: &ChangeEntry, task: &str) -> std::path::PathBuf {
-    entry
-        .path
-        .join(".run")
-        .join("running")
-        .join(format!("{task}.verify.process.json"))
+    ChangeState::at(&entry.path).process_record(&format!("{task}.verify"))
 }
 
 /// Whether one verify outcome is red, by exit or by timeout.

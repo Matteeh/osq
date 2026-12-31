@@ -9,7 +9,7 @@ use osq_core::{FeatureError, Language, language_of};
 use osq_kernel_config::Config;
 use osq_kernel_harnesses::{VerifyRequest, run_verify_recorded};
 use osq_kernel_specs::TaskFile;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream};
 
 use super::{events, output, scope};
 
@@ -118,7 +118,7 @@ fn format_language(
     );
     events::append(
         &entry.path,
-        &format!("{task}.jsonl"),
+        EventStream::Task(task),
         Event::FormatRan(FormatRanData {
             command: resolved,
             files: files.to_vec(),
@@ -134,11 +134,7 @@ fn format_language(
 ///
 /// Implements: rust-run/format-step
 fn record_path(entry: &ChangeEntry, task: &str) -> PathBuf {
-    entry
-        .path
-        .join(".run")
-        .join("running")
-        .join(format!("{task}.format.process.json"))
+    ChangeState::at(&entry.path).process_record(&format!("{task}.format"))
 }
 
 /// The manifests on disk from a file's folder up to the tree root.

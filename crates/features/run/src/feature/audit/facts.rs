@@ -7,7 +7,7 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_core::event::{Event, parse_event_line};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeEntry, read_manual_edits};
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, read_manual_edits};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 /// The default branch a project that names none syncs from.
@@ -63,8 +63,7 @@ pub(crate) fn sync_paths(
 
 /// Whether the change's stream holds a `synced` event.
 fn has_synced(entry: &ChangeEntry) -> bool {
-    let path = entry.path.join(".run").join("events").join("change.jsonl");
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = ChangeState::at(&entry.path).events(EventStream::Change) else {
         return false;
     };
     text.lines().any(|line| {

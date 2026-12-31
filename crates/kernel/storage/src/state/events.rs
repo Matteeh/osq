@@ -33,6 +33,14 @@ impl EventStream<'_> {
             Self::Planner => String::from("planner.jsonl"),
         }
     }
+
+    /// The stream's path in the change folder `change`.
+    ///
+    /// Implements: rust-storage/event-append
+    #[must_use]
+    pub fn path_in(self, change: &str) -> String {
+        format!("{change}/.run/events/{}", self.file_name())
+    }
 }
 
 impl ChangeState {

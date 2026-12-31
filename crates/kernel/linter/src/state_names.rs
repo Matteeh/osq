@@ -173,7 +173,7 @@ pub const ACCEPTED_STATE_NAMES: &[(&str, usize)] = &[
     ("crates/features/archive", 7),
     ("crates/features/plan", 8),
     ("crates/features/retry", 16),
-    ("crates/features/run", 28),
+    ("crates/features/run", 1),
     ("crates/kernel/harnesses", 1),
     ("crates/kernel/linter", 1),
     ("crates/kernel/loop", 8),

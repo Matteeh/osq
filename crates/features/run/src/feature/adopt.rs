@@ -8,7 +8,7 @@ use osq_core::event::{Event, parse_event_line};
 use osq_kernel_config::Config;
 use osq_kernel_harnesses::ProcessFiles;
 use osq_kernel_specs::read_task_file;
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream};
 
 use super::run::{self as run_parts, RunError};
 use super::{dead, ended, scope, start, text};
@@ -66,8 +66,9 @@ pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, RunError> {
     run_parts::check_approval(entry, task, &death)?;
     let before = scope::read_before(&entry.path, task).ok_or_else(|| {
         failed(format!(
-            "task {task} of {} cannot be adopted: .run/output/{task}.before.json does not read",
-            entry.folder
+            "task {task} of {} cannot be adopted: {} does not read",
+            entry.folder,
+            scope::before_name(task)
         ))
     })?;
     let task_file = read_task_file(&entry.path.join("tasks").join(format!("{task}.md")))
@@ -114,11 +115,7 @@ pub(crate) fn run(adopt: &Adopt<'_>) -> Result<String, RunError> {
 ///
 /// Implements: rust-run/task-adoption
 fn exited_after_started(folder: &Path, task: &str) -> bool {
-    let path = folder
-        .join(".run")
-        .join("events")
-        .join(format!("{task}.jsonl"));
-    let Ok(text) = fs::read_to_string(path) else {
+    let Some(text) = ChangeState::at(folder).events(EventStream::Task(task)) else {
         return false;
     };
     let mut started = false;

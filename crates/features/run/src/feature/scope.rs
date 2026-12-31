@@ -10,7 +10,7 @@ use osq_core::scope::audit_scope;
 use osq_core::scope::{ChangedPath, DisallowReason, Disallowed, LockRule, PathChange, ScopeAudit};
 use osq_kernel_config::Timeouts;
 use osq_kernel_specs::TaskFile;
-use osq_kernel_storage::{ChangeEntry, write_durable};
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord, write_durable};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
 use sha2::{Digest, Sha256};
 
@@ -27,7 +27,17 @@ pub(crate) type Snapshot = BTreeMap<String, (String, Option<String>)>;
 ///
 /// Implements: rust-run/task-output-files
 fn output_folder(folder: &Path) -> PathBuf {
-    folder.join(".run").join("output")
+    ChangeState::at(folder).output_folder()
+}
+
+/// The `.run/output/<task>.before.json` name two failure messages spell.
+///
+/// Implements: rust-run/task-output-files
+pub(crate) fn before_name(task: &str) -> String {
+    output_folder(Path::new(""))
+        .join(format!("{task}.before.json"))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// The stem of a task's output files.
@@ -401,11 +411,45 @@ fn change_of_code(code: &str) -> PathChange {
 /// The four records a verified task commits when they exist.
 fn records(change: &str, task: &str) -> [String; 4] {
     [
-        format!("{change}/.run/done/{task}"),
-        format!("{change}/.run/results/{task}.md"),
-        format!("{change}/.run/events/{task}.jsonl"),
+        StateRecord::Done(task).path_in(change),
+        StateRecord::Result(task).path_in(change),
+        EventStream::Task(task).path_in(change),
         format!("{change}/tasks.md"),
     ]
+}
+
+/// The numeric tasks whose record at `change` status lists as untracked or
+/// added, picked by `pick`, sorted by task number.
+///
+/// Implements: rust-run/worktree-checks
+/// Implements: rust-run/commit-catch-up
+pub(crate) fn pending<'a>(
+    status: &'a [StatusEntry],
+    change: &str,
+    pick: impl Fn(StateRecord<'a>) -> Option<&'a str>,
+) -> Vec<String> {
+    let prefix = format!("{change}/");
+    let mut tasks = BTreeSet::new();
+    for entry in status {
+        if entry.code != "??" && !entry.code.starts_with('A') {
+            continue;
+        }
+        let Some(rest) = entry.path.strip_prefix(&prefix) else {
+            continue;
+        };
+        let Some(record) = StateRecord::at(rest) else {
+            continue;
+        };
+        let Some(task) = pick(record) else {
+            continue;
+        };
+        if !task.is_empty() && task.bytes().all(|byte| byte.is_ascii_digit()) {
+            tasks.insert(task.to_owned());
+        }
+    }
+    let mut tasks: Vec<String> = tasks.into_iter().collect();
+    tasks.sort_by_key(|task| task.parse::<u128>().unwrap_or(u128::MAX));
+    tasks
 }
 
 /// Whether `path` equals `folder` or lies under it.

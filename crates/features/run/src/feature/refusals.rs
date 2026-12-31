@@ -5,10 +5,13 @@ use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::{Config, load_config};
-use osq_kernel_storage::{ChangeEntry, Location, find_change as storage_find_change, list_changes};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, Location, StateRecord, find_change as storage_find_change,
+    list_changes,
+};
 use osq_kernel_vcs::project_git_root;
 
-use super::{catch_up, checks, lock, start, text, worktree};
+use super::{catch_up, checks, start, text, worktree};
 
 /// The change, the config and the root of the tree the change lives in.
 pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
@@ -40,7 +43,7 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
     if !has_repository(&tree_root, &config) {
         return Err(failed(text::no_git(&tree_root)));
     }
-    if lock::adoptable(&entry.path, task) {
+    if ChangeState::at(&entry.path).can_adopt_task(task) {
         return Ok((entry, config, tree_root));
     }
     if worktree::is_worktree(root, &tree_root) {
@@ -97,17 +100,14 @@ fn task_file(entry: &ChangeEntry, task: &str) -> std::path::PathBuf {
 ///
 /// Implements: rust-run/run-refusals
 fn check_markers(entry: &ChangeEntry, task: &str) -> Result<(), FeatureError> {
-    let run = entry.path.join(".run");
+    let state = ChangeState::at(&entry.path);
     let markers = [
-        (run.join("done").join(task), "done"),
-        (run.join("dead").join(format!("{task}.md")), "dead"),
-        (
-            run.join("regressed").join(format!("{task}.md")),
-            "regressed",
-        ),
+        (StateRecord::Done(task), "done"),
+        (StateRecord::Dead(task), "dead"),
+        (StateRecord::Regressed(task), "regressed"),
     ];
-    for (path, kind) in markers {
-        if path.exists() {
+    for (record, kind) in markers {
+        if state.has(record) {
             return Err(failed(text::marker_exists(task, &entry.folder, kind)));
         }
     }

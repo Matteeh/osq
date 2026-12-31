@@ -1,14 +1,13 @@
 //! Recording a task that died: its marker and its `dead` event.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{DeadData, DeadReason, Envelope, Event, RegressionReason, event_line};
+use osq_core::event::{DeadData, DeadReason, Event, RegressionReason};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{append_line, write_durable};
+use osq_kernel_storage::{EventStream, StateRecord};
 
-use super::{commit, halt, text, time};
+use super::{commit, events, halt, text};
 
 /// What a death needs to be committed in the change's osq worktree.
 pub(crate) struct Death<'a> {
@@ -34,8 +33,13 @@ pub(crate) fn record(
     reason: DeadReason,
     marker: &str,
 ) -> Result<(), FeatureError> {
-    write_marker(folder, task, marker)?;
-    append_event(folder, task, reason)
+    events::append_with(
+        folder,
+        StateRecord::Dead(task),
+        marker,
+        EventStream::Task(task),
+        dead_event(task, reason),
+    )
 }
 
 /// Records a task's death and returns the failed ending it leaves.
@@ -103,22 +107,11 @@ pub(crate) fn commit_records(
     Ok(())
 }
 
-/// Writes `.run/dead/<task>.md` with `marker`.
-///
-/// Implements: rust-storage/marker-writes
-fn write_marker(folder: &Path, task: &str, marker: &str) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("dead");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join(format!("{task}.md"));
-    write_durable(&path, marker.as_bytes()).map_err(|error| failed(&path, &error))
-}
-
-/// Appends one `dead` event to `.run/events/<task>.jsonl`.
+/// Appends one `dead` event to the task's stream.
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error when the event folder or file cannot be created or
-/// written.
+/// Returns a `Failed` error when the event cannot be written.
 ///
 /// Implements: rust-run/dead-record
 /// Implements: rust-run/ended-task-recovery
@@ -127,22 +120,15 @@ pub(crate) fn append_event(
     task: &str,
     reason: DeadReason,
 ) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join(format!("{task}.jsonl"));
-    let envelope = Envelope {
-        timestamp: time::format_utc(time::now_ms()),
-        event: Event::Dead(DeadData {
-            task: task.to_owned(),
-            reason,
-        }),
-    };
-    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&path, &error))
+    events::append(folder, EventStream::Task(task), dead_event(task, reason))
 }
 
-/// Builds the failed error for a path that could not be written.
-fn failed(path: &Path, error: &std::io::Error) -> FeatureError {
-    FeatureError::failed("run", format!("cannot write {}: {error}", path.display()))
+/// The `dead` event for `task` with `reason`.
+fn dead_event(task: &str, reason: DeadReason) -> Event {
+    Event::Dead(DeadData {
+        task: task.to_owned(),
+        reason,
+    })
 }
 
 /// Builds the failed error that names a death.

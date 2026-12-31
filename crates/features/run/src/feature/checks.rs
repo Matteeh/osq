@@ -1,14 +1,13 @@
 //! The worktree checks a run makes before its marker refusals.
 
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_core::event::RegressionReason;
 use osq_kernel_config::Config;
 use osq_kernel_specs::{parse_frontmatter, read_task_file};
-use osq_kernel_storage::ChangeEntry;
+use osq_kernel_storage::{ChangeEntry, ChangeState, StateRecord, is_state_path};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
 
 use super::{commit, halt, scope};
@@ -77,9 +76,9 @@ fn commit_pending(
 ) -> Result<(), FeatureError> {
     let status = vcs.status().map_err(|error| failed(error.to_string()))?;
     let change = scope::relative(root, &entry.path);
+    let state = ChangeState::at(&entry.path);
     for task in pending_done(&status, &change) {
-        let marker = entry.path.join(".run").join("done").join(&task);
-        let text = fs::read_to_string(marker).unwrap_or_default();
+        let text = state.read(StateRecord::Done(&task)).unwrap_or_default();
         if manual(&text) {
             continue;
         }
@@ -94,27 +93,10 @@ fn commit_pending(
 ///
 /// Implements: rust-run/worktree-checks
 fn pending_done(status: &[StatusEntry], change: &str) -> Vec<String> {
-    let prefix = format!("{change}/.run/done/");
-    let mut tasks = BTreeSet::new();
-    for entry in status {
-        if entry.code != "??" && !entry.code.starts_with('A') {
-            continue;
-        }
-        let Some(task) = entry.path.strip_prefix(&prefix) else {
-            continue;
-        };
-        if !task.is_empty() && task.chars().all(|character| character.is_ascii_digit()) {
-            tasks.insert(task.to_owned());
-        }
-    }
-    let mut tasks: Vec<String> = tasks.into_iter().collect();
-    tasks.sort_by_key(|task| number(task));
-    tasks
-}
-
-/// A task marker's number, or the largest one when it cannot be parsed.
-fn number(task: &str) -> u128 {
-    task.parse().unwrap_or(u128::MAX)
+    scope::pending(status, change, |record| match record {
+        StateRecord::Done(task) => Some(task),
+        _ => None,
+    })
 }
 
 /// Whether a done marker's frontmatter holds `manual: true`.
@@ -132,11 +114,12 @@ fn manual(text: &str) -> bool {
 /// Implements: rust-run/worktree-checks
 fn dirt(status: &[StatusEntry], change: &str) -> Vec<String> {
     let tasks = format!("{change}/tasks.md");
-    let run = format!("{change}/.run/");
+    let prefix = format!("{change}/");
     let mut dirt = BTreeSet::new();
     for entry in status {
         for candidate in std::iter::once(&entry.path).chain(entry.from.iter()) {
-            if candidate == &tasks || candidate.starts_with(&run) {
+            let state = candidate.strip_prefix(&prefix).is_some_and(is_state_path);
+            if candidate == &tasks || state {
                 continue;
             }
             dirt.insert(candidate.clone());

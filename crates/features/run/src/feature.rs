@@ -11,8 +11,6 @@ mod ended;
 mod events;
 mod format;
 mod halt;
-mod lock;
-mod log;
 mod message;
 mod named;
 mod output;

@@ -1,14 +1,13 @@
 //! Reacting to a reaped lock by recording the task dead.
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::event::{DeadReason, Event, LockReapedData};
 use osq_core::{FeatureError, Reaction};
 use osq_kernel_config::load_config;
-use osq_kernel_storage::{ChangeEntry, Location};
+use osq_kernel_storage::{ChangeEntry, ChangeState, Location, StateRecord};
 
-use super::{dead, ended, lock, scope, text, time, worktree};
+use super::{dead, ended, scope, text, time, worktree};
 
 /// One running lock as the reaction reads it.
 struct Locked {
@@ -33,8 +32,8 @@ pub(crate) fn react(reaction: &Reaction<'_>) -> Result<(), FeatureError> {
         return Ok(());
     };
     let folder = reaction.change;
-    let path = lock_path(folder, &reaped.task);
-    let Some(locked) = read_lock(&path) else {
+    let state = ChangeState::at(folder);
+    let Some(locked) = read_lock(&state, &reaped.task) else {
         return Ok(());
     };
     if !lock_matches(&locked, reaped) {
@@ -43,12 +42,12 @@ pub(crate) fn react(reaction: &Reaction<'_>) -> Result<(), FeatureError> {
     if let Some(ending) = ended::ending(folder, &reaped.task) {
         let outcome = recover_ended(reaction, folder, &reaped.task, ending);
         scope::remove_output(folder, &reaped.task);
-        lock::release(folder, &reaped.task);
+        state.release_task(&reaped.task);
         return outcome;
     }
     record(reaction, folder, reaped)?;
     scope::remove_output(folder, &reaped.task);
-    lock::release(folder, &reaped.task);
+    state.release_task(&reaped.task);
     Ok(())
 }
 
@@ -103,45 +102,25 @@ fn lock_matches(locked: &Locked, reaped: &LockReapedData) -> bool {
     locked.pid == reaped.pid && locked.started_at == reaped.started_at
 }
 
-/// The `.run/running/<task>.pid` path of one task.
-fn lock_path(folder: &Path, task: &str) -> PathBuf {
-    folder
-        .join(".run")
-        .join("running")
-        .join(format!("{task}.pid"))
-}
-
-/// Reads one lock, or gives none when the file is missing or cannot be read.
-fn read_lock(path: &Path) -> Option<Locked> {
-    let text = fs::read_to_string(path).ok()?;
-    Some(parse_lock(&text).map_or(
-        Locked {
+/// Reads one task's lock record, or gives none when the record is missing.
+///
+/// A record that is there and cannot be read gives the unreadable lock.
+fn read_lock(state: &ChangeState, task: &str) -> Option<Locked> {
+    if !state.has(StateRecord::Running(task)) {
+        return None;
+    }
+    Some(match state.task_holder(task) {
+        Some(holder) => Locked {
+            pid: holder.pid,
+            started_at: holder.started_at,
+            readable: true,
+        },
+        None => Locked {
             pid: 0,
             started_at: 0,
             readable: false,
         },
-        |(pid, started_at)| Locked {
-            pid,
-            started_at,
-            readable: true,
-        },
-    ))
-}
-
-/// Reads the object rust-run writes into a lock, or none for other text.
-fn parse_lock(text: &str) -> Option<(u32, i64)> {
-    let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
-    let mut pid = None;
-    let mut started_at = None;
-    for field in inner.split(',') {
-        let (key, value) = field.split_once(':')?;
-        match key.trim() {
-            "\"pid\"" => pid = Some(value.trim().parse::<u32>().ok()?),
-            "\"startedAt\"" => started_at = Some(value.trim().parse::<i64>().ok()?),
-            _ => {}
-        }
-    }
-    Some((pid?, started_at?))
+    })
 }
 
 /// TypeScript's reaped marker for a lock event.

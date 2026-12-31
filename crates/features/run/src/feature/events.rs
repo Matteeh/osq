@@ -1,13 +1,12 @@
 //! Appending the typed events a run writes to `.run/events`.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{DoneData, Envelope, Event, ScopeViolationData, VerifyRanData, event_line};
+use osq_core::event::{DoneData, Envelope, Event, ScopeViolationData, VerifyRanData};
 use osq_kernel_config::Config;
 use osq_kernel_harnesses::VerifyOutcome;
-use osq_kernel_storage::append_line;
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 use super::{output, pre_spawn, time};
 
@@ -38,32 +37,66 @@ impl VerifyMeta {
     }
 }
 
-/// Appends one event to `.run/events/<stream>` and creates the folder when needed.
+/// Builds the envelope stamped with now for `event`.
+pub(crate) fn envelope(event: Event) -> Envelope {
+    Envelope {
+        timestamp: time::format_utc(time::now_ms()),
+        event,
+    }
+}
+
+/// Appends one event to `stream` and creates its folder when needed.
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error with the command `run` when the event folder or
-/// file cannot be created or written.
+/// Returns a `Failed` error with the command `run` when the event stream
+/// cannot be written.
 ///
 /// Implements: rust-run/executor-start
 /// Implements: rust-run/run-verdict
 /// Implements: rust-run/done-record
 /// Implements: rust-run/worktree-halt
-pub(crate) fn append(folder: &Path, stream: &str, event: Event) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join(stream);
-    let envelope = Envelope {
-        timestamp: time::format_utc(time::now_ms()),
-        event,
-    };
-    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&path, &error))
+pub(crate) fn append(
+    folder: &Path,
+    stream: EventStream<'_>,
+    event: Event,
+) -> Result<(), FeatureError> {
+    let envelope = envelope(event);
+    ChangeState::at(folder)
+        .append_event(stream, &envelope)
+        .map_err(|error| {
+            let path = stream.path_in(&folder.to_string_lossy());
+            failed(Path::new(&path), &error)
+        })
+}
+
+/// Writes `record` with `text`, then appends `event` to `stream`.
+///
+/// # Errors
+///
+/// Returns a `Failed` error with the command `run` when the record or its
+/// event cannot be written.
+///
+/// Implements: rust-run/dead-record
+/// Implements: rust-run/worktree-halt
+/// Implements: rust-run/done-task-audit
+pub(crate) fn append_with(
+    folder: &Path,
+    record: StateRecord<'_>,
+    text: &str,
+    stream: EventStream<'_>,
+    event: Event,
+) -> Result<(), FeatureError> {
+    let envelope = envelope(event);
+    ChangeState::at(folder)
+        .write_with_event(record, text, stream, &envelope)
+        .map_err(|error| failed(&folder.join(record.path()), &error))
 }
 
 /// One verify event's stream and run fields.
 pub(crate) struct VerifyEvent<'a> {
-    /// The event stream's file name.
-    pub(crate) stream: &'a str,
+    /// The event stream.
+    pub(crate) stream: EventStream<'a>,
     /// The task for a task stream, or none for `change.jsonl`.
     pub(crate) task: Option<&'a str>,
     /// The command that ran.
@@ -121,7 +154,7 @@ pub(crate) fn scope_violation(
 ) -> Result<(), FeatureError> {
     append(
         folder,
-        &format!("{task}.jsonl"),
+        EventStream::Task(task),
         Event::ScopeViolation(ScopeViolationData { files }),
     )
 }
@@ -136,7 +169,7 @@ pub(crate) fn scope_violation(
 pub(crate) fn done(folder: &Path, task: &str) -> Result<(), FeatureError> {
     append(
         folder,
-        &format!("{task}.jsonl"),
+        EventStream::Task(task),
         Event::Done(DoneData {
             task: task.to_owned(),
         }),

@@ -10,6 +10,7 @@ use osq_kernel_harnesses::{OpencodeHarness, PiHarness};
 use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
+use osq_kernel_storage::{ChangeState, EventStream};
 
 use super::{events, pause, restore, scope, text, time};
 
@@ -82,7 +83,7 @@ pub(crate) fn run(start: &Start<'_>) -> Result<Started, FeatureError> {
     let request = request(start, false)?;
     events::append(
         start.folder,
-        &format!("{}.jsonl", start.task),
+        EventStream::Task(start.task),
         Event::Started(started_data(start.config, start.attempt)),
     )?;
     drive(start, &request)
@@ -113,13 +114,7 @@ pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, Fea
         cwd: start.root.to_path_buf(),
         source_env,
         extra_env: BTreeMap::new(),
-        record: Some(
-            start
-                .folder
-                .join(".run")
-                .join("running")
-                .join(format!("{}.process.json", start.task)),
-        ),
+        record: Some(ChangeState::at(start.folder).process_record(start.task)),
         output: Some(scope::output_stem(start.folder, start.task)),
         adopt,
     })
@@ -153,13 +148,13 @@ pub(crate) fn drive(start: &Start<'_>, request: &TaskRequest) -> Result<Started,
         &mut |event| gathered.push(event),
     );
     for event in gathered {
-        events::append(start.folder, &format!("{}.jsonl", start.task), event)?;
+        events::append(start.folder, EventStream::Task(start.task), event)?;
     }
     match outcome {
         Ok(RunOutcome::Exited(exit)) => {
             events::append(
                 start.folder,
-                &format!("{}.jsonl", start.task),
+                EventStream::Task(start.task),
                 Event::Exited(ExitedData {
                     exit_code: i64::from(exit.exit_code),
                     pid: None,
@@ -206,7 +201,7 @@ pub(crate) fn exit_continued(
 ) -> Result<(), FeatureError> {
     events::append(
         folder,
-        &format!("{task}.jsonl"),
+        EventStream::Task(task),
         Event::ExitContinued(osq_core::event::ExitContinuedData {
             exit_code: i64::from(code),
         }),

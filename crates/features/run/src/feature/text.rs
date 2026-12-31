@@ -2,6 +2,8 @@
 
 use std::path::Path;
 
+use osq_kernel_storage::StateRecord;
+
 /// The refusal for a change that has no task file.
 ///
 /// Implements: rust-run/run-refusals
@@ -104,8 +106,10 @@ pub(crate) fn commit_failed_dead(
 ///
 /// Implements: rust-run/run-approval-check
 pub(crate) fn missing_approval() -> String {
-    "---\nreason: spec_conflict\n---\nSpec has not been approved (missing .run/approved).\n"
-        .to_owned()
+    format!(
+        "---\nreason: spec_conflict\n---\nSpec has not been approved (missing {}).\n",
+        StateRecord::Approval.path()
+    )
 }
 
 /// TypeScript's dead marker for an approval that names another seal.

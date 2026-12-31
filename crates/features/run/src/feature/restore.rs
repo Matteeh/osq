@@ -1,12 +1,11 @@
 //! Restoring a dead attempt's patch before a retry starts.
 
-use std::fs;
 use std::path::PathBuf;
 
 use osq_core::FeatureError;
 use osq_core::scope::ChangedPath;
 use osq_kernel_specs::{TaskFile, read_task_file};
-use osq_kernel_storage::{RetryContext, read_retry_context};
+use osq_kernel_storage::{ChangeState, RetryContext, StateRecord, read_retry_context};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use crate::prompt::{PriorAttempt, RestoredWork, executor_prompt_restored};
@@ -64,7 +63,7 @@ fn dead_patch(start: &Start<'_>) -> Option<DeadPatch> {
     if context.attempt <= 1 || !restorable(&context) {
         return None;
     }
-    let text = fs::read_to_string(patch_path(start)).ok()?;
+    let text = ChangeState::at(start.folder).read(StateRecord::DeadPatch(start.task))?;
     (!text.is_empty()).then_some(DeadPatch { text, context })
 }
 
@@ -76,13 +75,9 @@ fn restorable(context: &RetryContext) -> bool {
         .is_some_and(|reason| RESTORABLE_REASONS.contains(&reason))
 }
 
-/// The change's `.run/dead/<task>.patch` path.
+/// The change's dead patch path.
 fn patch_path(start: &Start<'_>) -> PathBuf {
-    start
-        .folder
-        .join(".run")
-        .join("dead")
-        .join(format!("{}.patch", start.task))
+    start.folder.join(StateRecord::DeadPatch(start.task).path())
 }
 
 /// Reads the task's file for its scope and test settings.
