@@ -276,7 +276,8 @@ The line of a needs-you item SHALL say what happened or what to do, in plain
 words and without a command, because the change page has the buttons. The line of
 a running item SHALL name its task and how long it has run, and of a paused one
 when it starts again. The line of a landed item SHALL say when it finished. A
-time SHALL read as a person says it, in the viewer's own time zone. The landed
+time SHALL read as a person says it, in the viewer's own time zone; a text that
+is no time SHALL stay as it is. The landed
 group SHALL be labelled as landed since the last `osq` look. Each empty group
 SHALL say so in one line.
 
@@ -304,10 +305,11 @@ SHALL say so in one line.
   | 2026-12-30T23:30:00.000Z | Europe/Helsinki | `today 01:30` |
   | 2026-12-28T23:07:00.000Z | UTC | `28 Dec 23:07` |
   | 2099-01-01T09:30:00.000Z | UTC | `1 Jan 2099 09:30` |
+  | someday | UTC | `someday` |
 
 #### Scenario: Running on home
 - **WHEN** task 2 `Prices` of change `007` has run for 42 seconds
-- **THEN** its row reads `Running` and `Task 2: Prices · for 42s`, and links to the change
+- **THEN** its row reads `Running` and `Task 2: Prices · for 42 sec`, and links to the change
 
 #### Scenario: Landed on home
 - **WHEN** change `007` finished at 10:07 the day before
@@ -1209,8 +1211,8 @@ the noun after a count is `task` when `<n>` is 1 and `tasks` otherwise:
 
 `progressLine(change)` SHALL return `Task <number> of <n> running ·
 <elapsed>` for the first task whose state is `running`, where `<elapsed>`
-is `<s>s` under 60 seconds, `<m> min` with the whole minutes from 60
-seconds, and `unavailable` when `runningElapsedSeconds` is null; with no
+is the time in the words of the report, as `42 sec`, `35 min` or `2 h 5 min`,
+and `unavailable` when `runningElapsedSeconds` is null; with no
 running task it SHALL return `<k> of <n> tasks done`.
 
 `planningLine(change, now)` SHALL return `Planning on server · <elapsed>`,
@@ -1267,8 +1269,8 @@ counts the done tasks with exactly 1 attempt.
 
 | Tasks | Line |
 |---|---|
-| task 2 `running` with `runningElapsedSeconds` 42 | `Task 2 of 3 running · 42s` |
-| task 2 `running` with `runningElapsedSeconds` 750 | `Task 2 of 3 running · 12 min` |
+| task 2 `running` with `runningElapsedSeconds` 42 | `Task 2 of 3 running · 42 sec` |
+| task 2 `running` with `runningElapsedSeconds` 750 | `Task 2 of 3 running · 13 min` |
 | task 2 `running` with `runningElapsedSeconds` null | `Task 2 of 3 running · unavailable` |
 | no running task | `1 of 3 tasks done` |
 
@@ -1303,9 +1305,9 @@ counts the done tasks with exactly 1 attempt.
 
 | `now` | Line |
 |---|---|
-| `2026-10-14T09:30:42.000Z` | `Planning on server · 42s` |
-| `2026-10-14T09:42:30.000Z` | `Planning on server · 12 min` |
-| `2026-10-14T09:29:00.000Z` | `Planning on server · 0s` |
+| `2026-10-14T09:30:42.000Z` | `Planning on server · 42 sec` |
+| `2026-10-14T09:42:30.000Z` | `Planning on server · 13 min` |
+| `2026-10-14T09:29:00.000Z` | `Planning on server · 0 sec` |
 | any, with `planRun` null | `Planning on server · unavailable` |
 
 #### Scenario: Planner run line
@@ -1411,7 +1413,7 @@ the state is `planning`, so the minutes move without a new document.
 
 #### Scenario: Planning top block
 - **WHEN** the change view renders a document whose `nextStep.state` is `planning` and whose `planRun.startedAt` is 750 seconds before `now`
-- **THEN** it shows `Planning on server · 12 min` and `The plan comes back here when it lints clean.`, no `Copy hand-off` button, and no `Start planning`, `Plan it` or `Plan again` button
+- **THEN** it shows `Planning on server · 13 min` and `The plan comes back here when it lints clean.`, no `Copy hand-off` button, and no `Start planning`, `Plan it` or `Plan again` button
 
 ### Requirement: Dashboard writing decision
 osq's decisions SHALL include ADR 020, `decisions/020-dashboard-writing.md`,
@@ -1624,11 +1626,14 @@ step per task.
 A change is open until it has landed or was rejected. `changeSummary(node)`
 in `packages/ui/src/changes/list-model.ts` SHALL build the row. The note SHALL
 join with ` · ` the tasks done, an open change's `nextStep.detail`, the
-rejection reason, the planning cost and the execution cost through the shared
-cost formatter, and the archive date, leaving out what a change does not have:
-a cost is left out only when no session or task ran.
+rejection reason, what planning and building cost together through the shared
+cost formatter, and when it finished as a person says it, leaving out what a
+change does not have. The detail of a change that is ready to land SHALL be left
+out, because its state says it. A total that misses some of the cost SHALL say
+`at least`, and the cost SHALL be left out only when no session or task ran.
 
 #### Scenario: Rows in words
+- **GIVEN** it is noon on 31 December 2026 in UTC
 - **WHEN** `changeSummary` reads each change below, named by its location and `nextStep.state`; an active one has two of four tasks done and has not run, and the landed one ran with one of two costs reported and was planned once with none
 - **THEN** it has the status, tone, live dot and note below:
 
@@ -1641,8 +1646,10 @@ a cost is left out only when no session or task ran.
 | active, `blocked`, detail `waiting for 421` | `Blocked` | `neutral` | no | `2 of 4 tasks done · waiting for 421` |
 | active, `dead` | `Halted` | `red` | no | `2 of 4 tasks done` |
 | active, `dead`, `autoSteer` `ready` | `Waiting for you` | `accent` | no | `2 of 4 tasks done · revised plan ready` |
-| archived, `archived`, detail `not landed` | `Ready to land` | `green` | no | `4 of 4 tasks done · not landed · archived 2026-12-28` |
-| archived, null | `Landed` | `neutral` | no | `1 of 1 task done · planning not reported · execution $1.25 · archived 2026-12-20` |
+| archived, `archived`, detail `not landed` | `Ready to land` | `green` | no | `4 of 4 tasks done · finished 28 Dec 20:00` |
+| archived, null | `Landed` | `neutral` | no | `1 of 1 task done · cost at least $1.25 · finished 20 Dec 20:00` |
+| archived, null, planned for $0.05 and built for $1.25 | `Landed` | `neutral` | no | `1 of 1 task done · cost $1.30 · finished today 09:07` |
+| archived, null, built with no cost reported | `Landed` | `neutral` | no | `1 of 1 task done · cost not reported · finished yesterday 09:07` |
 | rejected, null, reason `Not needed` | `Rejected` | `neutral` | no | `0 of 3 tasks done · Not needed` |
 
 #### Scenario: Task steps in a row
@@ -1705,7 +1712,7 @@ state SHALL NOT carry over from one change to another.
 | --- | --- |
 | `unplanned` | `Hand it to your planning agent`, `Copy hand-off` |
 | `ready-for-approval` | `Notices`, `Nothing unusual` |
-| `running`, task 2 of 3 for 42 seconds | `Task 2 of 3 running · 42s`, `Nothing for you to do. The inbox shows it when it needs you.` |
+| `running`, task 2 of 3 for 42 seconds | `Task 2 of 3 running · 42 sec`, `Nothing for you to do. The inbox shows it when it needs you.` |
 | `blocked`, detail `waiting for 001-a` | `1 of 3 tasks done`, `Waiting for 001-a` |
 | `dead`, task 2 `Two` dead with reason `verify_red` and a result | `Task 2 stopped: Two`, `The task's own check failed (verify_red)`, `What the agent reported`, `Files it touched` |
 | `revised`, changed `tasks/2.md` | `Revised plan ready`, `tasks/2.md` |
@@ -1854,9 +1861,9 @@ in brackets, and one without words shown as it is.
 | case | step | note |
 | --- | --- | --- |
 | never ran | `waiting` | `Waiting` |
-| running for 750 seconds | `running` | `Running · 12 min` |
-| done in 1 attempt, 12 seconds, `$0.50` | `done` | `Done · 1 attempt · 12s · $0.50` |
-| dead with `timeout` after 2 attempts, 1300 seconds, `$1.20` reported by 1 of 2 | `failed` | `Stopped · It ran out of time (timeout) · 2 attempts · 21 min · $1.20 (1 of 2 attempts reported)` |
+| running for 750 seconds | `running` | `Running · 13 min` |
+| done in 1 attempt, 12 seconds, `$0.50` | `done` | `Done · 1 attempt · 12 sec · $0.50` |
+| dead with `timeout` after 2 attempts, 1300 seconds, `$1.20` reported by 1 of 2 | `failed` | `Stopped · It ran out of time (timeout) · 2 attempts · 22 min · $1.20 (1 of 2 attempts reported)` |
 | regressed after 1 attempt, no time and no cost | `failed` | `Passed before, fails now · 1 attempt · time unavailable · cost not reported` |
 
 #### Scenario: Stop reasons in words
@@ -2154,6 +2161,7 @@ be guessed or shown as zero.
 | hours | 47 | 47 hours |
 | hours | 48 | 2 days |
 | seconds | 42 | 42 sec |
+| seconds | 59.6 | 1 min |
 | seconds | 2100 | 35 min |
 | seconds | 7500 | 2 h 5 min |
 | tokens | 950 | 950 |

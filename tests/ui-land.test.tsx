@@ -167,7 +167,7 @@ describe('land view sections', () => {
     assert.match(html, /Task 2/);
     assert.match(html, /failed/);
     assert.match(html, /exit 7/);
-    assert.match(html, /in 3s/);
+    assert.match(html, /in 3 sec/);
     assert.match(html, /Validator/);
     assert.match(html, /2 findings/);
     assert.match(html, /claude\/claude-opus-5-5/);

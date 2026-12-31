@@ -1,0 +1,423 @@
+diff --git a/packages/ui/src/change/LandPanel.tsx b/packages/ui/src/change/LandPanel.tsx
+index 21a4927b..e7753e2a 100644
+--- a/packages/ui/src/change/LandPanel.tsx
++++ b/packages/ui/src/change/LandPanel.tsx
+@@ -1,6 +1,7 @@
+ import type { ReactElement, ReactNode } from 'react';
+ import { Raw } from '../../../design/react/basics.js';
+ import type { LandDisclosure, LandGate, LandView } from '../contracts.js';
++import { elapsedText } from './format.js';
+ import { diffLine, gateName, landHeadline } from './land-model.js';
+ 
+ function Part({
+@@ -19,9 +20,9 @@ const None = ({ text = 'None' }: { readonly text?: string }): ReactElement => (
+   <p className="osq-note">{text}</p>
+ );
+ 
+-/** `Task 2: failed in 3s, exit 7`, with the command under it. */
++/** `Task 2: failed in 3 sec, exit 7`, with the command under it. */
+ function GateItem({ gate }: { readonly gate: LandGate }): ReactElement {
+-  const time = gate.durationSeconds === null ? '' : ` in ${Math.round(gate.durationSeconds)}s`;
++  const time = gate.durationSeconds === null ? '' : ` in ${elapsedText(gate.durationSeconds)}`;
+   const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `, exit ${gate.exitCode}` : '';
+   const findings =
+     gate.kind === 'validator' && gate.findings !== null ? `, ${gate.findings} findings` : '';
+diff --git a/packages/ui/src/change/format.ts b/packages/ui/src/change/format.ts
+index 4dac4928..dd611c61 100644
+--- a/packages/ui/src/change/format.ts
++++ b/packages/ui/src/change/format.ts
+@@ -1,5 +1,7 @@
+ import type { WebCoverage } from '../../../../src/core/web/web-data-types.js';
+ import { formatCost } from '../format.js';
++import { timeWords } from '../home/format.js';
++import { timeText } from '../report/words.js';
+ 
+ export { formatCost };
+ 
+@@ -12,15 +14,9 @@ export function formatCount(value: number | null): string {
+   return String(Math.trunc(value));
+ }
+ 
+-/** A finite non-negative number of seconds, or the explicit unavailable label. */
+-export function formatSeconds(value: number | null): string {
+-  if (value === null || !Number.isFinite(value) || value < 0) return UNAVAILABLE;
+-  return `${Math.round(value)}s`;
+-}
+-
+-/** An ISO timestamp, or the explicit unavailable label. */
++/** A moment as a person says it, or the explicit unavailable label. */
+ export function formatTimestamp(value: string | null): string {
+-  return value === null || value.length === 0 ? UNAVAILABLE : value;
++  return value === null || value.length === 0 ? UNAVAILABLE : timeWords(value);
+ }
+ 
+ /** A nullable planner attribution, never inferred from configuration. */
+@@ -45,8 +41,8 @@ export function coverageText(coverage: WebCoverage): string {
+   return `${formatCount(coverage.reported)} of ${formatCount(coverage.total)}`;
+ }
+ 
+-/** A number of seconds as `42s` or `12 min`, or the explicit unavailable label. */
++/** How long something took or has run, or the explicit unavailable label. */
+ export function elapsedText(seconds: number | null): string {
+   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return UNAVAILABLE;
+-  return seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)} min`;
++  return timeText(seconds);
+ }
+diff --git a/packages/ui/src/changes/list-model.ts b/packages/ui/src/changes/list-model.ts
+index 6666220d..84974b58 100644
+--- a/packages/ui/src/changes/list-model.ts
++++ b/packages/ui/src/changes/list-model.ts
+@@ -9,10 +9,11 @@ import {
+ } from '../change/state-model.js';
+ import type { WebGraph } from '../contracts.js';
+ import { formatCost } from '../format.js';
++import { timeWords } from '../home/format.js';
+ 
+ /**
+  * The changes list model: pure functions that turn graph change nodes into the
+- * rows the list draws, with no I/O, no clock and no React.
++ * rows the list draws, with no I/O and no React.
+  */
+ 
+ type WebChangeNode = WebGraph['changes'][number];
+@@ -41,16 +42,27 @@ function taskText(node: WebChangeNode): string {
+   return `${node.doneCount ?? 0} of ${node.taskCount} ${noun} done`;
+ }
+ 
+-function noteOf(node: WebChangeNode, open: boolean): string {
++/**
++ * What planning and building cost together. A total that misses some of it says
++ * `at least`. Null when nothing ran, so there is no cost to miss.
++ */
++function costText({ planning, execution }: WebChangeNode): string | null {
++  const total = planning.costCoverage.total + execution.costCoverage.total;
++  if (total === 0) return null;
++  const reported = planning.costCoverage.reported + execution.costCoverage.reported;
++  const cost = formatCost((planning.cost ?? 0) + (execution.cost ?? 0), { reported, total });
++  return reported > 0 && reported < total ? `cost at least ${cost}` : `cost ${cost}`;
++}
++
++function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: string): string {
+   const parts = [taskText(node)];
+-  if (open && node.nextStep?.detail) parts.push(node.nextStep.detail);
++  // The state already says that a finished change has not landed.
++  const detail = node.nextStep?.state === 'archived' ? null : node.nextStep?.detail;
++  if (open && detail) parts.push(detail);
+   if (node.rejection) parts.push(node.rejection.reason);
+-  for (const kind of ['planning', 'execution'] as const) {
+-    const { cost, costCoverage } = node[kind];
+-    // Nothing ran, so there is no cost to miss.
+-    if (costCoverage.total > 0) parts.push(`${kind} ${formatCost(cost, costCoverage)}`);
+-  }
+-  if (node.landed) parts.push(`archived ${node.landed.slice(0, 10)}`);
++  const cost = costText(node);
++  if (cost) parts.push(cost);
++  if (node.landed) parts.push(`finished ${timeWords(node.landed, now, timeZone)}`);
+   return parts.join(' · ');
+ }
+ 
+@@ -62,7 +74,11 @@ function noteOf(node: WebChangeNode, open: boolean): string {
+  * @adr 020
+  * @adr 036
+  */
+-export function changeSummary(node: WebChangeNode): ChangeSummary {
++export function changeSummary(
++  node: WebChangeNode,
++  now = Date.now(),
++  timeZone?: string,
++): ChangeSummary {
+   const state = nodeState(node);
+   const open = groupOf(node) === 'open';
+   return {
+@@ -72,7 +88,7 @@ export function changeSummary(node: WebChangeNode): ChangeSummary {
+     status: STATE_LABEL[state],
+     tone: STATE_TONE[state],
+     live: isLive(state),
+-    note: noteOf(node, open),
++    note: noteOf(node, open, now, timeZone),
+     steps: open ? (node.taskStates ?? []).map(taskStep) : [],
+   };
+ }
+diff --git a/packages/ui/src/home/format.ts b/packages/ui/src/home/format.ts
+index bb374336..d255246e 100644
+--- a/packages/ui/src/home/format.ts
++++ b/packages/ui/src/home/format.ts
+@@ -16,12 +16,14 @@ function parts(at: Date, timeZone: string | undefined): Record<string, string> {
+ 
+ /**
+  * A moment as a person says it: `today 21:07`, `yesterday 10:07`, `28 Dec 23:07`,
+- * and with its year when that is another one. In the viewer's time zone.
++ * and with its year when that is another one. In the viewer's time zone. A text
++ * that is no time stays as it is.
+  *
+  * @scenario web-inspection: Times as people say them
+  * @adr 020
+  */
+ export function timeWords(iso: string, now = Date.now(), timeZone?: string): string {
++  if (Number.isNaN(Date.parse(iso))) return iso;
+   const at = parts(new Date(iso), timeZone);
+   const day = (of: Record<string, string>) => `${of.day} ${of.month} ${of.year}`;
+   const clock = `${at.hour}:${at.minute}`;
+diff --git a/packages/ui/src/home/rows-model.ts b/packages/ui/src/home/rows-model.ts
+index a1429106..0ccccda7 100644
+--- a/packages/ui/src/home/rows-model.ts
++++ b/packages/ui/src/home/rows-model.ts
+@@ -1,5 +1,5 @@
+ import type { ChangeSummary } from '../../../design/react/change.js';
+-import { formatSeconds } from '../change/format.js';
++import { elapsedText } from '../change/format.js';
+ import { STATE_LABEL, STATE_TONE } from '../change/state-model.js';
+ import type { Inbox } from '../contracts.js';
+ import { routeToHash } from '../router.js';
+@@ -103,7 +103,7 @@ export function runningRow(item: RunningItem, now = Date.now(), timeZone?: strin
+   const paused = 'pausedUntil' in item;
+   const time = paused
+     ? `starts again ${timeWords(item.pausedUntil, now, timeZone)}`
+-    : `for ${formatSeconds(item.elapsedSeconds)}`;
++    : `for ${elapsedText(item.elapsedSeconds)}`;
+   return {
+     change: {
+       id: item.change.id,
+diff --git a/packages/ui/src/report/words.ts b/packages/ui/src/report/words.ts
+index 386cbc5c..bac93204 100644
+--- a/packages/ui/src/report/words.ts
++++ b/packages/ui/src/report/words.ts
+@@ -81,7 +81,7 @@ export function span(ms: number): string {
+  * @adr 020
+  */
+ export function timeText(seconds: number): string {
+-  if (seconds < 60) return `${Math.round(seconds)} sec`;
++  if (Math.round(seconds) < 60) return `${Math.round(seconds)} sec`;
+   const minutes = Math.round(seconds / 60);
+   if (minutes < 60) return `${minutes} min`;
+   const rest = minutes % 60;
+diff --git a/packages/ui/src/system/part-model.ts b/packages/ui/src/system/part-model.ts
+index ef83b7e6..de6bf50e 100644
+--- a/packages/ui/src/system/part-model.ts
++++ b/packages/ui/src/system/part-model.ts
+@@ -100,7 +100,7 @@ export function partFacts(page: Capability, graph: WebGraph): PartFacts {
+             note: `of ${count(scenarios.length, 'scenario')}`,
+           },
+     ],
+-    open: filterChanges(own, 'open').map(changeSummary),
++    open: filterChanges(own, 'open').map((node) => changeSummary(node)),
+     gaps: gaps.map(({ requirement, scenario }) => ({ requirement, scenario })),
+   };
+ }
+diff --git a/packages/ui/src/system/system-model.ts b/packages/ui/src/system/system-model.ts
+index 341d97bb..ab2358f2 100644
+--- a/packages/ui/src/system/system-model.ts
++++ b/packages/ui/src/system/system-model.ts
+@@ -100,7 +100,7 @@ export function writersOf(graph: WebGraph): Map<string, Set<string>> {
+ }
+ 
+ function nowLayer(site: DocsSite, graph: WebGraph): Layer {
+-  const open = filterChanges(graph.changes, 'open').map(changeSummary);
++  const open = filterChanges(graph.changes, 'open').map((node) => changeSummary(node));
+   const writers = writersOf(graph);
+   const at = (page: Capability) => open.filter(({ id }) => writers.get(page.name)?.has(id));
+   const busy = site.capabilities.filter((page) => at(page).length > 0).length;
+diff --git a/tests/ui-change.test.tsx b/tests/ui-change.test.tsx
+index 67478b16..c3fbe8ca 100644
+--- a/tests/ui-change.test.tsx
++++ b/tests/ui-change.test.tsx
+@@ -9,10 +9,10 @@ import { App, type AppProps } from '../packages/ui/src/app.js';
+ import {
+   UNAVAILABLE,
+   coverageText,
++  elapsedText,
+   formatCost,
+   formatCount,
+   formatExitCode,
+-  formatSeconds,
+   formatTimeout,
+   formatTimestamp,
+   plannerLabel,
+@@ -144,11 +144,14 @@ describe('change formatting', () => {
+     assert.equal(formatCost(1.5), '$1.50');
+     assert.equal(formatCount(Number.NaN), UNAVAILABLE);
+     assert.equal(formatCount(3), '3');
+-    assert.equal(formatSeconds(null), UNAVAILABLE);
+-    assert.equal(formatSeconds(-2), UNAVAILABLE);
+-    assert.equal(formatSeconds(42), '42s');
++    assert.equal(elapsedText(null), UNAVAILABLE);
++    assert.equal(elapsedText(-2), UNAVAILABLE);
++    assert.equal(elapsedText(42), '42 sec');
+     assert.equal(formatTimestamp(null), UNAVAILABLE);
+-    assert.equal(formatTimestamp(ASOF), ASOF);
++    assert.match(
++      formatTimestamp(ASOF),
++      /^(1 Jun|31 May) 2026 \d\d:\d\d$|^(1 Jun|31 May) \d\d:\d\d$/,
++    );
+     assert.equal(plannerLabel(null), UNAVAILABLE);
+     assert.equal(plannerLabel('   '), UNAVAILABLE);
+     assert.equal(plannerLabel('opencode/big-pickle'), 'opencode/big-pickle');
+@@ -248,7 +251,7 @@ describe('change evidence view', () => {
+     const html = renderChange(change);
+     assert.match(html, /Location<\/dt><dd>archived<\/dd>/);
+     assert.match(html, /<li>passed by human/);
+-    assert.match(html, /2026-01-04T00:00:00\.000Z/);
++    assert.ok(html.includes(formatTimestamp('2026-01-04T00:00:00.000Z')));
+     assert.match(html, /src\/a\.ts \(modified\): ambiguous/);
+     assert.match(html, /<li>requeued by human/);
+     assert.match(html, /src\/d\.ts \(deleted\): unknown/);
+@@ -278,7 +281,7 @@ describe('change evidence view', () => {
+ 
+   it('renders running start and elapsed seconds from the server-derived document', () => {
+     const html = renderChange(running);
+-    assert.match(html, /Running · 42s/);
++    assert.match(html, /Running · 42 sec/);
+     assert.match(html, /<li class="running">/);
+   });
+ 
+@@ -287,7 +290,7 @@ describe('change evidence view', () => {
+     assert.match(html, /Rejected Change/);
+     assert.match(html, /Location<\/dt><dd>rejected<\/dd>/);
+     assert.match(html, /superseded/);
+-    assert.match(html, /2026-03-01T00:00:00\.000Z/);
++    assert.ok(html.includes(formatTimestamp('2026-03-01T00:00:00.000Z')));
+   });
+ 
+   it('degrades malformed optional evidence to unavailable without hiding valid tasks', () => {
+diff --git a/tests/ui-changes.test.tsx b/tests/ui-changes.test.tsx
+index 778880d8..2186fd5d 100644
+--- a/tests/ui-changes.test.tsx
++++ b/tests/ui-changes.test.tsx
+@@ -50,6 +50,8 @@ const step = (state: NonNullable<WebChangeNode['nextStep']>['state'], detail?: s
+ const active = (state: Parameters<typeof step>[0], detail?: string) =>
+   ({ state: 'active', taskCount: 4, doneCount: 2, nextStep: step(state, detail) }) as const;
+ 
++const NOW = Date.parse('2026-12-31T12:00:00.000Z');
++
+ /** One node for each `change` cell of the "Rows in words" table. */
+ const NODES: Readonly<Record<string, Partial<WebChangeNode>>> = {
+   'active, `unplanned`': active('unplanned'),
+@@ -77,6 +79,21 @@ const NODES: Readonly<Record<string, Partial<WebChangeNode>>> = {
+     planning: observation({ costCoverage: { reported: 0, total: 1 } }),
+     execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 2 } }),
+   },
++  'archived, null, planned for $0.05 and built for $1.25': {
++    state: 'archived',
++    doneCount: 1,
++    nextStep: null,
++    landed: '2026-12-31T09:07:00.000Z',
++    planning: observation({ cost: 0.05, costCoverage: { reported: 1, total: 1 } }),
++    execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 1 } }),
++  },
++  'archived, null, built with no cost reported': {
++    state: 'archived',
++    doneCount: 1,
++    nextStep: null,
++    landed: '2026-12-30T09:07:00.000Z',
++    execution: observation({ costCoverage: { reported: 0, total: 1 } }),
++  },
+   'rejected, null, reason `Not needed`': {
+     state: 'rejected',
+     taskCount: 3,
+@@ -91,7 +108,11 @@ scenario('web-inspection', 'Rows in words', { covers: changeSummary }, async ({
+   await each('it has the status, tone, live dot and note below:', (row) => {
+     const overrides = NODES[row.change];
+     assert.ok(overrides, row.change);
+-    const summary = run(changeNode({ folderKey: '005-demo', title: 'Demo', id: 5, ...overrides }));
++    const summary = run(
++      changeNode({ folderKey: '005-demo', title: 'Demo', id: 5, ...overrides }),
++      NOW,
++      'UTC',
++    );
+     assert.deepEqual(
+       [summary.status, summary.tone, summary.live ? 'yes' : 'no', summary.note],
+       [plain(row.status), plain(row.tone), row.live, plain(row.note)],
+diff --git a/tests/ui-home-rows.test.tsx b/tests/ui-home-rows.test.tsx
+index 08e196ba..c8b931c6 100644
+--- a/tests/ui-home-rows.test.tsx
++++ b/tests/ui-home-rows.test.tsx
+@@ -50,11 +50,11 @@ scenario('web-inspection', 'Running on home', { covers: runningRow }, async ({ r
+   };
+   const { change, href } = run(item, NOW, 'UTC');
+   await then(
+-    'its row reads `Running` and `Task 2: Prices · for 42s`, and links to the change',
++    'its row reads `Running` and `Task 2: Prices · for 42 sec`, and links to the change',
+     () => {
+       assert.deepEqual(
+         [change.status, change.live, change.note],
+-        ['Running', true, 'Task 2: Prices · for 42s'],
++        ['Running', true, 'Task 2: Prices · for 42 sec'],
+       );
+       assert.equal(href, '#/changes/007');
+     },
+diff --git a/tests/ui-home.test.tsx b/tests/ui-home.test.tsx
+index be4720e0..155c15d5 100644
+--- a/tests/ui-home.test.tsx
++++ b/tests/ui-home.test.tsx
+@@ -86,7 +86,7 @@ describe('home view', () => {
+ 
+     const html = render(inbox);
+     assert.match(html, /Running/);
+-    assert.match(html, /Task 2: Running task · for 42s/);
++    assert.match(html, /Task 2: Running task · for 42 sec/);
+     assert.match(html, /href="#\/changes\/010"/);
+   });
+ 
+diff --git a/tests/ui-land.test.tsx b/tests/ui-land.test.tsx
+index 89e3e320..f085ba1d 100644
+--- a/tests/ui-land.test.tsx
++++ b/tests/ui-land.test.tsx
+@@ -167,7 +167,7 @@ describe('land view sections', () => {
+     assert.match(html, /Task 2/);
+     assert.match(html, /failed/);
+     assert.match(html, /exit 7/);
+-    assert.match(html, /in 3s/);
++    assert.match(html, /in 3 sec/);
+     assert.match(html, /Validator/);
+     assert.match(html, /2 findings/);
+     assert.match(html, /claude\/claude-opus-5-5/);
+diff --git a/tests/ui-page-model.test.tsx b/tests/ui-page-model.test.tsx
+index c614774b..0a699d60 100644
+--- a/tests/ui-page-model.test.tsx
++++ b/tests/ui-page-model.test.tsx
+@@ -245,11 +245,11 @@ describe('Progress line', () => {
+   }
+ 
+   it('seconds under a minute read as seconds', () => {
+-    assert.equal(progressLine(runningWith(42)), 'Task 2 of 3 running · 42s');
++    assert.equal(progressLine(runningWith(42)), 'Task 2 of 3 running · 42 sec');
+   });
+ 
+   it('60 seconds or more read as whole minutes', () => {
+-    assert.equal(progressLine(runningWith(750)), 'Task 2 of 3 running · 12 min');
++    assert.equal(progressLine(runningWith(750)), 'Task 2 of 3 running · 13 min');
+   });
+ 
+   it('a null elapsed reads unavailable', () => {
+@@ -277,15 +277,15 @@ describe('Planning line', () => {
+   }
+ 
+   it('seconds under a minute read as seconds', () => {
+-    assert.equal(planning('2026-10-14T09:30:42.000Z'), 'Planning on server · 42s');
++    assert.equal(planning('2026-10-14T09:30:42.000Z'), 'Planning on server · 42 sec');
+   });
+ 
+   it('60 seconds or more read as whole minutes', () => {
+-    assert.equal(planning('2026-10-14T09:42:30.000Z'), 'Planning on server · 12 min');
++    assert.equal(planning('2026-10-14T09:42:30.000Z'), 'Planning on server · 13 min');
+   });
+ 
+   it('a start after now clamps to zero seconds', () => {
+-    assert.equal(planning('2026-10-14T09:29:00.000Z'), 'Planning on server · 0s');
++    assert.equal(planning('2026-10-14T09:29:00.000Z'), 'Planning on server · 0 sec');
+   });
+ 
+   it('a missing planRun reads unavailable', () => {
+diff --git a/tests/ui-start-planning.test.tsx b/tests/ui-start-planning.test.tsx
+index 1a705174..2094b4b1 100644
+--- a/tests/ui-start-planning.test.tsx
++++ b/tests/ui-start-planning.test.tsx
+@@ -239,7 +239,7 @@ describe('Planning top block', () => {
+       },
+     });
+     const html = render(createElement(ChangeView, { change }));
+-    assert.match(html, /Planning on server · 12 min</);
++    assert.match(html, /Planning on server · 13 min</);
+     assert.ok(html.includes('The plan comes back here when it lints clean.'));
+     assert.equal(html.includes('Copy hand-off'), false);
+     assert.equal(html.includes('Start planning'), false);

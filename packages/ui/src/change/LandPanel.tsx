@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Raw } from '../../../design/react/basics.js';
 import type { LandDisclosure, LandGate, LandView } from '../contracts.js';
+import { elapsedText } from './format.js';
 import { diffLine, gateName, landHeadline } from './land-model.js';
 
 function Part({
@@ -19,9 +20,9 @@ const None = ({ text = 'None' }: { readonly text?: string }): ReactElement => (
   <p className="osq-note">{text}</p>
 );
 
-/** `Task 2: failed in 3s, exit 7`, with the command under it. */
+/** `Task 2: failed in 3 sec, exit 7`, with the command under it. */
 function GateItem({ gate }: { readonly gate: LandGate }): ReactElement {
-  const time = gate.durationSeconds === null ? '' : ` in ${Math.round(gate.durationSeconds)}s`;
+  const time = gate.durationSeconds === null ? '' : ` in ${elapsedText(gate.durationSeconds)}`;
   const exit = gate.outcome === 'failed' && gate.exitCode !== null ? `, exit ${gate.exitCode}` : '';
   const findings =
     gate.kind === 'validator' && gate.findings !== null ? `, ${gate.findings} findings` : '';

@@ -9,10 +9,10 @@ import { App, type AppProps } from '../packages/ui/src/app.js';
 import {
   UNAVAILABLE,
   coverageText,
+  elapsedText,
   formatCost,
   formatCount,
   formatExitCode,
-  formatSeconds,
   formatTimeout,
   formatTimestamp,
   plannerLabel,
@@ -144,11 +144,14 @@ describe('change formatting', () => {
     assert.equal(formatCost(1.5), '$1.50');
     assert.equal(formatCount(Number.NaN), UNAVAILABLE);
     assert.equal(formatCount(3), '3');
-    assert.equal(formatSeconds(null), UNAVAILABLE);
-    assert.equal(formatSeconds(-2), UNAVAILABLE);
-    assert.equal(formatSeconds(42), '42s');
+    assert.equal(elapsedText(null), UNAVAILABLE);
+    assert.equal(elapsedText(-2), UNAVAILABLE);
+    assert.equal(elapsedText(42), '42 sec');
     assert.equal(formatTimestamp(null), UNAVAILABLE);
-    assert.equal(formatTimestamp(ASOF), ASOF);
+    assert.match(
+      formatTimestamp(ASOF),
+      /^(1 Jun|31 May) 2026 \d\d:\d\d$|^(1 Jun|31 May) \d\d:\d\d$/,
+    );
     assert.equal(plannerLabel(null), UNAVAILABLE);
     assert.equal(plannerLabel('   '), UNAVAILABLE);
     assert.equal(plannerLabel('opencode/big-pickle'), 'opencode/big-pickle');
@@ -248,7 +251,7 @@ describe('change evidence view', () => {
     const html = renderChange(change);
     assert.match(html, /Location<\/dt><dd>archived<\/dd>/);
     assert.match(html, /<li>passed by human/);
-    assert.match(html, /2026-01-04T00:00:00\.000Z/);
+    assert.ok(html.includes(formatTimestamp('2026-01-04T00:00:00.000Z')));
     assert.match(html, /src\/a\.ts \(modified\): ambiguous/);
     assert.match(html, /<li>requeued by human/);
     assert.match(html, /src\/d\.ts \(deleted\): unknown/);
@@ -278,7 +281,7 @@ describe('change evidence view', () => {
 
   it('renders running start and elapsed seconds from the server-derived document', () => {
     const html = renderChange(running);
-    assert.match(html, /Running · 42s/);
+    assert.match(html, /Running · 42 sec/);
     assert.match(html, /<li class="running">/);
   });
 
@@ -287,7 +290,7 @@ describe('change evidence view', () => {
     assert.match(html, /Rejected Change/);
     assert.match(html, /Location<\/dt><dd>rejected<\/dd>/);
     assert.match(html, /superseded/);
-    assert.match(html, /2026-03-01T00:00:00\.000Z/);
+    assert.ok(html.includes(formatTimestamp('2026-03-01T00:00:00.000Z')));
   });
 
   it('degrades malformed optional evidence to unavailable without hiding valid tasks', () => {

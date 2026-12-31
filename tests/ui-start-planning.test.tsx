@@ -239,7 +239,7 @@ describe('Planning top block', () => {
       },
     });
     const html = render(createElement(ChangeView, { change }));
-    assert.match(html, /Planning on server · 12 min</);
+    assert.match(html, /Planning on server · 13 min</);
     assert.ok(html.includes('The plan comes back here when it lints clean.'));
     assert.equal(html.includes('Copy hand-off'), false);
     assert.equal(html.includes('Start planning'), false);

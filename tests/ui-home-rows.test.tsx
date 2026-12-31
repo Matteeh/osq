@@ -50,11 +50,11 @@ scenario('web-inspection', 'Running on home', { covers: runningRow }, async ({ r
   };
   const { change, href } = run(item, NOW, 'UTC');
   await then(
-    'its row reads `Running` and `Task 2: Prices · for 42s`, and links to the change',
+    'its row reads `Running` and `Task 2: Prices · for 42 sec`, and links to the change',
     () => {
       assert.deepEqual(
         [change.status, change.live, change.note],
-        ['Running', true, 'Task 2: Prices · for 42s'],
+        ['Running', true, 'Task 2: Prices · for 42 sec'],
       );
       assert.equal(href, '#/changes/007');
     },

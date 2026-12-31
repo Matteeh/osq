@@ -81,7 +81,7 @@ export function span(ms: number): string {
  * @adr 020
  */
 export function timeText(seconds: number): string {
-  if (seconds < 60) return `${Math.round(seconds)} sec`;
+  if (Math.round(seconds) < 60) return `${Math.round(seconds)} sec`;
   const minutes = Math.round(seconds / 60);
   if (minutes < 60) return `${minutes} min`;
   const rest = minutes % 60;

@@ -16,12 +16,14 @@ function parts(at: Date, timeZone: string | undefined): Record<string, string> {
 
 /**
  * A moment as a person says it: `today 21:07`, `yesterday 10:07`, `28 Dec 23:07`,
- * and with its year when that is another one. In the viewer's time zone.
+ * and with its year when that is another one. In the viewer's time zone. A text
+ * that is no time stays as it is.
  *
  * @scenario web-inspection: Times as people say them
  * @adr 020
  */
 export function timeWords(iso: string, now = Date.now(), timeZone?: string): string {
+  if (Number.isNaN(Date.parse(iso))) return iso;
   const at = parts(new Date(iso), timeZone);
   const day = (of: Record<string, string>) => `${of.day} ${of.month} ${of.year}`;
   const clock = `${at.hour}:${at.minute}`;

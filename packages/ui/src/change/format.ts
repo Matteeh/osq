@@ -1,5 +1,7 @@
 import type { WebCoverage } from '../../../../src/core/web/web-data-types.js';
 import { formatCost } from '../format.js';
+import { timeWords } from '../home/format.js';
+import { timeText } from '../report/words.js';
 
 export { formatCost };
 
@@ -12,15 +14,9 @@ export function formatCount(value: number | null): string {
   return String(Math.trunc(value));
 }
 
-/** A finite non-negative number of seconds, or the explicit unavailable label. */
-export function formatSeconds(value: number | null): string {
-  if (value === null || !Number.isFinite(value) || value < 0) return UNAVAILABLE;
-  return `${Math.round(value)}s`;
-}
-
-/** An ISO timestamp, or the explicit unavailable label. */
+/** A moment as a person says it, or the explicit unavailable label. */
 export function formatTimestamp(value: string | null): string {
-  return value === null || value.length === 0 ? UNAVAILABLE : value;
+  return value === null || value.length === 0 ? UNAVAILABLE : timeWords(value);
 }
 
 /** A nullable planner attribution, never inferred from configuration. */
@@ -45,8 +41,8 @@ export function coverageText(coverage: WebCoverage): string {
   return `${formatCount(coverage.reported)} of ${formatCount(coverage.total)}`;
 }
 
-/** A number of seconds as `42s` or `12 min`, or the explicit unavailable label. */
+/** How long something took or has run, or the explicit unavailable label. */
 export function elapsedText(seconds: number | null): string {
   if (seconds === null || !Number.isFinite(seconds) || seconds < 0) return UNAVAILABLE;
-  return seconds < 60 ? `${Math.round(seconds)}s` : `${Math.floor(seconds / 60)} min`;
+  return timeText(seconds);
 }

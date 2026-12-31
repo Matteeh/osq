@@ -245,11 +245,11 @@ describe('Progress line', () => {
   }
 
   it('seconds under a minute read as seconds', () => {
-    assert.equal(progressLine(runningWith(42)), 'Task 2 of 3 running · 42s');
+    assert.equal(progressLine(runningWith(42)), 'Task 2 of 3 running · 42 sec');
   });
 
   it('60 seconds or more read as whole minutes', () => {
-    assert.equal(progressLine(runningWith(750)), 'Task 2 of 3 running · 12 min');
+    assert.equal(progressLine(runningWith(750)), 'Task 2 of 3 running · 13 min');
   });
 
   it('a null elapsed reads unavailable', () => {
@@ -277,15 +277,15 @@ describe('Planning line', () => {
   }
 
   it('seconds under a minute read as seconds', () => {
-    assert.equal(planning('2026-10-14T09:30:42.000Z'), 'Planning on server · 42s');
+    assert.equal(planning('2026-10-14T09:30:42.000Z'), 'Planning on server · 42 sec');
   });
 
   it('60 seconds or more read as whole minutes', () => {
-    assert.equal(planning('2026-10-14T09:42:30.000Z'), 'Planning on server · 12 min');
+    assert.equal(planning('2026-10-14T09:42:30.000Z'), 'Planning on server · 13 min');
   });
 
   it('a start after now clamps to zero seconds', () => {
-    assert.equal(planning('2026-10-14T09:29:00.000Z'), 'Planning on server · 0s');
+    assert.equal(planning('2026-10-14T09:29:00.000Z'), 'Planning on server · 0 sec');
   });
 
   it('a missing planRun reads unavailable', () => {

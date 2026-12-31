@@ -9,10 +9,11 @@ import {
 } from '../change/state-model.js';
 import type { WebGraph } from '../contracts.js';
 import { formatCost } from '../format.js';
+import { timeWords } from '../home/format.js';
 
 /**
  * The changes list model: pure functions that turn graph change nodes into the
- * rows the list draws, with no I/O, no clock and no React.
+ * rows the list draws, with no I/O and no React.
  */
 
 type WebChangeNode = WebGraph['changes'][number];
@@ -41,16 +42,27 @@ function taskText(node: WebChangeNode): string {
   return `${node.doneCount ?? 0} of ${node.taskCount} ${noun} done`;
 }
 
-function noteOf(node: WebChangeNode, open: boolean): string {
+/**
+ * What planning and building cost together. A total that misses some of it says
+ * `at least`. Null when nothing ran, so there is no cost to miss.
+ */
+function costText({ planning, execution }: WebChangeNode): string | null {
+  const total = planning.costCoverage.total + execution.costCoverage.total;
+  if (total === 0) return null;
+  const reported = planning.costCoverage.reported + execution.costCoverage.reported;
+  const cost = formatCost((planning.cost ?? 0) + (execution.cost ?? 0), { reported, total });
+  return reported > 0 && reported < total ? `cost at least ${cost}` : `cost ${cost}`;
+}
+
+function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: string): string {
   const parts = [taskText(node)];
-  if (open && node.nextStep?.detail) parts.push(node.nextStep.detail);
+  // The state already says that a finished change has not landed.
+  const detail = node.nextStep?.state === 'archived' ? null : node.nextStep?.detail;
+  if (open && detail) parts.push(detail);
   if (node.rejection) parts.push(node.rejection.reason);
-  for (const kind of ['planning', 'execution'] as const) {
-    const { cost, costCoverage } = node[kind];
-    // Nothing ran, so there is no cost to miss.
-    if (costCoverage.total > 0) parts.push(`${kind} ${formatCost(cost, costCoverage)}`);
-  }
-  if (node.landed) parts.push(`archived ${node.landed.slice(0, 10)}`);
+  const cost = costText(node);
+  if (cost) parts.push(cost);
+  if (node.landed) parts.push(`finished ${timeWords(node.landed, now, timeZone)}`);
   return parts.join(' · ');
 }
 
@@ -62,7 +74,11 @@ function noteOf(node: WebChangeNode, open: boolean): string {
  * @adr 020
  * @adr 036
  */
-export function changeSummary(node: WebChangeNode): ChangeSummary {
+export function changeSummary(
+  node: WebChangeNode,
+  now = Date.now(),
+  timeZone?: string,
+): ChangeSummary {
   const state = nodeState(node);
   const open = groupOf(node) === 'open';
   return {
@@ -72,7 +88,7 @@ export function changeSummary(node: WebChangeNode): ChangeSummary {
     status: STATE_LABEL[state],
     tone: STATE_TONE[state],
     live: isLive(state),
-    note: noteOf(node, open),
+    note: noteOf(node, open, now, timeZone),
     steps: open ? (node.taskStates ?? []).map(taskStep) : [],
   };
 }

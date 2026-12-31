@@ -86,7 +86,7 @@ describe('home view', () => {
 
     const html = render(inbox);
     assert.match(html, /Running/);
-    assert.match(html, /Task 2: Running task · for 42s/);
+    assert.match(html, /Task 2: Running task · for 42 sec/);
     assert.match(html, /href="#\/changes\/010"/);
   });
 

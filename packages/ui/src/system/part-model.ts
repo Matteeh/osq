@@ -100,7 +100,7 @@ export function partFacts(page: Capability, graph: WebGraph): PartFacts {
             note: `of ${count(scenarios.length, 'scenario')}`,
           },
     ],
-    open: filterChanges(own, 'open').map(changeSummary),
+    open: filterChanges(own, 'open').map((node) => changeSummary(node)),
     gaps: gaps.map(({ requirement, scenario }) => ({ requirement, scenario })),
   };
 }

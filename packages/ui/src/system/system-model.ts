@@ -100,7 +100,7 @@ export function writersOf(graph: WebGraph): Map<string, Set<string>> {
 }
 
 function nowLayer(site: DocsSite, graph: WebGraph): Layer {
-  const open = filterChanges(graph.changes, 'open').map(changeSummary);
+  const open = filterChanges(graph.changes, 'open').map((node) => changeSummary(node));
   const writers = writersOf(graph);
   const at = (page: Capability) => open.filter(({ id }) => writers.get(page.name)?.has(id));
   const busy = site.capabilities.filter((page) => at(page).length > 0).length;

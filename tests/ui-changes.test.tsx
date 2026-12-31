@@ -50,6 +50,8 @@ const step = (state: NonNullable<WebChangeNode['nextStep']>['state'], detail?: s
 const active = (state: Parameters<typeof step>[0], detail?: string) =>
   ({ state: 'active', taskCount: 4, doneCount: 2, nextStep: step(state, detail) }) as const;
 
+const NOW = Date.parse('2026-12-31T12:00:00.000Z');
+
 /** One node for each `change` cell of the "Rows in words" table. */
 const NODES: Readonly<Record<string, Partial<WebChangeNode>>> = {
   'active, `unplanned`': active('unplanned'),
@@ -77,6 +79,21 @@ const NODES: Readonly<Record<string, Partial<WebChangeNode>>> = {
     planning: observation({ costCoverage: { reported: 0, total: 1 } }),
     execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 2 } }),
   },
+  'archived, null, planned for $0.05 and built for $1.25': {
+    state: 'archived',
+    doneCount: 1,
+    nextStep: null,
+    landed: '2026-12-31T09:07:00.000Z',
+    planning: observation({ cost: 0.05, costCoverage: { reported: 1, total: 1 } }),
+    execution: observation({ cost: 1.25, costCoverage: { reported: 1, total: 1 } }),
+  },
+  'archived, null, built with no cost reported': {
+    state: 'archived',
+    doneCount: 1,
+    nextStep: null,
+    landed: '2026-12-30T09:07:00.000Z',
+    execution: observation({ costCoverage: { reported: 0, total: 1 } }),
+  },
   'rejected, null, reason `Not needed`': {
     state: 'rejected',
     taskCount: 3,
@@ -91,7 +108,11 @@ scenario('web-inspection', 'Rows in words', { covers: changeSummary }, async ({ 
   await each('it has the status, tone, live dot and note below:', (row) => {
     const overrides = NODES[row.change];
     assert.ok(overrides, row.change);
-    const summary = run(changeNode({ folderKey: '005-demo', title: 'Demo', id: 5, ...overrides }));
+    const summary = run(
+      changeNode({ folderKey: '005-demo', title: 'Demo', id: 5, ...overrides }),
+      NOW,
+      'UTC',
+    );
     assert.deepEqual(
       [summary.status, summary.tone, summary.live ? 'yes' : 'no', summary.note],
       [plain(row.status), plain(row.tone), row.live, plain(row.note)],

@@ -1,5 +1,5 @@
 import type { ChangeSummary } from '../../../design/react/change.js';
-import { formatSeconds } from '../change/format.js';
+import { elapsedText } from '../change/format.js';
 import { STATE_LABEL, STATE_TONE } from '../change/state-model.js';
 import type { Inbox } from '../contracts.js';
 import { routeToHash } from '../router.js';
@@ -103,7 +103,7 @@ export function runningRow(item: RunningItem, now = Date.now(), timeZone?: strin
   const paused = 'pausedUntil' in item;
   const time = paused
     ? `starts again ${timeWords(item.pausedUntil, now, timeZone)}`
-    : `for ${formatSeconds(item.elapsedSeconds)}`;
+    : `for ${elapsedText(item.elapsedSeconds)}`;
   return {
     change: {
       id: item.change.id,
