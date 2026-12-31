@@ -8,7 +8,7 @@ import { count } from '../report/words.js';
  * part. Pure functions over the docs and the graph, with no I/O and no React.
  */
 
-type Capability = DocsSite['capabilities'][number];
+export type Capability = DocsSite['capabilities'][number];
 
 export type SystemLayer = 'now' | 'decisions' | 'gaps' | 'trouble';
 
@@ -76,8 +76,21 @@ type Say = (page: Capability) => Omit<SystemPart, 'id' | 'changes'> & {
 };
 type Layer = { readonly summary: string; readonly say: Say };
 
+/** The scenarios of a part that a test should name, or null when its code is not linked. */
+export const checkedScenarios = (page: Capability): Capability['codeMap'] =>
+  page.codeMap?.filter((entry) => entry.requirement !== OWNERSHIP) ?? null;
+
+/** How many tasks of these changes there were, and how many needed another try. */
+export function triesOf(changes: readonly WebGraph['changes'][number][]) {
+  const passes = changes
+    .filter((node) => node.state === 'archived')
+    .map((node) => node.execution.firstAttemptPass);
+  const all = passes.reduce((sum, pass) => sum + pass.total, 0);
+  return { all, again: all - passes.reduce((sum, pass) => sum + pass.reported, 0) };
+}
+
 /** The changes that write each part, by the graph's own links. */
-function writersOf(graph: WebGraph): Map<string, Set<string>> {
+export function writersOf(graph: WebGraph): Map<string, Set<string>> {
   const writers = new Map<string, Set<string>>();
   for (const edge of graph.edges) {
     if (edge.kind !== 'writes') continue;
@@ -120,9 +133,8 @@ function decisionsLayer(site: DocsSite, number: string | null): Layer {
 
 function gapsLayer(site: DocsSite): Layer {
   const gaps = (page: Capability): [missing: number, all: number] | null => {
-    if (page.codeMap === null) return null;
-    const checked = page.codeMap.filter((entry) => entry.requirement !== OWNERSHIP);
-    return [checked.filter((entry) => entry.tests.length === 0).length, checked.length];
+    const checked = checkedScenarios(page);
+    return checked && [checked.filter((entry) => entry.tests.length === 0).length, checked.length];
   };
   const missing = site.capabilities.map((page) => gaps(page)?.[0] ?? 0).filter((size) => size > 0);
   const all = missing.reduce((sum, size) => sum + size, 0);
@@ -143,16 +155,9 @@ function gapsLayer(site: DocsSite): Layer {
 
 function troubleLayer(site: DocsSite, graph: WebGraph): Layer {
   const writers = writersOf(graph);
-  const tries = new Map(
-    graph.changes
-      .filter((node) => node.state === 'archived')
-      .map((node) => [node.folderKey, node.execution.firstAttemptPass]),
-  );
-  const of = ({ name }: Capability): { again: number; all: number } => {
-    const own = [...(writers.get(name) ?? [])].flatMap((id) => tries.get(id) ?? []);
-    const all = own.reduce((sum, pass) => sum + pass.total, 0);
-    return { all, again: all - own.reduce((sum, pass) => sum + pass.reported, 0) };
-  };
+  const nodes = new Map(graph.changes.map((node) => [node.folderKey, node]));
+  const of = ({ name }: Capability): { again: number; all: number } =>
+    triesOf([...(writers.get(name) ?? [])].flatMap((id) => nodes.get(id) ?? []));
   const worst = site.capabilities
     .map((page) => ({ name: page.name, ...of(page) }))
     .filter(({ again, all }) => again > 0 && all >= ENOUGH_TASKS)

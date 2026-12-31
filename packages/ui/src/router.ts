@@ -3,6 +3,7 @@ export type Route =
   | { readonly name: 'home' }
   | { readonly name: 'changes' }
   | { readonly name: 'system' }
+  | { readonly name: 'system-part'; readonly part: string }
   | { readonly name: 'report' }
   | { readonly name: 'docs' }
   | { readonly name: 'docs-capability'; readonly capability: string }
@@ -15,6 +16,7 @@ export const SYSTEM_ROUTE: Route = { name: 'system' };
 export const REPORT_ROUTE: Route = { name: 'report' };
 export const DOCS_ROUTE: Route = { name: 'docs' };
 
+const SYSTEM_PART_PREFIX = '/system/';
 const CHANGES_PATH = '/changes';
 const CHANGE_PREFIX = '/changes/';
 const DOCS_PATH = '/docs';
@@ -26,12 +28,16 @@ const HASH_PREFIX = '#';
  * Render a route as its canonical location hash.
  *
  * @scenario web-inspection: Docs routes
+ * @scenario web-inspection: Address of a part
  * @adr 013
  */
 export function routeToHash(route: Route): string {
   if (route.name === 'home') return `${HASH_PREFIX}/`;
   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
   if (route.name === 'system') return `${HASH_PREFIX}/system`;
+  if (route.name === 'system-part') {
+    return `${HASH_PREFIX}${SYSTEM_PART_PREFIX}${encodeURIComponent(route.part)}`;
+  }
   if (route.name === 'report') return `${HASH_PREFIX}/report`;
   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
   if (route.name === 'docs-capability') {
@@ -63,6 +69,7 @@ export function decodeFolderKey(encoded: string): string | null {
  * unusable one falls back to the home route.
  *
  * @scenario web-inspection: Docs routes
+ * @scenario web-inspection: Address of a part
  * @adr 013
  */
 export function parseHash(hash: string): Route | null {
@@ -73,6 +80,10 @@ export function parseHash(hash: string): Route | null {
   if (raw === '/system') return SYSTEM_ROUTE;
   if (raw === '/report') return REPORT_ROUTE;
   if (raw === DOCS_PATH) return DOCS_ROUTE;
+  if (raw.startsWith(SYSTEM_PART_PREFIX)) {
+    const part = decodeFolderKey(raw.slice(SYSTEM_PART_PREFIX.length));
+    return part === null ? null : { name: 'system-part', part };
+  }
   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {
     const capability = decodeFolderKey(raw.slice(DOCS_CAPABILITY_PREFIX.length));
     return capability === null ? null : { name: 'docs-capability', capability };

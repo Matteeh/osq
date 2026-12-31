@@ -1,4 +1,4 @@
-import type { DocsSite, SetupDocument, StepsDocument } from './contracts.js';
+import type { DocsSite, LinksDocument, SetupDocument, StepsDocument } from './contracts.js';
 import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
 import * as is from './data-guards.js';
 import type { Route } from './router.js';
@@ -36,6 +36,7 @@ export interface DashboardSnapshot {
   /** Null when the server has no such document, like the TypeScript one. */
   readonly steps?: StepsDocument | null;
   readonly setup?: SetupDocument | null;
+  readonly links?: LinksDocument | null;
 }
 
 export interface DashboardDataOptions {
@@ -69,24 +70,7 @@ export interface DashboardData {
 
 const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
 const EVENTS_PATH = '/api/events';
-const DOCS_ROUTE_NAMES = new Set(['system', 'docs', 'docs-capability', 'docs-adr']);
-
-/** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
-export function parseChangedIds(data: string): number[] | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(data);
-  } catch {
-    return null;
-  }
-  if (!is.isObject(parsed) || !Array.isArray(parsed.ids)) return null;
-  const ids = new Set<number>();
-  for (const value of parsed.ids) {
-    if (typeof value !== 'number' || !Number.isInteger(value)) return null;
-    ids.add(value);
-  }
-  return [...ids].sort((a, b) => a - b);
-}
+const DOCS_ROUTE_NAMES = new Set(['system', 'system-part', 'docs', 'docs-capability', 'docs-adr']);
 
 function resolveInline(options: DashboardDataOptions): OsqInlineData | null {
   if (options.inline !== undefined) return options.inline;
@@ -126,7 +110,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     source = new events(`${base}${EVENTS_PATH}`);
     source.addEventListener('changed', (event) => {
       if (closed) return;
-      const ids = parseChangedIds(event.data);
+      const ids = is.parseChangedIds(event.data);
       if (ids === null) return;
       void run(() => refreshDocuments(ids));
     });
@@ -175,7 +159,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
-    if (next.name === 'system') return loadSystem();
+    if (next.name === 'system' || next.name === 'system-part') return loadSystem();
     if (next.name === 'report') return loadReport();
     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
     return getDocs().then((docs) => ({ docs }));
@@ -190,6 +174,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     const third = await run(() => getExtra('/api/steps', is.isSteps).then((steps) => ({ steps })));
     if (route !== next) return third;
     return run(() => getExtra('/api/setup', is.isSetup).then((setup) => ({ setup })));
+  }
+
+  /** The page of a part is there before the slower question of who uses it is answered. */
+  async function loadPart(next: Route): Promise<DashboardSnapshot> {
+    const first = await run(() => loadRoute(next));
+    if (route !== next) return first;
+    return run(() => getExtra('/api/links', is.isLinks).then((links) => ({ links })));
   }
 
   async function loadSystem(): Promise<Partial<DashboardSnapshot>> {
@@ -228,7 +219,8 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
     inline: inline !== null,
     load(next) {
       route = next;
-      return next.name === 'home' ? loadHome(next) : run(() => loadRoute(next));
+      if (next.name === 'home') return loadHome(next);
+      return next.name === 'system-part' ? loadPart(next) : run(() => loadRoute(next));
     },
     snapshot: () => snapshot,
     subscribe(listener) {

@@ -55,3 +55,75 @@
 .system-decision {
   max-width: 420px;
 }
+.system-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+/* Who uses a part, the part, and what it uses, with an arrow in each gap. */
+.system-uses {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s6);
+}
+.system-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.system-names a {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r2);
+  background: var(--surface);
+  color: var(--fg);
+  text-decoration: none;
+}
+.system-names a:hover {
+  border-color: var(--accent);
+}
+.osq-card.system-this {
+  position: relative;
+  width: auto;
+  margin: 0;
+  border: 2px solid var(--accent);
+}
+.system-this::before,
+.system-this::after {
+  content: "→";
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 6px);
+  color: var(--accent);
+  font-size: var(--t4);
+  line-height: 0;
+}
+.system-this::after {
+  right: auto;
+  left: calc(100% + 6px);
+}
+@media (max-width: 760px) {
+  .system-uses {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .system-this::before,
+  .system-this::after {
+    content: "↓";
+    top: auto;
+    right: 50%;
+    bottom: calc(100% + 16px);
+  }
+  .system-this::after {
+    top: calc(100% + 16px);
+    right: 50%;
+    bottom: auto;
+    left: auto;
+  }
+}

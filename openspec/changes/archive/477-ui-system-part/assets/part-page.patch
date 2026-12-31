@@ -1,0 +1,996 @@
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index a154ecb9..4cec66d0 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -14,7 +14,7 @@ import { ReportView } from './report/index.js';
+ import type { Route } from './router.js';
+ import { routeToHash } from './router.js';
+ import { ServerHeader, ServicePanel } from './server/index.js';
+-import { type SystemPick, SystemView } from './system/index.js';
++import { PartView, type SystemPick, SystemView } from './system/index.js';
+ 
+ export interface AppProps {
+   readonly route: Route;
+@@ -76,15 +76,19 @@ function ReportRoute({
+ 
+ function SystemRoute({
+   documents,
++  part,
+   pick,
+   onPick,
+ }: {
+   readonly documents: DashboardSnapshot;
++  /** The part that is open, or none for the whole map. */
++  readonly part?: string;
+   readonly pick: SystemPick;
+   readonly onPick: (pick: SystemPick) => void;
+ }): ReactElement {
+-  const { docs, graph } = documents;
++  const { docs, graph, links } = documents;
+   if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
++  if (part !== undefined) return <PartView {...{ site: docs, graph, links, name: part }} />;
+   return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
+ }
+ 
+@@ -161,6 +165,15 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
+     case 'system':
+       return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
++    case 'system-part':
++      return (
++        <SystemRoute
++          documents={documents}
++          part={route.part}
++          pick={rest.pick}
++          onPick={rest.onPick}
++        />
++      );
+     case 'report':
+       return <ReportRoute documents={documents} />;
+     case 'change':
+diff --git a/packages/ui/src/contracts.ts b/packages/ui/src/contracts.ts
+index 24ca4d7f..aae4326a 100644
+--- a/packages/ui/src/contracts.ts
++++ b/packages/ui/src/contracts.ts
+@@ -87,6 +87,11 @@ export interface SetupDocument {
+   }[];
+ }
+ 
++/** Which parts use which other parts, as `/api/links` sends it. A part it lacks is not known. */
++export interface LinksDocument {
++  readonly parts: readonly { readonly name: string; readonly uses: readonly string[] }[];
++}
++
+ /**
+  * Optional typed documents inlined into the served page. Each field is
+  * authoritative only when present; a fully supplied route never touches the
+diff --git a/packages/ui/src/data-guards.ts b/packages/ui/src/data-guards.ts
+index 01b5aaec..880f722a 100644
+--- a/packages/ui/src/data-guards.ts
++++ b/packages/ui/src/data-guards.ts
+@@ -1,6 +1,7 @@
+ import type {
+   DocsSite,
+   Inbox,
++  LinksDocument,
+   MetricsReport,
+   SetupDocument,
+   StepsDocument,
+@@ -42,9 +43,31 @@ export const isSetup = (value: unknown): value is SetupDocument =>
+   Array.isArray(value.parts) &&
+   value.parts.every((part) => isObject(part) && Array.isArray(part.stops));
+ 
++export const isLinks = (value: unknown): value is LinksDocument =>
++  isObject(value) &&
++  Array.isArray(value.parts) &&
++  value.parts.every((part) => isObject(part) && Array.isArray(part.uses));
++
+ export const isDocs = (value: unknown): value is DocsSite =>
+   isObject(value) &&
+   'version' in value &&
+   Array.isArray(value.groups) &&
+   Array.isArray(value.capabilities) &&
+   Array.isArray(value.adrs);
++
++/** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
++export function parseChangedIds(data: string): number[] | null {
++  let parsed: unknown;
++  try {
++    parsed = JSON.parse(data);
++  } catch {
++    return null;
++  }
++  if (!isObject(parsed) || !Array.isArray(parsed.ids)) return null;
++  const ids = new Set<number>();
++  for (const value of parsed.ids) {
++    if (typeof value !== 'number' || !Number.isInteger(value)) return null;
++    ids.add(value);
++  }
++  return [...ids].sort((a, b) => a - b);
++}
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index 33773a10..17001804 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -1,4 +1,4 @@
+-import type { DocsSite, SetupDocument, StepsDocument } from './contracts.js';
++import type { DocsSite, LinksDocument, SetupDocument, StepsDocument } from './contracts.js';
+ import type { Inbox, MetricsReport, OsqInlineData, WebChange, WebGraph } from './contracts.js';
+ import * as is from './data-guards.js';
+ import type { Route } from './router.js';
+@@ -36,6 +36,7 @@ export interface DashboardSnapshot {
+   /** Null when the server has no such document, like the TypeScript one. */
+   readonly steps?: StepsDocument | null;
+   readonly setup?: SetupDocument | null;
++  readonly links?: LinksDocument | null;
+ }
+ 
+ export interface DashboardDataOptions {
+@@ -69,24 +70,7 @@ export interface DashboardData {
+ 
+ const EMPTY_SNAPSHOT: DashboardSnapshot = { report: null, graph: null, inbox: null, change: null };
+ const EVENTS_PATH = '/api/events';
+-const DOCS_ROUTE_NAMES = new Set(['system', 'docs', 'docs-capability', 'docs-adr']);
+-
+-/** Parse a `changed` payload into sorted unique ids, or `null` when malformed. */
+-export function parseChangedIds(data: string): number[] | null {
+-  let parsed: unknown;
+-  try {
+-    parsed = JSON.parse(data);
+-  } catch {
+-    return null;
+-  }
+-  if (!is.isObject(parsed) || !Array.isArray(parsed.ids)) return null;
+-  const ids = new Set<number>();
+-  for (const value of parsed.ids) {
+-    if (typeof value !== 'number' || !Number.isInteger(value)) return null;
+-    ids.add(value);
+-  }
+-  return [...ids].sort((a, b) => a - b);
+-}
++const DOCS_ROUTE_NAMES = new Set(['system', 'system-part', 'docs', 'docs-capability', 'docs-adr']);
+ 
+ function resolveInline(options: DashboardDataOptions): OsqInlineData | null {
+   if (options.inline !== undefined) return options.inline;
+@@ -126,7 +110,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     source = new events(`${base}${EVENTS_PATH}`);
+     source.addEventListener('changed', (event) => {
+       if (closed) return;
+-      const ids = parseChangedIds(event.data);
++      const ids = is.parseChangedIds(event.data);
+       if (ids === null) return;
+       void run(() => refreshDocuments(ids));
+     });
+@@ -175,7 +159,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
+     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
+     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
+-    if (next.name === 'system') return loadSystem();
++    if (next.name === 'system' || next.name === 'system-part') return loadSystem();
+     if (next.name === 'report') return loadReport();
+     if (next.name === 'change') return getChange(next.folderKey).then((change) => ({ change }));
+     return getDocs().then((docs) => ({ docs }));
+@@ -192,6 +176,13 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     return run(() => getExtra('/api/setup', is.isSetup).then((setup) => ({ setup })));
+   }
+ 
++  /** The page of a part is there before the slower question of who uses it is answered. */
++  async function loadPart(next: Route): Promise<DashboardSnapshot> {
++    const first = await run(() => loadRoute(next));
++    if (route !== next) return first;
++    return run(() => getExtra('/api/links', is.isLinks).then((links) => ({ links })));
++  }
++
+   async function loadSystem(): Promise<Partial<DashboardSnapshot>> {
+     const [docs, graph] = await Promise.all([getDocs(), getGraph()]);
+     return { docs, graph };
+@@ -228,7 +219,8 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+     inline: inline !== null,
+     load(next) {
+       route = next;
+-      return next.name === 'home' ? loadHome(next) : run(() => loadRoute(next));
++      if (next.name === 'home') return loadHome(next);
++      return next.name === 'system-part' ? loadPart(next) : run(() => loadRoute(next));
+     },
+     snapshot: () => snapshot,
+     subscribe(listener) {
+diff --git a/packages/ui/src/frame/frame-model.ts b/packages/ui/src/frame/frame-model.ts
+index f77fe1f7..dbb5d25b 100644
+--- a/packages/ui/src/frame/frame-model.ts
++++ b/packages/ui/src/frame/frame-model.ts
+@@ -15,13 +15,15 @@ const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
+ ];
+ 
+ /**
+- * The menu entry a route belongs to: a change is under Changes, a docs page under Docs.
++ * The menu entry a route belongs to: a change is under Changes, a part under System, a docs page
++ * under Docs.
+  *
+  * @scenario web-inspection: Menu entry and title of a route
+  * @adr 020
+  */
+ export function menuIdOf(route: Route): MenuId {
+   if (route.name === 'change') return 'changes';
++  if (route.name === 'system-part') return 'system';
+   if (route.name === 'docs-capability' || route.name === 'docs-adr') return 'docs';
+   return route.name;
+ }
+@@ -34,6 +36,7 @@ export function menuIdOf(route: Route): MenuId {
+  */
+ export function pageTitle(route: Route): string {
+   if (route.name === 'change') return `${route.folderKey} · osq`;
++  if (route.name === 'system-part') return `${route.part} · osq`;
+   if (route.name === 'docs-capability') return `${route.capability} · osq`;
+   if (route.name === 'docs-adr') return `ADR ${route.number} · osq`;
+   return `${MENU.find((entry) => entry.id === route.name)?.label} · osq`;
+diff --git a/packages/ui/src/router.ts b/packages/ui/src/router.ts
+index 8c2d1441..24e61d48 100644
+--- a/packages/ui/src/router.ts
++++ b/packages/ui/src/router.ts
+@@ -3,6 +3,7 @@ export type Route =
+   | { readonly name: 'home' }
+   | { readonly name: 'changes' }
+   | { readonly name: 'system' }
++  | { readonly name: 'system-part'; readonly part: string }
+   | { readonly name: 'report' }
+   | { readonly name: 'docs' }
+   | { readonly name: 'docs-capability'; readonly capability: string }
+@@ -15,6 +16,7 @@ export const SYSTEM_ROUTE: Route = { name: 'system' };
+ export const REPORT_ROUTE: Route = { name: 'report' };
+ export const DOCS_ROUTE: Route = { name: 'docs' };
+ 
++const SYSTEM_PART_PREFIX = '/system/';
+ const CHANGES_PATH = '/changes';
+ const CHANGE_PREFIX = '/changes/';
+ const DOCS_PATH = '/docs';
+@@ -26,12 +28,16 @@ const HASH_PREFIX = '#';
+  * Render a route as its canonical location hash.
+  *
+  * @scenario web-inspection: Docs routes
++ * @scenario web-inspection: Address of a part
+  * @adr 013
+  */
+ export function routeToHash(route: Route): string {
+   if (route.name === 'home') return `${HASH_PREFIX}/`;
+   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
+   if (route.name === 'system') return `${HASH_PREFIX}/system`;
++  if (route.name === 'system-part') {
++    return `${HASH_PREFIX}${SYSTEM_PART_PREFIX}${encodeURIComponent(route.part)}`;
++  }
+   if (route.name === 'report') return `${HASH_PREFIX}/report`;
+   if (route.name === 'docs') return `${HASH_PREFIX}${DOCS_PATH}`;
+   if (route.name === 'docs-capability') {
+@@ -63,6 +69,7 @@ export function decodeFolderKey(encoded: string): string | null {
+  * unusable one falls back to the home route.
+  *
+  * @scenario web-inspection: Docs routes
++ * @scenario web-inspection: Address of a part
+  * @adr 013
+  */
+ export function parseHash(hash: string): Route | null {
+@@ -73,6 +80,10 @@ export function parseHash(hash: string): Route | null {
+   if (raw === '/system') return SYSTEM_ROUTE;
+   if (raw === '/report') return REPORT_ROUTE;
+   if (raw === DOCS_PATH) return DOCS_ROUTE;
++  if (raw.startsWith(SYSTEM_PART_PREFIX)) {
++    const part = decodeFolderKey(raw.slice(SYSTEM_PART_PREFIX.length));
++    return part === null ? null : { name: 'system-part', part };
++  }
+   if (raw.startsWith(DOCS_CAPABILITY_PREFIX)) {
+     const capability = decodeFolderKey(raw.slice(DOCS_CAPABILITY_PREFIX.length));
+     return capability === null ? null : { name: 'docs-capability', capability };
+diff --git a/packages/ui/src/system/PartView.tsx b/packages/ui/src/system/PartView.tsx
+new file mode 100644
+index 00000000..c2a1fe29
+--- /dev/null
++++ b/packages/ui/src/system/PartView.tsx
+@@ -0,0 +1,171 @@
++import type { ReactElement, ReactNode } from 'react';
++import { More } from '../../../design/react/basics.js';
++import { ChangeMark } from '../../../design/react/change.js';
++import { Figures } from '../../../design/react/figures.js';
++import { Prose } from '../../../design/react/prose.js';
++import type { DocsSite, LinksDocument, WebGraph } from '../contracts.js';
++import { SYSTEM_ROUTE, routeToHash } from '../router.js';
++import { type PartFacts, type PartUses, partFacts, partUses } from './part-model.js';
++
++export interface PartViewProps {
++  readonly site: DocsSite;
++  readonly graph: WebGraph;
++  /** Missing while it loads, null on a server that cannot tell. */
++  readonly links?: LinksDocument | null;
++  readonly name: string;
++}
++
++function PartLinks({ names }: { readonly names: readonly string[] }): ReactElement {
++  return (
++    <ul className="system-names">
++      {names.map((name) => (
++        <li key={name}>
++          <a href={routeToHash({ name: 'system-part', part: name })}>{name}</a>
++        </li>
++      ))}
++    </ul>
++  );
++}
++
++function Column({
++  title,
++  names,
++  none,
++  children,
++}: {
++  readonly title: string;
++  readonly names: readonly string[];
++  readonly none: string;
++  readonly children?: ReactNode;
++}): ReactElement {
++  return (
++    <section>
++      <h4 className="osq-subheading">{title}</h4>
++      {names.length === 0 ? <p className="osq-note">{none}</p> : <PartLinks names={names} />}
++      {children}
++    </section>
++  );
++}
++
++/** Three columns with an arrow between them, or one under the other on a phone. */
++function Uses({ name, uses }: { readonly name: string; readonly uses: PartUses }): ReactElement {
++  return (
++    <>
++      <p className="osq-text">{uses.summary}</p>
++      <div className="system-uses">
++        <Column title={`Uses ${name}`} names={uses.usedBy} none="Nothing">
++          {uses.through.length > 0 ? (
++            <More label={`Through them: ${uses.through.length}`}>
++              <PartLinks names={uses.through} />
++            </More>
++          ) : null}
++        </Column>
++        <p className="osq-card system-this">
++          <b>{name}</b>
++        </p>
++        <Column title={`What ${name} uses`} names={uses.uses} none="Nothing" />
++      </div>
++    </>
++  );
++}
++
++function Work({ open }: Pick<PartFacts, 'open'>): ReactElement | null {
++  if (open.length === 0) return null;
++  return (
++    <section>
++      <h3 className="osq-heading">Work going on here</h3>
++      {open.map((change) => (
++        <div key={change.id} className="osq-item">
++          <a href={routeToHash({ name: 'change', folderKey: change.id })}>
++            <b>{change.title}</b>
++            <small>
++              <ChangeMark change={change} /> {change.status}
++            </small>
++          </a>
++        </div>
++      ))}
++    </section>
++  );
++}
++
++function Size({ figures, gaps }: Pick<PartFacts, 'figures' | 'gaps'>): ReactElement {
++  return (
++    <section className="osq-stack tight">
++      <h3 className="osq-heading">Size and trouble</h3>
++      <Figures items={figures} />
++      {gaps.length > 0 ? (
++        <More label={`Scenarios no test names: ${gaps.length}`}>
++          <p className="osq-note">A test may still cover one without naming it.</p>
++          <ul className="osq-list">
++            {gaps.map(({ requirement, scenario }) => (
++              <li key={`${requirement}/${scenario}`}>
++                {scenario}
++                <small className="osq-note"> {requirement}</small>
++              </li>
++            ))}
++          </ul>
++        </More>
++      ) : null}
++    </section>
++  );
++}
++
++function usesText(links: LinksDocument | null | undefined): string {
++  if (links === undefined) return 'On its way.';
++  if (links === null) return 'This server cannot tell which parts use each other.';
++  return 'osq cannot tell which parts use this one. It reads that from Rust crates only.';
++}
++
++/**
++ * One part of the system: what could break when it changes, how work on it
++ * went, what goes on there now and what no test names.
++ *
++ * @scenario web-inspection: Page of a part
++ * @adr 020
++ * @adr 036
++ */
++export function PartView({ site, graph, links, name }: PartViewProps): ReactElement {
++  const page = site.capabilities.find((entry) => entry.name === name);
++  const back = (
++    <a className="system-link" href={routeToHash(SYSTEM_ROUTE)}>
++      All parts
++    </a>
++  );
++  if (page === undefined) {
++    return (
++      <section className="view osq">
++        {back}
++        <p className="osq-text">No such part.</p>
++      </section>
++    );
++  }
++  const uses = links ? partUses(links, name) : null;
++  const { figures, open, gaps } = partFacts(page, graph);
++  return (
++    <section className="view osq osq-stack" aria-labelledby="part-title">
++      <div>
++        {back}
++        <h2 id="part-title" className="osq-title">
++          {name}
++        </h2>
++        <Prose>{page.purpose}</Prose>
++        <a
++          className="system-link"
++          href={routeToHash({ name: 'docs-capability', capability: name })}
++        >
++          Everything it must do, and why
++        </a>
++      </div>
++      <Work open={open} />
++      <section className="osq-stack tight">
++        <h3 className="osq-heading">What could break</h3>
++        {uses === null ? (
++          <p className="osq-text">{usesText(links)}</p>
++        ) : (
++          <Uses name={name} uses={uses} />
++        )}
++      </section>
++      <Size figures={figures} gaps={gaps} />
++    </section>
++  );
++}
+diff --git a/packages/ui/src/system/SystemView.tsx b/packages/ui/src/system/SystemView.tsx
+index 1c6a819d..13dd0375 100644
+--- a/packages/ui/src/system/SystemView.tsx
++++ b/packages/ui/src/system/SystemView.tsx
+@@ -27,7 +27,7 @@ function PartCard({ part }: { readonly part: SystemPart }): ReactElement {
+   return (
+     <a
+       className={cx('osq-card system-part', part.look)}
+-      href={routeToHash({ name: 'docs-capability', capability: part.id })}
++      href={routeToHash({ name: 'system-part', part: part.id })}
+     >
+       <b>{part.id}</b>
+       <small>
+@@ -58,7 +58,7 @@ function DecisionPicker({ site, pick, onPick }: Omit<SystemViewProps, 'graph'>):
+ 
+ /**
+  * The system map: every part of the software by group, with one layer on it. A
+- * press on a part opens what it does, its decisions, tests and changes.
++ * press on a part opens its own page.
+  *
+  * @scenario web-inspection: System map drawn
+  * @adr 020
+diff --git a/packages/ui/src/system/index.ts b/packages/ui/src/system/index.ts
+index 79814974..1cdc25a1 100644
+--- a/packages/ui/src/system/index.ts
++++ b/packages/ui/src/system/index.ts
+@@ -1,2 +1,4 @@
+ export { SystemView, type SystemViewProps } from './SystemView.js';
++export { PartView, type PartViewProps } from './PartView.js';
++export { partUses, partFacts, type PartUses } from './part-model.js';
+ export { systemGroups, systemMap, type SystemPick } from './system-model.js';
+diff --git a/packages/ui/src/system/part-model.ts b/packages/ui/src/system/part-model.ts
+new file mode 100644
+index 00000000..ef83b7e6
+--- /dev/null
++++ b/packages/ui/src/system/part-model.ts
+@@ -0,0 +1,106 @@
++import type { ChangeSummary } from '../../../design/react/change.js';
++import type { Figure } from '../../../design/react/figures.js';
++import { changeSummary, filterChanges } from '../changes/index.js';
++import type { LinksDocument, WebGraph } from '../contracts.js';
++import { count, whole } from '../report/words.js';
++import { type Capability, checkedScenarios, triesOf, writersOf } from './system-model.js';
++
++/**
++ * One part of the system: what could break when it changes, and how work on it
++ * went. Pure functions over the docs, the graph and the links.
++ */
++
++/** Who uses a part and what it uses, each list by name. */
++export interface PartUses {
++  /** What could break when this part changes, in one sentence. */
++  readonly summary: string;
++  readonly usedBy: readonly string[];
++  /** Parts that use it only through another one. */
++  readonly through: readonly string[];
++  readonly uses: readonly string[];
++}
++
++/** Everything reached from the names by going to the users of each, again and again. */
++function allUsers(name: string, usersOf: (name: string) => readonly string[]): Set<string> {
++  const found = new Set<string>();
++  const next = [...usersOf(name)];
++  for (let user = next.pop(); user !== undefined; user = next.pop()) {
++    if (user === name || found.has(user)) continue;
++    found.add(user);
++    next.push(...usersOf(user));
++  }
++  return found;
++}
++
++function usesSummary(direct: number, through: number): string {
++  if (direct === 0) return 'No other part uses this one, so a change here stays here.';
++  const them = direct === 1 ? 'that one' : 'them';
++  const more = through === 0 ? '' : `, and ${whole(through)} more through ${them}`;
++  return `A change here can break ${count(direct, 'part')} that ${
++    direct === 1 ? 'uses' : 'use'
++  } it${more}.`;
++}
++
++/**
++ * The parts next to this one, or null when the links do not know it.
++ *
++ * @scenario web-inspection: What a change to a part could break
++ * @adr 020
++ */
++export function partUses({ parts }: LinksDocument, name: string): PartUses | null {
++  const own = parts.find((part) => part.name === name);
++  if (own === undefined) return null;
++  const usersOf = (used: string): string[] =>
++    parts.filter((part) => part.uses.includes(used)).map((part) => part.name);
++  const usedBy = usersOf(name);
++  const through = [...allUsers(name, usersOf)].filter((user) => !usedBy.includes(user)).sort();
++  return { summary: usesSummary(usedBy.length, through.length), usedBy, through, uses: own.uses };
++}
++
++/** A scenario no test names, with the requirement it belongs to. */
++interface Gap {
++  readonly requirement: string;
++  readonly scenario: string;
++}
++
++export interface PartFacts {
++  readonly figures: readonly Figure[];
++  /** The open changes that write this part. */
++  readonly open: readonly ChangeSummary[];
++  readonly gaps: readonly Gap[];
++}
++
++/**
++ * How big a part is, how work on it went, what goes on now and what no test names.
++ *
++ * @scenario web-inspection: Numbers of a part
++ * @adr 020
++ */
++export function partFacts(page: Capability, graph: WebGraph): PartFacts {
++  const writers = writersOf(graph).get(page.name) ?? new Set();
++  const own = graph.changes.filter((node) => writers.has(node.folderKey));
++  const { all, again } = triesOf(own);
++  const scenarios = checkedScenarios(page);
++  const gaps = scenarios?.filter((entry) => entry.tests.length === 0) ?? [];
++  return {
++    figures: [
++      { label: 'Requirements', value: whole(page.requirements.length) },
++      {
++        label: 'Finished changes',
++        value: whole(own.filter((node) => node.state === 'archived').length),
++      },
++      all === 0
++        ? { label: 'Tasks tried again', value: 'None yet' }
++        : { label: 'Tasks tried again', value: whole(again), note: `of ${count(all, 'task')}` },
++      scenarios === null
++        ? { label: 'Scenarios without a test', value: 'Not known', note: 'Its code is not linked' }
++        : {
++            label: 'Scenarios without a test',
++            value: whole(gaps.length),
++            note: `of ${count(scenarios.length, 'scenario')}`,
++          },
++    ],
++    open: filterChanges(own, 'open').map(changeSummary),
++    gaps: gaps.map(({ requirement, scenario }) => ({ requirement, scenario })),
++  };
++}
+diff --git a/packages/ui/src/system/system-model.ts b/packages/ui/src/system/system-model.ts
+index 8ae98086..341d97bb 100644
+--- a/packages/ui/src/system/system-model.ts
++++ b/packages/ui/src/system/system-model.ts
+@@ -8,7 +8,7 @@ import { count } from '../report/words.js';
+  * part. Pure functions over the docs and the graph, with no I/O and no React.
+  */
+ 
+-type Capability = DocsSite['capabilities'][number];
++export type Capability = DocsSite['capabilities'][number];
+ 
+ export type SystemLayer = 'now' | 'decisions' | 'gaps' | 'trouble';
+ 
+@@ -76,8 +76,21 @@ type Say = (page: Capability) => Omit<SystemPart, 'id' | 'changes'> & {
+ };
+ type Layer = { readonly summary: string; readonly say: Say };
+ 
++/** The scenarios of a part that a test should name, or null when its code is not linked. */
++export const checkedScenarios = (page: Capability): Capability['codeMap'] =>
++  page.codeMap?.filter((entry) => entry.requirement !== OWNERSHIP) ?? null;
++
++/** How many tasks of these changes there were, and how many needed another try. */
++export function triesOf(changes: readonly WebGraph['changes'][number][]) {
++  const passes = changes
++    .filter((node) => node.state === 'archived')
++    .map((node) => node.execution.firstAttemptPass);
++  const all = passes.reduce((sum, pass) => sum + pass.total, 0);
++  return { all, again: all - passes.reduce((sum, pass) => sum + pass.reported, 0) };
++}
++
+ /** The changes that write each part, by the graph's own links. */
+-function writersOf(graph: WebGraph): Map<string, Set<string>> {
++export function writersOf(graph: WebGraph): Map<string, Set<string>> {
+   const writers = new Map<string, Set<string>>();
+   for (const edge of graph.edges) {
+     if (edge.kind !== 'writes') continue;
+@@ -120,9 +133,8 @@ function decisionsLayer(site: DocsSite, number: string | null): Layer {
+ 
+ function gapsLayer(site: DocsSite): Layer {
+   const gaps = (page: Capability): [missing: number, all: number] | null => {
+-    if (page.codeMap === null) return null;
+-    const checked = page.codeMap.filter((entry) => entry.requirement !== OWNERSHIP);
+-    return [checked.filter((entry) => entry.tests.length === 0).length, checked.length];
++    const checked = checkedScenarios(page);
++    return checked && [checked.filter((entry) => entry.tests.length === 0).length, checked.length];
+   };
+   const missing = site.capabilities.map((page) => gaps(page)?.[0] ?? 0).filter((size) => size > 0);
+   const all = missing.reduce((sum, size) => sum + size, 0);
+@@ -143,16 +155,9 @@ function gapsLayer(site: DocsSite): Layer {
+ 
+ function troubleLayer(site: DocsSite, graph: WebGraph): Layer {
+   const writers = writersOf(graph);
+-  const tries = new Map(
+-    graph.changes
+-      .filter((node) => node.state === 'archived')
+-      .map((node) => [node.folderKey, node.execution.firstAttemptPass]),
+-  );
+-  const of = ({ name }: Capability): { again: number; all: number } => {
+-    const own = [...(writers.get(name) ?? [])].flatMap((id) => tries.get(id) ?? []);
+-    const all = own.reduce((sum, pass) => sum + pass.total, 0);
+-    return { all, again: all - own.reduce((sum, pass) => sum + pass.reported, 0) };
+-  };
++  const nodes = new Map(graph.changes.map((node) => [node.folderKey, node]));
++  const of = ({ name }: Capability): { again: number; all: number } =>
++    triesOf([...(writers.get(name) ?? [])].flatMap((id) => nodes.get(id) ?? []));
+   const worst = site.capabilities
+     .map((page) => ({ name: page.name, ...of(page) }))
+     .filter(({ again, all }) => again > 0 && all >= ENOUGH_TASKS)
+diff --git a/packages/ui/src/system/system.css b/packages/ui/src/system/system.css
+index 5ade52a0..49bd6359 100644
+--- a/packages/ui/src/system/system.css
++++ b/packages/ui/src/system/system.css
+@@ -55,3 +55,75 @@
+ .system-decision {
+   max-width: 420px;
+ }
++.system-link {
++  display: inline-flex;
++  align-items: center;
++  min-height: var(--tap);
++}
++/* Who uses a part, the part, and what it uses, with an arrow in each gap. */
++.system-uses {
++  display: grid;
++  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
++  align-items: center;
++  gap: var(--s6);
++}
++.system-names {
++  display: flex;
++  flex-wrap: wrap;
++  gap: var(--s2);
++  margin: var(--s2) 0 0;
++  padding: 0;
++  list-style: none;
++}
++.system-names a {
++  display: flex;
++  align-items: center;
++  min-height: var(--tap);
++  padding: 0 var(--s3);
++  border: 1px solid var(--line);
++  border-radius: var(--r2);
++  background: var(--surface);
++  color: var(--fg);
++  text-decoration: none;
++}
++.system-names a:hover {
++  border-color: var(--accent);
++}
++.osq-card.system-this {
++  position: relative;
++  width: auto;
++  margin: 0;
++  border: 2px solid var(--accent);
++}
++.system-this::before,
++.system-this::after {
++  content: "→";
++  position: absolute;
++  top: 50%;
++  right: calc(100% + 6px);
++  color: var(--accent);
++  font-size: var(--t4);
++  line-height: 0;
++}
++.system-this::after {
++  right: auto;
++  left: calc(100% + 6px);
++}
++@media (max-width: 760px) {
++  .system-uses {
++    grid-template-columns: minmax(0, 1fr);
++  }
++  .system-this::before,
++  .system-this::after {
++    content: "↓";
++    top: auto;
++    right: 50%;
++    bottom: calc(100% + 16px);
++  }
++  .system-this::after {
++    top: calc(100% + 16px);
++    right: 50%;
++    bottom: auto;
++    left: auto;
++  }
++}
+diff --git a/tests/ui-system-part.test.tsx b/tests/ui-system-part.test.tsx
+new file mode 100644
+index 00000000..d98c6897
+--- /dev/null
++++ b/tests/ui-system-part.test.tsx
+@@ -0,0 +1,224 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { renderToStaticMarkup } from 'react-dom/server';
++import type { DocsSite, LinksDocument, WebGraph } from '../packages/ui/src/contracts.js';
++import { createDashboardData } from '../packages/ui/src/data.js';
++import { type Route, parseHash, routeToHash } from '../packages/ui/src/router.js';
++import { PartView, partFacts, partUses } from '../packages/ui/src/system/index.js';
++import { graphOf, made } from './ui-report-support.js';
++
++type Capability = DocsSite['capabilities'][number];
++
++const plain = (cell: string): string => cell.replaceAll('`', '');
++const words = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
++
++const entry = (requirement: string, scenarioName: string, tests: string[]) => ({
++  requirement,
++  scenario: scenarioName,
++  functions: [],
++  tests,
++});
++
++const part = (name: string, more: Partial<Capability> = {}): Capability =>
++  ({
++    name,
++    purpose: `What ${name} is for.`,
++    group: 'shop',
++    requirements: [{ name: 'One' }, { name: 'Two' }],
++    codeMap: null,
++    ...more,
++  }) as Capability;
++
++const PRICING = part('pricing', {
++  codeMap: [
++    entry('Code ownership', 'Who owns it', []),
++    entry('Rounding', 'Half up', ['tests/a.rs']),
++    entry('Rounding', 'Below zero', []),
++  ],
++});
++
++const SITE = { capabilities: [PRICING, part('mail')], adrs: [], groups: [] } as unknown as DocsSite;
++
++const LINKS: LinksDocument = {
++  parts: [
++    { name: 'app', uses: ['shop'] },
++    { name: 'cents', uses: [] },
++    { name: 'pricing', uses: ['cents'] },
++    { name: 'shop', uses: ['pricing', 'web'] },
++    { name: 'web', uses: ['pricing', 'shop'] },
++  ],
++};
++
++scenario(
++  'web-inspection',
++  'What a change to a part could break',
++  { covers: partUses },
++  async (test) => {
++    await test.each('each part has these lists and says:', (row) => {
++      const uses = test.run(LINKS, row.part);
++      const list = (cell: string) => (cell === 'none' ? [] : cell.split(', '));
++      assert.deepEqual(uses?.usedBy, list(row['used by']));
++      assert.deepEqual(uses?.through, list(row['through them']));
++      assert.deepEqual(uses?.uses, list(row.uses));
++      assert.equal(uses?.summary, plain(row.says));
++    });
++    await test.then('a part the links lack gives nothing', () =>
++      assert.equal(test.run(LINKS, 'mail'), null),
++    );
++  },
++);
++
++const running = {
++  ...made({ id: 7, landed: null, state: 'active', pass: [0, 2] }),
++  nextStep: { state: 'running', command: null, detail: null },
++  taskCount: 2,
++  doneCount: 1,
++  planning: { cost: null, costCoverage: { reported: 0, total: 0 } },
++};
++
++const GRAPH: WebGraph = graphOf(
++  [
++    made({ id: 5, landed: '2026-12-01T10:00:00.000Z', pass: [8, 10] }),
++    made({ id: 6, landed: '2026-12-02T10:00:00.000Z', pass: [1, 1] }),
++    running as ReturnType<typeof made>,
++  ],
++  [
++    ['5-change', 'pricing'],
++    ['7-change', 'pricing'],
++    ['6-change', 'mail'],
++  ],
++);
++
++scenario('web-inspection', 'Numbers of a part', { covers: partFacts }, async (test) => {
++  const facts = test.run(PRICING, GRAPH);
++  const figures = (page: Capability, graph: WebGraph) =>
++    test.run(page, graph).figures.map(({ value, note }) => [value, note]);
++  await test.then(
++    'it has 2 requirements, 1 finished change, 2 of 10 tasks tried again and 1 of 2 scenarios without a test',
++    () =>
++      assert.deepEqual(figures(PRICING, GRAPH), [
++        ['2', undefined],
++        ['1', undefined],
++        ['2', 'of 10 tasks'],
++        ['1', 'of 2 scenarios'],
++      ]),
++  );
++  await test.then('change 7 is the only work going on', () =>
++    assert.deepEqual(
++      facts.open.map(({ id }) => id),
++      ['7-change'],
++    ),
++  );
++  await test.then('the gap is `Below zero` of `Rounding`', () =>
++    assert.deepEqual(facts.gaps, [{ requirement: 'Rounding', scenario: 'Below zero' }]),
++  );
++  await test.then(
++    'a part without changes says `None yet`, and one whose code is not linked `Not known`',
++    () =>
++      assert.deepEqual(figures(part('mail'), graphOf([])).slice(1), [
++        ['0', undefined],
++        ['None yet', undefined],
++        ['Not known', 'Its code is not linked'],
++      ]),
++  );
++});
++
++const drawPart = (name: string, links?: LinksDocument | null): string =>
++  renderToStaticMarkup(<PartView site={SITE} graph={GRAPH} links={links} name={name} />);
++
++scenario('web-inspection', 'Page of a part', { covers: drawPart }, async (test) => {
++  const html = test.run('pricing', LINKS);
++  await test.then(
++    'its headings are `pricing`, `Work going on here`, `What could break` and `Size and trouble`, in that order',
++    () =>
++      assert.deepEqual(
++        [...html.matchAll(/<h[23][^>]*>(.*?)<\/h[23]>/g)].map(([, text]) => text),
++        ['pricing', 'Work going on here', 'What could break', 'Size and trouble'],
++      ),
++  );
++  await test.then(
++    'it links to all parts, to its docs page, to change 7 and to the page of every part next to it',
++    () => {
++      for (const hash of [
++        '#/system',
++        '#/docs/capabilities/pricing',
++        '#/changes/7-change',
++        '#/system/shop',
++        '#/system/web',
++        '#/system/app',
++        '#/system/cents',
++      ]) {
++        assert.ok(html.includes(`href="${hash}"`), hash);
++      }
++    },
++  );
++  await test.then(
++    '`mail` has no work going on, and says osq reads uses from Rust crates only',
++    () => {
++      const mail = words(test.run('mail', LINKS));
++      assert.doesNotMatch(mail, /Work going on here/);
++      assert.match(mail, /It reads that from Rust crates only\./);
++    },
++  );
++  await test.then(
++    'before the links are there it says `On its way.`, and on a server without them that it cannot tell',
++    () => {
++      assert.match(words(test.run('pricing')), /On its way\./);
++      assert.match(words(test.run('pricing', null)), /This server cannot tell/);
++    },
++  );
++  await test.then('a part `missing` says `No such part.` and links back to all parts', () => {
++    const missing = test.run('missing', LINKS);
++    assert.match(missing, /No such part\./);
++    assert.match(missing, /href="#\/system"/);
++  });
++});
++
++scenario('web-inspection', 'Address of a part', { covers: parseHash }, async (test) => {
++  await test.then(
++    '`#/system/pricing` opens the part `pricing`, and gives that address back',
++    () => {
++      const route = test.run('#/system/pricing');
++      assert.deepEqual(route, { name: 'system-part', part: 'pricing' });
++      assert.equal(routeToHash(route as Route), '#/system/pricing');
++    },
++  );
++  await test.then('`#/system/a%2Fb` opens nothing', () =>
++    assert.equal(test.run('#/system/a%2Fb'), null),
++  );
++});
++
++/** Load the page of a part from a server that answers these documents. */
++async function loadPart(links: unknown) {
++  const calls: string[] = [];
++  const documents: Record<string, unknown> = {
++    '/api/docs': { version: 1, groups: [], capabilities: [], adrs: [] },
++    '/api/graph': { capabilities: [], changes: [], edges: [] },
++    '/api/links': links,
++  };
++  const data = createDashboardData({
++    inline: null,
++    global: {},
++    fetch: async (input) => {
++      calls.push(input);
++      const found = documents[input] !== undefined;
++      return { ok: found, status: found ? 200 : 404, json: async () => documents[input] };
++    },
++  });
++  const snapshot = await data.load({ name: 'system-part', part: 'pricing' });
++  data.close();
++  assert.ok(snapshot.docs && snapshot.graph, 'the docs and the graph are there');
++  return { calls, links: snapshot.links };
++}
++
++scenario('web-inspection', 'Page of a part loads', { covers: loadPart }, async (test) => {
++  const { calls, links } = await test.run(LINKS);
++  await test.then('it asks for the docs and the graph, and then for the links', () => {
++    assert.deepEqual(calls, ['/api/docs', '/api/graph', '/api/links']);
++    assert.deepEqual(links, LINKS);
++  });
++  await test.then('a server without the links gives no error', async () => {
++    assert.equal((await test.run(undefined)).links, null);
++    assert.equal((await test.run({ parts: 'none' })).links, null);
++  });
++});
+diff --git a/tests/ui-system.test.tsx b/tests/ui-system.test.tsx
+index 0e38526d..fd00d744 100644
+--- a/tests/ui-system.test.tsx
++++ b/tests/ui-system.test.tsx
+@@ -248,10 +248,9 @@ scenario('web-inspection', 'System map drawn', { covers: draw }, async ({ run, t
+   await then('it offers `Now`, `Decisions`, `Gaps` and `Trouble`', () =>
+     assert.match(words(now), /System Now Decisions Gaps Trouble/),
+   );
+-  await then('each part is a link to its docs page, under the heading of its group', () => {
++  await then('each part is a link to its own page, under the heading of its group', () => {
+     assert.match(words(now), /shop pricing 7.* billing Quiet tools mail Quiet/);
+-    for (const { name } of SHOP.capabilities)
+-      assert.ok(now.includes(`href="#/docs/capabilities/${name}"`));
++    for (const { name } of SHOP.capabilities) assert.ok(now.includes(`href="#/system/${name}"`));
+   });
+   await then('only Decisions has a field to pick a decision', () => {
+     assert.ok(!now.includes('<select'));

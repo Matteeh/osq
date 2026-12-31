@@ -1962,7 +1962,8 @@ box it is in and scroll inside it.
 ### Requirement: Dashboard frame
 Every dashboard screen SHALL be drawn inside `AppShell`, with the title `osq`,
 the server's name when there is one, and a `Refresh` button. A change's page
-SHALL belong to `Changes` in the menu, and every docs page to `Docs`. `Home`
+SHALL belong to `Changes` in the menu, the page of a part to `System`, and every
+docs page to `Docs`. `Home`
 SHALL say how many things need a person once the inbox has been read. The
 browser tab's title SHALL name what is open, and opening a page SHALL start at
 its top.
@@ -1989,6 +1990,7 @@ pixels.
 | `#/changes` | `Changes` | `Changes · osq` |
 | `#/changes/445-ui-home-loop` | `Changes` | `445-ui-home-loop · osq` |
 | `#/system` | `System` | `System · osq` |
+| `#/system/pricing` | `System` | `pricing · osq` |
 | `#/report` | `Report` | `Report · osq` |
 | `#/docs` | `Docs` | `Docs · osq` |
 | `#/docs/capabilities/pricing` | `Docs` | `pricing · osq` |
@@ -2207,7 +2209,7 @@ show `No such page.` and a way back.
 ### Requirement: System map
 The dashboard SHALL have a screen at `#/system` that shows every capability as a
 part, under its group. A group with more than nine parts SHALL be split by the
-folder the parts' code is in. Each part SHALL be a link to its docs page.
+folder the parts' code is in. Each part SHALL be a link to its own page.
 
 The screen SHALL show one of four things about the parts at a time. Now shows
 the open changes that write each part. Decisions shows the parts a picked
@@ -2255,7 +2257,7 @@ words. All of it SHALL come from the docs and graph documents.
 #### Scenario: System map drawn
 - **WHEN** the map of three parts in the groups `shop` and `tools` is drawn
 - **THEN** it offers `Now`, `Decisions`, `Gaps` and `Trouble`
-- **AND** each part is a link to its docs page, under the heading of its group
+- **AND** each part is a link to its own page, under the heading of its group
 - **AND** only Decisions has a field to pick a decision
 
 #### Scenario: System map loads
@@ -2382,3 +2384,55 @@ such document SHALL show the loop without the choice, with no error.
 - **WHEN** home loads from a server that answers 404, or something else, at `/api/setup`
 - **THEN** home loads without an error and without a setup
 - **AND** a server that has one gives it to home
+
+### Requirement: Page of a part
+The dashboard SHALL have a page at `#/system/<name>` for every part of the
+system map. It SHALL answer what could break when the part changes: the parts
+that use it, those that use it only through another one, and the parts it uses,
+each a link to its own page, from the document at `/api/links`. One sentence
+SHALL say how many that are. A part that document lacks, and a server without
+it, SHALL say in words that osq cannot tell.
+
+The page SHALL also say what the part is for, link to its docs page, list the
+open changes that write it, and give its size and trouble: its requirements, its
+finished changes, how many of their tasks needed another try, and which
+scenarios no test names, without those of `Code ownership`. A name that is no
+part SHALL show `No such part.` and a way back.
+
+#### Scenario: What a change to a part could break
+- **WHEN** `app` uses `shop`, `shop` uses `pricing` and `web`, `web` uses `pricing` and `shop`, and `pricing` uses `cents`
+- **THEN** each part has these lists and says:
+  | part | used by | through them | uses | says |
+  | --- | --- | --- | --- | --- |
+  | cents | pricing | app, shop, web | none | `A change here can break 1 part that uses it, and 3 more through that one.` |
+  | pricing | shop, web | app | cents | `A change here can break 2 parts that use it, and 1 more through them.` |
+  | web | shop | app | pricing, shop | `A change here can break 1 part that uses it, and 1 more through that one.` |
+  | shop | app, web | none | pricing, web | `A change here can break 2 parts that use it.` |
+  | app | none | none | shop | `No other part uses this one, so a change here stays here.` |
+- **AND** a part the links lack gives nothing
+
+#### Scenario: Numbers of a part
+- **GIVEN** `pricing` with 2 requirements, a scenario of `Code ownership` and two of `Rounding`, of which a test names `Half up` and not `Below zero`
+- **WHEN** a finished change with 8 of 10 tasks right first and the running change 7 write it, and another finished change writes `mail`
+- **THEN** it has 2 requirements, 1 finished change, 2 of 10 tasks tried again and 1 of 2 scenarios without a test
+- **AND** change 7 is the only work going on
+- **AND** the gap is `Below zero` of `Rounding`
+- **AND** a part without changes says `None yet`, and one whose code is not linked `Not known`
+
+#### Scenario: Page of a part
+- **WHEN** the pages of `pricing`, of `mail`, which the links lack, and of `missing`, which is no part, are drawn
+- **THEN** its headings are `pricing`, `Work going on here`, `What could break` and `Size and trouble`, in that order
+- **AND** it links to all parts, to its docs page, to change 7 and to the page of every part next to it
+- **AND** `mail` has no work going on, and says osq reads uses from Rust crates only
+- **AND** before the links are there it says `On its way.`, and on a server without them that it cannot tell
+- **AND** a part `missing` says `No such part.` and links back to all parts
+
+#### Scenario: Address of a part
+- **WHEN** these addresses are opened
+- **THEN** `#/system/pricing` opens the part `pricing`, and gives that address back
+- **AND** `#/system/a%2Fb` opens nothing
+
+#### Scenario: Page of a part loads
+- **WHEN** the data module loads the page of a part
+- **THEN** it asks for the docs and the graph, and then for the links
+- **AND** a server without the links gives no error

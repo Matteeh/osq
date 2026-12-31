@@ -248,10 +248,9 @@ scenario('web-inspection', 'System map drawn', { covers: draw }, async ({ run, t
   await then('it offers `Now`, `Decisions`, `Gaps` and `Trouble`', () =>
     assert.match(words(now), /System Now Decisions Gaps Trouble/),
   );
-  await then('each part is a link to its docs page, under the heading of its group', () => {
+  await then('each part is a link to its own page, under the heading of its group', () => {
     assert.match(words(now), /shop pricing 7.* billing Quiet tools mail Quiet/);
-    for (const { name } of SHOP.capabilities)
-      assert.ok(now.includes(`href="#/docs/capabilities/${name}"`));
+    for (const { name } of SHOP.capabilities) assert.ok(now.includes(`href="#/system/${name}"`));
   });
   await then('only Decisions has a field to pick a decision', () => {
     assert.ok(!now.includes('<select'));

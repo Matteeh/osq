@@ -15,13 +15,15 @@ const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
 ];
 
 /**
- * The menu entry a route belongs to: a change is under Changes, a docs page under Docs.
+ * The menu entry a route belongs to: a change is under Changes, a part under System, a docs page
+ * under Docs.
  *
  * @scenario web-inspection: Menu entry and title of a route
  * @adr 020
  */
 export function menuIdOf(route: Route): MenuId {
   if (route.name === 'change') return 'changes';
+  if (route.name === 'system-part') return 'system';
   if (route.name === 'docs-capability' || route.name === 'docs-adr') return 'docs';
   return route.name;
 }
@@ -34,6 +36,7 @@ export function menuIdOf(route: Route): MenuId {
  */
 export function pageTitle(route: Route): string {
   if (route.name === 'change') return `${route.folderKey} · osq`;
+  if (route.name === 'system-part') return `${route.part} · osq`;
   if (route.name === 'docs-capability') return `${route.capability} · osq`;
   if (route.name === 'docs-adr') return `ADR ${route.number} · osq`;
   return `${MENU.find((entry) => entry.id === route.name)?.label} · osq`;

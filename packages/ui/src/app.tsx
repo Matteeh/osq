@@ -14,7 +14,7 @@ import { ReportView } from './report/index.js';
 import type { Route } from './router.js';
 import { routeToHash } from './router.js';
 import { ServerHeader, ServicePanel } from './server/index.js';
-import { type SystemPick, SystemView } from './system/index.js';
+import { PartView, type SystemPick, SystemView } from './system/index.js';
 
 export interface AppProps {
   readonly route: Route;
@@ -76,15 +76,19 @@ function ReportRoute({
 
 function SystemRoute({
   documents,
+  part,
   pick,
   onPick,
 }: {
   readonly documents: DashboardSnapshot;
+  /** The part that is open, or none for the whole map. */
+  readonly part?: string;
   readonly pick: SystemPick;
   readonly onPick: (pick: SystemPick) => void;
 }): ReactElement {
-  const { docs, graph } = documents;
+  const { docs, graph, links } = documents;
   if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
+  if (part !== undefined) return <PartView {...{ site: docs, graph, links, name: part }} />;
   return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
 }
 
@@ -161,6 +165,15 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
       return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
     case 'system':
       return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
+    case 'system-part':
+      return (
+        <SystemRoute
+          documents={documents}
+          part={route.part}
+          pick={rest.pick}
+          onPick={rest.onPick}
+        />
+      );
     case 'report':
       return <ReportRoute documents={documents} />;
     case 'change':

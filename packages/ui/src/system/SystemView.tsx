@@ -27,7 +27,7 @@ function PartCard({ part }: { readonly part: SystemPart }): ReactElement {
   return (
     <a
       className={cx('osq-card system-part', part.look)}
-      href={routeToHash({ name: 'docs-capability', capability: part.id })}
+      href={routeToHash({ name: 'system-part', part: part.id })}
     >
       <b>{part.id}</b>
       <small>
@@ -58,7 +58,7 @@ function DecisionPicker({ site, pick, onPick }: Omit<SystemViewProps, 'graph'>):
 
 /**
  * The system map: every part of the software by group, with one layer on it. A
- * press on a part opens what it does, its decisions, tests and changes.
+ * press on a part opens its own page.
  *
  * @scenario web-inspection: System map drawn
  * @adr 020

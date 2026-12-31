@@ -87,6 +87,11 @@ export interface SetupDocument {
   }[];
 }
 
+/** Which parts use which other parts, as `/api/links` sends it. A part it lacks is not known. */
+export interface LinksDocument {
+  readonly parts: readonly { readonly name: string; readonly uses: readonly string[] }[];
+}
+
 /**
  * Optional typed documents inlined into the served page. Each field is
  * authoritative only when present; a fully supplied route never touches the
