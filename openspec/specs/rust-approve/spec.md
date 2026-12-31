@@ -78,7 +78,8 @@ approved into its osq worktree is found there, as TypeScript's
 the `VcsError`'s display. The worktrees `change_trees` is built from are
 each one on a branch `osq/<folder>` that holds
 `openspec/changes/<folder>/.run/approved` or
-`openspec/changes/archive/<folder>/.run/approved` as a file. With git on and
+`openspec/changes/archive/<folder>/.run/approved` as a file. With git on,
+`approve` SHALL first do what "Halted stacked approval" says. With git on and
 no active match, `approve` SHALL take the first archived entry of those
 trees, in that order, that lies in a tree whose `folder` is not none,
 matches the query, and has steering triggers as "Steering refusal" derives
@@ -1109,3 +1110,27 @@ this time to `.run/manifest.json` instead, and Rust does not write that file.
 #### Scenario: An approval that is not the first
 - **WHEN** `approve` runs twice on one change with git off
 - **THEN** the change stream is the same after the second run
+
+### Requirement: Halted stacked approval
+With git on, `approve` SHALL look for the stacked copies, as "Stacked cut" step 1
+names them, whose folder the query's id names, which hold
+`.run/regressed/change.md`, and whose `openspec/changes/<folder>` the checkout
+does not hold:
+
+- When the branch `osq/<folder>` exists by exact name, a cut had started and only has to go on. `approve` SHALL change nothing and fail with `<folder> halted while its worktree was being made; run osq retry <id> change`.
+- Otherwise it SHALL give the change back to the checkout as a draft, the way "Stacked rejection" restores one but with no `rejected` event, and then approve that draft as any other.
+
+A stacked copy that is not halted stays as it is, and so does one beside a draft
+in the checkout, which is approved instead of it as "Stacked approval" says.
+
+#### Scenario: Approving a halted waiting change again
+- **WHEN** a test builds the repository of "Cut onto an archived dependency" up to the stacked approval of `002-b`, runs `approve` with `2`, then writes the stacked copy's `.run/regressed/change.md`, creates a branch `osq/002-b-old`, and runs `approve` with `2` again
+- **THEN** the first run fails with rust-core "Change not found"'s text and changes nothing; the second approves, the stacked copy holds the same `.run/approved` and no `.run/regressed/`, and the checkout holds no `openspec/changes/002-b/`
+
+#### Scenario: Approving a draft beside a halted waiting change
+- **WHEN** a test halts the stacked copy of `002-b` by writing `.run/regressed/change.md`, puts a draft of `002-b` with one more line in its `proposal.md` in the checkout, and runs `approve` with `2`
+- **THEN** it approves the draft: the stacked copy's `proposal.md` has the line, and it holds no `.run/regressed/`
+
+#### Scenario: Approving after a failed cut
+- **WHEN** a test halts the cut of `002-b` with `prepare = "exit 3"`, as "Cut fails and resumes" does, and runs `approve` with `2`
+- **THEN** it fails with `002-b halted while its worktree was being made; run osq retry 002 change`, the stacked copy keeps its halt with the reason `stack_cut_failed`, and the checkout holds no `openspec/changes/002-b/`

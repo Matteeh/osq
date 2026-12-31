@@ -44,7 +44,10 @@ pub(crate) fn run(root: &Path, id: &str, raw_target: &str) -> Result<String, Fea
     let trees = find::trees(root, &config, repo.as_deref())?;
     let missing = match find::find_active(root, trees.as_ref(), id) {
         Ok(active) => {
-            if active.tree.folder.is_some() {
+            let worktree = trees
+                .as_ref()
+                .is_some_and(|listed| listed.is_git_worktree(&active.tree));
+            if worktree {
                 plan_edits::check(
                     &active.tree.root,
                     &active.entry.path,

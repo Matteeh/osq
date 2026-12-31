@@ -4,7 +4,7 @@
 //! the pure decision lives in core, and this module does the reads it needs,
 //! so approve and the loop share one reader (ADR 023).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use osq_core::{
     DependencyState, StackCut, decide_stack_cut, parse_stacked_on, stack_archive_checks,
@@ -54,12 +54,21 @@ pub fn read_dependency_state(
     if vcs.path_exists(&default, &archive)? {
         return Ok(DependencyState::Landed);
     }
+    // Read the stacked copy's marker before looking for the branch: a stacked
+    // cut commits the approval on the branch before it removes the stacked
+    // copy, so reading it later would see `Unapproved` in the middle of a cut.
+    let stacked = read_trimmed(&stacked_marker(config, repo, home, folder));
     let branch = format!("osq/{folder}");
     if branch_exists(vcs, &branch)? {
-        return branch_state(vcs, &branch, &changes, &archive);
+        return match branch_state(vcs, &branch, &changes, &archive)? {
+            DependencyState::Unapproved => {
+                Ok(stacked.map_or(DependencyState::Unapproved, DependencyState::Approved))
+            }
+            state => Ok(state),
+        };
     }
-    Ok(on_disk(config, repo, home, folder)
-        .map_or(DependencyState::Unapproved, DependencyState::Approved))
+    let approved = stacked.or_else(|| on_disk(repo, folder));
+    Ok(approved.map_or(DependencyState::Unapproved, DependencyState::Approved))
 }
 
 /// The state of a folder whose `osq/` branch exists, by exact name.
@@ -88,16 +97,19 @@ fn branch_exists(vcs: &GitVcs, branch: &str) -> Result<bool, VcsError> {
         .any(|found| found == branch))
 }
 
-/// The trimmed hash the first approval marker on disk holds, or none.
-///
-fn on_disk(config: &VcsConfig, repo: &Path, home: &Path, folder: &str) -> Option<String> {
+/// The stacked copy's approval marker for `folder`.
+fn stacked_marker(config: &VcsConfig, repo: &Path, home: &Path, folder: &str) -> PathBuf {
+    stacked_root(config, repo, home)
+        .join(folder)
+        .join("openspec/changes")
+        .join(folder)
+        .join(".run/approved")
+}
+
+/// The trimmed hash the first approval marker in the checkout holds, or none.
+fn on_disk(repo: &Path, folder: &str) -> Option<String> {
     let changes = repo.join("openspec").join("changes");
     let candidates = [
-        stacked_root(config, repo, home)
-            .join(folder)
-            .join("openspec/changes")
-            .join(folder)
-            .join(".run/approved"),
         changes.join(folder).join(".run/approved"),
         changes.join("archive").join(folder).join(".run/approved"),
     ];

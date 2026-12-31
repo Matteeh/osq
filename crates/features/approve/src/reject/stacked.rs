@@ -9,8 +9,6 @@ use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
 
-use super::failed;
-
 /// The `.run/` entries a restored draft keeps, as TypeScript's `restoreStackedDraft` does.
 const KEEP: [&str; 2] = ["manifest.json", "plan.jsonl"];
 
@@ -57,23 +55,17 @@ fn failed_as(command: &str, message: &str) -> FeatureError {
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error with the command `reject` for every file failure.
+/// Returns the first file error while removing or copying.
 ///
 /// Implements: rust-approve/stacked-rejection
-pub(crate) fn withdraw(root: &Path, stacked: &Path, folder: &str) -> Result<(), FeatureError> {
+/// Implements: rust-approve/halted-stacked-approval
+pub(crate) fn withdraw(root: &Path, stacked: &Path, folder: &str) -> io::Result<()> {
     let target = root.join("openspec").join("changes").join(folder);
     let source = stacked.join("openspec").join("changes").join(folder);
-    remove(&target).map_err(|error| fail(&error))?;
-    copy(&source, &target).map_err(|error| fail(&error))?;
-    prune(&target.join(".run")).map_err(|error| fail(&error))?;
-    remove(stacked).map_err(|error| fail(&error))
-}
-
-/// Turns one file error into a failed rejection.
-///
-/// Implements: rust-approve/stacked-rejection
-fn fail(error: &io::Error) -> FeatureError {
-    failed(error.to_string())
+    remove(&target)?;
+    copy(&source, &target)?;
+    prune(&target.join(".run"))?;
+    remove(stacked)
 }
 
 /// Removes every `.run/` entry the restored draft does not keep.

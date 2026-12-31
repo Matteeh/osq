@@ -81,7 +81,8 @@ pub(crate) fn run_reject(root: &Path, arguments: &[String]) -> Result<String, Fe
     refuse_running(&entry.folder, &markers)?;
     refuse_healthy(&entry.folder, &markers, in_circle)?;
     if found.stacked {
-        stacked::withdraw(root, &found.tree_root, &entry.folder)?;
+        stacked::withdraw(root, &found.tree_root, &entry.folder)
+            .map_err(|error| failed(error.to_string()))?;
         return Ok(text::stacked_rejected(
             &entry.folder,
             &parsed.reason,

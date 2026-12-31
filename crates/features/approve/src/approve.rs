@@ -71,6 +71,9 @@ pub(crate) fn run_approve(
 ) -> Result<String, FeatureError> {
     let config = load_config(root).map_err(|error| failed(&error.to_string()))?;
     let repo = project_git_root(root, &config).map_err(|error| failed(&error.to_string()))?;
+    if repo.is_some() {
+        stack::reopen_halted(root, &config, query)?;
+    }
     let located = lookup::list(root, &config, repo.as_deref())?;
     let found = match find_change(&located, query, false, &[Location::Active]) {
         Ok(found) => found,

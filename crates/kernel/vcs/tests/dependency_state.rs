@@ -156,6 +156,34 @@ fn landed_beside_branch(scratch: &Scratch, root: &Path) {
     );
 }
 
+/// Creates branch `osq/001-a` without an `openspec/changes/001-a/` folder.
+fn branch_without_change(scratch: &Scratch, root: &Path) {
+    on_branch(
+        scratch,
+        root,
+        "osq/001-a",
+        &[("repo/openspec/changes/rejected/001-a/proposal.md", "no\n")],
+    );
+}
+
+/// The stacked copy holds an approval and the branch exists without the change.
+fn stacked_branch_without_change(scratch: &Scratch, root: &Path) {
+    stacked(scratch, root);
+    branch_without_change(scratch, root);
+}
+
+/// The stacked copy holds an approval and the branch holds another.
+fn stacked_branch_approved(scratch: &Scratch, root: &Path) {
+    stacked(scratch, root);
+    approved(scratch, root);
+}
+
+/// The checkout holds an approval and the branch exists without the change.
+fn checkout_branch_without_change(scratch: &Scratch, root: &Path) {
+    branch_without_change(scratch, root);
+    checkout(scratch, root);
+}
+
 /// Proves every row of "Dependency states".
 ///
 /// Covers: rust-vcs/dependency-states
@@ -201,6 +229,21 @@ fn dependency_states() {
             name: "landed-beside-branch",
             setup: landed_beside_branch,
             expected: DependencyState::Landed,
+        },
+        Row {
+            name: "stacked-branch-without-change",
+            setup: stacked_branch_without_change,
+            expected: DependencyState::Approved("sha256:3".to_owned()),
+        },
+        Row {
+            name: "stacked-branch-approved",
+            setup: stacked_branch_approved,
+            expected: DependencyState::Approved("sha256:1".to_owned()),
+        },
+        Row {
+            name: "checkout-branch-without-change",
+            setup: checkout_branch_without_change,
+            expected: DependencyState::Unapproved,
         },
     ];
     for row in rows {

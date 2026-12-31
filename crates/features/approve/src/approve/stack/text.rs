@@ -26,6 +26,16 @@ pub(super) fn stacked_on(awaited: &[Awaited]) -> String {
         .join("\n")
 }
 
+/// The refusal for a halted stacked copy whose cut branch already exists.
+///
+/// Implements: rust-approve/halted-stacked-approval
+pub(super) fn halted_cut(folder: &str) -> String {
+    format!(
+        "{folder} halted while its worktree was being made; run osq retry {} change",
+        change_id(folder)
+    )
+}
+
 /// The lines a stacked approval prints.
 ///
 /// Implements: rust-approve/stacked-approval

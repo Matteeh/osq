@@ -172,6 +172,88 @@ fn cut_fails_and_resumes() {
     );
 }
 
+/// Proves "Approving a halted waiting change again".
+///
+/// Covers: rust-approve/approving-a-halted-waiting-change-again
+#[test]
+fn approving_a_halted_waiting_change_again() {
+    let repo = archived_repo("approving_a_halted_waiting_change_again");
+    let copy = stacked_copy(&repo, GAMMA);
+    let approved = fs::read(copy.join(".run/approved")).expect("the stack's seal reads");
+    let error = approve(&repo.path, &["2"]).expect_err("the stacked copy is not active");
+    assert_eq!(
+        error.to_string(),
+        "approve failed: no change matches \"2\"; give the change's number, such as 7 or 007, or its full folder name"
+    );
+    assert_eq!(
+        fs::read(copy.join(".run/approved")).expect("the seal reads"),
+        approved,
+        "the first run changes nothing"
+    );
+    assert!(!repo.path.join("openspec/changes").join(GAMMA).exists());
+    write_halt(&copy);
+    git(&repo.path, &["branch", "osq/002-gamma-old"]);
+    let refused = approve(&repo.path, &["gamma"]).expect_err("a slug names no stacked copy");
+    assert_eq!(
+        refused.to_string(),
+        "approve failed: no change matches \"gamma\"; give the change's number, such as 7 or 007, or its full folder name"
+    );
+    approve(&repo.path, &["2"]).expect("the halted copy returns and approves");
+    assert_eq!(
+        fs::read(copy.join(".run/approved")).expect("the seal reads"),
+        approved
+    );
+    assert!(!copy.join(".run/regressed").exists());
+    assert!(!repo.path.join("openspec/changes").join(GAMMA).exists());
+}
+
+/// Proves "Approving a draft beside a halted waiting change".
+///
+/// Covers: rust-approve/approving-a-draft-beside-a-halted-waiting-change
+#[test]
+fn approving_a_draft_beside_a_halted_waiting_change() {
+    let repo = archived_repo("approving_a_draft_beside_a_halted_waiting_change");
+    let copy = stacked_copy(&repo, GAMMA);
+    write_halt(&copy);
+    let draft = repo.path.join("openspec/changes").join(GAMMA);
+    copy_tree(&copy, &draft);
+    fs::remove_dir_all(draft.join(".run")).expect("the draft has no run folder");
+    let proposal = draft.join("proposal.md");
+    let text = fs::read_to_string(&proposal).expect("the proposal reads");
+    let line = "Draft edited before approval.";
+    fs::write(&proposal, format!("{text}\n{line}\n")).expect("the proposal is written");
+    approve(&repo.path, &["2"]).expect("the draft approves");
+    assert!(
+        fs::read_to_string(copy.join("proposal.md"))
+            .expect("the stacked proposal reads")
+            .contains(line)
+    );
+    assert!(!copy.join(".run/regressed").exists());
+}
+
+/// Proves "Approving after a failed cut".
+///
+/// Covers: rust-approve/approving-after-a-failed-cut
+#[test]
+fn approving_after_a_failed_cut() {
+    let repo = archived_repo("approving_after_a_failed_cut");
+    append_prepare(&repo.path, "exit 3");
+    cut(&repo.path, "2").expect_err("the prepare halts the cut");
+    let copy = stacked_copy(&repo, GAMMA);
+    let error = approve(&repo.path, &["2"]).expect_err("a started cut is refused");
+    assert_eq!(
+        error.to_string(),
+        "approve failed: 002-gamma halted while its worktree was being made; run osq retry 002 change"
+    );
+    let marker =
+        fs::read_to_string(copy.join(".run/regressed/change.md")).expect("the halt marker reads");
+    assert!(
+        marker.starts_with("---\nreason: stack_cut_failed\n---\n"),
+        "{marker}"
+    );
+    assert!(!repo.path.join("openspec/changes").join(GAMMA).exists());
+}
+
 /// Proves a failed cut keeps the tail the configured limits allow.
 ///
 /// Covers: rust-approve/cut-fails-and-resumes
@@ -404,6 +486,27 @@ fn write_config(repo: &Repo, prepare: &str) {
         &repo.root.join("worktrees"),
         &[&format!("prepare = {prepare:?}")],
     );
+}
+
+/// Writes a halt marker into the stacked change folder `copy`.
+fn write_halt(copy: &Path) {
+    let regressed = copy.join(".run/regressed");
+    fs::create_dir_all(&regressed).expect("the regressed folder is created");
+    fs::write(regressed.join("change.md"), "halted\n").expect("the halt marker is written");
+}
+
+/// Copies the folder tree `from` to `to`, dot files included.
+fn copy_tree(from: &Path, to: &Path) {
+    fs::create_dir_all(to).expect("the target folder is created");
+    for entry in fs::read_dir(from).expect("the source folder is read") {
+        let entry = entry.expect("the folder entry is read");
+        let target = to.join(entry.file_name());
+        if entry.file_type().expect("the entry type is read").is_dir() {
+            copy_tree(&entry.path(), &target);
+        } else {
+            fs::copy(entry.path(), target).expect("the file is copied");
+        }
+    }
 }
 
 /// The stacked copy of `folder`.
