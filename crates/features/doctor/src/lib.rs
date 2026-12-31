@@ -4,5 +4,6 @@
 
 mod doctor;
 mod feature;
+mod setup;
 
 pub use feature::DoctorFeature;

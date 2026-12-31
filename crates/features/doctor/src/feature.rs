@@ -1,8 +1,12 @@
 //! The doctor feature's `Feature` implementation.
 
-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
+use osq_core::{
+    Access, Call, Command, CommandGroup, Feature, FeatureError, Invocation, Operation, Output,
+    Reply,
+};
 
 use crate::doctor::run_doctor;
+use crate::setup;
 
 /// The doctor feature: a unit struct with no state (ADR 028).
 ///
@@ -31,6 +35,35 @@ impl Feature for DoctorFeature {
             )
             .in_group(CommandGroup::Inspection),
         ]
+    }
+
+    /// The `setup` operation.
+    ///
+    /// Implements: rust-doctor/setup-operation
+    fn operations(&self) -> Vec<Operation> {
+        vec![
+            Operation::new(
+                "setup",
+                "What runs on each step of the loop: agents, scripts, checks and your own taps",
+            )
+            .with_access(Access::Read)
+            .at_path("setup"),
+        ]
+    }
+
+    /// Answers `setup`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::unknown_operation`] for another operation, and
+    /// a failed error when `osq.toml` cannot be read.
+    ///
+    /// Implements: rust-doctor/setup-operation
+    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        match call.operation.as_str() {
+            "setup" => setup::document(&call.root).map(Reply::json),
+            other => Err(FeatureError::unknown_operation(other)),
+        }
     }
 
     /// Runs `doctor` with no arguments.

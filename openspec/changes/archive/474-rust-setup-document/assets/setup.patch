@@ -1,0 +1,919 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index f5bbe214..870b8f4f 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -856,6 +856,7 @@ dependencies = [
+  "osq-kernel-specs",
+  "osq-kernel-storage",
+  "osq-kernel-vcs",
++ "serde_json",
+ ]
+ 
+ [[package]]
+diff --git a/crates/apps/cli/tests/serve_cli.rs b/crates/apps/cli/tests/serve_cli.rs
+index 907cfe57..573f0ea1 100644
+--- a/crates/apps/cli/tests/serve_cli.rs
++++ b/crates/apps/cli/tests/serve_cli.rs
+@@ -216,6 +216,7 @@ fn operations_of_the_registry() {
+             ("change", Access::Read, Some("changes/{change}")),
+             ("graph", Access::Read, Some("graph")),
+             ("actions", Access::Read, None),
++            ("setup", Access::Read, Some("setup")),
+             ("docs", Access::Read, Some("docs")),
+         ]
+     );
+diff --git a/crates/features/doctor/Cargo.toml b/crates/features/doctor/Cargo.toml
+index c1b5bdc6..c508cc9f 100644
+--- a/crates/features/doctor/Cargo.toml
++++ b/crates/features/doctor/Cargo.toml
+@@ -17,3 +17,4 @@ osq-kernel-harnesses.workspace = true
+ osq-kernel-specs.workspace = true
+ osq-kernel-storage.workspace = true
+ osq-kernel-vcs.workspace = true
++serde_json.workspace = true
+diff --git a/crates/features/doctor/src/feature.rs b/crates/features/doctor/src/feature.rs
+index 2a3fef01..24e5fb98 100644
+--- a/crates/features/doctor/src/feature.rs
++++ b/crates/features/doctor/src/feature.rs
+@@ -1,8 +1,12 @@
+ //! The doctor feature's `Feature` implementation.
+ 
+-use osq_core::{Command, CommandGroup, Feature, FeatureError, Invocation, Output};
++use osq_core::{
++    Access, Call, Command, CommandGroup, Feature, FeatureError, Invocation, Operation, Output,
++    Reply,
++};
+ 
+ use crate::doctor::run_doctor;
++use crate::setup;
+ 
+ /// The doctor feature: a unit struct with no state (ADR 028).
+ ///
+@@ -33,6 +37,35 @@ impl Feature for DoctorFeature {
+         ]
+     }
+ 
++    /// The `setup` operation.
++    ///
++    /// Implements: rust-doctor/setup-operation
++    fn operations(&self) -> Vec<Operation> {
++        vec![
++            Operation::new(
++                "setup",
++                "What runs on each step of the loop: agents, scripts, checks and your own taps",
++            )
++            .with_access(Access::Read)
++            .at_path("setup"),
++        ]
++    }
++
++    /// Answers `setup`.
++    ///
++    /// # Errors
++    ///
++    /// Returns [`FeatureError::unknown_operation`] for another operation, and
++    /// a failed error when `osq.toml` cannot be read.
++    ///
++    /// Implements: rust-doctor/setup-operation
++    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
++        match call.operation.as_str() {
++            "setup" => setup::document(&call.root).map(Reply::json),
++            other => Err(FeatureError::unknown_operation(other)),
++        }
++    }
++
+     /// Runs `doctor` with no arguments.
+     ///
+     /// # Errors
+diff --git a/crates/features/doctor/src/lib.rs b/crates/features/doctor/src/lib.rs
+index b3b4367b..89e7b77c 100644
+--- a/crates/features/doctor/src/lib.rs
++++ b/crates/features/doctor/src/lib.rs
+@@ -4,5 +4,6 @@
+ 
+ mod doctor;
+ mod feature;
++mod setup;
+ 
+ pub use feature::DoctorFeature;
+diff --git a/crates/features/doctor/src/setup.rs b/crates/features/doctor/src/setup.rs
+new file mode 100644
+index 00000000..aee3b66c
+--- /dev/null
++++ b/crates/features/doctor/src/setup.rs
+@@ -0,0 +1,36 @@
++//! The `setup` operation: what runs on each step of the loop today.
++//!
++//! Implements: rust-doctor/setup-operation
++
++use std::path::Path;
++
++use osq_core::FeatureError;
++use osq_kernel_config::load_config;
++use serde_json::{Value, json};
++
++mod build;
++mod part;
++mod plan;
++mod ship;
++
++/// Builds the `setup` document of one root, in the order the work goes.
++///
++/// # Errors
++///
++/// Returns a failed error for an `osq.toml` that cannot be read.
++///
++/// Implements: rust-doctor/setup-operation
++pub(crate) fn document(root: &Path) -> Result<Value, FeatureError> {
++    let config =
++        load_config(root).map_err(|error| FeatureError::failed("setup", error.to_string()))?;
++    let parts: Vec<Value> = [
++        plan::parts(&config),
++        build::parts(&config),
++        ship::parts(&config),
++    ]
++    .concat()
++    .iter()
++    .map(part::Part::json)
++    .collect();
++    Ok(json!({ "parts": parts }))
++}
+diff --git a/crates/features/doctor/src/setup/build.rs b/crates/features/doctor/src/setup/build.rs
+new file mode 100644
+index 00000000..ff1db200
+--- /dev/null
++++ b/crates/features/doctor/src/setup/build.rs
+@@ -0,0 +1,143 @@
++//! The parts that build one task: the agent, and the checks around it.
++
++use osq_core::Language;
++use osq_core::event::FailureReason;
++use osq_kernel_config::Config;
++
++use super::part::{Kind, Part, State};
++use super::plan::runs_with;
++
++/// The parts of Build, in the order a task meets them.
++///
++/// Implements: rust-doctor/setup-operation
++pub(super) fn parts(config: &Config) -> Vec<Part> {
++    let mut parts = vec![
++        prepare(config),
++        Part::new(
++            ("build", "start-check"),
++            Kind::Osq,
++            "Start check",
++            "osq checks that the task can start, and that its test does not pass already.",
++        )
++        .stopping(&[
++            FailureReason::SpecConflict,
++            FailureReason::AlreadyRunning,
++            FailureReason::VerifyPrecondition,
++            FailureReason::EntryMissing,
++            FailureReason::BaselineRed,
++        ]),
++        coder(config),
++        Part::new(
++            ("build", "file-check"),
++            Kind::Osq,
++            "File check",
++            "osq stops a task that changes a file its plan does not name.",
++        )
++        .stopping(&[
++            FailureReason::ScopeViolation,
++            FailureReason::UndeclaredTestChange,
++            FailureReason::OwnFolderPath,
++            FailureReason::VcsViolation,
++        ]),
++    ];
++    parts.extend(formatters(config));
++    parts.extend([
++        Part::new(
++            ("build", "package-check"),
++            Kind::Osq,
++            "Package check",
++            "osq stops a task that adds a package a decision forbids.",
++        )
++        .stopping(&[FailureReason::DeniedDependency]),
++        Part::new(
++            ("build", "task-test"),
++            Kind::Osq,
++            "Task test",
++            "osq runs the test the plan names for the task.",
++        )
++        .stopping(&[FailureReason::VerifyRed, FailureReason::VerifyPathMissing]),
++        try_again(config),
++    ]);
++    parts
++}
++
++/// The command that gets a change's own copy ready, which only git gives it.
++fn prepare(config: &Config) -> Part {
++    let command = config.vcs.prepare.clone();
++    let state = match (&command, config.vcs.enabled) {
++        (None, _) => State::Off,
++        (Some(_), true) => State::On,
++        (Some(_), false) => State::Idle,
++    };
++    Part::new(
++        ("build", "prepare"),
++        Kind::Script,
++        "Prepare",
++        "Gets the change's own copy of the project ready.",
++    )
++    .set("[vcs] prepare", state, command)
++}
++
++/// The agent that writes the code.
++fn coder(config: &Config) -> Part {
++    let executor = &config.executor;
++    let runs = runs_with(executor.harness, executor.model.as_deref());
++    let detail = match config.max_concurrency {
++        1 => runs,
++        tasks => format!("{runs}, up to {tasks} tasks at once"),
++    };
++    Part::new(
++        ("build", "coder"),
++        Kind::Agent,
++        "Coder",
++        "An agent writes the code, one task at a time.",
++    )
++    .set("[executor]", State::On, Some(detail))
++    .stopping(&[
++        FailureReason::Blocked,
++        FailureReason::Crashed,
++        FailureReason::Timeout,
++        FailureReason::NoResult,
++        FailureReason::ProviderUnavailable,
++    ])
++}
++
++/// One part per language with a format command, or one that is off.
++fn formatters(config: &Config) -> Vec<Part> {
++    let part = Part::new(
++        ("build", "format"),
++        Kind::Script,
++        "Format",
++        "Tidies the files the task changed.",
++    );
++    let commands: Vec<&str> = Language::ALL
++        .into_iter()
++        .filter_map(|language| config.format.command(language))
++        .collect();
++    if commands.is_empty() {
++        return vec![part.set("[format]", State::Off, None)];
++    }
++    commands
++        .into_iter()
++        .map(|command| {
++            part.clone()
++                .set("[format]", State::On, Some(command.to_owned()))
++        })
++        .collect()
++}
++
++/// The tries osq starts by itself after a task failed.
++fn try_again(config: &Config) -> Part {
++    let detail = match config.gates.auto_retries {
++        0 => None,
++        1 => Some("Once".to_owned()),
++        times => Some(format!("At most {times} times")),
++    };
++    Part::new(
++        ("build", "try-again"),
++        Kind::Osq,
++        "Try again",
++        "osq starts a failed task again by itself.",
++    )
++    .set("[gates] autoRetries", State::on(detail.is_some()), detail)
++}
+diff --git a/crates/features/doctor/src/setup/part.rs b/crates/features/doctor/src/setup/part.rs
+new file mode 100644
+index 00000000..a6e033d8
+--- /dev/null
++++ b/crates/features/doctor/src/setup/part.rs
+@@ -0,0 +1,136 @@
++//! One part of the loop: an agent, a script, a check of osq, or a person.
++
++use osq_core::event::FailureReason;
++use serde_json::{Value, json};
++
++/// Who does the work of a part.
++#[derive(Debug, Clone, Copy)]
++pub(super) enum Kind {
++    /// A person.
++    You,
++    /// An agent the project chose.
++    Agent,
++    /// A command the project chose.
++    Script,
++    /// osq itself.
++    Osq,
++}
++
++impl Kind {
++    /// The word the document writes.
++    const fn as_str(self) -> &'static str {
++        match self {
++            Self::You => "you",
++            Self::Agent => "agent",
++            Self::Script => "script",
++            Self::Osq => "osq",
++        }
++    }
++}
++
++/// Whether a part runs.
++#[derive(Debug, Clone, Copy)]
++pub(super) enum State {
++    /// It runs.
++    On,
++    /// The project has not set it.
++    Off,
++    /// The project has set it, but osq does not run it.
++    Idle,
++}
++
++impl State {
++    /// `On` when `on` holds, and `Off` otherwise.
++    pub(super) const fn on(on: bool) -> Self {
++        if on { Self::On } else { Self::Off }
++    }
++
++    /// The word the document writes.
++    const fn as_str(self) -> &'static str {
++        match self {
++            Self::On => "on",
++            Self::Off => "off",
++            Self::Idle => "idle",
++        }
++    }
++}
++
++/// One part of the loop, as the document writes it.
++#[derive(Debug, Clone)]
++pub(super) struct Part {
++    /// Its own name in the document.
++    pub(super) id: &'static str,
++    /// The step of the loop it is on.
++    pub(super) at: &'static str,
++    /// Who does its work.
++    pub(super) kind: Kind,
++    /// What a person calls it.
++    pub(super) name: &'static str,
++    /// What it does, in one sentence.
++    pub(super) note: &'static str,
++    /// Whether it runs.
++    pub(super) state: State,
++    /// The model, command or limit it runs with.
++    pub(super) detail: Option<String>,
++    /// The key of `osq.toml` that changes it.
++    pub(super) setting: Option<&'static str>,
++    /// The reasons it stops work for.
++    pub(super) stops: &'static [FailureReason],
++}
++
++impl Part {
++    /// A part of `kind` that runs, with nothing to set and nothing it stops.
++    pub(super) const fn new(
++        (at, id): (&'static str, &'static str),
++        kind: Kind,
++        name: &'static str,
++        note: &'static str,
++    ) -> Self {
++        Self {
++            id,
++            at,
++            kind,
++            name,
++            note,
++            state: State::On,
++            detail: None,
++            setting: None,
++            stops: &[],
++        }
++    }
++
++    /// The part with the key that changes it, its state and its detail.
++    pub(super) fn set(
++        mut self,
++        setting: &'static str,
++        state: State,
++        detail: Option<String>,
++    ) -> Self {
++        self.setting = Some(setting);
++        self.state = state;
++        self.detail = detail;
++        self
++    }
++
++    /// The part with the reasons it stops work for.
++    pub(super) const fn stopping(mut self, stops: &'static [FailureReason]) -> Self {
++        self.stops = stops;
++        self
++    }
++
++    /// The part as the document writes it.
++    pub(super) fn json(&self) -> Value {
++        let stops: Vec<&str> = self.stops.iter().map(|reason| reason.as_str()).collect();
++        json!({
++            "id": self.id,
++            "at": self.at,
++            "kind": self.kind.as_str(),
++            "name": self.name,
++            "note": self.note,
++            "state": self.state.as_str(),
++            "detail": self.detail,
++            "setting": self.setting,
++            "stops": stops,
++        })
++    }
++}
+diff --git a/crates/features/doctor/src/setup/plan.rs b/crates/features/doctor/src/setup/plan.rs
+new file mode 100644
+index 00000000..5179fcb1
+--- /dev/null
++++ b/crates/features/doctor/src/setup/plan.rs
+@@ -0,0 +1,81 @@
++//! The parts before work starts: the idea, the plan and the approval.
++
++use osq_kernel_config::{Config, Harness, autopilot_blocker};
++
++use super::part::{Kind, Part, State};
++
++/// The parts of Idea, Plan and Approve.
++///
++/// Implements: rust-doctor/setup-operation
++pub(super) fn parts(config: &Config) -> Vec<Part> {
++    vec![
++        Part::new(
++            ("idea", "idea"),
++            Kind::You,
++            "You",
++            "You write what you want.",
++        ),
++        planner(config),
++        Part::new(
++            ("plan", "plan-check"),
++            Kind::Osq,
++            "Plan check",
++            "osq checks that the plan is complete before you can approve it.",
++        ),
++        autopilot(config),
++        Part::new(
++            ("approve", "approve"),
++            Kind::You,
++            "You",
++            "You read the plan and say yes.",
++        ),
++    ]
++}
++
++/// The planner osq starts itself, which only the pi harness can be.
++fn planner(config: &Config) -> Part {
++    let planner = &config.planner;
++    let state = match (config.planner_named, planner.harness) {
++        (false, _) => State::Off,
++        (true, Harness::Pi) => State::On,
++        (true, _) => State::Idle,
++    };
++    Part::new(
++        ("plan", "planner"),
++        Kind::Agent,
++        "Planner",
++        "An agent writes the plan. When it is off, you give the brief to an agent yourself.",
++    )
++    .set(
++        "[planner]",
++        state,
++        config
++            .planner_named
++            .then(|| runs_with(planner.harness, planner.model.as_deref())),
++    )
++}
++
++/// Autopilot, with the reason when it is on but cannot plan.
++fn autopilot(config: &Config) -> Part {
++    let (state, detail) = match (config.autopilot.enabled, autopilot_blocker(config)) {
++        (false, _) => (State::Off, None),
++        (true, Some(blocker)) => (State::Idle, Some(blocker)),
++        (true, None) => (
++            State::On,
++            Some(format!("At most {} at once", config.autopilot.max_planners)),
++        ),
++    };
++    Part::new(
++        ("plan", "autopilot"),
++        Kind::Osq,
++        "Autopilot",
++        "osq plans and approves the ideas in a queue you approved.",
++    )
++    .set("[autopilot] enabled", state, detail)
++}
++
++/// The harness and the model an agent runs with, in one line.
++pub(super) fn runs_with(harness: Harness, model: Option<&str>) -> String {
++    let harness = harness.as_str();
++    model.map_or_else(|| harness.to_owned(), |model| format!("{harness}, {model}"))
++}
+diff --git a/crates/features/doctor/src/setup/ship.rs b/crates/features/doctor/src/setup/ship.rs
+new file mode 100644
+index 00000000..b93db1ea
+--- /dev/null
++++ b/crates/features/doctor/src/setup/ship.rs
+@@ -0,0 +1,141 @@
++//! The parts after the tasks: the checks of the whole change and its landing.
++
++use osq_core::LandMode;
++use osq_core::event::FailureReason;
++use osq_kernel_config::Config;
++
++use super::part::{Kind, Part, State};
++use super::plan::runs_with;
++
++/// The parts of Check and Land.
++///
++/// Implements: rust-doctor/setup-operation
++pub(super) fn parts(config: &Config) -> Vec<Part> {
++    let mut parts = vec![
++        Part::new(
++            ("check", "change-test"),
++            Kind::Osq,
++            "Full test",
++            "osq runs the test the plan names for the whole change.",
++        )
++        .stopping(&[FailureReason::ChangeVerifyRed, FailureReason::Regressed]),
++    ];
++    parts.extend(not_run(config));
++    if config.vcs.enabled {
++        parts.push(
++            Part::new(
++                ("land", "sync"),
++                Kind::Osq,
++                "Catch up",
++                "osq brings in what landed in the meantime and tests again.",
++            )
++            .stopping(&[
++                FailureReason::SyncConflict,
++                FailureReason::RequirementChanged,
++                FailureReason::SyncVerifyRed,
++                FailureReason::SyncFailed,
++            ]),
++        );
++    }
++    parts.push(landing(config));
++    parts.push(after_land(config));
++    parts
++}
++
++/// The checks `osq.toml` may name that Rust osq reads but does not run.
++fn not_run(config: &Config) -> Vec<Part> {
++    let validator = config
++        .validator
++        .as_ref()
++        .filter(|validator| validator.enabled)
++        .and_then(|validator| Some(runs_with(validator.harness?, validator.model.as_deref())))
++        .map(|detail| {
++            Part::new(
++                ("check", "validator"),
++                Kind::Agent,
++                "Validator",
++                "An agent reads the code against the plan.",
++            )
++            .set("[validator]", State::Idle, Some(detail))
++        });
++    let traceability = &config.traceability;
++    let focused = traceability.focused_tests.clone().map(|command| {
++        Part::new(
++            ("check", "scenario-tests"),
++            Kind::Script,
++            "Scenario tests",
++            "Runs the tests that name the scenarios of the change.",
++        )
++        .set("[traceability] focusedTests", State::Idle, Some(command))
++    });
++    let mutation = traceability.mutation.as_ref().map(|mutation| {
++        Part::new(
++            ("check", "test-strength"),
++            Kind::Script,
++            "Test strength",
++            "Breaks the code on purpose and looks whether a test notices.",
++        )
++        .set(
++            "[traceability.mutation]",
++            State::Idle,
++            Some(mutation.command.clone()),
++        )
++    });
++    [validator, focused, mutation]
++        .into_iter()
++        .flatten()
++        .collect()
++}
++
++/// Who lands a finished change, and which changes are the exception.
++fn landing(config: &Config) -> Part {
++    let place = ("land", "landing");
++    if !config.vcs.enabled {
++        return Part::new(
++            place,
++            Kind::Osq,
++            "Landing",
++            "Git is off, so osq puts nothing into the project.",
++        )
++        .set("[vcs] enabled", State::Off, None);
++    }
++    match config.land.default {
++        LandMode::Manual => Part::new(place, Kind::You, "You", "You try the change and land it.")
++            .set(
++                "[land] default",
++                State::On,
++                Some("Unless the plan says osq may".to_owned()),
++            ),
++        LandMode::Auto => Part::new(
++            place,
++            Kind::Osq,
++            "Landing",
++            "osq lands a change by itself when every check has passed.",
++        )
++        .set(
++            "[land] default",
++            State::On,
++            Some(match config.land.manual_for.as_slice() {
++                [] => "Unless the plan says you do".to_owned(),
++                paths => format!("You land a change in {}", paths.join(", ")),
++            }),
++        ),
++    }
++}
++
++/// The command that runs in the project after a change landed.
++fn after_land(config: &Config) -> Part {
++    let command = config.vcs.after_land.clone();
++    let state = match (&command, config.vcs.enabled) {
++        (None, _) => State::Off,
++        (Some(_), true) => State::On,
++        (Some(_), false) => State::Idle,
++    };
++    Part::new(
++        ("land", "after-land"),
++        Kind::Script,
++        "After landing",
++        "Runs in the project once a change has landed.",
++    )
++    .set("[vcs] afterLand", state, command)
++}
+diff --git a/crates/features/doctor/tests/setup_operation.rs b/crates/features/doctor/tests/setup_operation.rs
+new file mode 100644
+index 00000000..4002c363
+--- /dev/null
++++ b/crates/features/doctor/tests/setup_operation.rs
+@@ -0,0 +1,248 @@
++//! Proves the setup operation says what runs on each step of the loop.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::event::DeadReason;
++use osq_core::{Access, Call, Feature};
++use osq_feature_doctor::DoctorFeature;
++use serde_json::{Value, json};
++
++/// Every setting the document shows, set.
++const ALL_SET: &str = r#"
++maxConcurrency = 3
++[executor]
++harness = "opencode"
++model = "m1"
++[planner]
++harness = "pi"
++model = "m2"
++[validator]
++harness = "claude"
++model = "m3"
++[vcs]
++enabled = true
++author = "osq <osq@example.com>"
++prepare = "make ready"
++afterLand = "make install"
++[land]
++default = "manual"
++[format]
++rust = "fmt {files}"
++typescript = "tidy {files}"
++[autopilot]
++enabled = true
++maxPlanners = 2
++[gates]
++autoRetries = 2
++[traceability]
++capabilities = ["a"]
++focusedTests = "test {files}"
++[traceability.mutation]
++command = "mutate"
++budgetSeconds = 9
++"#;
++
++/// Settings that are there but cannot work, and osq landing by itself.
++const CANNOT_RUN: &str = r#"
++[executor]
++harness = "claude"
++[planner]
++harness = "claude"
++model = "m"
++[validator]
++enabled = false
++[vcs]
++enabled = false
++prepare = "make ready"
++afterLand = "make install"
++[gates]
++autoRetries = 0
++[autopilot]
++enabled = true
++"#;
++
++/// osq lands by itself, except for some paths.
++const LANDS_ITSELF: &str = r#"
++[vcs]
++enabled = true
++author = "osq <osq@example.com>"
++[land]
++manualFor = ["ui/**", "docs/**"]
++"#;
++
++/// A scratch project named after its test, with `config` as its `osq.toml`.
++fn project(name: &str, config: Option<&str>) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("setup_operation")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    fs::create_dir_all(&root).expect("the scratch root is created");
++    if let Some(config) = config {
++        fs::write(root.join("osq.toml"), config).expect("osq.toml is written");
++    }
++    root
++}
++
++/// The parts the operation gives for `config`.
++fn parts(name: &str, config: Option<&str>) -> Vec<Value> {
++    let reply = DoctorFeature
++        .call(&Call::new(project(name, config), "setup", json!({})))
++        .expect("the setup operation answers");
++    reply.document["parts"]
++        .as_array()
++        .expect("parts is a list")
++        .clone()
++}
++
++/// Each part in short: its step, its id, who does it, its state and its detail.
++fn short(parts: &[Value]) -> Vec<String> {
++    let text = |part: &Value, key: &str| part[key].as_str().unwrap_or("-").to_owned();
++    parts
++        .iter()
++        .map(|part| ["at", "id", "kind", "state", "detail"].map(|key| text(part, key)))
++        .map(|words| words.join(" | "))
++        .collect()
++}
++
++/// Proves the operation's name, access and path.
++///
++/// Covers: rust-doctor/setup-operation-offered
++#[test]
++fn setup_operation_offered() {
++    let operations = DoctorFeature.operations();
++    let [setup] = operations.as_slice() else {
++        panic!("one operation: {operations:?}");
++    };
++    assert_eq!(setup.name, "setup");
++    assert_eq!(setup.access, Access::Read);
++    assert_eq!(setup.path.as_deref(), Some("setup"));
++    let root = project("offered", None);
++    let error = DoctorFeature
++        .call(&Call::new(&root, "other", json!({})))
++        .expect_err("another operation is refused");
++    assert_eq!(error.to_string(), "unknown operation: other");
++}
++
++/// Proves every part in order when every setting is set.
++///
++/// Covers: rust-doctor/every-part-of-the-loop
++#[test]
++fn every_part_of_the_loop() {
++    let parts = parts("all", Some(ALL_SET));
++    assert_eq!(
++        short(&parts),
++        [
++            "idea | idea | you | on | -",
++            "plan | planner | agent | on | pi, m2",
++            "plan | plan-check | osq | on | -",
++            "plan | autopilot | osq | on | At most 2 at once",
++            "approve | approve | you | on | -",
++            "build | prepare | script | on | make ready",
++            "build | start-check | osq | on | -",
++            "build | coder | agent | on | opencode, m1, up to 3 tasks at once",
++            "build | file-check | osq | on | -",
++            "build | format | script | on | tidy {files}",
++            "build | format | script | on | fmt {files}",
++            "build | package-check | osq | on | -",
++            "build | task-test | osq | on | -",
++            "build | try-again | osq | on | At most 2 times",
++            "check | change-test | osq | on | -",
++            "check | validator | agent | idle | claude, m3",
++            "check | scenario-tests | script | idle | test {files}",
++            "check | test-strength | script | idle | mutate",
++            "land | sync | osq | on | -",
++            "land | landing | you | on | Unless the plan says osq may",
++            "land | after-land | script | on | make install",
++        ]
++    );
++    assert_eq!(
++        parts[5],
++        json!({
++            "id": "prepare",
++            "at": "build",
++            "kind": "script",
++            "name": "Prepare",
++            "note": "Gets the change's own copy of the project ready.",
++            "state": "on",
++            "detail": "make ready",
++            "setting": "[vcs] prepare",
++            "stops": [],
++        })
++    );
++}
++
++/// Proves what is off, and what is set but cannot run.
++///
++/// Covers: rust-doctor/parts-that-do-not-run
++#[test]
++fn parts_that_do_not_run() {
++    let changing = |name: &str, config: Option<&str>| -> Vec<String> {
++        parts(name, config)
++            .iter()
++            .filter(|part| !part["setting"].is_null())
++            .map(|part| short(std::slice::from_ref(part)).remove(0))
++            .collect()
++    };
++    let without = changing("none", None);
++    for line in [
++        "plan | planner | agent | off | -",
++        "plan | autopilot | osq | off | -",
++        "build | prepare | script | off | -",
++        "build | format | script | off | -",
++        "build | try-again | osq | on | Once",
++        "land | landing | osq | off | -",
++        "land | after-land | script | off | -",
++    ] {
++        assert!(without.contains(&line.to_owned()), "{line}: {without:#?}");
++    }
++    assert!(
++        !without.iter().any(|line| line.starts_with("check")),
++        "a check nobody set is not listed: {without:#?}"
++    );
++    assert_eq!(
++        changing("cannot", Some(CANNOT_RUN)),
++        [
++            "plan | planner | agent | idle | claude, m",
++            "plan | autopilot | osq | idle | the [planner] harness is claude; Rust autopilot plans with pi only",
++            "build | prepare | script | idle | make ready",
++            "build | coder | agent | on | claude",
++            "build | format | script | off | -",
++            "build | try-again | osq | off | -",
++            "land | landing | osq | off | -",
++            "land | after-land | script | idle | make install",
++        ]
++    );
++    let lands = changing("lands", Some(LANDS_ITSELF));
++    assert!(
++        lands.contains(
++            &"land | landing | osq | on | You land a change in ui/**, docs/**".to_owned()
++        ),
++        "{lands:#?}"
++    );
++    let root = project("broken", Some("[vcs]\nenabled = \"yes\"\n"));
++    let error = DoctorFeature
++        .call(&Call::new(&root, "setup", json!({})))
++        .expect_err("a config that cannot be read fails");
++    assert!(error.to_string().starts_with("setup failed: "), "{error}");
++}
++
++/// Proves every reason a task dies for belongs to one part.
++///
++/// Covers: rust-doctor/every-stop-has-a-part
++#[test]
++fn every_stop_has_a_part() {
++    let parts = parts("stops", None);
++    for reason in DeadReason::ALL {
++        let owners: Vec<&str> = parts
++            .iter()
++            .filter(|part| {
++                part["stops"]
++                    .as_array()
++                    .is_some_and(|stops| stops.contains(&json!(reason.as_str())))
++            })
++            .filter_map(|part| part["id"].as_str())
++            .collect();
++        assert_eq!(owners.len(), 1, "{}: {owners:?}", reason.as_str());
++    }
++}

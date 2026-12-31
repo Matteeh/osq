@@ -216,6 +216,7 @@ fn operations_of_the_registry() {
             ("change", Access::Read, Some("changes/{change}")),
             ("graph", Access::Read, Some("graph")),
             ("actions", Access::Read, None),
+            ("setup", Access::Read, Some("setup")),
             ("docs", Access::Read, Some("docs")),
         ]
     );

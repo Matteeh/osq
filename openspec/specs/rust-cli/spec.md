@@ -465,6 +465,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `change` | `Read` | `changes/{change}` |
 | `graph` | `Read` | `graph` |
 | `actions` | `Read` | none |
+| `setup` | `Read` | `setup` |
 | `docs` | `Read` | `docs` |
 
 #### Scenario: The served inbox
