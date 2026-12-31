@@ -8,9 +8,9 @@ export interface NoticePanelProps {
 }
 
 const SEVERITY: Record<NoticeSeverity, { word: string; tone: Tone }> = {
-  red: { word: 'Red', tone: 'red' },
-  amber: { word: 'Amber', tone: 'amber' },
-  grey: { word: 'Grey', tone: 'neutral' },
+  red: { word: 'Read this first', tone: 'red' },
+  amber: { word: 'Worth a look', tone: 'amber' },
+  grey: { word: 'Good to know', tone: 'neutral' },
 };
 
 function NoticeList({

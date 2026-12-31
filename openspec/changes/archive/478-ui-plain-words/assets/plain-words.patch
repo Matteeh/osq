@@ -1,0 +1,1725 @@
+diff --git a/packages/design/css/show.css b/packages/design/css/show.css
+index 4a9ed7032..9adb01140 100644
+--- a/packages/design/css/show.css
++++ b/packages/design/css/show.css
+@@ -141,6 +141,7 @@ button.osq-item:hover b,
+ .osq-item > button:first-child,
+ .osq-item > a {
+   display: block;
++  min-height: var(--tap);
+   width: 100%;
+   padding: 0;
+   border: 0;
+diff --git a/packages/design/gallery/pieces.tsx b/packages/design/gallery/pieces.tsx
+index 65501ef6f..88ab153a6 100644
+--- a/packages/design/gallery/pieces.tsx
++++ b/packages/design/gallery/pieces.tsx
+@@ -65,6 +65,7 @@ export function Pieces() {
+           />
+           <ChangeRow change={c.check} onOpen={no} />
+           <ChangeRow change={c.wait} href="#wait" />
++          <ChangeRow change={c.build} />
+           <Item
+             title="026 OpenSpec in Rust"
+             note="Specs are read and checked in Rust."
+@@ -76,13 +77,13 @@ export function Pieces() {
+         </Panel>
+       </Section>
+       <Section title="One change" note="What the page of a change is made of.">
+-        <OpenNotice tone="red" word="Red" title="removes requirements">
++        <OpenNotice tone="red" word="Read this first" title="removes requirements">
+           web-inspection: Changes list
+         </OpenNotice>
+-        <OpenNotice tone="amber" word="Amber" title="assumptions">
++        <OpenNotice tone="amber" word="Worth a look" title="assumptions">
+           The list opens on Open.
+         </OpenNotice>
+-        <OpenNotice word="Grey" title="new capability">
++        <OpenNotice word="Good to know" title="new capability">
+           billing
+         </OpenNotice>
+         <Raw>{'Text as it was written,\nwith its own line breaks.'}</Raw>
+@@ -104,7 +105,7 @@ export function Pieces() {
+           ]}
+         />
+         <ActionBar>
+-          <p className="osq-note">Open each red notice to approve: removes requirements</p>
++          <p className="osq-note">Read these before you approve: removes requirements</p>
+           <div className="osq-row">
+             <Button kind="primary" disabled>
+               Approve 424
+diff --git a/packages/design/react/basics.tsx b/packages/design/react/basics.tsx
+index 7413c888c..99a332cf3 100644
+--- a/packages/design/react/basics.tsx
++++ b/packages/design/react/basics.tsx
+@@ -1,7 +1,8 @@
+ import type { ButtonHTMLAttributes, ReactNode } from 'react';
+ import { type IconName, icons } from '../icons.js';
++import type { Tone } from './words.js';
+ 
+-export type Tone = 'neutral' | 'blue' | 'green' | 'red' | 'amber' | 'accent';
++export type { Tone };
+ 
+ /** Join class names, leaving out the empty ones. */
+ export const cx = (...names: (string | false | undefined)[]): string =>
+diff --git a/packages/design/react/change.tsx b/packages/design/react/change.tsx
+index 95deb9659..a4e5dbf73 100644
+--- a/packages/design/react/change.tsx
++++ b/packages/design/react/change.tsx
+@@ -1,7 +1,8 @@
+ import type { ReactNode } from 'react';
+-import { Icon, Mark, Pill, type Tone, cx } from './basics.js';
++import { Icon, Mark, Pill, cx } from './basics.js';
++import type { StepState, Tone } from './words.js';
+ 
+-export type StepState = 'waiting' | 'running' | 'done' | 'failed';
++export type { StepState };
+ 
+ /** What a change shows in a list. The server builds these words; the component only draws them. */
+ export interface ChangeSummary {
+@@ -85,8 +86,8 @@ function ChangeText({ change }: { change: ChangeSummary }) {
+   );
+ }
+ 
+-/** A place with its own address opens with a link, anything else with a button. */
+-type Open = { href: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
++/** A place with its own address opens with a link, one without with a button, and nothing to open is text. */
++type Open = { href?: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
+ 
+ type ChangeRowProps = Open & {
+   change: ChangeSummary;
+@@ -94,17 +95,27 @@ type ChangeRowProps = Open & {
+   action?: { label: string; primary?: boolean; run: (id: string) => void };
+ };
+ 
++/**
++ * One change in a list, with the one thing to do about it.
++ *
++ * @scenario web-inspection: Row with nothing to open
++ * @adr 036
++ */
+ export function ChangeRow({ change, href, onOpen, action }: ChangeRowProps) {
+   return (
+     <div className="osq-item">
+-      {href === undefined ? (
++      {href !== undefined ? (
++        <a href={href}>
++          <ChangeText change={change} />
++        </a>
++      ) : onOpen !== undefined ? (
+         <button type="button" onClick={() => onOpen(change.id)}>
+           <ChangeText change={change} />
+         </button>
+       ) : (
+-        <a href={href}>
++        <div>
+           <ChangeText change={change} />
+-        </a>
++        </div>
+       )}
+       {action && (
+         <button
+diff --git a/packages/design/react/words.ts b/packages/design/react/words.ts
+new file mode 100644
+index 000000000..f4dffd090
+--- /dev/null
++++ b/packages/design/react/words.ts
+@@ -0,0 +1,7 @@
++/** The words the components share. A plain file, so code without components can use them too. */
++
++/** What a colour says. It never says it alone: words stand beside it. */
++export type Tone = 'neutral' | 'blue' | 'green' | 'amber' | 'red' | 'accent';
++
++/** How far one step of a change is. */
++export type StepState = 'waiting' | 'running' | 'done' | 'failed';
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index 4cec66d0d..f9ac3de92 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -32,20 +32,12 @@ function EmptyState({ children }: { readonly children: ReactNode }): ReactElemen
+   return <p className="state state-empty">{children}</p>;
+ }
+ 
+-function HomeRoute({
+-  documents,
+-  onNavigate,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  readonly onNavigate: (route: Route) => void;
+-}): ReactElement {
++function HomeRoute({ documents }: { readonly documents: DashboardSnapshot }): ReactElement {
+   if (documents.inbox === null) {
+     return <EmptyState>No inbox is available yet.</EmptyState>;
+   }
+   const { inbox, graph, steps, setup } = documents;
+-  return (
+-    <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} onNavigate={onNavigate} />
+-  );
++  return <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} />;
+ }
+ 
+ function ChangesRoute({
+@@ -152,13 +144,13 @@ type ScreenProps = Omit<AppProps, 'loading'> & {
+ 
+ /** The one screen a route opens. */
+ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+-  const { error, onNavigate, onRefresh, actionClient, server } = rest;
++  const { error, onRefresh, actionClient, server } = rest;
+   switch (route.name) {
+     case 'home':
+       return (
+         <>
+           {server ? <ServicePanel server={server} /> : null}
+-          <HomeRoute documents={documents} onNavigate={onNavigate} />
++          <HomeRoute documents={documents} />
+         </>
+       );
+     case 'changes':
+diff --git a/packages/ui/src/change/ChangeView.tsx b/packages/ui/src/change/ChangeView.tsx
+index b6627ca53..b6b9bb5a2 100644
+--- a/packages/ui/src/change/ChangeView.tsx
++++ b/packages/ui/src/change/ChangeView.tsx
+@@ -205,6 +205,7 @@ export function ChangeView({
+         document={actions.document}
+         pending={actions.pending}
+         result={actions.result}
++        verb={actions.verb}
+         blockedBy={review?.notices ? unopenedRedLabels(review.notices, opened) : []}
+         canPlan={Boolean(change.planHandoff)}
+         onRun={actions.run}
+diff --git a/packages/ui/src/change/LandPanel.tsx b/packages/ui/src/change/LandPanel.tsx
+index d63af3a2a..21a4927b8 100644
+--- a/packages/ui/src/change/LandPanel.tsx
++++ b/packages/ui/src/change/LandPanel.tsx
+@@ -112,7 +112,7 @@ export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
+   return (
+     <div className="osq-stack">
+       <p className="osq-text">{landHeadline(land)}</p>
+-      <Part title="Gates at archive">
++      <Part title="Checks">
+         {gates.length === 0 ? <None text="None recorded" /> : null}
+         <ul className="osq-list">
+           {gates.map((gate, index) => (
+@@ -120,13 +120,13 @@ export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
+           ))}
+         </ul>
+       </Part>
+-      <Part title="Diff">
++      <Part title="Size">
+         <p className="osq-text">{diffLine(land) ?? 'Unavailable'}</p>
+       </Part>
+       <Part title="Spec changes">
+         <SpecChanges land={land} />
+       </Part>
+-      <Part title="Executor disclosures">
++      <Part title="What the agents reported">
+         {disclosures.length === 0 ? <None /> : null}
+         {disclosures.map((entry) => (
+           <Disclosure key={entry.task} entry={entry} />
+diff --git a/packages/ui/src/change/NoticePanel.tsx b/packages/ui/src/change/NoticePanel.tsx
+index 501317244..cf9663d03 100644
+--- a/packages/ui/src/change/NoticePanel.tsx
++++ b/packages/ui/src/change/NoticePanel.tsx
+@@ -8,9 +8,9 @@ export interface NoticePanelProps {
+ }
+ 
+ const SEVERITY: Record<NoticeSeverity, { word: string; tone: Tone }> = {
+-  red: { word: 'Red', tone: 'red' },
+-  amber: { word: 'Amber', tone: 'amber' },
+-  grey: { word: 'Grey', tone: 'neutral' },
++  red: { word: 'Read this first', tone: 'red' },
++  amber: { word: 'Worth a look', tone: 'amber' },
++  grey: { word: 'Good to know', tone: 'neutral' },
+ };
+ 
+ function NoticeList({
+diff --git a/packages/ui/src/change/PageActions.tsx b/packages/ui/src/change/PageActions.tsx
+index 8c9b47895..b3c20a6a3 100644
+--- a/packages/ui/src/change/PageActions.tsx
++++ b/packages/ui/src/change/PageActions.tsx
+@@ -3,24 +3,50 @@ import { ActionBar, Button, More, Notice, Raw } from '../../../design/react/basi
+ import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
+ import type { ChangePage } from './page-model.js';
+ 
+-/** The last tap's answer. It stays by the buttons, so it is seen wherever the page is scrolled. */
++/** What each tap did when it worked. The page above it says what happens next. */
++const WORKED: Readonly<Record<WebAction['verb'], string>> = {
++  approve: 'Approved',
++  land: 'Landed',
++  reject: 'Rejected',
++  retry: 'osq tries again',
++  plan: 'The planner has started',
++};
++
++/**
++ * The last tap's answer. It stays by the buttons, so it is seen wherever the page is scrolled.
++ *
++ * @scenario web-inspection: Tap that worked
++ * @adr 013
++ */
+ export function ActionResult({
+   result,
++  verb = null,
+   onClose,
+-}: { readonly result: WebActionResult; readonly onClose?: () => void }): ReactElement {
++}: {
++  readonly result: WebActionResult;
++  /** What was tapped, for the words when it worked. */
++  readonly verb?: WebAction['verb'] | null;
++  readonly onClose?: () => void;
++}): ReactElement {
+   const output = [result.stdout, result.stderr].filter((text) => text.length > 0).join('\n');
+   const worked = result.exitCode === 0 && result.error === null;
+   return (
+     <div className="osq-stack tight" role={worked ? 'status' : 'alert'}>
+       <Notice
+         tone={worked ? 'green' : 'red'}
+-        title={worked ? 'Done' : (result.error?.message ?? 'That did not work')}
++        title={
++          worked
++            ? verb === null
++              ? 'Done'
++              : WORKED[verb]
++            : (result.error?.message ?? 'That did not work')
++        }
+       >
+         {result.error?.next ? `Next: ${result.error.next}` : null}
+       </Notice>
+       <div className="osq-row apart">
+-        <More label={`What osq said · exit code ${result.exitCode}`}>
+-          <Raw code>{output === '' ? 'Nothing' : output}</Raw>
++        <More label="What osq said">
++          <Raw code>{`Exit code ${result.exitCode}\n${output}`.trimEnd()}</Raw>
+         </More>
+         {onClose === undefined ? null : (
+           <Button kind="text" onClick={onClose}>
+@@ -40,6 +66,8 @@ export interface PageActionsProps {
+   readonly document: WebActionsDocument | null;
+   readonly pending?: boolean;
+   readonly result?: WebActionResult | null;
++  /** What the last tap was. */
++  readonly verb?: WebAction['verb'] | null;
+   /** The red notices nobody opened yet. */
+   readonly blockedBy?: readonly string[];
+   /** True when the change can be planned again. */
+@@ -99,10 +127,12 @@ export function PageActions(props: PageActionsProps): ReactElement | null {
+   const blocked = action?.verb === 'approve' && blockedBy.length > 0;
+   return (
+     <ActionBar>
+-      {result === null ? null : <ActionResult result={result} onClose={props.onClose} />}
++      {result === null ? null : (
++        <ActionResult result={result} verb={props.verb} onClose={props.onClose} />
++      )}
+       {blocked ? (
+         <p id={noteId} className="osq-note">
+-          Open each red notice to approve: {blockedBy.join(', ')}
++          Read these before you approve: {blockedBy.join(', ')}
+         </p>
+       ) : null}
+       {pending ? <output className="osq-note">Running…</output> : null}
+diff --git a/packages/ui/src/change/land-model.ts b/packages/ui/src/change/land-model.ts
+index b806bf8f4..ab97d11db 100644
+--- a/packages/ui/src/change/land-model.ts
++++ b/packages/ui/src/change/land-model.ts
+@@ -25,8 +25,8 @@ function landProblem(land: LandView): string | null {
+  */
+ export function landLine(land: LandView): string {
+   const g = land.gates.length;
+-  if (g === 0) return landProblem(land) ?? 'No gates recorded';
+-  return landProblem(land) ?? `All ${g} ${g === 1 ? 'gate' : 'gates'} passed`;
++  if (g === 0) return landProblem(land) ?? 'No checks recorded';
++  return landProblem(land) ?? `All ${g} ${g === 1 ? 'check' : 'checks'} passed`;
+ }
+ 
+ /** The colour of the land line: red for a problem, green when every gate passed. */
+@@ -47,13 +47,14 @@ export function landHeadline(land: LandView): string {
+   if (land.landed) return 'Landed';
+   const branch = land.defaultBranch ?? 'main';
+   if (land.mainCommits === null) {
+-    return `Not landed. Branch osq/${land.folderName} not found`;
++    return `It cannot land: the branch osq/${land.folderName} is not there.`;
+   }
+   if (land.mainCommits === 0) {
+-    return `Not landed. ${branch} has not moved since archive`;
++    return `Landing puts it into ${branch}.`;
+   }
+-  const noun = land.mainCommits === 1 ? 'commit' : 'commits';
+-  return `Not landed. ${branch} has ${land.mainCommits} new ${noun} since archive; Land will merge them and run verify again`;
++  const noun = land.mainCommits === 1 ? 'newer commit' : 'newer commits';
++  const them = land.mainCommits === 1 ? 'it' : 'them';
++  return `${branch} has ${land.mainCommits} ${noun}. Landing brings ${them} in and runs the tests again.`;
+ }
+ 
+ /** The size of the change, or null when it was not recorded. */
+diff --git a/packages/ui/src/change/state-model.ts b/packages/ui/src/change/state-model.ts
+index a3915f82b..009a48a2b 100644
+--- a/packages/ui/src/change/state-model.ts
++++ b/packages/ui/src/change/state-model.ts
+@@ -1,4 +1,4 @@
+-import type { StepState } from '../../../design/react/change.js';
++import type { StepState } from '../../../design/react/words.js';
+ import type { WebChange } from '../contracts.js';
+ 
+ type NextStepState = NonNullable<WebChange['nextStep']>['state'];
+diff --git a/packages/ui/src/change/talk-model.ts b/packages/ui/src/change/talk-model.ts
+index 8a35a8532..1a0dfdec3 100644
+--- a/packages/ui/src/change/talk-model.ts
++++ b/packages/ui/src/change/talk-model.ts
+@@ -1,5 +1,5 @@
+ import type { TalkEntry } from '../../../design/react/talk.js';
+-import { formatTime } from '../home/format.js';
++import { timeWords } from '../home/format.js';
+ 
+ /** What was said about a plan, as `/api/changes/<change>/talk` sends it. */
+ export interface PlannerMessage {
+@@ -32,7 +32,7 @@ export function talkEntries(messages: readonly PlannerMessage[]): TalkEntry[] {
+     id: `${index}`,
+     name: message.from === 'person' ? 'You' : 'Planner',
+     text: message.text,
+-    at: formatTime(message.at),
++    at: timeWords(message.at),
+     mine: message.from === 'person',
+   }));
+ }
+diff --git a/packages/ui/src/change/useChangeActions.ts b/packages/ui/src/change/useChangeActions.ts
+index d264e6e4e..d89e2c5bd 100644
+--- a/packages/ui/src/change/useChangeActions.ts
++++ b/packages/ui/src/change/useChangeActions.ts
+@@ -19,6 +19,8 @@ export interface ChangeActionsState {
+   readonly document: WebActionsDocument | null;
+   readonly pending: boolean;
+   readonly result: WebActionResult | null;
++  /** What the last tap was. */
++  readonly verb: WebAction['verb'] | null;
+   /** Put the last answer away. */
+   readonly clearResult: () => void;
+   readonly reason: string;
+@@ -104,6 +106,7 @@ export function useChangeActions(
+   const [document, setDocument] = useState<WebActionsDocument | null>(null);
+   const [pending, setPending] = useState(false);
+   const [result, setResult] = useState<WebActionResult | null>(null);
++  const [verb, setVerb] = useState<WebAction['verb'] | null>(null);
+   const [reason, setReason] = useState('');
+   const [talk, setTalk] = useState<readonly PlannerMessage[] | null>(null);
+ 
+@@ -131,6 +134,7 @@ export function useChangeActions(
+     (action: WebAction, notes?: string): void => {
+       if (client === undefined || document === null || pending) return;
+       setPending(true);
++      setVerb(action.verb);
+       setResult(null);
+       void client
+         .run(selector, document.token, requestFor(action, reason, opened, notes))
+@@ -160,5 +164,5 @@ export function useChangeActions(
+ 
+   const clearResult = useCallback(() => setResult(null), []);
+ 
+-  return { document, pending, result, clearResult, reason, setReason, run, talk, retry };
++  return { document, pending, result, verb, clearResult, reason, setReason, run, talk, retry };
+ }
+diff --git a/packages/ui/src/home/HomeList.tsx b/packages/ui/src/home/HomeList.tsx
+new file mode 100644
+index 000000000..a6b85d870
+--- /dev/null
++++ b/packages/ui/src/home/HomeList.tsx
+@@ -0,0 +1,33 @@
++import type { ReactElement } from 'react';
++import { ChangeRow } from '../../../design/react/change.js';
++import type { HomeRow } from './rows-model.js';
++
++export interface HomeListProps {
++  /** Names the list's heading, for whoever hears the page. */
++  readonly id: string;
++  readonly title: string;
++  /** The one line an empty list says. */
++  readonly empty: string;
++  readonly rows: readonly HomeRow[];
++}
++
++/**
++ * One of home's lists: the rows of the changes list under a heading.
++ *
++ * @scenario web-inspection: Quiet repository
++ * @adr 020
++ * @adr 036
++ */
++export function HomeList({ id, title, empty, rows }: HomeListProps): ReactElement {
++  return (
++    <section className={`home-group ${id}`} aria-labelledby={`${id}-title`}>
++      <h2 id={`${id}-title`} className="osq-heading">
++        {title}
++      </h2>
++      {rows.length === 0 ? <p className="osq-note">{empty}</p> : null}
++      {rows.map(({ change, href }, index) => (
++        <ChangeRow key={`${change.id}-${index}`} change={change} href={href ?? undefined} />
++      ))}
++    </section>
++  );
++}
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index e43e11f79..f768f2742 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -1,10 +1,8 @@
+ import { type ReactElement, useState } from 'react';
+ import type { Inbox, SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
+-import type { Route } from '../router.js';
+-import { LandedGroup } from './LandedGroup.js';
++import { HomeList } from './HomeList.js';
+ import { type LoopLayer, LoopSection } from './LoopSection.js';
+-import { NeedsYouGroup } from './NeedsYouGroup.js';
+-import { RunningGroup } from './RunningGroup.js';
++import { landedRow, needsYouRow, runningRow } from './rows-model.js';
+ 
+ export interface HomeViewProps {
+   readonly inbox: Inbox;
+@@ -14,7 +12,6 @@ export interface HomeViewProps {
+   readonly steps?: StepsDocument | null;
+   /** Null while it loads, and on a server that lacks it. */
+   readonly setup?: SetupDocument | null;
+-  readonly onNavigate: (route: Route) => void;
+ }
+ 
+ /**
+@@ -33,15 +30,29 @@ export function HomeView({
+   graph = null,
+   steps = null,
+   setup = null,
+-  onNavigate,
+ }: HomeViewProps): ReactElement {
+   const [layer, setLayer] = useState<LoopLayer>('now');
+   return (
+     <section className="view home-view osq" aria-label="Home">
+-      <NeedsYouGroup items={inbox.needsYou} onNavigate={onNavigate} />
++      <HomeList
++        id="home-needs-you"
++        title="Needs you"
++        empty="Nothing needs you."
++        rows={inbox.needsYou.map(needsYouRow)}
++      />
+       <LoopSection {...{ graph, steps, setup, layer }} onLayer={setLayer} />
+-      <RunningGroup items={inbox.running} onNavigate={onNavigate} />
+-      <LandedGroup items={inbox.landed} onNavigate={onNavigate} />
++      <HomeList
++        id="home-running"
++        title="Running"
++        empty="Nothing is running."
++        rows={inbox.running.map((item) => runningRow(item))}
++      />
++      <HomeList
++        id="home-landed"
++        title="Landed since last look"
++        empty="Nothing landed since your last look."
++        rows={inbox.landed.map((item) => landedRow(item))}
++      />
+     </section>
+   );
+ }
+diff --git a/packages/ui/src/home/LandedGroup.tsx b/packages/ui/src/home/LandedGroup.tsx
+deleted file mode 100644
+index e2b3f2e1e..000000000
+--- a/packages/ui/src/home/LandedGroup.tsx
++++ /dev/null
+@@ -1,46 +0,0 @@
+-import type { ReactElement } from 'react';
+-import type { Inbox } from '../contracts.js';
+-import type { Route } from '../router.js';
+-import { routeToHash } from '../router.js';
+-import { formatTime } from './format.js';
+-
+-type LandedItem = Inbox['landed'][number];
+-
+-export interface LandedGroupProps {
+-  readonly items: readonly LandedItem[];
+-  readonly onNavigate: (route: Route) => void;
+-}
+-
+-/** The home view's landed group: archive time since the last CLI look. */
+-export function LandedGroup({ items, onNavigate }: LandedGroupProps): ReactElement {
+-  return (
+-    <section className="home-group home-landed" aria-labelledby="home-landed-title">
+-      <h2 id="home-landed-title" className="osq-heading">
+-        Landed since last look
+-      </h2>
+-      {items.length === 0 ? (
+-        <p className="state state-empty">Nothing landed since your last look.</p>
+-      ) : (
+-        <ul className="home-list">
+-          {items.map((item, index) => {
+-            const route: Route = { name: 'change', folderKey: item.change.id };
+-            return (
+-              <li key={`${item.change.id}-${index}`}>
+-                <a
+-                  href={routeToHash(route)}
+-                  onClick={(event) => {
+-                    event.preventDefault();
+-                    onNavigate(route);
+-                  }}
+-                >
+-                  {item.change.id}: {item.change.title}
+-                </a>
+-                <span className="home-archived"> — archived {formatTime(item.archivedAt)}</span>
+-              </li>
+-            );
+-          })}
+-        </ul>
+-      )}
+-    </section>
+-  );
+-}
+diff --git a/packages/ui/src/home/NeedsYouGroup.tsx b/packages/ui/src/home/NeedsYouGroup.tsx
+deleted file mode 100644
+index 8361fc9bc..000000000
+--- a/packages/ui/src/home/NeedsYouGroup.tsx
++++ /dev/null
+@@ -1,94 +0,0 @@
+-import type { ReactElement } from 'react';
+-import type { Inbox } from '../contracts.js';
+-import type { Route } from '../router.js';
+-import { routeToHash } from '../router.js';
+-import { type Status, StatusBadge } from '../status.js';
+-import { needsYouKindLabel } from './labels.js';
+-import { needsYouReason, needsYouRoute } from './needs-you-model.js';
+-
+-type NeedsYouItem = Inbox['needsYou'][number];
+-
+-export interface NeedsYouGroupProps {
+-  readonly items: readonly NeedsYouItem[];
+-  readonly onNavigate: (route: Route) => void;
+-}
+-
+-/** The task status a needs-you kind names, or null for change-level kinds. */
+-function taskStatusForKind(kind: NeedsYouItem['kind']): Status | null {
+-  if (kind === 'task-dead') return 'dead';
+-  if (kind === 'task-regressed') return 'regressed';
+-  return null;
+-}
+-
+-/** The kind's lead word, kept so the kind still reads in words beside its badge. */
+-function kindLead(kind: NeedsYouItem['kind']): string | null {
+-  if (kind === 'task-dead' || kind === 'task-regressed') return 'task';
+-  return null;
+-}
+-
+-/**
+- * The home view's attention group: one actionable row per needs-you item. The
+- * route and the autopilot reason come from the pure model, so the row only
+- * links the title when the model gives it a route.
+- *
+- * @scenario web-inspection: Stop rows on the home view
+- * @adr 020
+- * @adr 021
+- */
+-export function NeedsYouGroup({ items, onNavigate }: NeedsYouGroupProps): ReactElement {
+-  return (
+-    <section className="home-group home-needs-you" aria-labelledby="home-needs-you-title">
+-      <h2 id="home-needs-you-title" className="osq-heading">
+-        Needs you
+-      </h2>
+-      {items.length === 0 ? (
+-        <p className="state state-empty">Nothing needs your attention.</p>
+-      ) : (
+-        <ul className="home-list">
+-          {items.map((item, index) => {
+-            const route = needsYouRoute(item);
+-            const reason = needsYouReason(item);
+-            const status = taskStatusForKind(item.kind);
+-            const lead = kindLead(item.kind);
+-            return (
+-              <li key={`${item.change.id}-${item.kind}-${index}`}>
+-                <span className="home-kind">
+-                  {status === null || lead === null ? (
+-                    needsYouKindLabel(item.kind)
+-                  ) : (
+-                    <>
+-                      {lead} <StatusBadge status={status} />
+-                    </>
+-                  )}
+-                </span>{' '}
+-                {route === null ? (
+-                  <span className="home-change">
+-                    {item.change.id}: {item.change.title}
+-                  </span>
+-                ) : (
+-                  <a
+-                    href={routeToHash(route)}
+-                    onClick={(event) => {
+-                      event.preventDefault();
+-                      onNavigate(route);
+-                    }}
+-                  >
+-                    {item.change.id}: {item.change.title}
+-                  </a>
+-                )}
+-                {reason === null ? null : <span className="home-reason">{reason}</span>}
+-                {item.task === null ? null : (
+-                  <span className="home-task">
+-                    {' '}
+-                    — task {item.task.number}: {item.task.title}
+-                  </span>
+-                )}{' '}
+-                <code>{item.command}</code>
+-              </li>
+-            );
+-          })}
+-        </ul>
+-      )}
+-    </section>
+-  );
+-}
+diff --git a/packages/ui/src/home/RunningGroup.tsx b/packages/ui/src/home/RunningGroup.tsx
+deleted file mode 100644
+index a6207ac71..000000000
+--- a/packages/ui/src/home/RunningGroup.tsx
++++ /dev/null
+@@ -1,63 +0,0 @@
+-import type { ReactElement } from 'react';
+-import { formatSeconds } from '../change/format.js';
+-import type { Inbox } from '../contracts.js';
+-import type { Route } from '../router.js';
+-import { routeToHash } from '../router.js';
+-import { StatusBadge } from '../status.js';
+-import { formatTime } from './format.js';
+-
+-type RunningItem = Inbox['running'][number];
+-
+-export interface RunningGroupProps {
+-  readonly items: readonly RunningItem[];
+-  readonly onNavigate: (route: Route) => void;
+-}
+-
+-/**
+- * The home view's running group: task identity and server-derived elapsed time,
+- * or the pause time for a paused item.
+- *
+- * @scenario web-inspection: Paused task on home
+- */
+-export function RunningGroup({ items, onNavigate }: RunningGroupProps): ReactElement {
+-  return (
+-    <section className="home-group home-running" aria-labelledby="home-running-title">
+-      <h2 id="home-running-title" className="osq-heading">
+-        Running
+-      </h2>
+-      {items.length === 0 ? (
+-        <p className="state state-empty">Nothing is running.</p>
+-      ) : (
+-        <ul className="home-list">
+-          {items.map((item, index) => {
+-            const route: Route = { name: 'change', folderKey: item.change.id };
+-            const timing =
+-              'pausedUntil' in item
+-                ? `paused until ${formatTime(item.pausedUntil)}`
+-                : `${formatSeconds(item.elapsedSeconds)} elapsed`;
+-            return (
+-              <li key={`${item.change.id}-${item.task.number}-${index}`}>
+-                <span className="home-kind">
+-                  <StatusBadge status="running" />
+-                </span>{' '}
+-                <a
+-                  href={routeToHash(route)}
+-                  onClick={(event) => {
+-                    event.preventDefault();
+-                    onNavigate(route);
+-                  }}
+-                >
+-                  {item.change.id}: {item.change.title}
+-                </a>
+-                <span className="home-task">
+-                  {' '}
+-                  — task {item.task.number}: {item.task.title} — {timing}
+-                </span>
+-              </li>
+-            );
+-          })}
+-        </ul>
+-      )}
+-    </section>
+-  );
+-}
+diff --git a/packages/ui/src/home/format.ts b/packages/ui/src/home/format.ts
+index e2d2efe8b..bb3743363 100644
+--- a/packages/ui/src/home/format.ts
++++ b/packages/ui/src/home/format.ts
+@@ -1,5 +1,33 @@
+-/** A time from its ISO string, as `YYYY-MM-DD HH:MM UTC`. */
+-export function formatTime(iso: string): string {
+-  const utc = new Date(iso).toISOString();
+-  return `${utc.slice(0, 10)} ${utc.slice(11, 16)} UTC`;
++const DAY = 86_400_000;
++
++/** Year, month, day and clock of a moment, as the viewer's own clock says them. */
++function parts(at: Date, timeZone: string | undefined): Record<string, string> {
++  const format = new Intl.DateTimeFormat('en-GB', {
++    timeZone,
++    year: 'numeric',
++    month: 'short',
++    day: 'numeric',
++    hour: '2-digit',
++    minute: '2-digit',
++    hourCycle: 'h23',
++  });
++  return Object.fromEntries(format.formatToParts(at).map(({ type, value }) => [type, value]));
++}
++
++/**
++ * A moment as a person says it: `today 21:07`, `yesterday 10:07`, `28 Dec 23:07`,
++ * and with its year when that is another one. In the viewer's time zone.
++ *
++ * @scenario web-inspection: Times as people say them
++ * @adr 020
++ */
++export function timeWords(iso: string, now = Date.now(), timeZone?: string): string {
++  const at = parts(new Date(iso), timeZone);
++  const day = (of: Record<string, string>) => `${of.day} ${of.month} ${of.year}`;
++  const clock = `${at.hour}:${at.minute}`;
++  const today = parts(new Date(now), timeZone);
++  if (day(at) === day(today)) return `today ${clock}`;
++  if (day(at) === day(parts(new Date(now - DAY), timeZone))) return `yesterday ${clock}`;
++  const year = at.year === today.year ? '' : ` ${at.year}`;
++  return `${at.day} ${at.month}${year} ${clock}`;
+ }
+diff --git a/packages/ui/src/home/home.css b/packages/ui/src/home/home.css
+index 16d58e49b..8304347a9 100644
+--- a/packages/ui/src/home/home.css
++++ b/packages/ui/src/home/home.css
+@@ -24,45 +24,6 @@
+   margin-bottom: var(--s4);
+ }
+ 
+-.home-list {
+-  margin: 0;
+-  padding: 0;
+-  list-style: none;
+-}
+-
+-.home-list > li {
+-  padding: var(--s3) 0;
+-  border-top: 1px solid var(--line);
+-  overflow-wrap: anywhere;
+-}
+-
+-.home-list > li > a {
+-  display: flex;
+-  align-items: center;
+-  min-height: var(--tap);
+-  color: var(--fg);
+-  font-weight: 600;
+-  text-decoration: none;
+-}
+-
+-.home-list > li > a:hover {
+-  color: var(--accent);
+-  text-decoration: underline;
+-}
+-
+-.home-kind,
+-.home-task,
+-.home-archived,
+-.home-reason {
+-  color: var(--muted);
+-  font-size: var(--t1);
+-}
+-
+-.home-list code {
+-  display: block;
+-  margin-top: var(--s1);
+-}
+-
+ @media (min-width: 60rem) {
+   .home-view {
+     grid-template-columns: 19rem minmax(0, 1fr);
+diff --git a/packages/ui/src/home/index.ts b/packages/ui/src/home/index.ts
+index 8f70c438e..30711f8fe 100644
+--- a/packages/ui/src/home/index.ts
++++ b/packages/ui/src/home/index.ts
+@@ -1,7 +1,6 @@
+ export { HomeView, type HomeViewProps } from './HomeView.js';
+-export { NeedsYouGroup, type NeedsYouGroupProps } from './NeedsYouGroup.js';
+-export { RunningGroup, type RunningGroupProps } from './RunningGroup.js';
+-export { LandedGroup, type LandedGroupProps } from './LandedGroup.js';
++export { HomeList, type HomeListProps } from './HomeList.js';
++export { landedRow, needsYouRow, runningRow, type HomeRow } from './rows-model.js';
+ export { loopSteps, loopStepOf, type LoopStepId } from './loop-model.js';
+ export { stepPaces, whereItHurts, paceText, type StepPace } from './pace-model.js';
+ export { setupSteps, setupSummary } from './setup-model.js';
+diff --git a/packages/ui/src/home/labels.ts b/packages/ui/src/home/labels.ts
+index 0ed1e4326..32fa56733 100644
+--- a/packages/ui/src/home/labels.ts
++++ b/packages/ui/src/home/labels.ts
+@@ -1,31 +1,40 @@
++import type { Tone } from '../../../design/react/words.js';
++import { type ChangePageState, STATE_LABEL, STATE_TONE } from '../change/state-model.js';
+ import type { Inbox } from '../contracts.js';
+ 
+ type NeedsYouKind = Inbox['needsYou'][number]['kind'];
+ 
+-const NEEDS_YOU_LABELS: Record<NeedsYouKind, string> = {
+-  planning: 'needs planning',
+-  approval: 'awaiting approval',
+-  'task-dead': 'task dead',
+-  'task-regressed': 'task regressed',
+-  'change-regressed': 'change regressed',
+-  'change-archived': 'not landed',
+-  'after-land-failed': 'after-land failed',
+-  'validator-failing': 'validator failing',
+-  'autopilot-stopped': 'autopilot stopped',
+-  'overlap-reapproved': 'overlap approved again',
++/** The state of the change a kind is about, so home says it in the words of every other screen. */
++const STATES: Partial<Record<NeedsYouKind, ChangePageState>> = {
++  planning: 'unplanned',
++  approval: 'ready-for-approval',
++  'task-dead': 'dead',
++  'task-regressed': 'dead',
++  'change-regressed': 'dead',
++  'change-archived': 'archived',
+ };
+ 
++const OTHERS: Partial<Record<NeedsYouKind, { label: string; tone: Tone }>> = {
++  'after-land-failed': { label: 'Failed after landing', tone: 'red' },
++  'validator-failing': { label: 'Reviewer fails', tone: 'red' },
++  'autopilot-stopped': { label: 'Autopilot stopped', tone: 'red' },
++  'overlap-reapproved': { label: 'Approved again', tone: 'neutral' },
++};
++
++/** The words and the colour of a kind. One this page does not know yet still says it needs you. */
++export function needsYouStatus(kind: NeedsYouKind): { label: string; tone: Tone } {
++  const state = STATES[kind];
++  if (state !== undefined) return { label: STATE_LABEL[state], tone: STATE_TONE[state] };
++  return OTHERS[kind] ?? { label: 'Needs you', tone: 'accent' };
++}
++
+ /**
+  * The words a needs-you kind reads as on the home view.
+  *
+- * @scenario web-inspection: Not landed label
+- * @scenario web-inspection: After-land failed label
+- * @scenario web-inspection: Validator failing label
+- * @scenario web-inspection: Autopilot stopped label
+- * @scenario web-inspection: Overlap approved again label
++ * @scenario web-inspection: Kinds in words
+  * @adr 021
+  * @adr 010
+  */
+ export function needsYouKindLabel(kind: NeedsYouKind): string {
+-  return NEEDS_YOU_LABELS[kind];
++  return needsYouStatus(kind).label;
+ }
+diff --git a/packages/ui/src/home/needs-you-model.ts b/packages/ui/src/home/needs-you-model.ts
+deleted file mode 100644
+index 484f67e5d..000000000
+--- a/packages/ui/src/home/needs-you-model.ts
++++ /dev/null
+@@ -1,33 +0,0 @@
+-import type { Inbox } from '../contracts.js';
+-import type { Route } from '../router.js';
+-
+-type NeedsYouItem = Inbox['needsYou'][number];
+-
+-/**
+- * The route a needs-you row links to, or null when the row names no change.
+- * Only an autopilot stop before its queue item has a change is plain text.
+- *
+- * @scenario web-inspection: Stop rows on the home view
+- * @adr 020
+- * @adr 021
+- */
+-export function needsYouRoute(item: NeedsYouItem): Route | null {
+-  if (item.kind === 'autopilot-stopped' && (item.autopilotStopped?.change ?? null) === null) {
+-    return null;
+-  }
+-  return { name: 'change', folderKey: item.change.id };
+-}
+-
+-/**
+- * The reason text a needs-you row reads after its title, or null when it
+- * reads none. Only an autopilot stop shows ` — <reason>`.
+- *
+- * @scenario web-inspection: Stop rows on the home view
+- * @adr 020
+- * @adr 021
+- */
+-export function needsYouReason(item: NeedsYouItem): string | null {
+-  if (item.kind !== 'autopilot-stopped') return null;
+-  const reason = item.autopilotStopped?.reason;
+-  return reason === undefined ? null : ` — ${reason}`;
+-}
+diff --git a/packages/ui/src/home/rows-model.ts b/packages/ui/src/home/rows-model.ts
+new file mode 100644
+index 000000000..a14291066
+--- /dev/null
++++ b/packages/ui/src/home/rows-model.ts
+@@ -0,0 +1,140 @@
++import type { ChangeSummary } from '../../../design/react/change.js';
++import { formatSeconds } from '../change/format.js';
++import { STATE_LABEL, STATE_TONE } from '../change/state-model.js';
++import type { Inbox } from '../contracts.js';
++import { routeToHash } from '../router.js';
++import { timeWords } from './format.js';
++import { needsYouStatus } from './labels.js';
++
++/**
++ * The rows of home's three lists, in the shape the changes list draws: pure
++ * functions over the inbox. The components only render what they return.
++ */
++
++type NeedsYouItem = Inbox['needsYou'][number];
++type RunningItem = Inbox['running'][number];
++type LandedItem = Inbox['landed'][number];
++
++export interface HomeRow {
++  readonly change: ChangeSummary;
++  /** Null when no change is there to open yet. */
++  readonly href: string | null;
++}
++
++const href = (id: string): string => routeToHash({ name: 'change', folderKey: id });
++
++/** Why autopilot stopped, for people. A reason this page does not know yet is shown as osq wrote it. */
++const STOPPED: Readonly<Record<string, string>> = {
++  queue_unreadable: 'It cannot read the queue.',
++  not_approved: 'You have not approved the queue.',
++  changed_since_approval: 'The queue changed after you approved it.',
++  rejected: 'You rejected this change.',
++  plan_refused: 'The planner did not start.',
++  planner_not_ready: 'The plan is not ready.',
++  approve_refused: 'The plan could not be approved.',
++  halted: 'The change halted.',
++  land_stopped: 'The change could not land.',
++};
++
++/** What happened, or what a person can do about it. */
++function needsYouNote(item: NeedsYouItem): string {
++  const task = item.task === null ? 'A task' : `Task ${item.task.number}, ${item.task.title},`;
++  switch (item.kind) {
++    case 'planning':
++      return 'It has a brief and no plan yet.';
++    case 'approval':
++      return 'Read the plan, then approve it.';
++    case 'task-dead':
++      return item.blocked ? `${task} needs: ${item.blocked.need}` : `${task} stopped.`;
++    case 'task-regressed':
++      return `${task} passed before and fails now.`;
++    case 'change-regressed':
++      return 'Its tasks passed, but the whole change fails.';
++    case 'change-archived':
++      return 'It is built and tested.';
++    case 'after-land-failed':
++      return 'It has landed, but the command after it failed.';
++    case 'validator-failing':
++      return 'The agent that reviews changes does not work.';
++    case 'overlap-reapproved':
++      return 'Another change touches the same parts, so it starts after that one.';
++    default:
++      return '';
++  }
++}
++
++/**
++ * One thing that needs a person. An autopilot that stopped before its change
++ * exists has nothing to open, so its row says what to run instead.
++ *
++ * @scenario web-inspection: Needs you
++ * @scenario web-inspection: Stop rows on the home view
++ * @adr 020
++ * @adr 021
++ */
++export function needsYouRow(item: NeedsYouItem): HomeRow {
++  const { label, tone } = needsYouStatus(item.kind);
++  const stopped = item.kind === 'autopilot-stopped' ? item.autopilotStopped : undefined;
++  const nothingToOpen = stopped !== undefined && stopped.change === null;
++  const note = stopped
++    ? `${STOPPED[stopped.reason] ?? stopped.reason}${nothingToOpen ? ` Run ${item.command}` : ''}`
++    : needsYouNote(item);
++  return {
++    change: {
++      id: item.change.id,
++      number: nothingToOpen ? undefined : item.change.id,
++      title: item.change.title,
++      status: label,
++      tone,
++      note,
++      steps: [],
++    },
++    href: nothingToOpen ? null : href(item.change.id),
++  };
++}
++
++/**
++ * One running or paused task.
++ *
++ * @scenario web-inspection: Running on home
++ * @scenario web-inspection: Paused task on home
++ */
++export function runningRow(item: RunningItem, now = Date.now(), timeZone?: string): HomeRow {
++  const paused = 'pausedUntil' in item;
++  const time = paused
++    ? `starts again ${timeWords(item.pausedUntil, now, timeZone)}`
++    : `for ${formatSeconds(item.elapsedSeconds)}`;
++  return {
++    change: {
++      id: item.change.id,
++      number: item.change.id,
++      title: item.change.title,
++      status: paused ? 'Paused' : STATE_LABEL.running,
++      tone: paused ? 'neutral' : STATE_TONE.running,
++      live: !paused,
++      note: `Task ${item.task.number}: ${item.task.title} · ${time}`,
++      steps: [],
++    },
++    href: href(item.change.id),
++  };
++}
++
++/**
++ * One change that landed since the last look.
++ *
++ * @scenario web-inspection: Landed on home
++ */
++export function landedRow(item: LandedItem, now = Date.now(), timeZone?: string): HomeRow {
++  return {
++    change: {
++      id: item.change.id,
++      number: item.change.id,
++      title: item.change.title,
++      status: STATE_LABEL.landed,
++      tone: STATE_TONE.landed,
++      note: `Finished ${timeWords(item.archivedAt, now, timeZone)}`,
++      steps: [],
++    },
++    href: href(item.change.id),
++  };
++}
+diff --git a/tests/autopilot-inbox.test.ts b/tests/autopilot-inbox.test.ts
+index 226d9cf52..aacd35273 100644
+--- a/tests/autopilot-inbox.test.ts
++++ b/tests/autopilot-inbox.test.ts
+@@ -197,7 +197,7 @@ describe('autopilot stop in status', () => {
+ // --- Labels -----------------------------------------------------------------
+ 
+ describe('autopilot stopped label', () => {
+-  it('labels the kind `autopilot stopped`', () => {
+-    assert.equal(needsYouKindLabel('autopilot-stopped'), 'autopilot stopped');
++  it('labels the kind `Autopilot stopped`', () => {
++    assert.equal(needsYouKindLabel('autopilot-stopped'), 'Autopilot stopped');
+   });
+ });
+diff --git a/tests/inbox-after-land.test.ts b/tests/inbox-after-land.test.ts
+index 4ec5b6ed4..8e3c658d9 100644
+--- a/tests/inbox-after-land.test.ts
++++ b/tests/inbox-after-land.test.ts
+@@ -140,7 +140,7 @@ describe('Failed after-land command in status and inbox', () => {
+ });
+ 
+ describe('After-land failed label', () => {
+-  it('labels after-land-failed as after-land failed', () => {
+-    assert.equal(needsYouKindLabel('after-land-failed'), 'after-land failed');
++  it('labels after-land-failed as Failed after landing', () => {
++    assert.equal(needsYouKindLabel('after-land-failed'), 'Failed after landing');
+   });
+ });
+diff --git a/tests/inbox-next-step.test.ts b/tests/inbox-next-step.test.ts
+index 041667ff4..8edd8ad5f 100644
+--- a/tests/inbox-next-step.test.ts
++++ b/tests/inbox-next-step.test.ts
+@@ -140,7 +140,7 @@ describe('steps before approval', () => {
+ 
+ describe('planning label', () => {
+   it('labels the new needs-you kinds', () => {
+-    assert.equal(needsYouKindLabel('planning'), 'needs planning');
+-    assert.equal(needsYouKindLabel('approval'), 'awaiting approval');
++    assert.equal(needsYouKindLabel('planning'), 'Needs a plan');
++    assert.equal(needsYouKindLabel('approval'), 'Waiting for you');
+   });
+ });
+diff --git a/tests/inbox-not-landed.test.ts b/tests/inbox-not-landed.test.ts
+index 45afe4752..c9cafeca1 100644
+--- a/tests/inbox-not-landed.test.ts
++++ b/tests/inbox-not-landed.test.ts
+@@ -176,7 +176,7 @@ describe('Archived change waiting to land', () => {
+ });
+ 
+ describe('Not landed label', () => {
+-  it('labels change-archived as not landed', () => {
+-    assert.equal(needsYouKindLabel('change-archived'), 'not landed');
++  it('labels change-archived as Ready to land', () => {
++    assert.equal(needsYouKindLabel('change-archived'), 'Ready to land');
+   });
+ });
+diff --git a/tests/inbox-validator-failing.test.ts b/tests/inbox-validator-failing.test.ts
+index 1dbffbf03..cba613eb8 100644
+--- a/tests/inbox-validator-failing.test.ts
++++ b/tests/inbox-validator-failing.test.ts
+@@ -274,7 +274,7 @@ describe('No validator runs', () => {
+ });
+ 
+ describe('Validator failing label', () => {
+-  it('labels validator-failing as validator failing', () => {
+-    assert.equal(needsYouKindLabel('validator-failing'), 'validator failing');
++  it('labels validator-failing as Reviewer fails', () => {
++    assert.equal(needsYouKindLabel('validator-failing'), 'Reviewer fails');
+   });
+ });
+diff --git a/tests/ui-autopilot-stop.test.tsx b/tests/ui-autopilot-stop.test.tsx
+index 534f0983f..3dd793821 100644
+--- a/tests/ui-autopilot-stop.test.tsx
++++ b/tests/ui-autopilot-stop.test.tsx
+@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
+ import { describe, it } from 'node:test';
+ import { createElement } from 'react';
+ import { renderToStaticMarkup } from 'react-dom/server';
+-import { NeedsYouGroup } from '../packages/ui/src/home/NeedsYouGroup.js';
++import { HomeView } from '../packages/ui/src/home/index.js';
+ import { needsYouKindLabel } from '../packages/ui/src/home/labels.js';
+-import { needsYouReason, needsYouRoute } from '../packages/ui/src/home/needs-you-model.js';
+-import { routeToHash } from '../packages/ui/src/router.js';
++import { needsYouRow } from '../packages/ui/src/home/rows-model.js';
+ import type { Inbox } from '../src/core/status/inbox.js';
+ 
+ type NeedsYouItem = Inbox['needsYou'][number];
+@@ -27,12 +26,14 @@ function stopItem(
+ }
+ 
+ function render(items: readonly NeedsYouItem[]): string {
+-  return renderToStaticMarkup(createElement(NeedsYouGroup, { items, onNavigate: () => {} }));
++  return renderToStaticMarkup(
++    createElement(HomeView, { inbox: { needsYou: [...items], running: [], landed: [] } }),
++  );
+ }
+ 
+ describe('web-inspection: Autopilot stopped label', () => {
+-  it('reads the autopilot-stopped kind as autopilot stopped', () => {
+-    assert.equal(needsYouKindLabel('autopilot-stopped'), 'autopilot stopped');
++  it('reads the autopilot-stopped kind as Autopilot stopped', () => {
++    assert.equal(needsYouKindLabel('autopilot-stopped'), 'Autopilot stopped');
+   });
+ });
+ 
+@@ -46,8 +47,8 @@ describe('web-inspection: Stop rows on the home view', () => {
+         'osq plan 003',
+       ),
+       links: true,
+-      title: '003: Orders',
+-      reason: '— halted',
++      title: '<b>Orders</b>',
++      reason: 'The change halted.',
+     },
+     {
+       label: 'a stop before its item has a change',
+@@ -57,8 +58,8 @@ describe('web-inspection: Stop rows on the home view', () => {
+         'osq queue approve',
+       ),
+       links: false,
+-      title: 'orders: Orders are totalled',
+-      reason: '— not_approved',
++      title: '<b>Orders are totalled</b>',
++      reason: 'You have not approved the queue. Run osq queue approve',
+     },
+   ];
+ 
+@@ -69,14 +70,11 @@ describe('web-inspection: Stop rows on the home view', () => {
+       const reasonAt = html.indexOf(row.reason);
+       assert.ok(titleAt >= 0, `${row.label}: the row shows its title`);
+       assert.ok(reasonAt > titleAt, `${row.label}: the reason reads after the title`);
+-      assert.match(html, /autopilot stopped/, row.label);
+-      assert.match(html, /<code>osq (?:plan 003|queue approve)<\/code>/, row.label);
++      assert.match(html, /Autopilot stopped/, row.label);
+       if (row.links) {
+         assert.match(html, /href="#\/changes\/003"/, row.label);
+-        assert.match(html, /<a href="#\/changes\/003">003: Orders<\/a>/, row.label);
+       } else {
+         assert.doesNotMatch(html, /href=/, row.label);
+-        assert.match(html, /orders: Orders are totalled/, row.label);
+       }
+     }
+   });
+@@ -109,19 +107,23 @@ describe('web-inspection: the needs-you model decides the route and the reason',
+   const rows: readonly {
+     readonly item: NeedsYouItem;
+     readonly route: string | null;
+-    readonly reason: string | null;
++    readonly reason: string;
+   }[] = [
+-    { item: approval, route: '#/changes/010', reason: null },
+-    { item: taskDead, route: '#/changes/010', reason: null },
+-    { item: stopWithChange, route: '#/changes/003', reason: ' — halted' },
+-    { item: stopBeforeChange, route: null, reason: ' — not_approved' },
++    { item: approval, route: '#/changes/010', reason: 'Read the plan, then approve it.' },
++    { item: taskDead, route: '#/changes/010', reason: 'Task 2, Running task, stopped.' },
++    { item: stopWithChange, route: '#/changes/003', reason: 'The change halted.' },
++    {
++      item: stopBeforeChange,
++      route: null,
++      reason: 'You have not approved the queue. Run osq queue approve',
++    },
+   ];
+ 
+   it('returns the route and reason of each case', () => {
+     for (const row of rows) {
+-      const route = needsYouRoute(row.item);
+-      assert.equal(route === null ? null : routeToHash(route), row.route, row.item.kind);
+-      assert.equal(needsYouReason(row.item), row.reason, row.item.kind);
++      const { href, change } = needsYouRow(row.item);
++      assert.equal(href, row.route, row.item.kind);
++      assert.equal(change.note, row.reason, row.item.kind);
+     }
+   });
+ });
+diff --git a/tests/ui-change-view.test.tsx b/tests/ui-change-view.test.tsx
+index caecbbbed..d3bfc781c 100644
+--- a/tests/ui-change-view.test.tsx
++++ b/tests/ui-change-view.test.tsx
+@@ -241,7 +241,7 @@ scenario('web-inspection', 'Result after a tap', { covers: answer }, async ({ ru
+     inOrder(text, [
+       'Error approving 001',
+       'Next: osq retry 001 2',
+-      'exit code 1',
++      'Exit code 1',
+       'printed this',
+       'and this',
+     ]),
+@@ -280,8 +280,8 @@ const noticeText = (review = webReview()): string => {
+ scenario('web-inspection', 'Quiet notices', { covers: noticeText }, async ({ run, then }) => {
+   const text = run();
+   await then(
+-    'the notices read `Nothing unusual` and show the grey notice with the word `Grey`',
+-    () => inOrder(text, ['Nothing unusual', 'Grey', 'new capability', 'beta']),
++    'the notices read `Nothing unusual` and show the grey notice with the words `Good to know`',
++    () => inOrder(text, ['Nothing unusual', 'Good to know', 'new capability', 'beta']),
+   );
+ });
+ 
+@@ -355,13 +355,13 @@ scenario(
+     const after = run(['removed_requirement']);
+     await then('the Approve button is disabled and names `removes requirements`', () => {
+       assert.deepEqual(before.buttons, [{ words: 'Approve 424', disabled: true }]);
+-      assert.ok(before.text.includes('Open each red notice to approve: removes requirements'));
++      assert.ok(before.text.includes('Read these before you approve: removes requirements'));
+     });
+     await then(
+       'once it is opened nothing holds the button, and a tap posts `{"verb":"approve","opened":["removed_requirement"]}`',
+       () => {
+         assert.deepEqual(after.buttons, [{ words: 'Approve 424', disabled: false }]);
+-        assert.equal(after.text.includes('Open each red notice'), false);
++        assert.equal(after.text.includes('Read these before you approve'), false);
+         assert.equal(
+           JSON.stringify(approveInput(['removed_requirement'])),
+           '{"verb":"approve","opened":["removed_requirement"]}',
+diff --git a/tests/ui-home-loop.test.tsx b/tests/ui-home-loop.test.tsx
+index aa0562713..d407c7d87 100644
+--- a/tests/ui-home-loop.test.tsx
++++ b/tests/ui-home-loop.test.tsx
+@@ -117,7 +117,7 @@ const GRAPH = {
+ } as unknown as WebGraph;
+ 
+ function drawHome(graph: WebGraph | null): string {
+-  return renderToStaticMarkup(<HomeView inbox={INBOX} graph={graph} onNavigate={() => {}} />);
++  return renderToStaticMarkup(<HomeView inbox={INBOX} graph={graph} />);
+ }
+ 
+ scenario('web-inspection', 'Home in order', { covers: drawHome }, async ({ run, then }) => {
+@@ -139,7 +139,7 @@ scenario('web-inspection', 'Home in order', { covers: drawHome }, async ({ run,
+ scenario('web-inspection', 'Home before the picture', { covers: drawHome }, async (test) => {
+   const html = test.run(null);
+   await test.then('the Needs you list is there and the picture says it is on its way', () => {
+-    assert.match(html, /<code>osq approve 5<\/code>/);
++    assert.match(html, /Read the plan, then approve it\./);
+     assert.match(html, /The picture is on its way\./);
+     assert.doesNotMatch(html, /osq-loop/);
+   });
+diff --git a/tests/ui-home-pace.test.tsx b/tests/ui-home-pace.test.tsx
+index f0e3da8a8..37a05d9a2 100644
+--- a/tests/ui-home-pace.test.tsx
++++ b/tests/ui-home-pace.test.tsx
+@@ -75,9 +75,7 @@ const INBOX: Inbox = { needsYou: [], running: [], landed: [] };
+ const GRAPH = { capabilities: [], edges: [], changes: [] } as unknown as WebGraph;
+ 
+ const drawHome = (steps: StepsDocument | null): string =>
+-  renderToStaticMarkup(
+-    <HomeView inbox={INBOX} graph={GRAPH} steps={steps} onNavigate={() => {}} />,
+-  );
++  renderToStaticMarkup(<HomeView inbox={INBOX} graph={GRAPH} steps={steps} />);
+ 
+ scenario('web-inspection', 'Where it hurts', { covers: drawHome }, async ({ run, then }) => {
+   const html = run(DONE);
+diff --git a/tests/ui-home-paused.test.tsx b/tests/ui-home-paused.test.tsx
+index 9c6537ae1..cce13d9eb 100644
+--- a/tests/ui-home-paused.test.tsx
++++ b/tests/ui-home-paused.test.tsx
+@@ -6,7 +6,7 @@ import { HomeView } from '../packages/ui/src/home/index.js';
+ import type { Inbox } from '../src/core/status/inbox.js';
+ 
+ function render(inbox: Inbox): string {
+-  return renderToStaticMarkup(createElement(HomeView, { inbox, onNavigate: () => {} }));
++  return renderToStaticMarkup(createElement(HomeView, { inbox }));
+ }
+ 
+ describe('Paused task on home', () => {
+@@ -26,9 +26,9 @@ describe('Paused task on home', () => {
+ 
+     const html = render(inbox);
+     assert.match(html, /Running/);
+-    assert.match(html, /paused until 2099-01-01 09:30 UTC/);
++    assert.match(html, /Paused[\s\S]*starts again \d+ (?:Dec|Jan) 20\d\d \d\d:\d\d/);
+     assert.match(html, /href="#\/changes\/007"/);
+-    assert.match(html, /task 2: Prices/);
+-    assert.doesNotMatch(html, /elapsed/);
++    assert.match(html, /Task 2: Prices/);
++    assert.doesNotMatch(html, / for /);
+   });
+ });
+diff --git a/tests/ui-home-rows.test.tsx b/tests/ui-home-rows.test.tsx
+new file mode 100644
+index 000000000..08e196bab
+--- /dev/null
++++ b/tests/ui-home-rows.test.tsx
+@@ -0,0 +1,107 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { createElement } from 'react';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { ChangeRow } from '../packages/design/react/change.js';
++import { ActionResult } from '../packages/ui/src/change/PageActions.js';
++import { timeWords } from '../packages/ui/src/home/format.js';
++import { needsYouKindLabel } from '../packages/ui/src/home/labels.js';
++import { landedRow, runningRow } from '../packages/ui/src/home/rows-model.js';
++import type { Inbox } from '../src/core/status/inbox.js';
++
++/** The middle of a day, in the time zone the tests name. */
++const NOW = Date.parse('2026-12-31T12:00:00.000Z');
++const CHANGE = { id: '007', title: 'Pricing' };
++
++type Verb = NonNullable<Parameters<typeof ActionResult>[0]['verb']>;
++
++const cell = (value: unknown): string => String(value).replaceAll('`', '');
++
++scenario(
++  'web-inspection',
++  'Times as people say them',
++  { covers: timeWords },
++  async ({ run, each }) => {
++    await each('they read:', (row) => {
++      assert.equal(run(cell(row.time), NOW, cell(row.zone)), cell(row.reads));
++    });
++  },
++);
++
++scenario(
++  'web-inspection',
++  'Kinds in words',
++  { covers: needsYouKindLabel },
++  async ({ run, each }) => {
++    await each('it reads:', (row) => {
++      assert.equal(run(cell(row.kind) as Parameters<typeof needsYouKindLabel>[0]), cell(row.reads));
++    });
++  },
++);
++
++scenario('web-inspection', 'Running on home', { covers: runningRow }, async ({ run, then }) => {
++  const item: Inbox['running'][number] = {
++    change: CHANGE,
++    task: { number: '2', title: 'Prices' },
++    pid: 1,
++    startedAt: '2026-12-31T11:59:18.000Z',
++    elapsedSeconds: 42,
++    command: 'osq show 007',
++  };
++  const { change, href } = run(item, NOW, 'UTC');
++  await then(
++    'its row reads `Running` and `Task 2: Prices · for 42s`, and links to the change',
++    () => {
++      assert.deepEqual(
++        [change.status, change.live, change.note],
++        ['Running', true, 'Task 2: Prices · for 42s'],
++      );
++      assert.equal(href, '#/changes/007');
++    },
++  );
++});
++
++scenario('web-inspection', 'Landed on home', { covers: landedRow }, async ({ run, then }) => {
++  const item = { change: CHANGE, archivedAt: '2026-12-30T10:07:00.000Z', command: 'osq show 007' };
++  const { change, href } = run(item, NOW, 'UTC');
++  await then(
++    'its row reads `Landed` and `Finished yesterday 10:07`, and links to the change',
++    () => {
++      assert.deepEqual([change.status, change.note], ['Landed', 'Finished yesterday 10:07']);
++      assert.equal(href, '#/changes/007');
++    },
++  );
++});
++
++scenario(
++  'web-inspection',
++  'Row with nothing to open',
++  { covers: ChangeRow },
++  async ({ run, then }) => {
++    const change = {
++      id: 'a',
++      title: 'Orders',
++      status: 'Halted',
++      tone: 'red',
++      note: '',
++      steps: [],
++    } as const;
++    const html = renderToStaticMarkup(createElement(run, { change }));
++    await then('it is text, with no link and no button', () => {
++      assert.match(html, /<b>Orders<\/b>/);
++      assert.doesNotMatch(html, /<a|<button/);
++    });
++  },
++);
++
++scenario('web-inspection', 'Tap that worked', { covers: ActionResult }, async (test) => {
++  const result = { exitCode: 0, stdout: 'ok', stderr: '', error: null };
++  const draw = (verb: Verb): string =>
++    renderToStaticMarkup(createElement(test.run, { result, verb }));
++  await test.each('the bar says:', (row) => {
++    assert.ok(draw(cell(row.tap) as Verb).includes(`${cell(row.says)}<`));
++  });
++  await test.then('the exit code and the output are one press away', () => {
++    assert.match(draw('land'), /<details[\s\S]*Exit code 0\nok/);
++  });
++});
+diff --git a/tests/ui-home.test.tsx b/tests/ui-home.test.tsx
+index 389af09cb..be4720e01 100644
+--- a/tests/ui-home.test.tsx
++++ b/tests/ui-home.test.tsx
+@@ -13,7 +13,7 @@ function emptyInbox(): Inbox {
+ }
+ 
+ function render(inbox: Inbox): string {
+-  return renderToStaticMarkup(createElement(HomeView, { inbox, onNavigate: () => {} }));
++  return renderToStaticMarkup(createElement(HomeView, { inbox }));
+ }
+ 
+ function renderApp(inbox: Inbox): string {
+@@ -33,7 +33,7 @@ function count(html: string, pattern: RegExp): number {
+ }
+ 
+ describe('home view', () => {
+-  it('shows every needs-you kind in words with its exact command and change link', () => {
++  it('shows every needs-you kind in words with what to do and its change link', () => {
+     const inbox: Inbox = {
+       ...emptyInbox(),
+       needsYou: [
+@@ -60,18 +60,12 @@ describe('home view', () => {
+     };
+ 
+     const html = render(inbox);
+-    assert.match(html, /awaiting approval/);
+-    assert.match(html, /task <span class="status-badge status-dead">.*?dead<\/span>/);
+-    assert.match(html, /task <span class="status-badge status-regressed">.*?regressed<\/span>/);
+-    assert.match(html, /change regressed/);
+-    assert.match(html, /<code>osq approve 010<\/code>/);
+-    assert.match(html, /<code>osq retry 010 2<\/code>/);
+-    assert.match(html, /<code>osq retry 010 3<\/code>/);
+-    assert.match(html, /<code>osq reject 010 --reason &lt;text&gt;<\/code>/);
+-    assert.match(html, /href="#\/changes\/010"/);
+-    assert.match(html, /010: Active Change/);
+-    assert.match(html, /task 2: Running task/);
+-    assert.match(html, /task 3: Regressed task/);
++    assert.match(html, /Waiting for you[\s\S]*Read the plan, then approve it\./);
++    assert.match(html, /Halted[\s\S]*Task 2, Running task, stopped\./);
++    assert.match(html, /Task 3, Regressed task, passed before and fails now\./);
++    assert.match(html, /Its tasks passed, but the whole change fails\./);
++    assert.doesNotMatch(html, /osq (?:approve|retry|reject)/);
++    assert.match(html, /<b>Active Change<\/b>/);
+     assert.equal(count(html, /href="#\/changes\/010"/g), 4);
+   });
+ 
+@@ -92,9 +86,7 @@ describe('home view', () => {
+ 
+     const html = render(inbox);
+     assert.match(html, /Running/);
+-    assert.match(html, /status-badge status-running/);
+-    assert.match(html, /task 2: Running task/);
+-    assert.match(html, /42s elapsed/);
++    assert.match(html, /Task 2: Running task · for 42s/);
+     assert.match(html, /href="#\/changes\/010"/);
+   });
+ 
+@@ -112,14 +104,14 @@ describe('home view', () => {
+ 
+     const html = render(inbox);
+     assert.match(html, /Landed since last look/);
+-    assert.match(html, /archived 2026-02-01 00:00 UTC/);
++    assert.match(html, /Finished \d+ (?:Jan|Feb)(?: 2026)? \d\d:\d\d/);
+     assert.match(html, /href="#\/changes\/002"/);
+   });
+ 
+   it('shows one empty-state line per group and no error for a quiet repository', () => {
+     const html = renderApp(emptyInbox());
+     assert.match(html, /Needs you/);
+-    assert.match(html, /Nothing needs your attention\./);
++    assert.match(html, /Nothing needs you\./);
+     assert.match(html, /Running/);
+     assert.match(html, /Nothing is running\./);
+     assert.match(html, /Landed since last look/);
+@@ -129,9 +121,9 @@ describe('home view', () => {
+   });
+ 
+   it('maps every needs-you kind to its words', () => {
+-    assert.equal(needsYouKindLabel('approval'), 'awaiting approval');
+-    assert.equal(needsYouKindLabel('task-dead'), 'task dead');
+-    assert.equal(needsYouKindLabel('task-regressed'), 'task regressed');
+-    assert.equal(needsYouKindLabel('change-regressed'), 'change regressed');
++    assert.equal(needsYouKindLabel('approval'), 'Waiting for you');
++    assert.equal(needsYouKindLabel('task-dead'), 'Halted');
++    assert.equal(needsYouKindLabel('task-regressed'), 'Halted');
++    assert.equal(needsYouKindLabel('change-regressed'), 'Halted');
+   });
+ });
+diff --git a/tests/ui-land.test.tsx b/tests/ui-land.test.tsx
+index 19fb202c9..89e3e320c 100644
+--- a/tests/ui-land.test.tsx
++++ b/tests/ui-land.test.tsx
+@@ -111,21 +111,18 @@ describe('land view headline', () => {
+     const html = render(webChange({ land: landView({ mainCommits: 3 }) }));
+     assert.match(
+       html,
+-      /Not landed\. main has 3 new commits since archive; Land will merge them and run verify again/,
++      /main has 3 newer commits\. Landing brings them in and runs the tests again\./,
+     );
+   });
+ 
+   it('uses the singular commit for one commit', () => {
+     const html = render(webChange({ land: landView({ mainCommits: 1 }) }));
+-    assert.match(
+-      html,
+-      /Not landed\. main has 1 new commit since archive; Land will merge them and run verify again/,
+-    );
++    assert.match(html, /main has 1 newer commit\. Landing brings it in and runs the tests again\./);
+   });
+ 
+   it('says the branch has not moved when there are no new commits', () => {
+     const html = render(webChange({ land: landView({ mainCommits: 0 }) }));
+-    assert.match(html, /Not landed\. main has not moved since archive/);
++    assert.match(html, /Landing puts it into main\./);
+   });
+ 
+   it('says Landed for a landed change', () => {
+@@ -142,7 +139,7 @@ describe('land view headline', () => {
+ 
+   it('says the branch was not found when the osq branch is gone', () => {
+     const html = render(webChange({ land: landView({ mainCommits: null }) }));
+-    assert.match(html, /Not landed\. Branch osq\/042-land not found/);
++    assert.match(html, /It cannot land: the branch osq\/042-land is not there\./);
+   });
+ });
+ 
+@@ -178,7 +175,7 @@ describe('land view sections', () => {
+ 
+   it('says None recorded without gates', () => {
+     const html = render(webChange({ land: landView() }));
+-    assert.match(html, /Gates at archive<\/h3><p class="osq-note">None recorded<\/p>/);
++    assert.match(html, /Checks<\/h3><p class="osq-note">None recorded<\/p>/);
+   });
+ 
+   it('renders the diff line or Unavailable', () => {
+@@ -187,7 +184,7 @@ describe('land view sections', () => {
+     );
+     assert.match(withDiff, /4 files changed, \+12 -3/);
+     const withoutDiff = render(webChange({ land: landView() }));
+-    assert.match(withoutDiff, /Diff<\/h3><p class="osq-text">Unavailable<\/p>/);
++    assert.match(withoutDiff, /Size<\/h3><p class="osq-text">Unavailable<\/p>/);
+   });
+ 
+   it('renders each capability spec change and a rename as from to', () => {
+@@ -216,7 +213,7 @@ describe('land view sections', () => {
+   it('says None without spec changes or disclosures', () => {
+     const html = render(webChange({ land: landView() }));
+     assert.match(html, /Spec changes<\/h3><p class="osq-note">None<\/p>/);
+-    assert.match(html, /Executor disclosures<\/h3><p class="osq-note">None<\/p>/);
++    assert.match(html, /What the agents reported<\/h3><p class="osq-note">None<\/p>/);
+   });
+ 
+   it('renders disclosure text in a wrapping preformatted element', () => {
+@@ -270,10 +267,10 @@ describe('land view placement', () => {
+     );
+     const order = [
+       '<summary>Landing<',
+-      '>Gates at archive</h3>',
+-      '>Diff</h3>',
++      '>Checks</h3>',
++      '>Size</h3>',
+       '>Spec changes</h3>',
+-      '>Executor disclosures</h3>',
++      '>What the agents reported</h3>',
+       'class="osq-tasks"',
+     ];
+     let previous = -1;
+@@ -302,6 +299,6 @@ describe('land view against a real document', () => {
+     assert.ok(document.land, 'an archived change should carry a land view');
+     const html = render(document);
+     assert.match(html, /<summary>Landing</);
+-    assert.match(html, /Gates at archive/);
++    assert.match(html, />Checks</);
+   });
+ });
+diff --git a/tests/ui-overlap-label.test.tsx b/tests/ui-overlap-label.test.tsx
+index 18b31ce86..ac966782d 100644
+--- a/tests/ui-overlap-label.test.tsx
++++ b/tests/ui-overlap-label.test.tsx
+@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
+ import { needsYouKindLabel } from '../packages/ui/src/home/labels.js';
+ 
+ describe('web-inspection: Overlap approved again label', () => {
+-  it('labels overlap-reapproved as overlap approved again', () => {
+-    assert.equal(needsYouKindLabel('overlap-reapproved'), 'overlap approved again');
++  it('labels overlap-reapproved as Approved again', () => {
++    assert.equal(needsYouKindLabel('overlap-reapproved'), 'Approved again');
+   });
+ });
+diff --git a/tests/ui-page-model.test.tsx b/tests/ui-page-model.test.tsx
+index 5637486b6..c614774b9 100644
+--- a/tests/ui-page-model.test.tsx
++++ b/tests/ui-page-model.test.tsx
+@@ -365,11 +365,11 @@ describe('Halt facts', () => {
+ describe('Land line', () => {
+   it('all four gates passed', () => {
+     const gates = [gate(), gate(), gate(), gate()];
+-    assert.equal(landLine(landView({ gates })), 'All 4 gates passed');
++    assert.equal(landLine(landView({ gates })), 'All 4 checks passed');
+   });
+ 
+   it('one gate passed reads gate, not gates', () => {
+-    assert.equal(landLine(landView({ gates: [gate()] })), 'All 1 gate passed');
++    assert.equal(landLine(landView({ gates: [gate()] })), 'All 1 check passed');
+   });
+ 
+   it('a failed task gate is named', () => {
+@@ -378,7 +378,7 @@ describe('Land line', () => {
+   });
+ 
+   it('no gates read as no gates recorded', () => {
+-    assert.equal(landLine(landView()), 'No gates recorded');
++    assert.equal(landLine(landView()), 'No checks recorded');
+   });
+ 
+   it('a sync stop wins over the gates', () => {
+diff --git a/tests/ui-planner-talk.test.tsx b/tests/ui-planner-talk.test.tsx
+index 792b30c5d..db9a02f89 100644
+--- a/tests/ui-planner-talk.test.tsx
++++ b/tests/ui-planner-talk.test.tsx
+@@ -26,7 +26,7 @@ scenario('web-inspection', 'Talk drawn', { covers: draw }, async ({ run, then })
+     () =>
+       assert.match(
+         words(html),
+-        /You 2026-06-01 10:00 UTC Make it small Planner 2026-06-01 10:04 UTC It is one task now\./,
++        /You \d+ (?:May|Jun)(?: 2026)? \d\d:\d\d Make it small Planner \d+ (?:May|Jun)(?: 2026)? \d\d:\d\d It is one task now\./,
+       ),
+   );
+   await then('what the planner wrote is drawn as written text', () =>
+diff --git a/tests/ui-server.test.tsx b/tests/ui-server.test.tsx
+index c09b0d3ff..f670edebf 100644
+--- a/tests/ui-server.test.tsx
++++ b/tests/ui-server.test.tsx
+@@ -320,7 +320,7 @@ describe('service panel', () => {
+     assert.doesNotMatch(html, /osq on box/);
+     assert.doesNotMatch(html, /Watcher:/);
+     assert.match(html, /Needs you/);
+-    assert.match(html, /Nothing needs your attention\./);
++    assert.match(html, /Nothing needs you\./);
+     assert.match(html, /Running/);
+     assert.match(html, /Landed since last look/);
+   });

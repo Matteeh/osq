@@ -140,7 +140,7 @@ describe('Failed after-land command in status and inbox', () => {
 });
 
 describe('After-land failed label', () => {
-  it('labels after-land-failed as after-land failed', () => {
-    assert.equal(needsYouKindLabel('after-land-failed'), 'after-land failed');
+  it('labels after-land-failed as Failed after landing', () => {
+    assert.equal(needsYouKindLabel('after-land-failed'), 'Failed after landing');
   });
 });

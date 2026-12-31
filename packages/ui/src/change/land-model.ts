@@ -25,8 +25,8 @@ function landProblem(land: LandView): string | null {
  */
 export function landLine(land: LandView): string {
   const g = land.gates.length;
-  if (g === 0) return landProblem(land) ?? 'No gates recorded';
-  return landProblem(land) ?? `All ${g} ${g === 1 ? 'gate' : 'gates'} passed`;
+  if (g === 0) return landProblem(land) ?? 'No checks recorded';
+  return landProblem(land) ?? `All ${g} ${g === 1 ? 'check' : 'checks'} passed`;
 }
 
 /** The colour of the land line: red for a problem, green when every gate passed. */
@@ -47,13 +47,14 @@ export function landHeadline(land: LandView): string {
   if (land.landed) return 'Landed';
   const branch = land.defaultBranch ?? 'main';
   if (land.mainCommits === null) {
-    return `Not landed. Branch osq/${land.folderName} not found`;
+    return `It cannot land: the branch osq/${land.folderName} is not there.`;
   }
   if (land.mainCommits === 0) {
-    return `Not landed. ${branch} has not moved since archive`;
+    return `Landing puts it into ${branch}.`;
   }
-  const noun = land.mainCommits === 1 ? 'commit' : 'commits';
-  return `Not landed. ${branch} has ${land.mainCommits} new ${noun} since archive; Land will merge them and run verify again`;
+  const noun = land.mainCommits === 1 ? 'newer commit' : 'newer commits';
+  const them = land.mainCommits === 1 ? 'it' : 'them';
+  return `${branch} has ${land.mainCommits} ${noun}. Landing brings ${them} in and runs the tests again.`;
 }
 
 /** The size of the change, or null when it was not recorded. */

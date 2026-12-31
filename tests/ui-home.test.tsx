@@ -13,7 +13,7 @@ function emptyInbox(): Inbox {
 }
 
 function render(inbox: Inbox): string {
-  return renderToStaticMarkup(createElement(HomeView, { inbox, onNavigate: () => {} }));
+  return renderToStaticMarkup(createElement(HomeView, { inbox }));
 }
 
 function renderApp(inbox: Inbox): string {
@@ -33,7 +33,7 @@ function count(html: string, pattern: RegExp): number {
 }
 
 describe('home view', () => {
-  it('shows every needs-you kind in words with its exact command and change link', () => {
+  it('shows every needs-you kind in words with what to do and its change link', () => {
     const inbox: Inbox = {
       ...emptyInbox(),
       needsYou: [
@@ -60,18 +60,12 @@ describe('home view', () => {
     };
 
     const html = render(inbox);
-    assert.match(html, /awaiting approval/);
-    assert.match(html, /task <span class="status-badge status-dead">.*?dead<\/span>/);
-    assert.match(html, /task <span class="status-badge status-regressed">.*?regressed<\/span>/);
-    assert.match(html, /change regressed/);
-    assert.match(html, /<code>osq approve 010<\/code>/);
-    assert.match(html, /<code>osq retry 010 2<\/code>/);
-    assert.match(html, /<code>osq retry 010 3<\/code>/);
-    assert.match(html, /<code>osq reject 010 --reason &lt;text&gt;<\/code>/);
-    assert.match(html, /href="#\/changes\/010"/);
-    assert.match(html, /010: Active Change/);
-    assert.match(html, /task 2: Running task/);
-    assert.match(html, /task 3: Regressed task/);
+    assert.match(html, /Waiting for you[\s\S]*Read the plan, then approve it\./);
+    assert.match(html, /Halted[\s\S]*Task 2, Running task, stopped\./);
+    assert.match(html, /Task 3, Regressed task, passed before and fails now\./);
+    assert.match(html, /Its tasks passed, but the whole change fails\./);
+    assert.doesNotMatch(html, /osq (?:approve|retry|reject)/);
+    assert.match(html, /<b>Active Change<\/b>/);
     assert.equal(count(html, /href="#\/changes\/010"/g), 4);
   });
 
@@ -92,9 +86,7 @@ describe('home view', () => {
 
     const html = render(inbox);
     assert.match(html, /Running/);
-    assert.match(html, /status-badge status-running/);
-    assert.match(html, /task 2: Running task/);
-    assert.match(html, /42s elapsed/);
+    assert.match(html, /Task 2: Running task · for 42s/);
     assert.match(html, /href="#\/changes\/010"/);
   });
 
@@ -112,14 +104,14 @@ describe('home view', () => {
 
     const html = render(inbox);
     assert.match(html, /Landed since last look/);
-    assert.match(html, /archived 2026-02-01 00:00 UTC/);
+    assert.match(html, /Finished \d+ (?:Jan|Feb)(?: 2026)? \d\d:\d\d/);
     assert.match(html, /href="#\/changes\/002"/);
   });
 
   it('shows one empty-state line per group and no error for a quiet repository', () => {
     const html = renderApp(emptyInbox());
     assert.match(html, /Needs you/);
-    assert.match(html, /Nothing needs your attention\./);
+    assert.match(html, /Nothing needs you\./);
     assert.match(html, /Running/);
     assert.match(html, /Nothing is running\./);
     assert.match(html, /Landed since last look/);
@@ -129,9 +121,9 @@ describe('home view', () => {
   });
 
   it('maps every needs-you kind to its words', () => {
-    assert.equal(needsYouKindLabel('approval'), 'awaiting approval');
-    assert.equal(needsYouKindLabel('task-dead'), 'task dead');
-    assert.equal(needsYouKindLabel('task-regressed'), 'task regressed');
-    assert.equal(needsYouKindLabel('change-regressed'), 'change regressed');
+    assert.equal(needsYouKindLabel('approval'), 'Waiting for you');
+    assert.equal(needsYouKindLabel('task-dead'), 'Halted');
+    assert.equal(needsYouKindLabel('task-regressed'), 'Halted');
+    assert.equal(needsYouKindLabel('change-regressed'), 'Halted');
   });
 });

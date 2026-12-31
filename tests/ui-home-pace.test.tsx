@@ -75,9 +75,7 @@ const INBOX: Inbox = { needsYou: [], running: [], landed: [] };
 const GRAPH = { capabilities: [], edges: [], changes: [] } as unknown as WebGraph;
 
 const drawHome = (steps: StepsDocument | null): string =>
-  renderToStaticMarkup(
-    <HomeView inbox={INBOX} graph={GRAPH} steps={steps} onNavigate={() => {}} />,
-  );
+  renderToStaticMarkup(<HomeView inbox={INBOX} graph={GRAPH} steps={steps} />);
 
 scenario('web-inspection', 'Where it hurts', { covers: drawHome }, async ({ run, then }) => {
   const html = run(DONE);

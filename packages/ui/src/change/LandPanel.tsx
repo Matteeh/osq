@@ -112,7 +112,7 @@ export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
   return (
     <div className="osq-stack">
       <p className="osq-text">{landHeadline(land)}</p>
-      <Part title="Gates at archive">
+      <Part title="Checks">
         {gates.length === 0 ? <None text="None recorded" /> : null}
         <ul className="osq-list">
           {gates.map((gate, index) => (
@@ -120,13 +120,13 @@ export function LandPanel({ land }: { readonly land: LandView }): ReactElement {
           ))}
         </ul>
       </Part>
-      <Part title="Diff">
+      <Part title="Size">
         <p className="osq-text">{diffLine(land) ?? 'Unavailable'}</p>
       </Part>
       <Part title="Spec changes">
         <SpecChanges land={land} />
       </Part>
-      <Part title="Executor disclosures">
+      <Part title="What the agents reported">
         {disclosures.length === 0 ? <None /> : null}
         {disclosures.map((entry) => (
           <Disclosure key={entry.task} entry={entry} />

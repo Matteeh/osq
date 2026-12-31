@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Icon, Mark, Pill, type Tone, cx } from './basics.js';
+import { Icon, Mark, Pill, cx } from './basics.js';
+import type { StepState, Tone } from './words.js';
 
-export type StepState = 'waiting' | 'running' | 'done' | 'failed';
+export type { StepState };
 
 /** What a change shows in a list. The server builds these words; the component only draws them. */
 export interface ChangeSummary {
@@ -85,8 +86,8 @@ function ChangeText({ change }: { change: ChangeSummary }) {
   );
 }
 
-/** A place with its own address opens with a link, anything else with a button. */
-type Open = { href: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
+/** A place with its own address opens with a link, one without with a button, and nothing to open is text. */
+type Open = { href?: string; onOpen?: never } | { href?: never; onOpen: (id: string) => void };
 
 type ChangeRowProps = Open & {
   change: ChangeSummary;
@@ -94,17 +95,27 @@ type ChangeRowProps = Open & {
   action?: { label: string; primary?: boolean; run: (id: string) => void };
 };
 
+/**
+ * One change in a list, with the one thing to do about it.
+ *
+ * @scenario web-inspection: Row with nothing to open
+ * @adr 036
+ */
 export function ChangeRow({ change, href, onOpen, action }: ChangeRowProps) {
   return (
     <div className="osq-item">
-      {href === undefined ? (
+      {href !== undefined ? (
+        <a href={href}>
+          <ChangeText change={change} />
+        </a>
+      ) : onOpen !== undefined ? (
         <button type="button" onClick={() => onOpen(change.id)}>
           <ChangeText change={change} />
         </button>
       ) : (
-        <a href={href}>
+        <div>
           <ChangeText change={change} />
-        </a>
+        </div>
       )}
       {action && (
         <button

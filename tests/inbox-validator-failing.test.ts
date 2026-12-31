@@ -274,7 +274,7 @@ describe('No validator runs', () => {
 });
 
 describe('Validator failing label', () => {
-  it('labels validator-failing as validator failing', () => {
-    assert.equal(needsYouKindLabel('validator-failing'), 'validator failing');
+  it('labels validator-failing as Reviewer fails', () => {
+    assert.equal(needsYouKindLabel('validator-failing'), 'Reviewer fails');
   });
 });

@@ -197,7 +197,7 @@ describe('autopilot stop in status', () => {
 // --- Labels -----------------------------------------------------------------
 
 describe('autopilot stopped label', () => {
-  it('labels the kind `autopilot stopped`', () => {
-    assert.equal(needsYouKindLabel('autopilot-stopped'), 'autopilot stopped');
+  it('labels the kind `Autopilot stopped`', () => {
+    assert.equal(needsYouKindLabel('autopilot-stopped'), 'Autopilot stopped');
   });
 });

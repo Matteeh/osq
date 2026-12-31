@@ -117,7 +117,7 @@ const GRAPH = {
 } as unknown as WebGraph;
 
 function drawHome(graph: WebGraph | null): string {
-  return renderToStaticMarkup(<HomeView inbox={INBOX} graph={graph} onNavigate={() => {}} />);
+  return renderToStaticMarkup(<HomeView inbox={INBOX} graph={graph} />);
 }
 
 scenario('web-inspection', 'Home in order', { covers: drawHome }, async ({ run, then }) => {
@@ -139,7 +139,7 @@ scenario('web-inspection', 'Home in order', { covers: drawHome }, async ({ run, 
 scenario('web-inspection', 'Home before the picture', { covers: drawHome }, async (test) => {
   const html = test.run(null);
   await test.then('the Needs you list is there and the picture says it is on its way', () => {
-    assert.match(html, /<code>osq approve 5<\/code>/);
+    assert.match(html, /Read the plan, then approve it\./);
     assert.match(html, /The picture is on its way\./);
     assert.doesNotMatch(html, /osq-loop/);
   });

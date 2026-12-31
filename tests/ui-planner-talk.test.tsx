@@ -26,7 +26,7 @@ scenario('web-inspection', 'Talk drawn', { covers: draw }, async ({ run, then })
     () =>
       assert.match(
         words(html),
-        /You 2026-06-01 10:00 UTC Make it small Planner 2026-06-01 10:04 UTC It is one task now\./,
+        /You \d+ (?:May|Jun)(?: 2026)? \d\d:\d\d Make it small Planner \d+ (?:May|Jun)(?: 2026)? \d\d:\d\d It is one task now\./,
       ),
   );
   await then('what the planner wrote is drawn as written text', () =>

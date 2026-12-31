@@ -32,20 +32,12 @@ function EmptyState({ children }: { readonly children: ReactNode }): ReactElemen
   return <p className="state state-empty">{children}</p>;
 }
 
-function HomeRoute({
-  documents,
-  onNavigate,
-}: {
-  readonly documents: DashboardSnapshot;
-  readonly onNavigate: (route: Route) => void;
-}): ReactElement {
+function HomeRoute({ documents }: { readonly documents: DashboardSnapshot }): ReactElement {
   if (documents.inbox === null) {
     return <EmptyState>No inbox is available yet.</EmptyState>;
   }
   const { inbox, graph, steps, setup } = documents;
-  return (
-    <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} onNavigate={onNavigate} />
-  );
+  return <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} />;
 }
 
 function ChangesRoute({
@@ -152,13 +144,13 @@ type ScreenProps = Omit<AppProps, 'loading'> & {
 
 /** The one screen a route opens. */
 function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
-  const { error, onNavigate, onRefresh, actionClient, server } = rest;
+  const { error, onRefresh, actionClient, server } = rest;
   switch (route.name) {
     case 'home':
       return (
         <>
           {server ? <ServicePanel server={server} /> : null}
-          <HomeRoute documents={documents} onNavigate={onNavigate} />
+          <HomeRoute documents={documents} />
         </>
       );
     case 'changes':

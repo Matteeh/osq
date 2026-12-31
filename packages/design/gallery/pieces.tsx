@@ -65,6 +65,7 @@ export function Pieces() {
           />
           <ChangeRow change={c.check} onOpen={no} />
           <ChangeRow change={c.wait} href="#wait" />
+          <ChangeRow change={c.build} />
           <Item
             title="026 OpenSpec in Rust"
             note="Specs are read and checked in Rust."
@@ -76,13 +77,13 @@ export function Pieces() {
         </Panel>
       </Section>
       <Section title="One change" note="What the page of a change is made of.">
-        <OpenNotice tone="red" word="Red" title="removes requirements">
+        <OpenNotice tone="red" word="Read this first" title="removes requirements">
           web-inspection: Changes list
         </OpenNotice>
-        <OpenNotice tone="amber" word="Amber" title="assumptions">
+        <OpenNotice tone="amber" word="Worth a look" title="assumptions">
           The list opens on Open.
         </OpenNotice>
-        <OpenNotice word="Grey" title="new capability">
+        <OpenNotice word="Good to know" title="new capability">
           billing
         </OpenNotice>
         <Raw>{'Text as it was written,\nwith its own line breaks.'}</Raw>
@@ -104,7 +105,7 @@ export function Pieces() {
           ]}
         />
         <ActionBar>
-          <p className="osq-note">Open each red notice to approve: removes requirements</p>
+          <p className="osq-note">Read these before you approve: removes requirements</p>
           <div className="osq-row">
             <Button kind="primary" disabled>
               Approve 424

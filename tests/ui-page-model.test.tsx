@@ -365,11 +365,11 @@ describe('Halt facts', () => {
 describe('Land line', () => {
   it('all four gates passed', () => {
     const gates = [gate(), gate(), gate(), gate()];
-    assert.equal(landLine(landView({ gates })), 'All 4 gates passed');
+    assert.equal(landLine(landView({ gates })), 'All 4 checks passed');
   });
 
   it('one gate passed reads gate, not gates', () => {
-    assert.equal(landLine(landView({ gates: [gate()] })), 'All 1 gate passed');
+    assert.equal(landLine(landView({ gates: [gate()] })), 'All 1 check passed');
   });
 
   it('a failed task gate is named', () => {
@@ -378,7 +378,7 @@ describe('Land line', () => {
   });
 
   it('no gates read as no gates recorded', () => {
-    assert.equal(landLine(landView()), 'No gates recorded');
+    assert.equal(landLine(landView()), 'No checks recorded');
   });
 
   it('a sync stop wins over the gates', () => {

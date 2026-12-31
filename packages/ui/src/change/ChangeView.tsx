@@ -205,6 +205,7 @@ export function ChangeView({
         document={actions.document}
         pending={actions.pending}
         result={actions.result}
+        verb={actions.verb}
         blockedBy={review?.notices ? unopenedRedLabels(review.notices, opened) : []}
         canPlan={Boolean(change.planHandoff)}
         onRun={actions.run}

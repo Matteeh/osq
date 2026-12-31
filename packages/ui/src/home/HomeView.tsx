@@ -1,10 +1,8 @@
 import { type ReactElement, useState } from 'react';
 import type { Inbox, SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
-import type { Route } from '../router.js';
-import { LandedGroup } from './LandedGroup.js';
+import { HomeList } from './HomeList.js';
 import { type LoopLayer, LoopSection } from './LoopSection.js';
-import { NeedsYouGroup } from './NeedsYouGroup.js';
-import { RunningGroup } from './RunningGroup.js';
+import { landedRow, needsYouRow, runningRow } from './rows-model.js';
 
 export interface HomeViewProps {
   readonly inbox: Inbox;
@@ -14,7 +12,6 @@ export interface HomeViewProps {
   readonly steps?: StepsDocument | null;
   /** Null while it loads, and on a server that lacks it. */
   readonly setup?: SetupDocument | null;
-  readonly onNavigate: (route: Route) => void;
 }
 
 /**
@@ -33,15 +30,29 @@ export function HomeView({
   graph = null,
   steps = null,
   setup = null,
-  onNavigate,
 }: HomeViewProps): ReactElement {
   const [layer, setLayer] = useState<LoopLayer>('now');
   return (
     <section className="view home-view osq" aria-label="Home">
-      <NeedsYouGroup items={inbox.needsYou} onNavigate={onNavigate} />
+      <HomeList
+        id="home-needs-you"
+        title="Needs you"
+        empty="Nothing needs you."
+        rows={inbox.needsYou.map(needsYouRow)}
+      />
       <LoopSection {...{ graph, steps, setup, layer }} onLayer={setLayer} />
-      <RunningGroup items={inbox.running} onNavigate={onNavigate} />
-      <LandedGroup items={inbox.landed} onNavigate={onNavigate} />
+      <HomeList
+        id="home-running"
+        title="Running"
+        empty="Nothing is running."
+        rows={inbox.running.map((item) => runningRow(item))}
+      />
+      <HomeList
+        id="home-landed"
+        title="Landed since last look"
+        empty="Nothing landed since your last look."
+        rows={inbox.landed.map((item) => landedRow(item))}
+      />
     </section>
   );
 }

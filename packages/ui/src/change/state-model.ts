@@ -1,4 +1,4 @@
-import type { StepState } from '../../../design/react/change.js';
+import type { StepState } from '../../../design/react/words.js';
 import type { WebChange } from '../contracts.js';
 
 type NextStepState = NonNullable<WebChange['nextStep']>['state'];

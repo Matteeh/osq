@@ -320,7 +320,7 @@ describe('service panel', () => {
     assert.doesNotMatch(html, /osq on box/);
     assert.doesNotMatch(html, /Watcher:/);
     assert.match(html, /Needs you/);
-    assert.match(html, /Nothing needs your attention\./);
+    assert.match(html, /Nothing needs you\./);
     assert.match(html, /Running/);
     assert.match(html, /Landed since last look/);
   });

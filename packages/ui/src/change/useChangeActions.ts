@@ -19,6 +19,8 @@ export interface ChangeActionsState {
   readonly document: WebActionsDocument | null;
   readonly pending: boolean;
   readonly result: WebActionResult | null;
+  /** What the last tap was. */
+  readonly verb: WebAction['verb'] | null;
   /** Put the last answer away. */
   readonly clearResult: () => void;
   readonly reason: string;
@@ -104,6 +106,7 @@ export function useChangeActions(
   const [document, setDocument] = useState<WebActionsDocument | null>(null);
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<WebActionResult | null>(null);
+  const [verb, setVerb] = useState<WebAction['verb'] | null>(null);
   const [reason, setReason] = useState('');
   const [talk, setTalk] = useState<readonly PlannerMessage[] | null>(null);
 
@@ -131,6 +134,7 @@ export function useChangeActions(
     (action: WebAction, notes?: string): void => {
       if (client === undefined || document === null || pending) return;
       setPending(true);
+      setVerb(action.verb);
       setResult(null);
       void client
         .run(selector, document.token, requestFor(action, reason, opened, notes))
@@ -160,5 +164,5 @@ export function useChangeActions(
 
   const clearResult = useCallback(() => setResult(null), []);
 
-  return { document, pending, result, clearResult, reason, setReason, run, talk, retry };
+  return { document, pending, result, verb, clearResult, reason, setReason, run, talk, retry };
 }

@@ -1,7 +1,8 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { type IconName, icons } from '../icons.js';
+import type { Tone } from './words.js';
 
-export type Tone = 'neutral' | 'blue' | 'green' | 'red' | 'amber' | 'accent';
+export type { Tone };
 
 /** Join class names, leaving out the empty ones. */
 export const cx = (...names: (string | false | undefined)[]): string =>

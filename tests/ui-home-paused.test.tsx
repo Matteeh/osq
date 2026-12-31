@@ -6,7 +6,7 @@ import { HomeView } from '../packages/ui/src/home/index.js';
 import type { Inbox } from '../src/core/status/inbox.js';
 
 function render(inbox: Inbox): string {
-  return renderToStaticMarkup(createElement(HomeView, { inbox, onNavigate: () => {} }));
+  return renderToStaticMarkup(createElement(HomeView, { inbox }));
 }
 
 describe('Paused task on home', () => {
@@ -26,9 +26,9 @@ describe('Paused task on home', () => {
 
     const html = render(inbox);
     assert.match(html, /Running/);
-    assert.match(html, /paused until 2099-01-01 09:30 UTC/);
+    assert.match(html, /Paused[\s\S]*starts again \d+ (?:Dec|Jan) 20\d\d \d\d:\d\d/);
     assert.match(html, /href="#\/changes\/007"/);
-    assert.match(html, /task 2: Prices/);
-    assert.doesNotMatch(html, /elapsed/);
+    assert.match(html, /Task 2: Prices/);
+    assert.doesNotMatch(html, / for /);
   });
 });

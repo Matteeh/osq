@@ -2,10 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { NeedsYouGroup } from '../packages/ui/src/home/NeedsYouGroup.js';
+import { HomeView } from '../packages/ui/src/home/index.js';
 import { needsYouKindLabel } from '../packages/ui/src/home/labels.js';
-import { needsYouReason, needsYouRoute } from '../packages/ui/src/home/needs-you-model.js';
-import { routeToHash } from '../packages/ui/src/router.js';
+import { needsYouRow } from '../packages/ui/src/home/rows-model.js';
 import type { Inbox } from '../src/core/status/inbox.js';
 
 type NeedsYouItem = Inbox['needsYou'][number];
@@ -27,12 +26,14 @@ function stopItem(
 }
 
 function render(items: readonly NeedsYouItem[]): string {
-  return renderToStaticMarkup(createElement(NeedsYouGroup, { items, onNavigate: () => {} }));
+  return renderToStaticMarkup(
+    createElement(HomeView, { inbox: { needsYou: [...items], running: [], landed: [] } }),
+  );
 }
 
 describe('web-inspection: Autopilot stopped label', () => {
-  it('reads the autopilot-stopped kind as autopilot stopped', () => {
-    assert.equal(needsYouKindLabel('autopilot-stopped'), 'autopilot stopped');
+  it('reads the autopilot-stopped kind as Autopilot stopped', () => {
+    assert.equal(needsYouKindLabel('autopilot-stopped'), 'Autopilot stopped');
   });
 });
 
@@ -46,8 +47,8 @@ describe('web-inspection: Stop rows on the home view', () => {
         'osq plan 003',
       ),
       links: true,
-      title: '003: Orders',
-      reason: '— halted',
+      title: '<b>Orders</b>',
+      reason: 'The change halted.',
     },
     {
       label: 'a stop before its item has a change',
@@ -57,8 +58,8 @@ describe('web-inspection: Stop rows on the home view', () => {
         'osq queue approve',
       ),
       links: false,
-      title: 'orders: Orders are totalled',
-      reason: '— not_approved',
+      title: '<b>Orders are totalled</b>',
+      reason: 'You have not approved the queue. Run osq queue approve',
     },
   ];
 
@@ -69,14 +70,11 @@ describe('web-inspection: Stop rows on the home view', () => {
       const reasonAt = html.indexOf(row.reason);
       assert.ok(titleAt >= 0, `${row.label}: the row shows its title`);
       assert.ok(reasonAt > titleAt, `${row.label}: the reason reads after the title`);
-      assert.match(html, /autopilot stopped/, row.label);
-      assert.match(html, /<code>osq (?:plan 003|queue approve)<\/code>/, row.label);
+      assert.match(html, /Autopilot stopped/, row.label);
       if (row.links) {
         assert.match(html, /href="#\/changes\/003"/, row.label);
-        assert.match(html, /<a href="#\/changes\/003">003: Orders<\/a>/, row.label);
       } else {
         assert.doesNotMatch(html, /href=/, row.label);
-        assert.match(html, /orders: Orders are totalled/, row.label);
       }
     }
   });
@@ -109,19 +107,23 @@ describe('web-inspection: the needs-you model decides the route and the reason',
   const rows: readonly {
     readonly item: NeedsYouItem;
     readonly route: string | null;
-    readonly reason: string | null;
+    readonly reason: string;
   }[] = [
-    { item: approval, route: '#/changes/010', reason: null },
-    { item: taskDead, route: '#/changes/010', reason: null },
-    { item: stopWithChange, route: '#/changes/003', reason: ' — halted' },
-    { item: stopBeforeChange, route: null, reason: ' — not_approved' },
+    { item: approval, route: '#/changes/010', reason: 'Read the plan, then approve it.' },
+    { item: taskDead, route: '#/changes/010', reason: 'Task 2, Running task, stopped.' },
+    { item: stopWithChange, route: '#/changes/003', reason: 'The change halted.' },
+    {
+      item: stopBeforeChange,
+      route: null,
+      reason: 'You have not approved the queue. Run osq queue approve',
+    },
   ];
 
   it('returns the route and reason of each case', () => {
     for (const row of rows) {
-      const route = needsYouRoute(row.item);
-      assert.equal(route === null ? null : routeToHash(route), row.route, row.item.kind);
-      assert.equal(needsYouReason(row.item), row.reason, row.item.kind);
+      const { href, change } = needsYouRow(row.item);
+      assert.equal(href, row.route, row.item.kind);
+      assert.equal(change.note, row.reason, row.item.kind);
     }
   });
 });

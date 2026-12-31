@@ -3,24 +3,50 @@ import { ActionBar, Button, More, Notice, Raw } from '../../../design/react/basi
 import type { WebAction, WebActionResult, WebActionsDocument } from '../contracts.js';
 import type { ChangePage } from './page-model.js';
 
-/** The last tap's answer. It stays by the buttons, so it is seen wherever the page is scrolled. */
+/** What each tap did when it worked. The page above it says what happens next. */
+const WORKED: Readonly<Record<WebAction['verb'], string>> = {
+  approve: 'Approved',
+  land: 'Landed',
+  reject: 'Rejected',
+  retry: 'osq tries again',
+  plan: 'The planner has started',
+};
+
+/**
+ * The last tap's answer. It stays by the buttons, so it is seen wherever the page is scrolled.
+ *
+ * @scenario web-inspection: Tap that worked
+ * @adr 013
+ */
 export function ActionResult({
   result,
+  verb = null,
   onClose,
-}: { readonly result: WebActionResult; readonly onClose?: () => void }): ReactElement {
+}: {
+  readonly result: WebActionResult;
+  /** What was tapped, for the words when it worked. */
+  readonly verb?: WebAction['verb'] | null;
+  readonly onClose?: () => void;
+}): ReactElement {
   const output = [result.stdout, result.stderr].filter((text) => text.length > 0).join('\n');
   const worked = result.exitCode === 0 && result.error === null;
   return (
     <div className="osq-stack tight" role={worked ? 'status' : 'alert'}>
       <Notice
         tone={worked ? 'green' : 'red'}
-        title={worked ? 'Done' : (result.error?.message ?? 'That did not work')}
+        title={
+          worked
+            ? verb === null
+              ? 'Done'
+              : WORKED[verb]
+            : (result.error?.message ?? 'That did not work')
+        }
       >
         {result.error?.next ? `Next: ${result.error.next}` : null}
       </Notice>
       <div className="osq-row apart">
-        <More label={`What osq said · exit code ${result.exitCode}`}>
-          <Raw code>{output === '' ? 'Nothing' : output}</Raw>
+        <More label="What osq said">
+          <Raw code>{`Exit code ${result.exitCode}\n${output}`.trimEnd()}</Raw>
         </More>
         {onClose === undefined ? null : (
           <Button kind="text" onClick={onClose}>
@@ -40,6 +66,8 @@ export interface PageActionsProps {
   readonly document: WebActionsDocument | null;
   readonly pending?: boolean;
   readonly result?: WebActionResult | null;
+  /** What the last tap was. */
+  readonly verb?: WebAction['verb'] | null;
   /** The red notices nobody opened yet. */
   readonly blockedBy?: readonly string[];
   /** True when the change can be planned again. */
@@ -99,10 +127,12 @@ export function PageActions(props: PageActionsProps): ReactElement | null {
   const blocked = action?.verb === 'approve' && blockedBy.length > 0;
   return (
     <ActionBar>
-      {result === null ? null : <ActionResult result={result} onClose={props.onClose} />}
+      {result === null ? null : (
+        <ActionResult result={result} verb={props.verb} onClose={props.onClose} />
+      )}
       {blocked ? (
         <p id={noteId} className="osq-note">
-          Open each red notice to approve: {blockedBy.join(', ')}
+          Read these before you approve: {blockedBy.join(', ')}
         </p>
       ) : null}
       {pending ? <output className="osq-note">Running…</output> : null}

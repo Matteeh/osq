@@ -176,7 +176,7 @@ describe('Archived change waiting to land', () => {
 });
 
 describe('Not landed label', () => {
-  it('labels change-archived as not landed', () => {
-    assert.equal(needsYouKindLabel('change-archived'), 'not landed');
+  it('labels change-archived as Ready to land', () => {
+    assert.equal(needsYouKindLabel('change-archived'), 'Ready to land');
   });
 });

@@ -140,7 +140,7 @@ describe('steps before approval', () => {
 
 describe('planning label', () => {
   it('labels the new needs-you kinds', () => {
-    assert.equal(needsYouKindLabel('planning'), 'needs planning');
-    assert.equal(needsYouKindLabel('approval'), 'awaiting approval');
+    assert.equal(needsYouKindLabel('planning'), 'Needs a plan');
+    assert.equal(needsYouKindLabel('approval'), 'Waiting for you');
   });
 });

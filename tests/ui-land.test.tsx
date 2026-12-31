@@ -111,21 +111,18 @@ describe('land view headline', () => {
     const html = render(webChange({ land: landView({ mainCommits: 3 }) }));
     assert.match(
       html,
-      /Not landed\. main has 3 new commits since archive; Land will merge them and run verify again/,
+      /main has 3 newer commits\. Landing brings them in and runs the tests again\./,
     );
   });
 
   it('uses the singular commit for one commit', () => {
     const html = render(webChange({ land: landView({ mainCommits: 1 }) }));
-    assert.match(
-      html,
-      /Not landed\. main has 1 new commit since archive; Land will merge them and run verify again/,
-    );
+    assert.match(html, /main has 1 newer commit\. Landing brings it in and runs the tests again\./);
   });
 
   it('says the branch has not moved when there are no new commits', () => {
     const html = render(webChange({ land: landView({ mainCommits: 0 }) }));
-    assert.match(html, /Not landed\. main has not moved since archive/);
+    assert.match(html, /Landing puts it into main\./);
   });
 
   it('says Landed for a landed change', () => {
@@ -142,7 +139,7 @@ describe('land view headline', () => {
 
   it('says the branch was not found when the osq branch is gone', () => {
     const html = render(webChange({ land: landView({ mainCommits: null }) }));
-    assert.match(html, /Not landed\. Branch osq\/042-land not found/);
+    assert.match(html, /It cannot land: the branch osq\/042-land is not there\./);
   });
 });
 
@@ -178,7 +175,7 @@ describe('land view sections', () => {
 
   it('says None recorded without gates', () => {
     const html = render(webChange({ land: landView() }));
-    assert.match(html, /Gates at archive<\/h3><p class="osq-note">None recorded<\/p>/);
+    assert.match(html, /Checks<\/h3><p class="osq-note">None recorded<\/p>/);
   });
 
   it('renders the diff line or Unavailable', () => {
@@ -187,7 +184,7 @@ describe('land view sections', () => {
     );
     assert.match(withDiff, /4 files changed, \+12 -3/);
     const withoutDiff = render(webChange({ land: landView() }));
-    assert.match(withoutDiff, /Diff<\/h3><p class="osq-text">Unavailable<\/p>/);
+    assert.match(withoutDiff, /Size<\/h3><p class="osq-text">Unavailable<\/p>/);
   });
 
   it('renders each capability spec change and a rename as from to', () => {
@@ -216,7 +213,7 @@ describe('land view sections', () => {
   it('says None without spec changes or disclosures', () => {
     const html = render(webChange({ land: landView() }));
     assert.match(html, /Spec changes<\/h3><p class="osq-note">None<\/p>/);
-    assert.match(html, /Executor disclosures<\/h3><p class="osq-note">None<\/p>/);
+    assert.match(html, /What the agents reported<\/h3><p class="osq-note">None<\/p>/);
   });
 
   it('renders disclosure text in a wrapping preformatted element', () => {
@@ -270,10 +267,10 @@ describe('land view placement', () => {
     );
     const order = [
       '<summary>Landing<',
-      '>Gates at archive</h3>',
-      '>Diff</h3>',
+      '>Checks</h3>',
+      '>Size</h3>',
       '>Spec changes</h3>',
-      '>Executor disclosures</h3>',
+      '>What the agents reported</h3>',
       'class="osq-tasks"',
     ];
     let previous = -1;
@@ -302,6 +299,6 @@ describe('land view against a real document', () => {
     assert.ok(document.land, 'an archived change should carry a land view');
     const html = render(document);
     assert.match(html, /<summary>Landing</);
-    assert.match(html, /Gates at archive/);
+    assert.match(html, />Checks</);
   });
 });

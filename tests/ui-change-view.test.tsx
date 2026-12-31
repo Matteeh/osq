@@ -241,7 +241,7 @@ scenario('web-inspection', 'Result after a tap', { covers: answer }, async ({ ru
     inOrder(text, [
       'Error approving 001',
       'Next: osq retry 001 2',
-      'exit code 1',
+      'Exit code 1',
       'printed this',
       'and this',
     ]),
@@ -280,8 +280,8 @@ const noticeText = (review = webReview()): string => {
 scenario('web-inspection', 'Quiet notices', { covers: noticeText }, async ({ run, then }) => {
   const text = run();
   await then(
-    'the notices read `Nothing unusual` and show the grey notice with the word `Grey`',
-    () => inOrder(text, ['Nothing unusual', 'Grey', 'new capability', 'beta']),
+    'the notices read `Nothing unusual` and show the grey notice with the words `Good to know`',
+    () => inOrder(text, ['Nothing unusual', 'Good to know', 'new capability', 'beta']),
   );
 });
 
@@ -355,13 +355,13 @@ scenario(
     const after = run(['removed_requirement']);
     await then('the Approve button is disabled and names `removes requirements`', () => {
       assert.deepEqual(before.buttons, [{ words: 'Approve 424', disabled: true }]);
-      assert.ok(before.text.includes('Open each red notice to approve: removes requirements'));
+      assert.ok(before.text.includes('Read these before you approve: removes requirements'));
     });
     await then(
       'once it is opened nothing holds the button, and a tap posts `{"verb":"approve","opened":["removed_requirement"]}`',
       () => {
         assert.deepEqual(after.buttons, [{ words: 'Approve 424', disabled: false }]);
-        assert.equal(after.text.includes('Open each red notice'), false);
+        assert.equal(after.text.includes('Read these before you approve'), false);
         assert.equal(
           JSON.stringify(approveInput(['removed_requirement'])),
           '{"verb":"approve","opened":["removed_requirement"]}',

@@ -1,5 +1,5 @@
 import type { TalkEntry } from '../../../design/react/talk.js';
-import { formatTime } from '../home/format.js';
+import { timeWords } from '../home/format.js';
 
 /** What was said about a plan, as `/api/changes/<change>/talk` sends it. */
 export interface PlannerMessage {
@@ -32,7 +32,7 @@ export function talkEntries(messages: readonly PlannerMessage[]): TalkEntry[] {
     id: `${index}`,
     name: message.from === 'person' ? 'You' : 'Planner',
     text: message.text,
-    at: formatTime(message.at),
+    at: timeWords(message.at),
     mine: message.from === 'person',
   }));
 }
