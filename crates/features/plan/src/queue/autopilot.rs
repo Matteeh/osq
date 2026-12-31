@@ -5,9 +5,9 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_kernel_config::{Config, autopilot_blocker, load_config};
 use osq_kernel_storage::{
-    AutopilotMarker, AutopilotStop, ChangeEntry, ItemApproval, Location, QueueApproval,
-    item_approval, list_changes, read_autopilot_marker, read_autopilot_stop, read_plan_run,
-    read_queue_approval, write_autopilot_marker, write_autopilot_stop,
+    AutopilotMarker, AutopilotStop, ChangeEntry, ChangeState, ItemApproval, Location,
+    QueueApproval, item_approval, list_changes, read_autopilot_marker, read_autopilot_stop,
+    read_plan_run, read_queue_approval, write_autopilot_marker, write_autopilot_stop,
 };
 
 use super::{QueueState, read_state_with, scan};
@@ -99,7 +99,7 @@ impl Step<'_> {
             }
             if let Some(marker) = read_autopilot_marker(&entry.path)
                 && marker.planner_started_at.is_none()
-                && !entry.path.join(".run").join("approved").exists()
+                && !ChangeState::at(&entry.path).is_approved()
             {
                 self.start(&entry.folder)?;
                 self.slots -= 1;

@@ -6,10 +6,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_config::Config;
+use osq_kernel_storage::is_state_path;
 use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
-
-/// The folder `.run` in a change folder is never copied either way.
-const RUN: &str = ".run";
 
 /// The scratch tree's path for one change folder.
 ///
@@ -137,14 +135,14 @@ fn collect(
     for entry in entries {
         let entry = entry.map_err(|error| format!("cannot read {}: {error}", folder.display()))?;
         let name = entry.file_name().to_string_lossy().into_owned();
-        if prefix.is_empty() && name == RUN {
-            continue;
-        }
         let relative = if prefix.is_empty() {
             name
         } else {
             format!("{prefix}/{name}")
         };
+        if is_state_path(&relative) {
+            continue;
+        }
         let path = entry.path();
         if entry
             .file_type()

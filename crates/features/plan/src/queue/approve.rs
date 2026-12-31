@@ -1,11 +1,9 @@
 //! The `queue approve` command: record every item's hash and clear a stop.
 
-use std::fs;
-use std::io;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_kernel_storage::{QueueApprovalEntry, write_queue_approval};
+use osq_kernel_storage::{QueueApprovalEntry, remove_autopilot_stop, write_queue_approval};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{Scan, read_queue_file, scan};
@@ -31,7 +29,8 @@ pub(crate) fn run_approve(root: &Path, now_ms: i64) -> Result<String, FeatureErr
     let approved_at = utc_timestamp(now_ms);
     let approval = write_queue_approval(root, &entries, &approver, &approved_at)
         .map_err(|error| FeatureError::failed(COMMAND, error.to_string()))?;
-    clear_stop(root)?;
+    remove_autopilot_stop(root)
+        .map_err(|error| FeatureError::failed(COMMAND, error.to_string()))?;
     let mut text = format!("Approved {} queue items ({})", entries.len(), approval.hash);
     if !scan.config.autopilot.enabled {
         text.push_str(
@@ -64,16 +63,4 @@ fn config_value(vcs: &GitVcs, key: &str) -> Result<String, FeatureError> {
     vcs.config_value(key)
         .map(Option::unwrap_or_default)
         .map_err(|error| FeatureError::failed(COMMAND, error.to_string()))
-}
-
-/// Removes `openspec/.run/autopilot-stop.md` when it exists.
-///
-/// Implements: rust-plan/queue-approve
-fn clear_stop(root: &Path) -> Result<(), FeatureError> {
-    let path = root.join("openspec").join(".run").join("autopilot-stop.md");
-    match fs::remove_file(&path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(FeatureError::failed(COMMAND, error.to_string())),
-    }
 }

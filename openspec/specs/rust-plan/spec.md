@@ -1302,7 +1302,7 @@ decisions 4 to 7 say for a change in the checkout. It SHALL:
    `PiHarness::from_config`, the planner's harness and model, the task
    timeout and stall of `timeouts`, and each event the harness gives
    appended, when it comes and with the time it came, as one line to the change folder's
-   `.run/events/planner.jsonl` through rust-storage `append_line`;
+   planner's event stream through rust-storage `ChangeState::append_event`;
 4. copy back every file under the scratch change folder outside `.run/`
    whose bytes differ from the change folder's, and remove every file of
    the change folder outside `.run/` the scratch folder no longer has.
@@ -1316,7 +1316,7 @@ decisions 4 to 7 say for a change in the checkout. It SHALL:
    otherwise, with the failure's message or the harness's error as
    `output`;
 7. append a `plan_ran` event to the change folder's
-   `.run/events/change.jsonl` through `append_line`, with that outcome,
+   own event stream through `append_event`, with that outcome,
    harness `pi`, the planner's model, the run's whole seconds as
    `duration`, the exit code when the planner exited, `changed` and any
    `output`;
@@ -1325,6 +1325,10 @@ decisions 4 to 7 say for a change in the checkout. It SHALL:
    ends; for any other outcome, write the record with that outcome,
    `changed`, `at` now, no pid, the text of rust-storage
    `change_folder_seal` as `hash`, and `output` as the detail.
+
+A file is outside `.run/` when rust-storage `is_state_path` says that its path
+from the change folder is not osq's state, so a deeper folder named `.run` is
+copied like any other.
 
 It SHALL return an `Output` of the one line
 `Planner for <folder>: <outcome>` whatever the outcome, and an error only
@@ -1381,7 +1385,8 @@ item does not parse, and then write nothing. Otherwise it SHALL write the
 queue approval record with rust-storage `write_queue_approval`, giving every
 item's slug and its "Queue item hash" in queue order, the approver, and the
 current time written as JavaScript's `toISOString()` writes it, then remove
-`openspec/.run/autopilot-stop.md` when it exists. The approver is `<name>
+the autopilot stop with rust-storage `remove_autopilot_stop`, which is no error
+when there is none. The approver is `<name>
 <<email>>`, read from the git config keys `user.name` and `user.email` of
 the project's git root, each empty when unset, when the config has
 `vcs.enabled`, and empty otherwise. Its text SHALL be `Approved <n> queue

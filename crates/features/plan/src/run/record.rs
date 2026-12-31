@@ -1,12 +1,12 @@
 //! Writing the planner run's records and its event lines.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
 use osq_core::event::{AutoSteerOutcome, Envelope, Event, Nullable, PlanRanData, PlanRunOutcome};
-use osq_core::event_line;
-use osq_kernel_storage::{PlanRunRecord, append_line, change_folder_seal, write_plan_run};
+use osq_kernel_storage::{
+    ChangeState, EventStream, PlanRunRecord, change_folder_seal, write_plan_run,
+};
 
 use super::time::format_utc;
 
@@ -85,7 +85,7 @@ pub(crate) fn write_finished(
 ///
 /// Implements: rust-plan/plan-run-worker
 pub(crate) fn append_planner(folder: &Path, event: Event, now_ms: i64) -> io::Result<()> {
-    append_event(folder, "planner.jsonl", event, now_ms)
+    append_event(folder, EventStream::Planner, event, now_ms)
 }
 
 /// Appends the run's `plan_ran` event to the change folder's change stream.
@@ -114,7 +114,7 @@ pub(crate) fn append_plan_ran(
         changed: changed.to_vec(),
         output,
     });
-    append_event(folder, "change.jsonl", event, super::time::now_ms()).map_err(failed)
+    append_event(folder, EventStream::Change, event, super::time::now_ms()).map_err(failed)
 }
 
 /// Writes one record through the storage kernel.
@@ -124,17 +124,20 @@ fn write(folder: &Path, record: &PlanRunRecord) -> Result<(), osq_core::FeatureE
     write_plan_run(folder, record).map_err(failed)
 }
 
-/// Appends one event line to a change folder's event file.
+/// Appends one event line to a change folder's event stream.
 ///
 /// Implements: rust-plan/plan-run-worker
-fn append_event(folder: &Path, file: &str, event: Event, now_ms: i64) -> io::Result<()> {
-    let events = folder.join(".run").join("events");
-    fs::create_dir_all(&events)?;
+fn append_event(
+    folder: &Path,
+    stream: EventStream<'_>,
+    event: Event,
+    now_ms: i64,
+) -> io::Result<()> {
     let envelope = Envelope {
         timestamp: format_utc(now_ms),
         event,
     };
-    append_line(&events.join(file), &event_line(&envelope))
+    ChangeState::at(folder).append_event(stream, &envelope)
 }
 
 /// Builds the `plan` command's failure error.

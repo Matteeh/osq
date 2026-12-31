@@ -5,7 +5,7 @@ use std::path::Path;
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::ChangeSnapshot;
+use osq_kernel_storage::{ChangeSnapshot, ChangeState};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::requirements::{self, Changed};
@@ -148,8 +148,9 @@ fn approval_line(snapshot: &ChangeSnapshot, branch: &str, conflict: bool) -> Str
 ///
 /// Implements: rust-plan/steering-prompt
 fn trigger_lines(folder: &Path, trigger: &Trigger) -> Vec<String> {
-    let marker = folder.join(trigger.marker());
-    let text = std::fs::read_to_string(&marker).unwrap_or_default();
+    let record = trigger.record();
+    let text = ChangeState::at(folder).read(record).unwrap_or_default();
+    let path = record.path_in(&folder.to_string_lossy());
     vec![
         format!(
             "### {} {} ({})",
@@ -157,7 +158,7 @@ fn trigger_lines(folder: &Path, trigger: &Trigger) -> Vec<String> {
             trigger.name(),
             trigger.reason
         ),
-        format!("Evidence: {}", marker.display()),
+        format!("Evidence: {path}"),
         String::new(),
         "```".to_owned(),
         body(&text),

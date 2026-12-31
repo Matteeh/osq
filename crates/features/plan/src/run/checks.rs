@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, parse_change_id};
 use osq_kernel_config::{Config, Harness, load_config};
-use osq_kernel_storage::{ChangeEntry, Location, changes_named, list_changes};
+use osq_kernel_storage::{ChangeEntry, ChangeState, Location, changes_named, list_changes};
 use osq_kernel_vcs::project_git_root;
 
 /// The change a planner run was accepted for.
@@ -43,7 +43,7 @@ pub(crate) fn checks(root: &Path, id: &str) -> Result<Accepted, FeatureError> {
         )));
     }
     let folder = find_active(root, id)?;
-    if folder.path.join(".run").join("approved").exists() {
+    if ChangeState::at(&folder.path).is_approved() {
         return Err(failed(format!(
             "{} is approved; osq plan --run plans an unapproved change only",
             folder.folder

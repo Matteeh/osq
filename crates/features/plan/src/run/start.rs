@@ -8,7 +8,7 @@ use std::process::{Command, Stdio};
 
 use osq_core::FeatureError;
 use osq_core::event::AutoSteerOutcome;
-use osq_kernel_storage::read_plan_run;
+use osq_kernel_storage::{ChangeState, StateRecord, read_plan_run};
 
 use super::checks;
 
@@ -54,9 +54,10 @@ pub(crate) fn run(
         .map_err(|error| failed(format!("cannot start the planner: {error}")))?;
     let pid = child.id();
     super::record::write_started(&accepted.folder, now_ms, pid)?;
+    let path = StateRecord::PlanRun.path_in(&format!("openspec/changes/{}", accepted.name));
     Ok(format!(
-        "Planner started for {} (pid {pid}). Its outcome goes to openspec/changes/{}/.run/plan-run.md.\n",
-        accepted.name, accepted.name
+        "Planner started for {} (pid {pid}). Its outcome goes to {path}.\n",
+        accepted.name
     ))
 }
 
@@ -92,7 +93,7 @@ fn program_path(program: Option<&Path>) -> Result<PathBuf, FeatureError> {
 ///
 /// Implements: rust-plan/plan-run-start
 fn open_log(folder: &Path) -> Result<File, FeatureError> {
-    let logs = folder.join(".run").join("logs");
+    let logs = ChangeState::at(folder).log_folder();
     fs::create_dir_all(&logs).map_err(failed)?;
     OpenOptions::new()
         .create(true)

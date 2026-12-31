@@ -4,6 +4,7 @@ use std::path::Path;
 
 use osq_core::FeatureError;
 use osq_kernel_specs::{Delta, LivingSpec, parse_delta, parse_living_spec};
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 /// One requirement whose text differs between the base and the branch.
@@ -147,14 +148,15 @@ fn raw<'a>(spec: Option<&'a LivingSpec>, name: &str) -> Option<&'a str> {
         .map(|requirement| requirement.raw.as_str())
 }
 
-/// The trimmed text of `.run/requirements-base`, else of `.run/base`, when not blank.
+/// The trimmed requirements base, else base, when not blank.
 ///
 /// Implements: rust-plan/steering-prompt
 fn base_commit(folder: &Path) -> Option<String> {
-    let marker = |name: &str| {
-        let text = std::fs::read_to_string(folder.join(".run").join(name)).ok()?;
+    let state = ChangeState::at(folder);
+    let read = |record| {
+        let text = state.read(record)?;
         let trimmed = text.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_owned())
     };
-    marker("requirements-base").or_else(|| marker("base"))
+    read(StateRecord::RequirementsBase).or_else(|| read(StateRecord::Base))
 }

@@ -1,6 +1,6 @@
 //! The steering triggers of an approved change, in TypeScript's order.
 
-use osq_kernel_storage::{ChangeSnapshot, TaskFile};
+use osq_kernel_storage::{ChangeSnapshot, StateRecord, TaskFile};
 
 /// One active steering trigger: what it targets, its name and marker reason.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -57,15 +57,17 @@ impl Trigger {
         }
     }
 
-    /// The marker carrying the trigger's evidence, relative to the change folder.
-    pub(super) fn marker(&self) -> String {
+    /// The record carrying the trigger's evidence.
+    pub(super) fn record(&self) -> StateRecord<'_> {
         let name = match &self.target {
             Target::Change => "change",
-            Target::Task(id) => id,
+            Target::Task(id) => id.as_str(),
         };
-        let regressed = self.kind == Kind::Regression || self.target == Target::Change;
-        let folder = if regressed { "regressed" } else { "dead" };
-        format!(".run/{folder}/{name}.md")
+        if self.kind == Kind::Regression || self.target == Target::Change {
+            StateRecord::Regressed(name)
+        } else {
+            StateRecord::Dead(name)
+        }
     }
 
     /// Whether the trigger needs the default branch.
