@@ -78,7 +78,9 @@ rust-approve "Approval time" says. Only the Rust loop writes `conflict_found` an
 as rust-loop "Lock reaping" and "Stray groups" say.
 Only the Rust plan feature writes `plan_ran`, and only the Rust lint
 feature writes `plan_linted`, each to the change folder's `change.jsonl`, as
-rust-plan "Plan run worker" and rust-lint "Plan run lint reaction" say.
+rust-plan "Plan run worker" and rust-lint "Plan run lint reaction" say. The
+plan feature also writes `plan_asked`, to `planner.jsonl`, when a planner run
+starts, with what the person wrote, as rust-plan "Planner talk" says.
 Only TypeScript's watcher writes `trial_conflict`, to `change.jsonl`, when a
 trial merge before a task spawns conflicts, as watcher-and-harness "Trial
 merge before a task spawns" says. Rust osq reads it, so a change folder that
@@ -128,6 +130,7 @@ change's folder, and its `kind` is `default-branch` or `change`.
 | `lane_failed` | `message` | |
 | `lock_reaped` | `task`, `reason`, `pid`, `startedAt` | |
 | `stray_stopped` | `task`, `pid`, `pgid` | |
+| `plan_asked` | `notes` (or null) | |
 | `plan_ran` | `outcome`, `harness`, `model` (or null), `duration`, `exitCode` (or null), `changed` | `output` |
 | `plan_linted` | `outcome`, `errors` | |
 | `trial_conflict` | `side`, `kind`, `paths` | |
@@ -276,6 +279,16 @@ The `reason` of `done_manual` and `rejected` stays free text.
 | `plan_linted` | `{"outcome":"ready","errors":[]}` | `Event::PlanLinted` with `outcome` `PlanLintOutcome::Ready` and no errors, kind `EventKind::PlanLinted` |
 | `plan_linted` | `{"outcome":"ready"}` | `EventError` |
 | `plan_linted` | `{"outcome":"ready","errors":[],"extra":1}` | `EventError` |
+
+#### Scenario: Plan asked lines
+- **WHEN** a `plan_asked` line with the row's data is parsed
+- **THEN** it gives the row's result; an event's kind is `EventKind::PlanAsked`, named `plan_asked`, and writing it back gives an equal JSON value:
+
+| Data | Result |
+|---|---|
+| `{"notes":"Make it small"}` | `Event::PlanAsked` with those notes |
+| `{"notes":null}` | `Event::PlanAsked` without notes |
+| `{}`, `{"notes":1}` or `{"notes":null,"extra":1}` | `EventError` |
 
 #### Scenario: Trial conflict event lines
 - **WHEN** each line below is parsed, with the timestamp `2026-12-23T14:22:53.753Z`

@@ -138,3 +138,28 @@ fn assert_round_trip(line: &str, envelope: &osq_core::Envelope) {
         serde_json::from_str(line).expect("the original line is JSON");
     assert_eq!(written, original);
 }
+
+/// Proves what a person wrote, or nothing, is kept in a `plan_asked` line.
+///
+/// Covers: rust-core/plan-asked-lines
+#[test]
+fn plan_asked_lines() {
+    for (data, notes) in [
+        (r#"{"notes":"Make it small"}"#, Some("Make it small")),
+        (r#"{"notes":null}"#, None),
+    ] {
+        let line = format!(r#"{{"type":"plan_asked","timestamp":"{TIMESTAMP}","data":{data}}}"#);
+        let envelope = parse_event_line(&line).unwrap_or_else(|error| panic!("{line}: {error}"));
+        assert_eq!(envelope.event.kind(), EventKind::PlanAsked);
+        assert_eq!(EventKind::PlanAsked.name(), "plan_asked");
+        let Event::PlanAsked(asked) = &envelope.event else {
+            panic!("{line}: wrong variant");
+        };
+        assert_eq!(asked.notes.0.as_deref(), notes);
+        assert_round_trip(&line, &envelope);
+    }
+    for data in ["{}", r#"{"notes":1}"#, r#"{"notes":null,"extra":1}"#] {
+        let line = format!(r#"{{"type":"plan_asked","timestamp":"{TIMESTAMP}","data":{data}}}"#);
+        assert!(parse_event_line(&line).is_err(), "{line}");
+    }
+}

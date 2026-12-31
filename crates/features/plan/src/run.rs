@@ -6,18 +6,20 @@ mod prepare;
 mod record;
 mod scratch;
 mod start;
+mod talk;
 mod time;
 
-use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
 use osq_core::FeatureError;
 use osq_core::event::{AutoSteerOutcome, PlanRunOutcome};
+use osq_kernel_storage::read_planner_talk;
 
 use self::checks::Accepted;
 
 pub(crate) use start::run as start;
+pub(crate) use talk::talk;
 
 /// Runs `plan <id> --run`, with `--worker` running the planner in this process.
 ///
@@ -37,7 +39,10 @@ pub(crate) fn run_plan(
     let accepted = checks::checks(root, id)?;
     let started = Instant::now();
     record::write_running(&accepted.folder, now_ms)?;
-    let worked = worker(&accepted, notes, now_ms);
+    let said = read_planner_talk(&accepted.folder);
+    talk::ask(&accepted.folder, notes, now_ms)?;
+    let prompt = talk::prompt(&accepted.folder, &said, notes);
+    let worked = worker(&accepted, prompt);
     let outcome = outcome(&worked);
     record::append_plan_ran(
         &accepted.folder,
@@ -84,7 +89,7 @@ struct Worked {
 /// Runs the planner in its scratch tree and copies the plan files back.
 ///
 /// Implements: rust-plan/plan-run-worker
-fn worker(accepted: &Accepted, notes: Option<&str>, now_ms: i64) -> Worked {
+fn worker(accepted: &Accepted, prompt: Result<String, String>) -> Worked {
     let mut worked = Worked {
         changed: Vec::new(),
         exit_code: None,
@@ -105,8 +110,7 @@ fn worker(accepted: &Accepted, notes: Option<&str>, now_ms: i64) -> Worked {
         &accepted.folder,
         &accepted.name,
         &scratch,
-        notes,
-        now_ms,
+        prompt,
         &mut worked,
         accepted,
     );
@@ -121,8 +125,7 @@ fn plan_in(
     folder: &Path,
     name: &str,
     scratch: &Path,
-    notes: Option<&str>,
-    now_ms: i64,
+    prompt: Result<String, String>,
     worked: &mut Worked,
     accepted: &Accepted,
 ) {
@@ -132,14 +135,14 @@ fn plan_in(
         worked.error = Some(error);
         return;
     }
-    let prompt = match prompt(folder, notes) {
+    let prompt = match prompt {
         Ok(prompt) => prompt,
         Err(error) => {
             worked.error = Some(error);
             return;
         }
     };
-    match planner::run(&accepted.config, folder, scratch, &prompt, now_ms) {
+    match planner::run(&accepted.config, folder, scratch, &prompt) {
         Ok(ran) => {
             worked.exit_code = ran.exit_code;
             worked.timed_out = ran.timed_out;
@@ -211,17 +214,4 @@ impl Worked {
 fn retry(mut worked: Worked, error: String) -> Worked {
     worked.error = Some(error);
     worked
-}
-
-/// Reads the plan prompt, adding the human's notes when given.
-///
-/// Implements: rust-plan/plan-run-worker
-fn prompt(folder: &Path, notes: Option<&str>) -> Result<String, String> {
-    let path = folder.join("plan-prompt.md");
-    let text = fs::read_to_string(&path)
-        .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
-    match notes {
-        Some(notes) => Ok(format!("{text}\n\n## Notes from the human\n\n{notes}")),
-        None => Ok(text),
-    }
 }

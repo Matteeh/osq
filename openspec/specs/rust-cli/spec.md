@@ -458,6 +458,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `delete_file` | `Plan` | none |
 | `read_files` | `Read` | none |
 | `replace_files` | `Plan` | none |
+| `talk` | `Read` | `changes/{change}/talk` |
 | `inbox` | `Read` | `inbox` |
 | `report` | `Read` | `report` |
 | `steps` | `Read` | `steps` |

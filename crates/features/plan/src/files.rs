@@ -12,7 +12,7 @@ use osq_kernel_storage::{
 };
 use serde_json::{Value, json};
 
-use crate::trees;
+use crate::{run, trees};
 
 /// The description of the `change` input every operation takes.
 const CHANGE: &str = "the change's id or full folder name";
@@ -71,6 +71,13 @@ pub(crate) fn operations() -> Vec<Operation> {
             .with_access(Access::Plan)
             .with_input("change", CHANGE)
             .with_input("files", FILES),
+        Operation::new(
+            "talk",
+            "Read what a person and the planner said about a plan",
+        )
+        .with_access(Access::Read)
+        .at_path("changes/{change}/talk")
+        .with_input("change", CHANGE),
     ]
 }
 
@@ -93,6 +100,7 @@ pub(crate) fn call(call: &Call) -> Result<Reply, FeatureError> {
         "delete_file" => delete_file(call),
         "read_files" => read_files(call),
         "replace_files" => replace_files(call),
+        "talk" => run::talk(call),
         _ => Err(FeatureError::unknown_operation(call.operation.as_str())),
     }
 }
@@ -252,6 +260,18 @@ struct Resolved {
     path: PathBuf,
     /// The folder's own name, such as `001-demo`.
     name: String,
+}
+
+/// The folder of the unapproved change a call names.
+///
+/// # Errors
+///
+/// Returns the refusals of "Plan file operations" for the change.
+///
+/// Implements: rust-plan/plan-file-operations
+pub(crate) fn change_folder(call: &Call) -> Result<PathBuf, FeatureError> {
+    let change = string(call, "change")?;
+    resolve(&call.root, &call.operation, change).map(|folder| folder.path)
 }
 
 /// Finds the change folder a selector names, refusing an approved or archived one.

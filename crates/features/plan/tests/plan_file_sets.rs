@@ -104,8 +104,9 @@ fn plan_file_set_data() {
             "delete_file",
             "read_files",
             "replace_files",
+            "talk",
         ],
-        "the five operations, then the two sets"
+        "the five operations, the two sets, then the talk"
     );
     assert_eq!(
         operations[5],
@@ -122,7 +123,7 @@ fn plan_file_set_data() {
             .with_input("files", "the files to keep, by path to text"),
         "the replace_files operation"
     );
-    for operation in &operations[5..] {
+    for operation in &operations[5..7] {
         assert!(operation.path.is_none(), "{} has no path", operation.name);
         assert!(!operation.tool, "{} is no tool", operation.name);
     }

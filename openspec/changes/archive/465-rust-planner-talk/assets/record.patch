@@ -1,0 +1,444 @@
+diff --git a/crates/core/src/event.rs b/crates/core/src/event.rs
+index bb98d2a1..e967417b 100644
+--- a/crates/core/src/event.rs
++++ b/crates/core/src/event.rs
+@@ -28,11 +28,11 @@ pub use payload::{
+     ConflictFoundData, DeadData, DependenciesAddedData, DoneData, DoneManualData,
+     ExitContinuedData, ExitedData, FileChangedData, FocusedRanData, FormatRanData,
+     HarnessRetryData, InstructionsChangedData, LaneFailedData, LockReapedData, MeasuresData,
+-    MutationRanData, Nullable, PausedData, PlanLintedData, PlanRanData, RecertificationData,
+-    RegressedData, RejectedData, ResultWrittenData, RetryData, ScopeViolationData, StartedData,
+-    StrayStoppedData, StuckData, SyncStoppedData, SyncedData, TextData, TokensData, ToolData,
+-    TrialConflictData, UsageLimitData, ValidatorRanData, VcsViolationData,
+-    VerificationRecordedData, VerifyRanData,
++    MutationRanData, Nullable, PausedData, PlanAskedData, PlanLintedData, PlanRanData,
++    RecertificationData, RegressedData, RejectedData, ResultWrittenData, RetryData,
++    ScopeViolationData, StartedData, StrayStoppedData, StuckData, SyncStoppedData, SyncedData,
++    TextData, TokensData, ToolData, TrialConflictData, UsageLimitData, ValidatorRanData,
++    VcsViolationData, VerificationRecordedData, VerifyRanData,
+ };
+ pub use reasons::{
+     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
+@@ -124,6 +124,8 @@ pub enum Event {
+     LockReaped(LockReapedData),
+     /// A `stray_stopped` event.
+     StrayStopped(StrayStoppedData),
++    /// A `plan_asked` event.
++    PlanAsked(PlanAskedData),
+     /// A `plan_ran` event.
+     PlanRan(PlanRanData),
+     /// A `plan_linted` event.
+@@ -180,6 +182,7 @@ impl Event {
+             Self::LaneFailed(_) => EventKind::LaneFailed,
+             Self::LockReaped(_) => EventKind::LockReaped,
+             Self::StrayStopped(_) => EventKind::StrayStopped,
++            Self::PlanAsked(_) => EventKind::PlanAsked,
+             Self::PlanRan(_) => EventKind::PlanRan,
+             Self::PlanLinted(_) => EventKind::PlanLinted,
+             Self::TrialConflict(_) => EventKind::TrialConflict,
+@@ -235,6 +238,7 @@ impl Event {
+             Self::LaneFailed(data) => payload_value(data),
+             Self::LockReaped(data) => payload_value(data),
+             Self::StrayStopped(data) => payload_value(data),
++            Self::PlanAsked(data) => payload_value(data),
+             Self::PlanRan(data) => payload_value(data),
+             Self::PlanLinted(data) => payload_value(data),
+             Self::TrialConflict(data) => payload_value(data),
+@@ -384,6 +388,7 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
+         "lane_failed" => Event::LaneFailed(parse_data(kind, data)?),
+         "lock_reaped" => Event::LockReaped(parse_data(kind, data)?),
+         "stray_stopped" => Event::StrayStopped(parse_data(kind, data)?),
++        "plan_asked" => Event::PlanAsked(parse_data(kind, data)?),
+         "plan_ran" => Event::PlanRan(parse_data(kind, data)?),
+         "plan_linted" => Event::PlanLinted(parse_data(kind, data)?),
+         "trial_conflict" => Event::TrialConflict(parse_data(kind, data)?),
+diff --git a/crates/core/src/event/kind.rs b/crates/core/src/event/kind.rs
+index 5e8b2d34..994f9bff 100644
+--- a/crates/core/src/event/kind.rs
++++ b/crates/core/src/event/kind.rs
+@@ -96,6 +96,8 @@ pub enum EventKind {
+     LockReaped,
+     /// A `stray_stopped` event.
+     StrayStopped,
++    /// A `plan_asked` event.
++    PlanAsked,
+     /// A `plan_ran` event.
+     PlanRan,
+     /// A `plan_linted` event.
+@@ -152,6 +154,7 @@ impl EventKind {
+             Self::LaneFailed => "lane_failed",
+             Self::LockReaped => "lock_reaped",
+             Self::StrayStopped => "stray_stopped",
++            Self::PlanAsked => "plan_asked",
+             Self::PlanRan => "plan_ran",
+             Self::PlanLinted => "plan_linted",
+             Self::TrialConflict => "trial_conflict",
+diff --git a/crates/core/src/event/payload.rs b/crates/core/src/event/payload.rs
+index e32dbd1e..78023b3b 100644
+--- a/crates/core/src/event/payload.rs
++++ b/crates/core/src/event/payload.rs
+@@ -814,6 +814,14 @@ pub struct VerificationRecordedData {
+     pub note: Option<Nullable<String>>,
+ }
+ 
++/// Payload of a `plan_asked` event.
++#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub struct PlanAskedData {
++    /// What the person wrote to the planner, or `null` when they wrote nothing.
++    pub notes: Nullable<String>,
++}
++
+ /// Payload of a `plan_ran` event.
+ #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+ #[serde(rename_all = "camelCase", deny_unknown_fields)]
+diff --git a/crates/core/tests/plan_events.rs b/crates/core/tests/plan_events.rs
+index 4544d0f2..9d887c62 100644
+--- a/crates/core/tests/plan_events.rs
++++ b/crates/core/tests/plan_events.rs
+@@ -138,3 +138,28 @@ fn assert_round_trip(line: &str, envelope: &osq_core::Envelope) {
+         serde_json::from_str(line).expect("the original line is JSON");
+     assert_eq!(written, original);
+ }
++
++/// Proves what a person wrote, or nothing, is kept in a `plan_asked` line.
++///
++/// Covers: rust-core/plan-asked-lines
++#[test]
++fn plan_asked_lines() {
++    for (data, notes) in [
++        (r#"{"notes":"Make it small"}"#, Some("Make it small")),
++        (r#"{"notes":null}"#, None),
++    ] {
++        let line = format!(r#"{{"type":"plan_asked","timestamp":"{TIMESTAMP}","data":{data}}}"#);
++        let envelope = parse_event_line(&line).unwrap_or_else(|error| panic!("{line}: {error}"));
++        assert_eq!(envelope.event.kind(), EventKind::PlanAsked);
++        assert_eq!(EventKind::PlanAsked.name(), "plan_asked");
++        let Event::PlanAsked(asked) = &envelope.event else {
++            panic!("{line}: wrong variant");
++        };
++        assert_eq!(asked.notes.0.as_deref(), notes);
++        assert_round_trip(&line, &envelope);
++    }
++    for data in ["{}", r#"{"notes":1}"#, r#"{"notes":null,"extra":1}"#] {
++        let line = format!(r#"{{"type":"plan_asked","timestamp":"{TIMESTAMP}","data":{data}}}"#);
++        assert!(parse_event_line(&line).is_err(), "{line}");
++    }
++}
+diff --git a/crates/kernel/storage/src/lib.rs b/crates/kernel/storage/src/lib.rs
+index e0d14652..be44ccf7 100644
+--- a/crates/kernel/storage/src/lib.rs
++++ b/crates/kernel/storage/src/lib.rs
+@@ -28,18 +28,18 @@ pub use read::{
+     NowFacts, NowTask, PauseRecord, PlanRecord, PlanRunRecord, PlanningEnd, PlanningSession,
+     PreSpawnHistory, QueueApproval, QueueApprovalEntry, QueueEntry, QueueTitle, Rejection,
+     ResultSections, RetryContext, RetryGroup, RunningLock, ScopeHistory, ScopeResolver,
+-    ServerRecord, ServiceRecord, StartCount, StepTimes, StorageError, StreamActivity, TableEvent,
+-    TaskDisclosure, TaskEventFile, TaskFile, TaskHistory, TaskMarkers, TaskOutcomeFacts, TaskSize,
+-    TaskStop, TokenUse, TreeCandidate, ValidationRun, ValidatorFailing, WatchState, WatcherMode,
+-    WatcherRecord, archive_tried, change_folder_seal, change_trees, changes_named, find_change,
+-    frontmatter_string, goal_section, item_approval, list_changes, list_tree_changes,
+-    markdown_body, parse_result_sections, planning_token_models, read_after_land_failure,
+-    read_archive, read_archived_events, read_autopilot_marker, read_autopilot_stop,
+-    read_capability_sidecars, read_change, read_change_files, read_change_fixes, read_change_times,
+-    read_dead_output, read_dependencies_added, read_history, read_land_facts,
+-    read_latest_validation, read_manual_edits, read_measured_ms, read_now_facts, read_plan_run,
+-    read_plan_run_record, read_planner, read_planning_sessions, read_queue_approval,
+-    read_queue_entries, read_queue_titles, read_recorded_pids, read_rejection,
++    ServerRecord, ServiceRecord, Speaker, StartCount, StepTimes, StorageError, StreamActivity,
++    TableEvent, TalkMessage, TaskDisclosure, TaskEventFile, TaskFile, TaskHistory, TaskMarkers,
++    TaskOutcomeFacts, TaskSize, TaskStop, TokenUse, TreeCandidate, ValidationRun, ValidatorFailing,
++    WatchState, WatcherMode, WatcherRecord, archive_tried, change_folder_seal, change_trees,
++    changes_named, find_change, frontmatter_string, goal_section, item_approval, list_changes,
++    list_tree_changes, markdown_body, parse_result_sections, planning_token_models,
++    read_after_land_failure, read_archive, read_archived_events, read_autopilot_marker,
++    read_autopilot_stop, read_capability_sidecars, read_change, read_change_files,
++    read_change_fixes, read_change_times, read_dead_output, read_dependencies_added, read_history,
++    read_land_facts, read_latest_validation, read_manual_edits, read_measured_ms, read_now_facts,
++    read_plan_run, read_plan_run_record, read_planner, read_planner_talk, read_planning_sessions,
++    read_queue_approval, read_queue_entries, read_queue_titles, read_recorded_pids, read_rejection,
+     read_rejection_planner, read_result_disclosures, read_retry_context, read_running_lock,
+     read_server_record, read_stack_circles, read_step_times, read_stream_activity,
+     read_task_event_files, read_task_history, read_task_sizes, read_usage_pause, read_watch_state,
+diff --git a/crates/kernel/storage/src/read/mod.rs b/crates/kernel/storage/src/read/mod.rs
+index 5713b275..310b25b0 100644
+--- a/crates/kernel/storage/src/read/mod.rs
++++ b/crates/kernel/storage/src/read/mod.rs
+@@ -76,6 +76,7 @@ mod manual;
+ mod now;
+ mod pending;
+ mod plan_run;
++mod planner_talk;
+ mod planning_models;
+ mod planning_sessions;
+ mod queue;
+@@ -119,6 +120,7 @@ pub use pending::{
+     read_autopilot_stop, read_usage_pause, watch_state_dir,
+ };
+ pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
++pub use planner_talk::{Speaker, TalkMessage, read_planner_talk};
+ pub use planning_models::planning_token_models;
+ pub use planning_sessions::{PlanningEnd, PlanningSession, read_planning_sessions};
+ pub use queue::{QueueEntry, QueueTitle, read_queue_entries, read_queue_titles};
+diff --git a/crates/kernel/storage/src/read/planner_talk.rs b/crates/kernel/storage/src/read/planner_talk.rs
+new file mode 100644
+index 00000000..a14359ce
+--- /dev/null
++++ b/crates/kernel/storage/src/read/planner_talk.rs
+@@ -0,0 +1,73 @@
++//! Reading what a person and the planner said about a change.
++//!
++//! The planner's stream holds one `plan_asked` event for each planner run and
++//! every text the planner wrote after it. The last of those texts is its
++//! answer, because a planner says what it did when it is done.
++//!
++//! Implements: rust-storage/planner-talk
++
++use std::fs;
++use std::path::Path;
++
++use osq_core::{Event, parse_event_line};
++
++/// Who wrote a message.
++///
++/// Implements: rust-storage/planner-talk
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub enum Speaker {
++    /// The person who started the planner run.
++    Person,
++    /// The planner.
++    Planner,
++}
++
++/// One message of the conversation about a plan.
++///
++/// Implements: rust-storage/planner-talk
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct TalkMessage {
++    /// Who wrote it.
++    pub from: Speaker,
++    /// The text, as it was written.
++    pub text: String,
++    /// When it was recorded.
++    pub at: String,
++}
++
++/// Reads the conversation about a change's plan, oldest message first.
++///
++/// A line that does not read is left out, and a missing stream is an empty
++/// conversation.
++///
++/// Implements: rust-storage/planner-talk
++#[must_use]
++pub fn read_planner_talk(folder: &Path) -> Vec<TalkMessage> {
++    let path = folder.join(".run").join("events").join("planner.jsonl");
++    let text = fs::read_to_string(path).unwrap_or_default();
++    let mut messages = Vec::new();
++    let mut answer = None;
++    for envelope in text.lines().filter_map(|line| parse_event_line(line).ok()) {
++        let at = envelope.timestamp;
++        match envelope.event {
++            Event::PlanAsked(asked) => {
++                messages.extend(answer.take());
++                messages.extend(asked.notes.0.map(|text| TalkMessage {
++                    from: Speaker::Person,
++                    text,
++                    at,
++                }));
++            }
++            Event::Text(said) => {
++                answer = Some(TalkMessage {
++                    from: Speaker::Planner,
++                    text: said.text,
++                    at,
++                });
++            }
++            _ => {}
++        }
++    }
++    messages.extend(answer);
++    messages
++}
+diff --git a/crates/kernel/storage/src/write.rs b/crates/kernel/storage/src/write.rs
+index cd7e6ee9..346b0868 100644
+--- a/crates/kernel/storage/src/write.rs
++++ b/crates/kernel/storage/src/write.rs
+@@ -4,6 +4,7 @@ use std::ffi::OsString;
+ use std::fs;
+ use std::io::{self, ErrorKind, Write};
+ use std::path::{Path, PathBuf};
++use std::sync::atomic::{AtomicU64, Ordering};
+ 
+ /// Appends `line` and its newline to the file at `path`, whole and synced.
+ ///
+@@ -46,10 +47,11 @@ pub fn append_line(path: &Path, line: &str) -> io::Result<()> {
+ /// Replaces the file at `path` with `bytes`, so a crash leaves the old file
+ /// or the new one.
+ ///
+-/// The bytes go to `.<file name>.tmp` in the same folder, which is synced and
+-/// renamed over `path`. On Unix the folder is synced too. No folder is
+-/// created. A failed step returns its error, and the temporary file is
+-/// removed when the rename did not happen.
++/// The bytes go to `.<file name>.<pid>-<n>.tmp` in the same folder, a name no
++/// other write uses, so two writers of one file never take each other's
++/// bytes. That file is synced and renamed over `path`. On Unix the folder is
++/// synced too. No folder is created. A failed step returns its error, and the
++/// temporary file is removed when the rename did not happen.
+ ///
+ /// # Errors
+ ///
+@@ -66,11 +68,15 @@ pub fn write_durable(path: &Path, bytes: &[u8]) -> io::Result<()> {
+     result
+ }
+ 
+-/// The temporary path beside `path`: `.<file name>.tmp` in its folder.
++/// How many durable writes this process started.
++static WRITES: AtomicU64 = AtomicU64::new(0);
++
++/// A temporary path beside `path` that no other write uses.
+ fn temporary_path(path: &Path) -> PathBuf {
+     let mut temporary = OsString::from(".");
+     temporary.push(path.file_name().unwrap_or_default());
+-    temporary.push(".tmp");
++    let write = WRITES.fetch_add(1, Ordering::Relaxed);
++    temporary.push(format!(".{}-{write}.tmp", std::process::id()));
+     path.with_file_name(temporary)
+ }
+ 
+diff --git a/crates/kernel/storage/tests/durable_write.rs b/crates/kernel/storage/tests/durable_write.rs
+index 9dd52095..b8fa8f02 100644
+--- a/crates/kernel/storage/tests/durable_write.rs
++++ b/crates/kernel/storage/tests/durable_write.rs
+@@ -16,10 +16,15 @@ fn fresh_folder(row: &str) -> PathBuf {
+     folder
+ }
+ 
+-/// Asserts the row's folder holds no temporary file for `name`.
+-fn assert_no_temporary(folder: &Path, name: &str) {
+-    let temporary = folder.join(format!(".{name}.tmp"));
+-    assert!(!temporary.exists(), "left behind {}", temporary.display());
++/// Asserts the row's folder holds no temporary file.
++fn assert_no_temporary(folder: &Path) {
++    let left: Vec<_> = fs::read_dir(folder)
++        .expect("the folder reads")
++        .flatten()
++        .map(|entry| entry.file_name())
++        .filter(|name| name.to_string_lossy().ends_with(".tmp"))
++        .collect();
++    assert!(left.is_empty(), "left behind {left:?}");
+ }
+ 
+ /// Proves the rows of the "Durable writes" table.
+@@ -31,26 +36,51 @@ fn durable_writes() {
+     let path = folder.join("cursor");
+     assert!(write_durable(&path, b"new\n").is_ok());
+     assert_eq!(fs::read(&path).unwrap(), b"new\n");
+-    assert_no_temporary(&folder, "cursor");
++    assert_no_temporary(&folder);
+ 
+     let folder = fresh_folder("existing-file");
+     let path = folder.join("cursor");
+     fs::write(&path, b"old\n").unwrap();
+     assert!(write_durable(&path, b"new\n").is_ok());
+     assert_eq!(fs::read(&path).unwrap(), b"new\n");
+-    assert_no_temporary(&folder, "cursor");
++    assert_no_temporary(&folder);
+ 
+     let folder = fresh_folder("missing-folder");
+     let path = folder.join("missing/cursor");
+     let error = write_durable(&path, b"new\n").unwrap_err();
+     assert_eq!(error.kind(), ErrorKind::NotFound);
+     assert!(!folder.join("missing").exists());
+-    assert_no_temporary(&folder, "cursor");
++    assert_no_temporary(&folder);
+ 
+     let folder = fresh_folder("folder-target");
+     let path = folder.join("cursor");
+     fs::create_dir(&path).unwrap();
+     assert!(write_durable(&path, b"new\n").is_err());
+     assert!(path.is_dir());
+-    assert_no_temporary(&folder, "cursor");
++    assert_no_temporary(&folder);
++}
++
++/// Proves that writers of one file never fail because of each other.
++///
++/// Covers: rust-storage/two-writers-of-one-file
++#[test]
++fn two_writers_of_one_file() {
++    let folder = fresh_folder("two-writers");
++    let path = folder.join("cursor");
++    std::thread::scope(|scope| {
++        for writer in 0..4 {
++            let path = &path;
++            scope.spawn(move || {
++                for turn in 0..50 {
++                    let text = format!("{writer}\n").repeat(100);
++                    write_durable(path, text.as_bytes())
++                        .unwrap_or_else(|error| panic!("writer {writer}, turn {turn}: {error}"));
++                }
++            });
++        }
++    });
++    let text = fs::read_to_string(&path).unwrap();
++    let first = text.lines().next().unwrap().to_owned();
++    assert_eq!(text, format!("{first}\n").repeat(100), "one whole write");
++    assert_no_temporary(&folder);
+ }
+diff --git a/crates/kernel/storage/tests/planner_talk.rs b/crates/kernel/storage/tests/planner_talk.rs
+new file mode 100644
+index 00000000..f1180f7f
+--- /dev/null
++++ b/crates/kernel/storage/tests/planner_talk.rs
+@@ -0,0 +1,51 @@
++//! Proves the conversation read from a change's planner stream.
++
++use std::fs;
++use std::path::Path;
++
++use osq_kernel_storage::{Speaker, read_planner_talk};
++
++/// Proves the messages of a planner stream, and that damage hides nothing else.
++///
++/// Covers: rust-storage/messages-of-a-planner-stream
++#[test]
++fn messages_of_a_planner_stream() {
++    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("planner_talk");
++    let _ = fs::remove_dir_all(&folder);
++    assert_eq!(read_planner_talk(&folder), []);
++
++    let events = folder.join(".run/events");
++    fs::create_dir_all(&events).expect("the events folder is created");
++    let line = |kind: &str, minute: u32, data: &str| {
++        format!(
++            r#"{{"type":"{kind}","timestamp":"2026-10-21T12:0{minute}:00.000Z","data":{data}}}"#
++        )
++    };
++    let stream = [
++        line("text", 0, r#"{"text":"From before"}"#),
++        line("plan_asked", 1, r#"{"notes":"Make it small"}"#),
++        line("text", 2, r#"{"text":"Reading"}"#),
++        line("tool", 2, r#"{"tool":"read","summary":"x"}"#),
++        String::from("{damaged"),
++        line("text", 3, r#"{"text":"Done"}"#),
++        line("plan_asked", 4, r#"{"notes":null}"#),
++        line("plan_asked", 5, r#"{"notes":"Why?"}"#),
++    ]
++    .join("\n");
++    fs::write(events.join("planner.jsonl"), stream).expect("the stream is written");
++
++    let messages: Vec<_> = read_planner_talk(&folder)
++        .into_iter()
++        .map(|message| (message.from, message.text, message.at))
++        .collect();
++    let at = |minute: u32| format!("2026-10-21T12:0{minute}:00.000Z");
++    assert_eq!(
++        messages,
++        [
++            (Speaker::Planner, "From before".to_owned(), at(0)),
++            (Speaker::Person, "Make it small".to_owned(), at(1)),
++            (Speaker::Planner, "Done".to_owned(), at(3)),
++            (Speaker::Person, "Why?".to_owned(), at(5)),
++        ]
++    );
++}

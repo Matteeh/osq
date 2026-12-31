@@ -4,6 +4,7 @@ use std::ffi::OsString;
 use std::fs;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Appends `line` and its newline to the file at `path`, whole and synced.
 ///
@@ -46,10 +47,11 @@ pub fn append_line(path: &Path, line: &str) -> io::Result<()> {
 /// Replaces the file at `path` with `bytes`, so a crash leaves the old file
 /// or the new one.
 ///
-/// The bytes go to `.<file name>.tmp` in the same folder, which is synced and
-/// renamed over `path`. On Unix the folder is synced too. No folder is
-/// created. A failed step returns its error, and the temporary file is
-/// removed when the rename did not happen.
+/// The bytes go to `.<file name>.<pid>-<n>.tmp` in the same folder, a name no
+/// other write uses, so two writers of one file never take each other's
+/// bytes. That file is synced and renamed over `path`. On Unix the folder is
+/// synced too. No folder is created. A failed step returns its error, and the
+/// temporary file is removed when the rename did not happen.
 ///
 /// # Errors
 ///
@@ -66,11 +68,15 @@ pub fn write_durable(path: &Path, bytes: &[u8]) -> io::Result<()> {
     result
 }
 
-/// The temporary path beside `path`: `.<file name>.tmp` in its folder.
+/// How many durable writes this process started.
+static WRITES: AtomicU64 = AtomicU64::new(0);
+
+/// A temporary path beside `path` that no other write uses.
 fn temporary_path(path: &Path) -> PathBuf {
     let mut temporary = OsString::from(".");
     temporary.push(path.file_name().unwrap_or_default());
-    temporary.push(".tmp");
+    let write = WRITES.fetch_add(1, Ordering::Relaxed);
+    temporary.push(format!(".{}-{write}.tmp", std::process::id()));
     path.with_file_name(temporary)
 }
 

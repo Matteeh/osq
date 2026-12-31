@@ -1,0 +1,587 @@
+diff --git a/crates/apps/cli/tests/serve_cli.rs b/crates/apps/cli/tests/serve_cli.rs
+index b6096466..907cfe57 100644
+--- a/crates/apps/cli/tests/serve_cli.rs
++++ b/crates/apps/cli/tests/serve_cli.rs
+@@ -209,6 +209,7 @@ fn operations_of_the_registry() {
+             ("delete_file", Access::Plan, None),
+             ("read_files", Access::Read, None),
+             ("replace_files", Access::Plan, None),
++            ("talk", Access::Read, Some("changes/{change}/talk")),
+             ("inbox", Access::Read, Some("inbox")),
+             ("report", Access::Read, Some("report")),
+             ("steps", Access::Read, Some("steps")),
+diff --git a/crates/features/plan/src/files.rs b/crates/features/plan/src/files.rs
+index 6ce7f62a..36704c15 100644
+--- a/crates/features/plan/src/files.rs
++++ b/crates/features/plan/src/files.rs
+@@ -12,7 +12,7 @@ use osq_kernel_storage::{
+ };
+ use serde_json::{Value, json};
+ 
+-use crate::trees;
++use crate::{run, trees};
+ 
+ /// The description of the `change` input every operation takes.
+ const CHANGE: &str = "the change's id or full folder name";
+@@ -71,6 +71,13 @@ pub(crate) fn operations() -> Vec<Operation> {
+             .with_access(Access::Plan)
+             .with_input("change", CHANGE)
+             .with_input("files", FILES),
++        Operation::new(
++            "talk",
++            "Read what a person and the planner said about a plan",
++        )
++        .with_access(Access::Read)
++        .at_path("changes/{change}/talk")
++        .with_input("change", CHANGE),
+     ]
+ }
+ 
+@@ -93,6 +100,7 @@ pub(crate) fn call(call: &Call) -> Result<Reply, FeatureError> {
+         "delete_file" => delete_file(call),
+         "read_files" => read_files(call),
+         "replace_files" => replace_files(call),
++        "talk" => run::talk(call),
+         _ => Err(FeatureError::unknown_operation(call.operation.as_str())),
+     }
+ }
+@@ -254,6 +262,18 @@ struct Resolved {
+     name: String,
+ }
+ 
++/// The folder of the unapproved change a call names.
++///
++/// # Errors
++///
++/// Returns the refusals of "Plan file operations" for the change.
++///
++/// Implements: rust-plan/plan-file-operations
++pub(crate) fn change_folder(call: &Call) -> Result<PathBuf, FeatureError> {
++    let change = string(call, "change")?;
++    resolve(&call.root, &call.operation, change).map(|folder| folder.path)
++}
++
+ /// Finds the change folder a selector names, refusing an approved or archived one.
+ ///
+ /// Implements: rust-plan/plan-file-operations
+diff --git a/crates/features/plan/src/run.rs b/crates/features/plan/src/run.rs
+index f796104e..cad0d19e 100644
+--- a/crates/features/plan/src/run.rs
++++ b/crates/features/plan/src/run.rs
+@@ -6,18 +6,20 @@ mod prepare;
+ mod record;
+ mod scratch;
+ mod start;
++mod talk;
+ mod time;
+ 
+-use std::fs;
+ use std::path::Path;
+ use std::time::Instant;
+ 
+ use osq_core::FeatureError;
+ use osq_core::event::{AutoSteerOutcome, PlanRunOutcome};
++use osq_kernel_storage::read_planner_talk;
+ 
+ use self::checks::Accepted;
+ 
+ pub(crate) use start::run as start;
++pub(crate) use talk::talk;
+ 
+ /// Runs `plan <id> --run`, with `--worker` running the planner in this process.
+ ///
+@@ -37,7 +39,10 @@ pub(crate) fn run_plan(
+     let accepted = checks::checks(root, id)?;
+     let started = Instant::now();
+     record::write_running(&accepted.folder, now_ms)?;
+-    let worked = worker(&accepted, notes, now_ms);
++    let said = read_planner_talk(&accepted.folder);
++    talk::ask(&accepted.folder, notes, now_ms)?;
++    let prompt = talk::prompt(&accepted.folder, &said, notes);
++    let worked = worker(&accepted, prompt);
+     let outcome = outcome(&worked);
+     record::append_plan_ran(
+         &accepted.folder,
+@@ -84,7 +89,7 @@ struct Worked {
+ /// Runs the planner in its scratch tree and copies the plan files back.
+ ///
+ /// Implements: rust-plan/plan-run-worker
+-fn worker(accepted: &Accepted, notes: Option<&str>, now_ms: i64) -> Worked {
++fn worker(accepted: &Accepted, prompt: Result<String, String>) -> Worked {
+     let mut worked = Worked {
+         changed: Vec::new(),
+         exit_code: None,
+@@ -105,8 +110,7 @@ fn worker(accepted: &Accepted, notes: Option<&str>, now_ms: i64) -> Worked {
+         &accepted.folder,
+         &accepted.name,
+         &scratch,
+-        notes,
+-        now_ms,
++        prompt,
+         &mut worked,
+         accepted,
+     );
+@@ -121,8 +125,7 @@ fn plan_in(
+     folder: &Path,
+     name: &str,
+     scratch: &Path,
+-    notes: Option<&str>,
+-    now_ms: i64,
++    prompt: Result<String, String>,
+     worked: &mut Worked,
+     accepted: &Accepted,
+ ) {
+@@ -132,14 +135,14 @@ fn plan_in(
+         worked.error = Some(error);
+         return;
+     }
+-    let prompt = match prompt(folder, notes) {
++    let prompt = match prompt {
+         Ok(prompt) => prompt,
+         Err(error) => {
+             worked.error = Some(error);
+             return;
+         }
+     };
+-    match planner::run(&accepted.config, folder, scratch, &prompt, now_ms) {
++    match planner::run(&accepted.config, folder, scratch, &prompt) {
+         Ok(ran) => {
+             worked.exit_code = ran.exit_code;
+             worked.timed_out = ran.timed_out;
+@@ -212,16 +215,3 @@ fn retry(mut worked: Worked, error: String) -> Worked {
+     worked.error = Some(error);
+     worked
+ }
+-
+-/// Reads the plan prompt, adding the human's notes when given.
+-///
+-/// Implements: rust-plan/plan-run-worker
+-fn prompt(folder: &Path, notes: Option<&str>) -> Result<String, String> {
+-    let path = folder.join("plan-prompt.md");
+-    let text = fs::read_to_string(&path)
+-        .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
+-    match notes {
+-        Some(notes) => Ok(format!("{text}\n\n## Notes from the human\n\n{notes}")),
+-        None => Ok(text),
+-    }
+-}
+diff --git a/crates/features/plan/src/run/planner.rs b/crates/features/plan/src/run/planner.rs
+index 6d57130b..37e0e7e5 100644
+--- a/crates/features/plan/src/run/planner.rs
++++ b/crates/features/plan/src/run/planner.rs
+@@ -11,6 +11,7 @@ use osq_kernel_runners::{
+ };
+ 
+ use super::record;
++use super::time::now_ms;
+ 
+ /// TypeScript's default `gates.usageLimitWaitSeconds`.
+ const USAGE_LIMIT_WAIT: Duration = Duration::from_mins(30);
+@@ -27,7 +28,7 @@ pub(crate) struct Ran {
+     pub(crate) error: Option<String>,
+ }
+ 
+-/// Starts the planner once in `scratch_root`, appending its events.
++/// Starts the planner once in `scratch_root`, appending each event as it comes.
+ ///
+ /// # Errors
+ ///
+@@ -39,7 +40,6 @@ pub(crate) fn run(
+     folder: &Path,
+     scratch_root: &Path,
+     prompt: &str,
+-    now_ms: i64,
+ ) -> Result<Ran, String> {
+     let source_env: BTreeMap<String, String> = std::env::vars().collect();
+     let settings = runner_settings(config);
+@@ -59,18 +59,19 @@ pub(crate) fn run(
+         output: None,
+         adopt: false,
+     };
+-    let mut gathered = Vec::new();
++    let mut kept = Ok(());
+     let outcome = run_task(
+         &settings,
+         &request,
+         &mut harnesses,
+         &mut SystemClock,
+-        &mut |event| gathered.push(event),
++        &mut |event| {
++            if kept.is_ok() {
++                kept = record::append_planner(folder, event, now_ms());
++            }
++        },
+     );
+-    for event in gathered {
+-        record::append_planner(folder, event, now_ms)
+-            .map_err(|error| format!("cannot append planner events: {error}"))?;
+-    }
++    kept.map_err(|error| format!("cannot append planner events: {error}"))?;
+     Ok(judge(outcome))
+ }
+ 
+diff --git a/crates/features/plan/src/run/talk.rs b/crates/features/plan/src/run/talk.rs
+new file mode 100644
+index 00000000..12c7c9cd
+--- /dev/null
++++ b/crates/features/plan/src/run/talk.rs
+@@ -0,0 +1,93 @@
++//! The conversation with the planner: what it is told, and what is kept of it.
++
++use std::fmt::Write as _;
++use std::fs;
++use std::path::Path;
++
++use osq_core::event::{Envelope, Event, Nullable, PlanAskedData};
++use osq_core::{Call, FeatureError, Reply};
++use osq_kernel_storage::{ChangeState, EventStream, Speaker, TalkMessage, read_planner_talk};
++use serde_json::json;
++
++use super::time::format_utc;
++use crate::files;
++
++/// What a planner is asked to end with when a person wrote to it.
++const CLOSING: &str = "When you are done, end with a short message to the person in plain words: what you changed, or the one question you need answered.";
++
++/// Records that a planner run starts, with what the person wrote.
++///
++/// # Errors
++///
++/// Returns a `Failed` error for command `plan` when the event cannot be
++/// appended.
++///
++/// Implements: rust-plan/planner-talk
++pub(super) fn ask(folder: &Path, notes: Option<&str>, now_ms: i64) -> Result<(), FeatureError> {
++    let envelope = Envelope {
++        timestamp: format_utc(now_ms),
++        event: Event::PlanAsked(PlanAskedData {
++            notes: Nullable(notes.map(str::to_owned)),
++        }),
++    };
++    ChangeState::at(folder)
++        .append_event(EventStream::Planner, &envelope)
++        .map_err(|error| FeatureError::failed("plan", error.to_string()))
++}
++
++/// The plan prompt, followed by what was said before and the new notes.
++///
++/// `said` is the conversation before these notes.
++///
++/// Implements: rust-plan/planner-talk
++/// Implements: rust-plan/plan-run-worker
++pub(super) fn prompt(
++    folder: &Path,
++    said: &[TalkMessage],
++    notes: Option<&str>,
++) -> Result<String, String> {
++    let path = folder.join("plan-prompt.md");
++    let mut text = fs::read_to_string(&path)
++        .map_err(|error| format!("Cannot read {}: {error}", path.display()))?;
++    let Some(notes) = notes else {
++        return Ok(text);
++    };
++    if !said.is_empty() {
++        text.push_str("\n\n## The conversation so far");
++        for message in said {
++            let _ = write!(text, "\n\n{}:\n\n{}", name(message.from), message.text);
++        }
++    }
++    let _ = write!(text, "\n\n## Notes from the human\n\n{notes}\n\n{CLOSING}");
++    Ok(text)
++}
++
++/// The name a prompt gives a speaker.
++fn name(speaker: Speaker) -> &'static str {
++    match speaker {
++        Speaker::Person => "The person",
++        Speaker::Planner => "You",
++    }
++}
++
++/// Answers the `talk` operation with the conversation about a change's plan.
++///
++/// # Errors
++///
++/// Returns the refusals of "Plan file operations" for the change.
++///
++/// Implements: rust-plan/planner-talk
++pub(crate) fn talk(call: &Call) -> Result<Reply, FeatureError> {
++    let folder = files::change_folder(call)?;
++    let messages: Vec<_> = read_planner_talk(&folder)
++        .into_iter()
++        .map(|message| {
++            let from = match message.from {
++                Speaker::Person => "person",
++                Speaker::Planner => "planner",
++            };
++            json!({"from": from, "text": message.text, "at": message.at})
++        })
++        .collect();
++    Ok(Reply::json(json!({ "messages": messages })))
++}
+diff --git a/crates/features/plan/tests/plan_file_sets.rs b/crates/features/plan/tests/plan_file_sets.rs
+index 6fe96afc..f52d29ef 100644
+--- a/crates/features/plan/tests/plan_file_sets.rs
++++ b/crates/features/plan/tests/plan_file_sets.rs
+@@ -104,8 +104,9 @@ fn plan_file_set_data() {
+             "delete_file",
+             "read_files",
+             "replace_files",
++            "talk",
+         ],
+-        "the five operations, then the two sets"
++        "the five operations, the two sets, then the talk"
+     );
+     assert_eq!(
+         operations[5],
+@@ -122,7 +123,7 @@ fn plan_file_set_data() {
+             .with_input("files", "the files to keep, by path to text"),
+         "the replace_files operation"
+     );
+-    for operation in &operations[5..] {
++    for operation in &operations[5..7] {
+         assert!(operation.path.is_none(), "{} has no path", operation.name);
+         assert!(!operation.tool, "{} is no tool", operation.name);
+     }
+diff --git a/crates/features/plan/tests/plan_run_worker.rs b/crates/features/plan/tests/plan_run_worker.rs
+index 5a48979a..b052113b 100644
+--- a/crates/features/plan/tests/plan_run_worker.rs
++++ b/crates/features/plan/tests/plan_run_worker.rs
+@@ -443,6 +443,9 @@ fn assert_worker_row(row: WorkerRow) {
+     assert_scratch_gone(&fixture);
+ }
+ 
++/// The line a prompt with notes ends with.
++const CLOSING: &str = "When you are done, end with a short message to the person in plain words: what you changed, or the one question you need answered.";
++
+ /// Proves "Notes reach the planner".
+ ///
+ /// Covers: rust-plan/notes-reach-the-planner
+@@ -461,7 +464,7 @@ fn notes_reach_the_planner() {
+     run(&fixture.root, &refs).expect("the worker runs");
+     let prompt = fs::read_to_string(&prompt_file).expect("the prompt is written");
+     let expected = format!(
+-        "{}\n\n## Notes from the human\n\nkeep it small",
++        "{}\n\n## Notes from the human\n\nkeep it small\n\n{CLOSING}",
+         fs::read_to_string(fixture.folder.join("plan-prompt.md")).expect("the prompt reads")
+     );
+     assert_eq!(prompt, expected);
+@@ -548,12 +551,19 @@ fn planner_events_are_appended() {
+     run(&fixture.root, &["001", "--run", "--worker"]).expect("the worker runs");
+     let text = fs::read_to_string(fixture.folder.join(".run/events/planner.jsonl"))
+         .expect("the planner stream reads");
+-    let line = text.lines().next().expect("one planner line");
+-    let envelope = parse_event_line(line).expect("the planner line parses");
+-    match envelope.event {
+-        Event::Text(data) => assert_eq!(data.text, "hi"),
+-        other => panic!("expected text, got {other:?}"),
+-    }
++    let events: Vec<Event> = text
++        .lines()
++        .map(|line| {
++            parse_event_line(line)
++                .expect("the planner line parses")
++                .event
++        })
++        .collect();
++    let [Event::PlanAsked(asked), Event::Text(said)] = events.as_slice() else {
++        panic!("expected plan_asked and text, got {events:?}");
++    };
++    assert_eq!(asked.notes.0, None);
++    assert_eq!(said.text, "hi");
+ }
+ 
+ /// Proves the scratch tree and its worktree record are gone after the run.
+diff --git a/crates/features/plan/tests/plan_talk.rs b/crates/features/plan/tests/plan_talk.rs
+new file mode 100644
+index 00000000..64eaab60
+--- /dev/null
++++ b/crates/features/plan/tests/plan_talk.rs
+@@ -0,0 +1,187 @@
++//! Proves that the planner is told what was said before, and that the
++//! conversation can be read.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::process::Command;
++
++use osq_core::{Access, Call, Feature, FeatureError, Invocation, Operation, Reply};
++use osq_feature_plan::PlanFeature;
++use serde_json::{Value, json};
++
++/// The fixed clock of the first run: `2026-10-21T12:00:00.000Z`.
++const NOW: i64 = 1_792_584_000_000;
++
++/// The line a prompt with notes ends with.
++const CLOSING: &str = "When you are done, end with a short message to the person in plain words: what you changed, or the one question you need answered.";
++
++/// Builds a committed repository with the unapproved change `001-a` and a fake
++/// pi that keeps its prompt in `<scratch>/prompt.txt` and says `Answer <n>.`.
++fn build(name: &str) -> (PathBuf, PathBuf) {
++    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("plan_talk")
++        .join(name);
++    let _ = fs::remove_dir_all(&scratch);
++    let root = scratch.join("repo");
++    let folder = root.join("openspec/changes/001-a");
++    fs::create_dir_all(&folder).expect("the change folder is created");
++    let prompt = scratch.join("prompt.txt");
++    let said = r#"{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"TEXT"}]}}"#;
++    let mode = format!(
++        "printf x >> '{count}'\nprintf '%s' \"$last\" > '{prompt}'\nn=$(wc -c < '{count}' | tr -d ' ')\nprintf '%s\\n' '{thinking}'\nprintf '%s\\n' '{answer}'\"$n\"'{end}'\n",
++        count = scratch.join("count").display(),
++        prompt = prompt.display(),
++        thinking = said.replace("TEXT", "Thinking."),
++        answer = said.replace(r#"TEXT"}]}}"#, "Answer "),
++        end = r#"."}]}}"#,
++    );
++    let pi = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/plan-run/fake-pi.sh");
++    let config = format!(
++        "[executor]\nharness = \"pi\"\n\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\nworktreeRoot = \"{}\"\n\n[pi]\nbin = \"{}\"\n",
++        scratch.join("worktrees").display(),
++        pi.display()
++    );
++    for (path, text) in [
++        (
++            folder.join("proposal.md"),
++            "---\ntitle: A\nverify: \"true\"\n---\n",
++        ),
++        (folder.join("plan-prompt.md"), "# Prompt\n"),
++        (root.join(".plan-run-mode"), mode.as_str()),
++        (root.join("osq.toml"), config.as_str()),
++    ] {
++        fs::write(path, text).expect("a fixture file is written");
++    }
++    for args in [
++        &["init", "-q", "-b", "main"][..],
++        &["add", "-A"],
++        &["commit", "-q", "-m", "fixture"],
++    ] {
++        git(&root, args);
++    }
++    (root, prompt)
++}
++
++/// Runs `git` with isolated settings and a test identity.
++fn git(root: &Path, args: &[&str]) {
++    let status = Command::new("git")
++        .args(["-c", "user.name=Osq Tester"])
++        .args(["-c", "user.email=tester@example.com"])
++        .args(["-c", "maintenance.auto=false"])
++        .args(args)
++        .current_dir(root)
++        .env("GIT_CONFIG_GLOBAL", "/dev/null")
++        .env("GIT_CONFIG_NOSYSTEM", "1")
++        .status()
++        .expect("git starts");
++    assert!(status.success(), "git {args:?}");
++}
++
++/// Runs the planner worker `minutes` after the first run, with `notes`.
++fn plan(root: &Path, minutes: i64, notes: Option<&str>) {
++    let mut arguments: Vec<String> = ["001", "--run", "--worker"].map(str::to_owned).to_vec();
++    if let Some(notes) = notes {
++        arguments.extend(["--notes".to_owned(), notes.to_owned()]);
++    }
++    PlanFeature::at(NOW + minutes * 60_000)
++        .run(&Invocation::new(root, "plan", arguments))
++        .expect("the worker runs");
++}
++
++/// Asks the `talk` operation about `change`.
++fn talk(root: &Path, change: &str) -> Result<Reply, FeatureError> {
++    PlanFeature::new().call(&Call::new(root, "talk", json!({ "change": change })))
++}
++
++/// The messages `talk` answers, as speaker and text.
++fn messages(root: &Path) -> Vec<(String, String)> {
++    let reply = talk(root, "001").expect("the conversation reads");
++    let Value::Array(messages) = reply.document["messages"].clone() else {
++        panic!("messages is a list");
++    };
++    messages
++        .iter()
++        .map(|message| {
++            let field = |name: &str| message[name].as_str().expect("a text").to_owned();
++            (field("from"), field("text"))
++        })
++        .collect()
++}
++
++/// Proves the second and third run are told what was said before them.
++///
++/// Covers: rust-plan/a-planner-that-remembers
++#[test]
++fn a_planner_that_remembers() {
++    let (root, prompt) = build("remembers");
++    let told = || fs::read_to_string(&prompt).expect("the prompt is kept");
++
++    plan(&root, 0, Some("Make it small"));
++    assert_eq!(
++        told(),
++        format!("# Prompt\n\n\n## Notes from the human\n\nMake it small\n\n{CLOSING}")
++    );
++    plan(&root, 1, Some("Smaller"));
++    assert_eq!(
++        told(),
++        format!(
++            "# Prompt\n\n\n## The conversation so far\n\nThe person:\n\nMake it small\n\nYou:\n\nAnswer 1.\n\n## Notes from the human\n\nSmaller\n\n{CLOSING}"
++        )
++    );
++    plan(&root, 2, None);
++    assert_eq!(told(), "# Prompt\n", "a run without notes is told nothing");
++}
++
++/// Proves the operation answers the conversation, oldest message first.
++///
++/// Covers: rust-plan/reading-the-conversation
++#[test]
++fn reading_the_conversation() {
++    let (root, _) = build("reading");
++    assert_eq!(messages(&root), []);
++
++    plan(&root, 0, Some("Make it small"));
++    plan(&root, 1, None);
++    let pair = |from: &str, text: &str| (from.to_owned(), text.to_owned());
++    assert_eq!(
++        messages(&root),
++        [
++            pair("person", "Make it small"),
++            pair("planner", "Answer 1."),
++            pair("planner", "Answer 2."),
++        ]
++    );
++    let reply = talk(&root, "001").expect("the conversation reads");
++    assert_eq!(
++        reply.document["messages"][0]["at"],
++        "2026-10-21T12:00:00.000Z"
++    );
++
++    let missing = talk(&root, "9").expect_err("no such change");
++    assert_eq!(
++        missing,
++        PlanFeature::new()
++            .call(&Call::new(&root, "list_files", json!({"change": "9"})))
++            .expect_err("no such change")
++    );
++}
++
++/// Proves the operation's name, access, path and input.
++///
++/// Covers: rust-plan/reading-the-conversation
++#[test]
++fn talk_operation() {
++    let operations = PlanFeature::new().operations();
++    assert_eq!(
++        operations.last(),
++        Some(
++            &Operation::new(
++                "talk",
++                "Read what a person and the planner said about a plan"
++            )
++            .with_access(Access::Read)
++            .at_path("changes/{change}/talk")
++            .with_input("change", "the change's id or full folder name")
++        )
++    );
++}

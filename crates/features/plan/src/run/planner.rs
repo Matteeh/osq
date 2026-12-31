@@ -11,6 +11,7 @@ use osq_kernel_runners::{
 };
 
 use super::record;
+use super::time::now_ms;
 
 /// TypeScript's default `gates.usageLimitWaitSeconds`.
 const USAGE_LIMIT_WAIT: Duration = Duration::from_mins(30);
@@ -27,7 +28,7 @@ pub(crate) struct Ran {
     pub(crate) error: Option<String>,
 }
 
-/// Starts the planner once in `scratch_root`, appending its events.
+/// Starts the planner once in `scratch_root`, appending each event as it comes.
 ///
 /// # Errors
 ///
@@ -39,7 +40,6 @@ pub(crate) fn run(
     folder: &Path,
     scratch_root: &Path,
     prompt: &str,
-    now_ms: i64,
 ) -> Result<Ran, String> {
     let source_env: BTreeMap<String, String> = std::env::vars().collect();
     let settings = runner_settings(config);
@@ -59,18 +59,19 @@ pub(crate) fn run(
         output: None,
         adopt: false,
     };
-    let mut gathered = Vec::new();
+    let mut kept = Ok(());
     let outcome = run_task(
         &settings,
         &request,
         &mut harnesses,
         &mut SystemClock,
-        &mut |event| gathered.push(event),
+        &mut |event| {
+            if kept.is_ok() {
+                kept = record::append_planner(folder, event, now_ms());
+            }
+        },
     );
-    for event in gathered {
-        record::append_planner(folder, event, now_ms)
-            .map_err(|error| format!("cannot append planner events: {error}"))?;
-    }
+    kept.map_err(|error| format!("cannot append planner events: {error}"))?;
     Ok(judge(outcome))
 }
 

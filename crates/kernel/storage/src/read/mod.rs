@@ -76,6 +76,7 @@ mod manual;
 mod now;
 mod pending;
 mod plan_run;
+mod planner_talk;
 mod planning_models;
 mod planning_sessions;
 mod queue;
@@ -119,6 +120,7 @@ pub use pending::{
     read_autopilot_stop, read_usage_pause, watch_state_dir,
 };
 pub use plan_run::{PlanRunRecord, read_plan_run, read_plan_run_record, write_plan_run};
+pub use planner_talk::{Speaker, TalkMessage, read_planner_talk};
 pub use planning_models::planning_token_models;
 pub use planning_sessions::{PlanningEnd, PlanningSession, read_planning_sessions};
 pub use queue::{QueueEntry, QueueTitle, read_queue_entries, read_queue_titles};

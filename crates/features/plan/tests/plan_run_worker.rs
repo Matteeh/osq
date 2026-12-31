@@ -443,6 +443,9 @@ fn assert_worker_row(row: WorkerRow) {
     assert_scratch_gone(&fixture);
 }
 
+/// The line a prompt with notes ends with.
+const CLOSING: &str = "When you are done, end with a short message to the person in plain words: what you changed, or the one question you need answered.";
+
 /// Proves "Notes reach the planner".
 ///
 /// Covers: rust-plan/notes-reach-the-planner
@@ -461,7 +464,7 @@ fn notes_reach_the_planner() {
     run(&fixture.root, &refs).expect("the worker runs");
     let prompt = fs::read_to_string(&prompt_file).expect("the prompt is written");
     let expected = format!(
-        "{}\n\n## Notes from the human\n\nkeep it small",
+        "{}\n\n## Notes from the human\n\nkeep it small\n\n{CLOSING}",
         fs::read_to_string(fixture.folder.join("plan-prompt.md")).expect("the prompt reads")
     );
     assert_eq!(prompt, expected);
@@ -548,12 +551,19 @@ fn planner_events_are_appended() {
     run(&fixture.root, &["001", "--run", "--worker"]).expect("the worker runs");
     let text = fs::read_to_string(fixture.folder.join(".run/events/planner.jsonl"))
         .expect("the planner stream reads");
-    let line = text.lines().next().expect("one planner line");
-    let envelope = parse_event_line(line).expect("the planner line parses");
-    match envelope.event {
-        Event::Text(data) => assert_eq!(data.text, "hi"),
-        other => panic!("expected text, got {other:?}"),
-    }
+    let events: Vec<Event> = text
+        .lines()
+        .map(|line| {
+            parse_event_line(line)
+                .expect("the planner line parses")
+                .event
+        })
+        .collect();
+    let [Event::PlanAsked(asked), Event::Text(said)] = events.as_slice() else {
+        panic!("expected plan_asked and text, got {events:?}");
+    };
+    assert_eq!(asked.notes.0, None);
+    assert_eq!(said.text, "hi");
 }
 
 /// Proves the scratch tree and its worktree record are gone after the run.

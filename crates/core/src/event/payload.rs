@@ -814,6 +814,14 @@ pub struct VerificationRecordedData {
     pub note: Option<Nullable<String>>,
 }
 
+/// Payload of a `plan_asked` event.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlanAskedData {
+    /// What the person wrote to the planner, or `null` when they wrote nothing.
+    pub notes: Nullable<String>,
+}
+
 /// Payload of a `plan_ran` event.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

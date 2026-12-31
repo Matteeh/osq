@@ -28,11 +28,11 @@ pub use payload::{
     ConflictFoundData, DeadData, DependenciesAddedData, DoneData, DoneManualData,
     ExitContinuedData, ExitedData, FileChangedData, FocusedRanData, FormatRanData,
     HarnessRetryData, InstructionsChangedData, LaneFailedData, LockReapedData, MeasuresData,
-    MutationRanData, Nullable, PausedData, PlanLintedData, PlanRanData, RecertificationData,
-    RegressedData, RejectedData, ResultWrittenData, RetryData, ScopeViolationData, StartedData,
-    StrayStoppedData, StuckData, SyncStoppedData, SyncedData, TextData, TokensData, ToolData,
-    TrialConflictData, UsageLimitData, ValidatorRanData, VcsViolationData,
-    VerificationRecordedData, VerifyRanData,
+    MutationRanData, Nullable, PausedData, PlanAskedData, PlanLintedData, PlanRanData,
+    RecertificationData, RegressedData, RejectedData, ResultWrittenData, RetryData,
+    ScopeViolationData, StartedData, StrayStoppedData, StuckData, SyncStoppedData, SyncedData,
+    TextData, TokensData, ToolData, TrialConflictData, UsageLimitData, ValidatorRanData,
+    VcsViolationData, VerificationRecordedData, VerifyRanData,
 };
 pub use reasons::{
     DeadReason, FailureReason, MutationReason, RegressionReason, RequeueReason, SyncStopReason,
@@ -124,6 +124,8 @@ pub enum Event {
     LockReaped(LockReapedData),
     /// A `stray_stopped` event.
     StrayStopped(StrayStoppedData),
+    /// A `plan_asked` event.
+    PlanAsked(PlanAskedData),
     /// A `plan_ran` event.
     PlanRan(PlanRanData),
     /// A `plan_linted` event.
@@ -180,6 +182,7 @@ impl Event {
             Self::LaneFailed(_) => EventKind::LaneFailed,
             Self::LockReaped(_) => EventKind::LockReaped,
             Self::StrayStopped(_) => EventKind::StrayStopped,
+            Self::PlanAsked(_) => EventKind::PlanAsked,
             Self::PlanRan(_) => EventKind::PlanRan,
             Self::PlanLinted(_) => EventKind::PlanLinted,
             Self::TrialConflict(_) => EventKind::TrialConflict,
@@ -235,6 +238,7 @@ impl Event {
             Self::LaneFailed(data) => payload_value(data),
             Self::LockReaped(data) => payload_value(data),
             Self::StrayStopped(data) => payload_value(data),
+            Self::PlanAsked(data) => payload_value(data),
             Self::PlanRan(data) => payload_value(data),
             Self::PlanLinted(data) => payload_value(data),
             Self::TrialConflict(data) => payload_value(data),
@@ -384,6 +388,7 @@ fn event_from_data(kind: &str, data: Value) -> Result<Event, EventError> {
         "lane_failed" => Event::LaneFailed(parse_data(kind, data)?),
         "lock_reaped" => Event::LockReaped(parse_data(kind, data)?),
         "stray_stopped" => Event::StrayStopped(parse_data(kind, data)?),
+        "plan_asked" => Event::PlanAsked(parse_data(kind, data)?),
         "plan_ran" => Event::PlanRan(parse_data(kind, data)?),
         "plan_linted" => Event::PlanLinted(parse_data(kind, data)?),
         "trial_conflict" => Event::TrialConflict(parse_data(kind, data)?),
