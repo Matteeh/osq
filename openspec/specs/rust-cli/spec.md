@@ -22,8 +22,8 @@ this order: `PlanFeature`,
 `ApproveFeature`, `RunFeature`, `ArchiveFeature`, `LandFeature`,
 `InboxFeature`, `ReportFeature`, `ShowFeature`, `LintFeature`,
 `DoctorFeature`, `RetryFeature`, `ManualFeature`, `InitFeature`,
-`WatchFeature`, `ServeFeature`, `McpFeature`, `CapabilityFeature` and
-`DocsFeature`, each built with `new()` where its crate offers one, and
+`WatchFeature`, `ServeFeature`, `McpFeature`, `CapabilityFeature`,
+`DocsFeature` and `ExportFeature`, each built with `new()` where its crate offers one, and
 `WatchFeature`, `ServeFeature` and `McpFeature` with `new(features)`, so the loop's
 lanes and the server's calls build their features from this same registry. The registry is the one
 list of features; help and dispatch read only it; a crate with no `Feature`
@@ -31,7 +31,7 @@ is not in it.
 
 #### Scenario: Registered features
 - **WHEN** a test reads `features()`
-- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch`, `serve`, `mcp`, `capability` and `docs`, in that order
+- **THEN** their names are `plan`, `approve`, `run`, `archive`, `land`, `inbox`, `report`, `show`, `lint`, `doctor`, `retry`, `manual`, `init`, `watch`, `serve`, `mcp`, `capability`, `docs` and `export`, in that order
 
 #### Scenario: Run through the registry
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -319,6 +319,7 @@ the command gives no `Usage` error.
 | `serve` | Setup and running | none | `--port <port>` |
 | `mcp` | Setup and running | none | `--cwd <dir>` |
 | `capability` | Plumbing | `<old>`, `<new>` | `--change <id>`, `--map <file>` |
+| `export` | Setup and running | `<folder>` | none |
 
 #### Scenario: Every listed option is accepted
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -567,7 +568,7 @@ its row, so what a server runs for another machine is decided in one table.
 | `lint` | `Plan` | none |
 | `doctor` | `Local` | none |
 | `retry` | `Human` | none |
-| `manual`, `init`, `watch`, `server`, `serve`, `mcp`, `capability` | `Local` | none |
+| `manual`, `init`, `watch`, `server`, `serve`, `mcp`, `capability`, `export` | `Local` | none |
 
 ### Requirement: Remote command line
 `run_cli_on(features, server, home, args) -> CliResult` SHALL run one command

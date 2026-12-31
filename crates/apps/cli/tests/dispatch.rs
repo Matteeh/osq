@@ -112,6 +112,7 @@ fn registered_features() {
             "mcp",
             "capability",
             "docs",
+            "export",
         ]
     );
 }

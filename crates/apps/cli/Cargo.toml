@@ -31,6 +31,7 @@ osq-feature-init.workspace = true
 osq-feature-watch.workspace = true
 osq-feature-capability.workspace = true
 osq-feature-docs.workspace = true
+osq-feature-export.workspace = true
 osq-feature-metaloop.workspace = true
 serde_json.workspace = true
 

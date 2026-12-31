@@ -14,6 +14,7 @@ use osq_feature_archive::ArchiveFeature;
 use osq_feature_capability::CapabilityFeature;
 use osq_feature_docs::DocsFeature;
 use osq_feature_doctor::DoctorFeature;
+use osq_feature_export::ExportFeature;
 use osq_feature_inbox::InboxFeature;
 use osq_feature_init::InitFeature;
 use osq_feature_land::LandFeature;
@@ -63,6 +64,7 @@ pub fn features() -> Vec<Box<dyn Feature>> {
         Box::new(McpFeature::new(features)),
         Box::new(CapabilityFeature::new()),
         Box::new(DocsFeature),
+        Box::new(ExportFeature),
     ]
 }
 

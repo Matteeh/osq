@@ -1,0 +1,22 @@
+---
+scope_resolver: 2
+scope_hash: sha256:222917001e7c9e8a551245e91670354c96a6fb6ebbced6aa5e4911215fc49be8
+exit_code: 0
+scope_files:
+  crates/kernel/storage/src/lib.rs: sha256:0ae0b4554a48a8edc47af0483f464e71ea66a3855f99c8c08d22f0d5c5fd8aea
+  crates/kernel/storage/src/state.rs: sha256:456873e770a9c116a944ea20239e7352c6345ddff9359fa816e1efa6ce8616e9
+  crates/kernel/storage/src/state/copy.rs: sha256:cd82aaf2ccb8568685da6e240fa9744572acc24a33f0be80e01cffd2e74fbfd2
+  crates/kernel/storage/src/state/cursor.rs: sha256:6509cf3070a6febf4e1eefb23dbea3cfe8522a330a2369a4b286c3d43870d27b
+  crates/kernel/storage/src/state/events.rs: sha256:8eeb4b7aee73feef62fe5afbf60f0798d8b9cff7698954736633b587af7758cc
+  crates/kernel/storage/src/state/export.rs: sha256:edf32bfb2bbc4f5d1e081f149867f34c95d01fdc290d2cc0b4b2bdc0128b8c69
+  crates/kernel/storage/src/state/files.rs: sha256:824641282dc99c210fbb8d41e90c3ab2fe6cdd2d55b62739e401d4ddcd6f9961
+  crates/kernel/storage/src/state/lock.rs: sha256:1c3710ab87f63a3f2e6086223d3cc7765d725187fe9c6bf871d9368f956bef11
+  crates/kernel/storage/src/state/marker.rs: sha256:395bfedbdbed296b6e0aa550e5d40456bf9e886d4048c0ef43b4718fc346fbd7
+  crates/kernel/storage/src/state/records.rs: sha256:ece49c24be40ddc5a1e5430ee0e603c066674b8b42d29a58269ec042cae489fd
+  crates/kernel/storage/src/state/running.rs: sha256:1f9c0f2f7715b47445707850e64e72047db4cb68cb27502db8419696dc57ebdd
+  crates/kernel/storage/src/state/watch.rs: sha256:26c19d09ab35803a246778aabaebb843bcfefd85dd7a536c8d0dc3ccacfbecf0
+  crates/kernel/storage/src/state/write.rs: sha256:b702997169d0e545e11eea3a504546dbe42ef1a015d0bca0f37f2821333b1309
+  crates/kernel/storage/tests/stored_files.rs: sha256:ca7ac7e1b6dc155e42e88e0ffb1936c0b68c0920c73d451fd61f0571143cbb14
+  crates/kernel/storage/tests/stored_files_corpus.rs: sha256:995820172101930d31e94fef46cfe58b3843e55b12f97b23b52624c7ceefbff1
+---
+2026-12-31T05:00:36.304Z

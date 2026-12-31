@@ -1,0 +1,114 @@
+{"data":{"command":"cargo test -p osq-kernel-storage --test stored_files","exitCode":101,"expected":"red","log":".run/logs/1-1.log","mismatch":false,"output":"    reading_files_records\n    reading_files_sections\n    reading_frontmatter\n    reading_history\n    reading_land_facts\n    reading_listing\n    reading_manifest\n    reading_markers\n    reading_measured\n    reading_now_facts\n    reading_pending_records\n    reading_planning\n    reading_planning_token_models\n    reading_queue_titles\n    reading_rejection_planner\n    reading_retry_context\n    reading_seal\n    reading_server_record\n    reading_snapshot\n    reading_specs\n    reading_specs_edges\n    reading_specs_outcomes\n    reading_step_times\n    reading_task_history\n    reading_task_sizes\n    reading_text\n    reading_validation_coverage\n    reading_validator_failing\n    reading_watch_state\n    record_writes\n    recorded_pids\n    remembered_records\n    scope_hash\n    seal_corpus\n    specs_corpus\n    stack_circles\n    state_copies\n    task_holds\n    task_outcome_query\n    watched_state","phase":"pre_spawn","task":"1"},"timestamp":"2026-12-31T04:41:14.060Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2026-12-31T04:41:14.149Z","type":"started"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/proposal.md","tool":"read"},"timestamp":"2026-12-31T04:59:20.441Z","type":"tool"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/tasks/1.md","tool":"read"},"timestamp":"2026-12-31T04:59:20.460Z","type":"tool"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/specs/rust-storage/spec.md","tool":"read"},"timestamp":"2026-12-31T04:59:20.487Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"read"},"timestamp":"2026-12-31T04:59:20.547Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/src/state.rs","tool":"read"},"timestamp":"2026-12-31T04:59:20.582Z","type":"tool"}
+{"data":{"cachedTokens":768,"candidateTokens":210,"cost":0.002265804,"promptTokens":14198,"reasoningTokens":13,"totalTokens":14408},"timestamp":"2026-12-31T04:59:20.629Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/tests/archive_corpus.rs","tool":"read"},"timestamp":"2026-12-31T04:59:20.673Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/src/state/watch.rs","tool":"read"},"timestamp":"2026-12-31T04:59:20.733Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/src/state/files.rs","tool":"read"},"timestamp":"2026-12-31T04:59:20.804Z","type":"tool"}
+{"data":{"summary":"ls crates/kernel/storage/tests/ && cat crates/kernel/storage","tool":"shell"},"timestamp":"2026-12-31T04:59:20.846Z","type":"tool"}
+{"data":{"cachedTokens":15104,"candidateTokens":185,"cost":0.000833562,"promptTokens":4407,"reasoningTokens":27,"totalTokens":4592},"timestamp":"2026-12-31T04:59:20.873Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/specs/rust-storage/spec.md","tool":"read"},"timestamp":"2026-12-31T04:59:20.893Z","type":"tool"}
+{"data":{"summary":"ls openspec/changes/483-rust-state-export/.run/results/ 2>/d","tool":"shell"},"timestamp":"2026-12-31T04:59:20.908Z","type":"tool"}
+{"data":{"summary":"grep -rn \"unread\" crates/ openspec/changes/483-rust-state-ex","tool":"shell"},"timestamp":"2026-12-31T04:59:20.924Z","type":"tool"}
+{"data":{"cachedTokens":19712,"candidateTokens":199,"cost":0.001427436,"promptTokens":7910,"reasoningTokens":104,"totalTokens":8109},"timestamp":"2026-12-31T04:59:20.950Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/tasks/2.md","tool":"read"},"timestamp":"2026-12-31T04:59:20.970Z","type":"tool"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/tasks/3.md","tool":"read"},"timestamp":"2026-12-31T04:59:21.004Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn io\\|unread\\|StateFileError\" crates/kernel/stora","tool":"shell"},"timestamp":"2026-12-31T04:59:21.029Z","type":"tool"}
+{"data":{"cachedTokens":27904,"candidateTokens":149,"cost":0.000569412,"promptTokens":2318,"reasoningTokens":81,"totalTokens":2467},"timestamp":"2026-12-31T04:59:21.060Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,120p' crates/kernel/storage/src/read/mod.rs 2>/dev","tool":"shell"},"timestamp":"2026-12-31T04:59:21.099Z","type":"tool"}
+{"data":{"summary":"grep -rn \"StateFileError\" crates/ | grep -v \"state/watch.rs\"","tool":"shell"},"timestamp":"2026-12-31T04:59:21.125Z","type":"tool"}
+{"data":{"cachedTokens":30208,"candidateTokens":158,"cost":0.000784674,"promptTokens":2367,"reasoningTokens":407,"totalTokens":2525},"timestamp":"2026-12-31T04:59:21.177Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"read_dir\\|symlink\" crates/kernel/storage/src/ | he","tool":"shell"},"timestamp":"2026-12-31T04:59:21.212Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn .*files\\|is_symlink\\|symlink_metadata\" crates/k","tool":"shell"},"timestamp":"2026-12-31T04:59:21.246Z","type":"tool"}
+{"data":{"cachedTokens":33024,"candidateTokens":120,"cost":0.001154022,"promptTokens":2013,"reasoningTokens":1135,"totalTokens":2133},"timestamp":"2026-12-31T04:59:21.264Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/src/scope.rs","tool":"read"},"timestamp":"2026-12-31T04:59:21.296Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/src/read/trees.rs","tool":"read"},"timestamp":"2026-12-31T04:59:21.354Z","type":"tool"}
+{"data":{"cachedTokens":36096,"candidateTokens":100,"cost":0.0007880879999999999,"promptTokens":4056,"reasoningTokens":19,"totalTokens":4156},"timestamp":"2026-12-31T04:59:21.394Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/src/state/cursor.rs","tool":"read"},"timestamp":"2026-12-31T04:59:21.412Z","type":"tool"}
+{"data":{"summary":"crates/kernel/storage/tests/watched_state.rs","tool":"read"},"timestamp":"2026-12-31T04:59:21.426Z","type":"tool"}
+{"data":{"cachedTokens":40192,"candidateTokens":118,"cost":0.0006875760000000001,"promptTokens":2976,"reasoningTokens":83,"totalTokens":3094},"timestamp":"2026-12-31T04:59:21.456Z","type":"tokens"}
+{"data":{"summary":"cat crates/kernel/storage/tests/files_corpus.rs | head -100;","tool":"shell"},"timestamp":"2026-12-31T04:59:21.476Z","type":"tool"}
+{"data":{"summary":"sed -n '1,200p' scripts/verify-rust.sh; echo ---; grep -rn \"","tool":"shell"},"timestamp":"2026-12-31T04:59:21.489Z","type":"tool"}
+{"data":{"cachedTokens":43264,"candidateTokens":154,"cost":0.002560692,"promptTokens":2046,"reasoningTokens":3386,"totalTokens":2200},"timestamp":"2026-12-31T04:59:21.509Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"fn unread\\|fn read_error\\|StateFileError\" crates/k","tool":"shell"},"timestamp":"2026-12-31T04:59:21.526Z","type":"tool"}
+{"data":{"summary":"grep -rn \"symlink(\" crates/kernel/storage/tests/ | head -20;","tool":"shell"},"timestamp":"2026-12-31T04:59:21.547Z","type":"tool"}
+{"data":{"cachedTokens":48640,"candidateTokens":169,"cost":0.00157452,"promptTokens":3752,"reasoningTokens":1274,"totalTokens":3921},"timestamp":"2026-12-31T04:59:21.569Z","type":"tokens"}
+{"data":{"summary":"ls openspec/changes/ | tail -20; grep -rn \"unread\\|StateFile","tool":"shell"},"timestamp":"2026-12-31T04:59:21.599Z","type":"tool"}
+{"data":{"summary":"cat crates/kernel/storage/src/read/error.rs; cat crates/kern","tool":"shell"},"timestamp":"2026-12-31T04:59:21.623Z","type":"tool"}
+{"data":{"cachedTokens":53760,"candidateTokens":138,"cost":0.0005808300000000001,"promptTokens":1717,"reasoningTokens":132,"totalTokens":1855},"timestamp":"2026-12-31T04:59:21.647Z","type":"tokens"}
+{"data":{"summary":"ls openspec/changes/archive | tail -20; grep -rn \"unread\" op","tool":"shell"},"timestamp":"2026-12-31T04:59:21.668Z","type":"tool"}
+{"data":{"summary":"grep -rn \"pub.*fn unread\\|fn unread\" . --include=*.rs --excl","tool":"shell"},"timestamp":"2026-12-31T04:59:21.688Z","type":"tool"}
+{"data":{"cachedTokens":55552,"candidateTokens":127,"cost":0.0007905059999999998,"promptTokens":1955,"reasoningTokens":424,"totalTokens":2082},"timestamp":"2026-12-31T04:59:21.716Z","type":"tokens"}
+{"data":{"summary":"find openspec/changes/archive -maxdepth 3 -type d | head -20","tool":"shell"},"timestamp":"2026-12-31T04:59:21.739Z","type":"tool"}
+{"data":{"summary":"find openspec/changes/archive -name delivery.lock | head -30","tool":"shell"},"timestamp":"2026-12-31T04:59:21.763Z","type":"tool"}
+{"data":{"cachedTokens":57856,"candidateTokens":165,"cost":0.001218018,"promptTokens":803,"reasoningTokens":1375,"totalTokens":968},"timestamp":"2026-12-31T04:59:21.788Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,240p' scripts/mutants-rust.sh","tool":"shell"},"timestamp":"2026-12-31T04:59:21.808Z","type":"tool"}
+{"data":{"cachedTokens":58624,"candidateTokens":52,"cost":0.001154622,"promptTokens":2229,"reasoningTokens":1022,"totalTokens":2281},"timestamp":"2026-12-31T04:59:21.823Z","type":"tokens"}
+{"data":{"summary":"grep -n \"workspace.lints\" -A40 Cargo.toml; cat crates/kernel","tool":"shell"},"timestamp":"2026-12-31T04:59:21.868Z","type":"tool"}
+{"data":{"cachedTokens":61696,"candidateTokens":92,"cost":0.0025742880000000005,"promptTokens":512,"reasoningTokens":3762,"totalTokens":604},"timestamp":"2026-12-31T04:59:21.890Z","type":"tokens"}
+{"data":{"summary":"cat tests/line-budget.test.ts; echo ---; cat tests/function-","tool":"shell"},"timestamp":"2026-12-31T04:59:21.913Z","type":"tool"}
+{"data":{"summary":"grep -rn \"stored-files\" openspec/specs/rust-storage/spec.md ","tool":"shell"},"timestamp":"2026-12-31T04:59:21.953Z","type":"tool"}
+{"data":{"cachedTokens":66048,"candidateTokens":144,"cost":0.000703494,"promptTokens":1429,"reasoningTokens":341,"totalTokens":1573},"timestamp":"2026-12-31T04:59:21.977Z","type":"tokens"}
+{"data":{"text":"I'll now add the `unread` helper to `crates/kernel/storage/src/state/watch.rs` so the new stored-files code can build read errors through it."},"timestamp":"2026-12-31T04:59:22.008Z","type":"text"}
+{"data":{"summary":"crates/kernel/storage/src/state/watch.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.041Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/src/state/watch.rs"},"timestamp":"2026-12-31T04:59:22.060Z","type":"file_changed"}
+{"data":{"cachedTokens":67840,"candidateTokens":204,"cost":0.00207672,"promptTokens":4352,"reasoningTokens":1830,"totalTokens":4556},"timestamp":"2026-12-31T04:59:22.087Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/src/state/export.rs","tool":"write"},"timestamp":"2026-12-31T04:59:22.139Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/src/state/export.rs"},"timestamp":"2026-12-31T04:59:22.159Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/storage/src/state.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.178Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/src/state.rs"},"timestamp":"2026-12-31T04:59:22.192Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/storage/src/lib.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.208Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/src/lib.rs"},"timestamp":"2026-12-31T04:59:22.224Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/storage/src/state.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.240Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/src/state.rs"},"timestamp":"2026-12-31T04:59:22.258Z","type":"file_changed"}
+{"data":{"cachedTokens":73984,"candidateTokens":1776,"cost":0.001330752,"promptTokens":268,"reasoningTokens":5,"totalTokens":2044},"timestamp":"2026-12-31T04:59:22.286Z","type":"tokens"}
+{"data":{"summary":"sed -n '100,145p' crates/kernel/storage/tests/reading_seal.r","tool":"shell"},"timestamp":"2026-12-31T04:59:22.302Z","type":"tool"}
+{"data":{"cachedTokens":75776,"candidateTokens":80,"cost":0.001090278,"promptTokens":349,"reasoningTokens":1271,"totalTokens":429},"timestamp":"2026-12-31T04:59:22.320Z","type":"tokens"}
+{"data":{"summary":"head -15 crates/kernel/storage/tests/reading_seal.rs; head -","tool":"shell"},"timestamp":"2026-12-31T04:59:22.336Z","type":"tool"}
+{"data":{"cachedTokens":77312,"candidateTokens":99,"cost":0.000523236,"promptTokens":978,"reasoningTokens":142,"totalTokens":1077},"timestamp":"2026-12-31T04:59:22.352Z","type":"tokens"}
+{"data":{"summary":"cat clippy.toml 2>/dev/null; ls -a | grep clippy","tool":"shell"},"timestamp":"2026-12-31T04:59:22.370Z","type":"tool"}
+{"data":{"cachedTokens":78336,"candidateTokens":57,"cost":0.000385458,"promptTokens":475,"reasoningTokens":75,"totalTokens":532},"timestamp":"2026-12-31T04:59:22.388Z","type":"tokens"}
+{"data":{"summary":"find openspec/changes/archive -maxdepth 1 -type f | head; fi","tool":"shell"},"timestamp":"2026-12-31T04:59:22.403Z","type":"tool"}
+{"data":{"cachedTokens":78848,"candidateTokens":74,"cost":0.001127994,"promptTokens":175,"reasoningTokens":1368,"totalTokens":249},"timestamp":"2026-12-31T04:59:22.418Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/tests/stored_files.rs","tool":"write"},"timestamp":"2026-12-31T04:59:22.433Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/tests/stored_files.rs"},"timestamp":"2026-12-31T04:59:22.448Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/storage/tests/stored_files_corpus.rs","tool":"write"},"timestamp":"2026-12-31T04:59:22.462Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/tests/stored_files_corpus.rs"},"timestamp":"2026-12-31T04:59:22.475Z","type":"file_changed"}
+{"data":{"cachedTokens":80128,"candidateTokens":2495,"cost":0.002022684,"promptTokens":350,"reasoningTokens":388,"totalTokens":2845},"timestamp":"2026-12-31T04:59:22.490Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/storage/tests/stored_files.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.508Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/tests/stored_files.rs"},"timestamp":"2026-12-31T04:59:22.525Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/storage/tests/stored_files.rs","tool":"edit"},"timestamp":"2026-12-31T04:59:22.539Z","type":"tool"}
+{"data":{"path":"crates/kernel/storage/tests/stored_files.rs"},"timestamp":"2026-12-31T04:59:22.554Z","type":"file_changed"}
+{"data":{"summary":"cargo test -p osq-kernel-storage --test stored_files","tool":"shell"},"timestamp":"2026-12-31T04:59:22.569Z","type":"tool"}
+{"data":{"cachedTokens":83200,"candidateTokens":361,"cost":0.0006658500000000001,"promptTokens":215,"reasoningTokens":279,"totalTokens":576},"timestamp":"2026-12-31T04:59:22.584Z","type":"tokens"}
+{"data":{"text":"Next I'll run the ignored `stored_files_corpus` test with `--ignored` to check the corpus case."},"timestamp":"2026-12-31T04:59:22.601Z","type":"text"}
+{"data":{"summary":"cargo test -p osq-kernel-storage --test stored_files_corpus ","tool":"shell"},"timestamp":"2026-12-31T04:59:22.620Z","type":"tool"}
+{"data":{"cachedTokens":83968,"candidateTokens":102,"cost":0.000576954,"promptTokens":1183,"reasoningTokens":144,"totalTokens":1285},"timestamp":"2026-12-31T04:59:22.638Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cargo mutants -p osq-kernel-storage -f cr","tool":"shell"},"timestamp":"2026-12-31T04:59:22.654Z","type":"tool"}
+{"data":{"cachedTokens":85248,"candidateTokens":94,"cost":0.000472644,"promptTokens":306,"reasoningTokens":191,"totalTokens":400},"timestamp":"2026-12-31T04:59:22.671Z","type":"tokens"}
+{"data":{"summary":"cargo mutants --help | sed -n '1,160p'","tool":"shell"},"timestamp":"2026-12-31T04:59:22.692Z","type":"tool"}
+{"data":{"cachedTokens":85760,"candidateTokens":51,"cost":0.00035043,"promptTokens":169,"reasoningTokens":62,"totalTokens":220},"timestamp":"2026-12-31T04:59:22.708Z","type":"tokens"}
+{"data":{"summary":"cat .cargo/mutants.toml 2>/dev/null; ls .cargo 2>/dev/null","tool":"shell"},"timestamp":"2026-12-31T04:59:22.726Z","type":"tool"}
+{"data":{"cachedTokens":85760,"candidateTokens":61,"cost":0.00058803,"promptTokens":1461,"reasoningTokens":125,"totalTokens":1522},"timestamp":"2026-12-31T04:59:22.744Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-kernel-storage -f crates/kernel/storage","tool":"shell"},"timestamp":"2026-12-31T04:59:22.762Z","type":"tool"}
+{"data":{"cachedTokens":87296,"candidateTokens":102,"cost":0.000478938,"promptTokens":243,"reasoningTokens":199,"totalTokens":345},"timestamp":"2026-12-31T04:59:22.777Z","type":"tokens"}
+{"data":{"summary":"cargo mutants -p osq-kernel-storage -f crates/kernel/storage","tool":"shell"},"timestamp":"2026-12-31T04:59:22.792Z","type":"tool"}
+{"data":{"cachedTokens":87552,"candidateTokens":87,"cost":0.000426906,"promptTokens":351,"reasoningTokens":99,"totalTokens":438},"timestamp":"2026-12-31T04:59:22.811Z","type":"tokens"}
+{"data":{"summary":"nl -ba crates/kernel/storage/src/state/watch.rs | sed -n '18","tool":"shell"},"timestamp":"2026-12-31T04:59:22.826Z","type":"tool"}
+{"data":{"cachedTokens":88064,"candidateTokens":88,"cost":0.000823242,"promptTokens":2015,"reasoningTokens":340,"totalTokens":2103},"timestamp":"2026-12-31T04:59:22.839Z","type":"tokens"}
+{"data":{"summary":"OSQ_CHANGE=openspec/changes/483-rust-state-export sh scripts","tool":"shell"},"timestamp":"2026-12-31T04:59:22.854Z","type":"tool"}
+{"data":{"cachedTokens":89856,"candidateTokens":77,"cost":0.001135818,"promptTokens":2691,"reasoningTokens":694,"totalTokens":2768},"timestamp":"2026-12-31T04:59:22.869Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/483-rust-state-export/.run/results/1.md","tool":"write"},"timestamp":"2026-12-31T04:59:22.893Z","type":"tool"}
+{"data":{"path":"openspec/changes/483-rust-state-export/.run/results/1.md"},"timestamp":"2026-12-31T04:59:22.909Z","type":"file_changed"}
+{"data":{"cachedTokens":93184,"candidateTokens":373,"cost":0.003516552,"promptTokens":17836,"reasoningTokens":563,"totalTokens":18209},"timestamp":"2026-12-31T04:59:22.928Z","type":"tokens"}
+{"data":{"text":"Implemented task 1 for `483-rust-state-export`.\n\n- Added `StoredFile`, `stored_change_files`, and `stored_project_files` in `crates/kernel/storage/src/state/export.rs`, exported from the crate root.\n- Added the `unread` error helper in `state/watch.rs`.\n- Added fixture tests in `tests/stored_files.rs` and the archive corpus test in `tests/stored_files_corpus.rs`.\n- Ran `cargo fmt --all` and `OSQ_CHANGE=openspec/changes/483-rust-state-export sh scripts/verify-rust.sh`; all 2080 tests, including the corpus test, passed.\n- Wrote the result to `openspec/changes/483-rust-state-export/.run/results/1.md`."},"timestamp":"2026-12-31T04:59:22.945Z","type":"text"}
+{"data":{"cachedTokens":113849,"candidateTokens":186,"cost":0.0007841229999999977,"promptTokens":376,"reasoningTokens":6,"totalTokens":562},"timestamp":"2026-12-31T04:59:22.961Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2026-12-31T04:59:22.979Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/kernel/storage/src/lib.rs' 'crates/kernel/storage/src/state.rs' 'crates/kernel/storage/src/state/export.rs' 'crates/kernel/storage/src/state/watch.rs' 'crates/kernel/storage/tests/stored_files.rs' 'crates/kernel/storage/tests/stored_files_corpus.rs'","duration":0,"exitCode":0,"files":["crates/kernel/storage/src/lib.rs","crates/kernel/storage/src/state.rs","crates/kernel/storage/src/state/export.rs","crates/kernel/storage/src/state/watch.rs","crates/kernel/storage/tests/stored_files.rs","crates/kernel/storage/tests/stored_files_corpus.rs"],"timedOut":false},"timestamp":"2026-12-31T04:59:23.879Z","type":"format_ran"}
+{"data":{"command":"cargo test -p osq-kernel-storage --test stored_files","exitCode":0,"log":".run/logs/1-2.log","output":"   Compiling osq-kernel-storage v0.4.0 (crates/kernel/storage)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.03s\n     Running tests/stored_files.rs (target/debug/deps/stored_files-2b64b423b9b5cd47)\n\nrunning 3 tests\ntest every_file_of_a_project ... ok\ntest files_that_cannot_be_read ... ok\ntest every_file_of_a_change ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n","task":"1"},"timestamp":"2026-12-31T04:59:24.955Z","type":"verify_ran"}
+{"data":{"task":"1"},"timestamp":"2026-12-31T05:00:36.326Z","type":"done"}
+{"data":{"command":"cargo test -p osq-kernel-storage --test stored_files","duration":0.09,"exitCode":0,"log":".run/logs/1-3.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s\n     Running tests/stored_files.rs (target/debug/deps/stored_files-2b64b423b9b5cd47)\n\nrunning 3 tests\ntest every_file_of_a_project ... ok\ntest files_that_cannot_be_read ... ok\ntest every_file_of_a_change ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n"},"timestamp":"2026-12-31T05:20:00.712Z","type":"verify_ran"}

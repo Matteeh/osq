@@ -53,7 +53,7 @@ pub use scope::{
 };
 pub use state::{
     ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventFile, EventStream, Marker,
-    StateCopy, StateFileError, StateRecord, TaskHold, TaskHolder, TaskLock, is_state_bookkeeping,
-    is_state_path,
+    StateCopy, StateFileError, StateRecord, StoredFile, TaskHold, TaskHolder, TaskLock,
+    is_state_bookkeeping, is_state_path, stored_change_files, stored_project_files,
 };
 pub use write::{append_line, write_durable};

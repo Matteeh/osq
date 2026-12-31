@@ -32,6 +32,13 @@ impl StateFileError {
     }
 }
 
+/// Builds the error for `file` from `error`, for a file that cannot be read.
+///
+/// Implements: rust-storage/stored-files
+pub(super) fn unread(file: &Path, error: &io::Error) -> StateFileError {
+    StateFileError::io(file, error)
+}
+
 impl fmt::Display for StateFileError {
     /// Writes the file and the operating system's message as `<file>: <message>`.
     ///

@@ -11,6 +11,8 @@ mod copy;
 mod cursor;
 /// Appending events to a change's streams.
 mod events;
+/// Giving every file of a change or a project for a copy that leaves osq.
+mod export;
 /// Giving a run's working files and logs.
 mod files;
 /// Holding a change's lock file.
@@ -31,6 +33,7 @@ use std::path::{Path, PathBuf};
 pub use copy::StateCopy;
 pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;
+pub use export::{StoredFile, stored_change_files, stored_project_files};
 pub use lock::ChangeLockFile;
 pub use marker::Marker;
 pub use records::{StateRecord, is_state_path};

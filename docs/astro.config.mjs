@@ -1,5 +1,5 @@
-import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
 
 // The marketing site at / and the docs at /docs. Static output with no client framework:
 // the landing page's few interactive bits are plain scripts in its components, and the
@@ -29,7 +29,10 @@ export default defineConfig({
       components: { SiteTitle: './src/components/docs/SiteTitle.astro' },
       sidebar: [
         { label: 'Start here', items: [{ slug: 'docs' }, { slug: 'docs/getting-started' }] },
-        { label: 'Reference', items: [{ slug: 'docs/reference/cli' }] },
+        {
+          label: 'Reference',
+          items: [{ slug: 'docs/reference/cli' }, { slug: 'docs/reference/export' }],
+        },
       ],
     }),
   ],

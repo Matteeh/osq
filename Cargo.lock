@@ -763,6 +763,7 @@ dependencies = [
  "osq-feature-capability",
  "osq-feature-docs",
  "osq-feature-doctor",
+ "osq-feature-export",
  "osq-feature-inbox",
  "osq-feature-init",
  "osq-feature-land",
@@ -857,6 +858,16 @@ dependencies = [
  "osq-kernel-storage",
  "osq-kernel-vcs",
  "serde_json",
+]
+
+[[package]]
+name = "osq-feature-export"
+version = "0.4.0"
+dependencies = [
+ "osq-core",
+ "osq-kernel-config",
+ "osq-kernel-storage",
+ "osq-kernel-vcs",
 ]
 
 [[package]]
