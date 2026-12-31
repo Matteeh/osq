@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use osq_core::event::RegressionReason;
 use osq_core::{FeatureError, StackCut, parse_change_id};
 use osq_kernel_config::{Config, load_config};
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_vcs::{GitVcs, project_git_root, read_stack_cut, stacked_root};
 
 use super::failed;
@@ -31,12 +32,7 @@ pub(crate) fn run(root: &Path, query: &str) -> Result<String, FeatureError> {
     let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
     let (folder, copy) = find(&stacked_root(&config.vcs, &repo, &home), query)?;
     let id = stack::id(&folder);
-    if copy
-        .join(".run")
-        .join("regressed")
-        .join("change.md")
-        .exists()
-    {
+    if ChangeState::at(&copy).has(StateRecord::Regressed("change")) {
         return Err(failed(&format!(
             "{folder} is halted; approve {query} again"
         )));

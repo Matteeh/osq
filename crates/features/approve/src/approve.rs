@@ -14,15 +14,14 @@ mod steering;
 pub(crate) mod text;
 mod worktree;
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::{FeatureError, parse_change_id};
 use osq_kernel_config::{Config, load_config};
 use osq_kernel_specs::{SpecFinding, read_notices, validate_change, validate_merged_change};
 use osq_kernel_storage::{
-    ChangeEntry, Location, StorageError, change_folder_seal, changes_named, find_change,
-    read_change, write_durable,
+    ChangeEntry, ChangeState, Location, StateRecord, change_folder_seal, changes_named,
+    find_change, read_change,
 };
 use osq_kernel_vcs::project_git_root;
 
@@ -162,7 +161,7 @@ fn approve_found(
         return worktree::approve(root, entry, seal.as_str(), config, repo, kept.as_deref());
     }
     first::record(&entry.path, &entry.path, seal.as_str())?;
-    write_marker(&entry.path, seal.as_str()).map_err(|error| failed(&error.to_string()))?;
+    write_marker(&entry.path, seal.as_str())?;
     Ok(text::approved(&entry.folder, seal.as_str()))
 }
 
@@ -218,13 +217,9 @@ fn refuse_steering(
 ///
 /// Implements: rust-approve/steering-refusal
 fn task_running(entry: &ChangeEntry, snapshot: &osq_kernel_storage::ChangeSnapshot) -> bool {
+    let state = ChangeState::at(&entry.path);
     snapshot.tasks.iter().any(|task| {
-        entry
-            .path
-            .join(".run")
-            .join("running")
-            .join(format!("{}.pid", task.id))
-            .exists()
+        state.has(StateRecord::Running(task.id.as_str()))
             && task.markers.regressed.is_none()
             && !task.done
             && task.markers.dead.is_none()
@@ -270,22 +265,20 @@ fn failed(message: &str) -> FeatureError {
     FeatureError::failed("approve", message)
 }
 
-/// Writes `seal` and a newline to the change folder's `.run/approved`.
+/// Writes `seal` and a newline to the change's approval record.
 ///
 /// # Errors
 ///
-/// Returns a storage read error naming the folder or marker that cannot be
-/// created or written.
+/// Returns a `Failed` error naming the change whose approval cannot be written.
 ///
 /// Implements: rust-approve/approval-marker
 /// Implements: rust-storage/marker-writes
-fn write_marker(folder: &Path, seal: &str) -> Result<(), StorageError> {
-    let run = folder.join(".run");
-    fs::create_dir_all(&run).map_err(|source| StorageError::Read {
-        path: run.clone(),
-        source,
-    })?;
-    let path = run.join("approved");
-    write_durable(&path, format!("{seal}\n").as_bytes())
-        .map_err(|source| StorageError::Read { path, source })
+fn write_marker(folder: &Path, seal: &str) -> Result<(), FeatureError> {
+    let name = folder
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or_default();
+    ChangeState::at(folder)
+        .write(StateRecord::Approval, &format!("{seal}\n"))
+        .map_err(|error| failed(&format!("cannot write the approval of {name}: {error}")))
 }

@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeTree, TreeCandidate, change_trees, list_changes, list_tree_changes,
+    ChangeEntry, ChangeState, ChangeTree, TreeCandidate, change_trees, list_changes,
+    list_tree_changes,
 };
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree};
 
@@ -77,7 +78,7 @@ fn approved(worktree: &Worktree) -> bool {
         return false;
     };
     let changes = Path::new(&worktree.path).join("openspec").join("changes");
-    let marker = |path: &Path| path.join(".run").join("approved").is_file();
+    let marker = |path: &Path| ChangeState::at(path).is_approved();
     marker(&changes.join(folder)) || marker(&changes.join("archive").join(folder))
 }
 

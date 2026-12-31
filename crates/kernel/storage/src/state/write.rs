@@ -46,6 +46,38 @@ impl ChangeState {
         self.append_event(stream, event)
     }
 
+    /// Forgets everything osq recorded about the change except its manifest and plan log.
+    ///
+    /// A change without a `.run/` folder stays as it is.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of reading `.run/` or of removing one of its entries.
+    ///
+    /// Implements: rust-storage/record-writes
+    pub fn reset_to_draft(&self) -> io::Result<()> {
+        let run = self.folder().join(".run");
+        let entries = match fs::read_dir(&run) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        let manifest = self.folder().join(StateRecord::Manifest.path());
+        let plan_log = self.folder().join(StateRecord::PlanLog.path());
+        for entry in entries {
+            let path = entry?.path();
+            if path == manifest || path == plan_log {
+                continue;
+            }
+            if path.is_dir() {
+                fs::remove_dir_all(&path)?;
+            } else {
+                fs::remove_file(&path)?;
+            }
+        }
+        Ok(())
+    }
+
     /// Gives the highest attempt number a kept file of `record` has.
     ///
     /// Gives zero when there is none.

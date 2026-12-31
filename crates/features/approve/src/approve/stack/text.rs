@@ -7,7 +7,7 @@ use osq_kernel_vcs::Awaited;
 
 use crate::approve::worktree::text::change_id;
 
-/// The copy's `.run/stacked-on` body, with no newline after its last line.
+/// The copy's stacked-on record body, with no newline after its last line.
 ///
 /// Implements: rust-approve/stacked-approval
 pub(super) fn stacked_on(awaited: &[Awaited]) -> String {

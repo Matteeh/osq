@@ -43,84 +43,42 @@ struct RecordRow {
     file: &'static str,
 }
 
+/// One row of the "Change records" table.
+fn row(name: &'static str, record: StateRecord<'static>, file: &'static str) -> RecordRow {
+    RecordRow { name, record, file }
+}
+
 /// Every row of the "Change records" table, in its order.
 fn record_rows() -> Vec<RecordRow> {
     vec![
-        RecordRow {
-            name: "Approval",
-            record: StateRecord::Approval,
-            file: ".run/approved",
-        },
-        RecordRow {
-            name: "Done",
-            record: StateRecord::Done("2"),
-            file: ".run/done/2",
-        },
-        RecordRow {
-            name: "Running",
-            record: StateRecord::Running("2"),
-            file: ".run/running/2.pid",
-        },
-        RecordRow {
-            name: "Dead",
-            record: StateRecord::Dead("2"),
-            file: ".run/dead/2.md",
-        },
-        RecordRow {
-            name: "DeadPatch",
-            record: StateRecord::DeadPatch("2"),
-            file: ".run/dead/2.patch",
-        },
-        RecordRow {
-            name: "Regressed",
-            record: StateRecord::Regressed("change"),
-            file: ".run/regressed/change.md",
-        },
-        RecordRow {
-            name: "Result",
-            record: StateRecord::Result("2"),
-            file: ".run/results/2.md",
-        },
-        RecordRow {
-            name: "Rejection",
-            record: StateRecord::Rejection,
-            file: ".run/rejected.md",
-        },
-        RecordRow {
-            name: "PlanLog",
-            record: StateRecord::PlanLog,
-            file: ".run/plan.jsonl",
-        },
-        RecordRow {
-            name: "PlanRun",
-            record: StateRecord::PlanRun,
-            file: ".run/plan-run.md",
-        },
-        RecordRow {
-            name: "Base",
-            record: StateRecord::Base,
-            file: ".run/base",
-        },
-        RecordRow {
-            name: "RequirementsBase",
-            record: StateRecord::RequirementsBase,
-            file: ".run/requirements-base",
-        },
-        RecordRow {
-            name: "StackedOn",
-            record: StateRecord::StackedOn,
-            file: ".run/stacked-on",
-        },
-        RecordRow {
-            name: "Pause",
-            record: StateRecord::Pause,
-            file: ".run/paused.md",
-        },
-        RecordRow {
-            name: "Manifest",
-            record: StateRecord::Manifest,
-            file: ".run/manifest.json",
-        },
+        row("Approval", StateRecord::Approval, ".run/approved"),
+        row("Done", StateRecord::Done("2"), ".run/done/2"),
+        row("Running", StateRecord::Running("2"), ".run/running/2.pid"),
+        row("Dead", StateRecord::Dead("2"), ".run/dead/2.md"),
+        row(
+            "DeadPatch",
+            StateRecord::DeadPatch("2"),
+            ".run/dead/2.patch",
+        ),
+        row(
+            "Regressed",
+            StateRecord::Regressed("change"),
+            ".run/regressed/change.md",
+        ),
+        row("Result", StateRecord::Result("2"), ".run/results/2.md"),
+        row("Rejection", StateRecord::Rejection, ".run/rejected.md"),
+        row("PlanLog", StateRecord::PlanLog, ".run/plan.jsonl"),
+        row("PlanRun", StateRecord::PlanRun, ".run/plan-run.md"),
+        row("Base", StateRecord::Base, ".run/base"),
+        row(
+            "RequirementsBase",
+            StateRecord::RequirementsBase,
+            ".run/requirements-base",
+        ),
+        row("StackedOn", StateRecord::StackedOn, ".run/stacked-on"),
+        row("Pause", StateRecord::Pause, ".run/paused.md"),
+        row("Manifest", StateRecord::Manifest, ".run/manifest.json"),
+        row("Approver", StateRecord::Approver, ".run/approver"),
     ]
 }
 

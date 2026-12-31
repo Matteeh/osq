@@ -1,21 +1,20 @@
 //! Writing a stacked approval's halt: its marker, its event and its tail.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, event_line};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason};
 use osq_kernel_config::Config;
-use osq_kernel_storage::{append_line, write_durable};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 use crate::reject::time;
 
-/// Writes `.run/regressed/change.md` and appends the change stream's
+/// Writes the change's regressed record and appends the change stream's
 /// `regressed` event, both with the tail the config's limits keep.
 ///
 /// # Errors
 ///
-/// Returns a `Failed` error with the command `approve` when the marker or the
+/// Returns a `Failed` error with the command `approve` when the record or the
 /// event cannot be written.
 ///
 /// Implements: rust-approve/stacked-cut
@@ -31,24 +30,7 @@ pub(super) fn record(
         config.limits.marker_output_lines,
         config.limits.marker_line_chars,
     );
-    write_marker(folder, reason, &kept)?;
-    append_event(folder, reason, &kept)
-}
-
-/// Writes the change's regressed marker with `reason` and the kept `detail`.
-fn write_marker(folder: &Path, reason: RegressionReason, detail: &str) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("regressed");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join("change.md");
-    let content = format!("---\nreason: {}\n---\n{detail}\n", reason.as_str());
-    write_durable(&path, content.as_bytes()).map_err(|error| failed(&path, &error))
-}
-
-/// Appends the halt event to the change's `.run/events/change.jsonl`.
-fn append_event(folder: &Path, reason: RegressionReason, detail: &str) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| failed(&dir, &error))?;
-    let path = dir.join("change.jsonl");
+    let content = format!("---\nreason: {}\n---\n{kept}\n", reason.as_str());
     let envelope = Envelope {
         timestamp: time::now(),
         event: Event::Regressed(RegressedData {
@@ -64,12 +46,20 @@ fn append_event(folder: &Path, reason: RegressionReason, detail: &str) -> Result
             current_hash: None,
             recorded_resolver: None,
             current_resolver: None,
-            output: Some(detail.to_owned()),
+            output: Some(kept),
             timed_out: None,
             verification_passed: None,
         }),
     };
-    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&path, &error))
+    let path = folder.join(StateRecord::Regressed("change").path());
+    ChangeState::at(folder)
+        .write_with_event(
+            StateRecord::Regressed("change"),
+            &content,
+            EventStream::Change,
+            &envelope,
+        )
+        .map_err(|error| failed(&path, &error))
 }
 
 /// The recorded detail, trimmed to the limits, as `tailVerifyOutput` keeps it.

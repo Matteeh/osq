@@ -1,7 +1,6 @@
 //! Running `reject`: read arguments, read the config, find the change, reject it.
 
 mod args;
-mod eligibility;
 mod markers;
 mod record;
 pub(crate) mod stacked;
@@ -206,7 +205,7 @@ fn refuse_destination(root: &Path, destination: &Path, folder: &str) -> Result<(
 ///
 /// Implements: rust-approve/reject-refusals
 fn refuse_running(folder: &str, markers: &markers::Markers) -> Result<(), FeatureError> {
-    if eligibility::running(markers) {
+    if markers.running {
         Err(failed(text::running(folder)))
     } else {
         Ok(())
@@ -222,7 +221,7 @@ fn refuse_healthy(
     markers: &markers::Markers,
     in_circle: bool,
 ) -> Result<(), FeatureError> {
-    if eligibility::approved(markers) && !eligibility::failed(markers) && !in_circle {
+    if markers.approved && !markers.failed && !in_circle {
         Err(failed(text::healthy(folder)))
     } else {
         Ok(())

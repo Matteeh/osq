@@ -8,7 +8,7 @@ use std::path::Path;
 
 use osq_core::{FeatureError, scope_covers_path};
 use osq_kernel_config::{Config, ManualEdits};
-use osq_kernel_storage::{ChangeSnapshot, TaskFile};
+use osq_kernel_storage::{ChangeSnapshot, StateRecord, TaskFile};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{ApproveOptions, failed};
@@ -113,7 +113,7 @@ fn claim(vcs: &GitVcs, folder: &str) -> Result<Option<String>, FeatureError> {
     if !exists {
         return Ok(None);
     }
-    let record = format!("openspec/changes/rejected/{folder}/.run/rejected.md");
+    let record = StateRecord::Rejection.path_in(&format!("openspec/changes/rejected/{folder}"));
     let checked_out = vcs
         .worktree_list()
         .map_err(|error| failed(&error.to_string()))?

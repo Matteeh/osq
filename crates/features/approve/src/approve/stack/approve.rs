@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
-use osq_kernel_storage::{ChangeEntry, write_durable};
+use osq_kernel_storage::{ChangeEntry, ChangeState, StateRecord};
 use osq_kernel_vcs::{Awaited, GitVcs, Vcs, stacked_root};
 
 use super::super::{failed, first, worktree};
@@ -37,8 +37,8 @@ pub(crate) fn approve(
     worktree::copy::replace(&entry.path, &target).map_err(|error| failed(&error.to_string()))?;
     first::record(&entry.path, &target, seal)?;
     worktree::markers::write_stacked(&target, seal, &checkout).map_err(|error| failed(&error))?;
-    let stacked_on = target.join(".run/stacked-on");
-    write_durable(&stacked_on, text::stacked_on(awaited).as_bytes())
+    ChangeState::at(&target)
+        .write(StateRecord::StackedOn, &text::stacked_on(awaited))
         .map_err(|error| failed(&error.to_string()))?;
     remove_checkout(&checkout, &entry.path, &entry.folder)?;
     Ok(text::approved(&entry.folder, seal, kept, awaited, &stacked))

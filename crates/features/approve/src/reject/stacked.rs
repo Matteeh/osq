@@ -1,16 +1,13 @@
 //! Withdrawing a stacked approval: restore its draft and remove the stacked tree.
 
-use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
 use osq_kernel_config::Config;
+use osq_kernel_storage::ChangeState;
 use osq_kernel_vcs::{GitVcs, Vcs, stacked_root};
-
-/// The `.run/` entries a restored draft keeps, as TypeScript's `restoreStackedDraft` does.
-const KEEP: [&str; 2] = ["manifest.json", "plan.jsonl"];
 
 /// The folders directly under the stacked approvals root, or none when the
 /// home is unset or the root cannot be read.
@@ -64,32 +61,8 @@ pub(crate) fn withdraw(root: &Path, stacked: &Path, folder: &str) -> io::Result<
     let source = stacked.join("openspec").join("changes").join(folder);
     remove(&target)?;
     copy(&source, &target)?;
-    prune(&target.join(".run"))?;
+    ChangeState::at(&target).reset_to_draft()?;
     remove(stacked)
-}
-
-/// Removes every `.run/` entry the restored draft does not keep.
-///
-/// Implements: rust-approve/stacked-rejection
-fn prune(run: &Path) -> io::Result<()> {
-    let Ok(entries) = fs::read_dir(run) else {
-        return Ok(());
-    };
-    for entry in entries {
-        let entry = entry?;
-        if keep(&entry.file_name()) {
-            continue;
-        }
-        remove(&entry.path())?;
-    }
-    Ok(())
-}
-
-/// Whether a `.run/` entry name is one a restored draft keeps.
-///
-/// Implements: rust-approve/stacked-rejection
-fn keep(name: &OsStr) -> bool {
-    KEEP.iter().any(|kept| name == OsStr::new(kept))
 }
 
 /// Removes a file or folder, treating a missing path as nothing to remove.

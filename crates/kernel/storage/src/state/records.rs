@@ -51,6 +51,8 @@ pub enum StateRecord<'a> {
     Pause,
     /// The change's manifest, `.run/manifest.json`.
     Manifest,
+    /// The change's approver, `.run/approver`.
+    Approver,
 }
 
 impl<'a> StateRecord<'a> {
@@ -74,6 +76,7 @@ impl<'a> StateRecord<'a> {
             Self::StackedOn => ("", "stacked-on", ""),
             Self::Pause => ("", "paused", ".md"),
             Self::Manifest => ("", "manifest", ".json"),
+            Self::Approver => ("", "approver", ""),
         }
     }
 
@@ -142,6 +145,7 @@ impl<'a> StateRecord<'a> {
                 Self::StackedOn,
                 Self::Pause,
                 Self::Manifest,
+                Self::Approver,
             ]
             .into_iter()
             .find(|record| record.path() == path),

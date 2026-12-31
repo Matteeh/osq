@@ -3008,6 +3008,7 @@ be an enum exported from the crate root that derives `Clone`, `Copy`, `Debug`,
 | `StackedOn` | `.run/stacked-on` |
 | `Pause` | `.run/paused.md` |
 | `Manifest` | `.run/manifest.json` |
+| `Approver` | `.run/approver` |
 
 - `ChangeState::has(&self, record: StateRecord<'_>) -> bool` gives whether the record exists.
 - `ChangeState::read(&self, record: StateRecord<'_>) -> Option<String>` gives its text unchanged, and none when it is missing or not UTF-8.
@@ -3143,10 +3144,15 @@ is no error, and any other error is given to the caller.
 
 - `write(&self, record: StateRecord<'_>, text: &str) -> io::Result<()>` replaces the record with `text` through `write_durable`, and creates its folder when it is missing.
 - `write_with_event(&self, record, text, stream: EventStream<'_>, event: &Envelope) -> io::Result<()>` writes the record and then appends the event. When the record cannot be written, no event is appended.
+- `reset_to_draft(&self) -> io::Result<()>` forgets everything osq recorded about the change except the `Manifest` and `PlanLog` records, so the change is a draft again. A change without records stays as it is.
 
 #### Scenario: A record with its event
 - **WHEN** a test writes `first` as the `Dead` record of task 2, and then `second` with a `dead` event for the stream of task 2, and does the second call again for a change where a folder is at the record's path
 - **THEN** the first change's record is `second` and its stream holds the event's line, and the other change's call gives an error and its stream does not exist
+
+#### Scenario: A draft again
+- **WHEN** a test calls `reset_to_draft` for a change without records, then writes its `Manifest`, `PlanLog`, `Approval`, `StackedOn`, `Done("1")` and `Regressed("change")` records and one event, and calls it again
+- **THEN** both calls succeed, and the change's `.run/` then holds only `manifest.json` and `plan.jsonl`, with their texts
 
 ### Requirement: Kept attempts
 `ChangeState` SHALL keep the records of an ended attempt beside the next one's:

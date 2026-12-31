@@ -1,13 +1,13 @@
 //! Sealing a steered change, appending its `approved` event and committing it.
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{ApprovedData, Envelope, Event, event_line};
+use osq_core::event::{ApprovedData, Envelope, Event};
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeSnapshot, ChangeTree, append_line, change_folder_seal,
+    ChangeEntry, ChangeSnapshot, ChangeState, ChangeTree, EventStream, StateRecord,
+    change_folder_seal,
 };
 use osq_kernel_vcs::{GitVcs, Vcs};
 
@@ -40,14 +40,26 @@ pub(crate) fn approve(
     if worktree.is_some() && config.vcs.author.is_none() {
         return Err(failed("vcs.author is required when vcs.enabled is true"));
     }
-    let saved = SealFiles::snapshot(&entry.path);
-    super::write_marker(&entry.path, seal.as_str()).map_err(|error| failed(&error.to_string()))?;
-    append_event(&entry.path, seal.as_str(), triggers)?;
+    let state = ChangeState::at(&entry.path);
+    let saved = state.copy(&[StateRecord::Approval], &[EventStream::Change]);
+    state
+        .write_with_event(
+            StateRecord::Approval,
+            &format!("{}\n", seal.as_str()),
+            EventStream::Change,
+            &approved_event(seal.as_str(), triggers),
+        )
+        .map_err(|error| {
+            failed(&format!(
+                "cannot write the approval of {}: {error}",
+                entry.folder
+            ))
+        })?;
     if let Some((worktree, checkout)) = worktree.zip(repo)
         && let Err(error) = worktree::commit_recorded(checkout, worktree, &entry.folder, config)
         && !landed(worktree, &entry.folder, seal.as_str(), config)
     {
-        saved.restore(&entry.path)?;
+        state.put_back(&saved);
         return Err(failed(&text::commit_failed(
             worktree,
             &entry.folder,
@@ -74,67 +86,31 @@ pub(super) fn continues_from(snapshot: &ChangeSnapshot) -> Option<String> {
         .map(|task| task.id.to_string())
 }
 
-/// Whether HEAD holds `seal` at the change folder's `.run/approved`.
+/// Whether HEAD holds `seal` at the change folder's approval record.
 ///
 /// Implements: rust-approve/steered-approval
 fn landed(worktree: &Path, folder: &str, seal: &str, config: &Config) -> bool {
-    let path = format!("openspec/changes/{folder}/.run/approved");
+    let path = StateRecord::Approval.path_in(&format!("openspec/changes/{folder}"));
     GitVcs::new(worktree)
         .with_timeouts(&config.timeouts)
         .show("HEAD", &path)
         .is_ok_and(|text| text.is_some_and(|text| text.trim() == seal.trim()))
 }
 
-/// The two seal files a failed commit puts back.
-struct SealFiles {
-    /// `.run/approved`'s bytes, or none when it was absent.
-    approved: Option<Vec<u8>>,
-    /// `.run/events/change.jsonl`'s bytes, or none when it was absent.
-    events: Option<Vec<u8>>,
-}
-
-impl SealFiles {
-    /// Reads both seal files before the approval writes them.
-    ///
-    /// Implements: rust-approve/steered-approval
-    fn snapshot(folder: &Path) -> Self {
-        let run = folder.join(".run");
-        Self {
-            approved: fs::read(run.join("approved")).ok(),
-            events: fs::read(run.join("events").join("change.jsonl")).ok(),
-        }
+/// The `approved` event naming the seal and each trigger's target.
+fn approved_event(seal: &str, triggers: &[Trigger]) -> Envelope {
+    let targets = triggers
+        .iter()
+        .map(|trigger| trigger.target.clone())
+        .collect();
+    Envelope {
+        timestamp: time::now(),
+        event: Event::Approved(ApprovedData {
+            hash: seal.to_owned(),
+            targets,
+            plan_edited_at: None,
+        }),
     }
-
-    /// Puts both seal files back, removing one that was absent.
-    ///
-    /// # Errors
-    ///
-    /// Returns a `Failed` error with the command `approve` when a file cannot
-    /// be written or removed.
-    ///
-    /// Implements: rust-approve/steered-approval
-    fn restore(&self, folder: &Path) -> Result<(), FeatureError> {
-        let run = folder.join(".run");
-        restore(&run.join("approved"), self.approved.as_deref())?;
-        restore(
-            &run.join("events").join("change.jsonl"),
-            self.events.as_deref(),
-        )
-    }
-}
-
-/// Writes one file's bytes back, or removes the file when it had none.
-///
-/// Implements: rust-approve/steered-approval
-fn restore(path: &Path, bytes: Option<&[u8]>) -> Result<(), FeatureError> {
-    let Some(bytes) = bytes else {
-        fs::remove_file(path).ok();
-        return Ok(());
-    };
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| write_error(parent, &error))?;
-    }
-    fs::write(path, bytes).map_err(|error| write_error(path, &error))
 }
 
 /// Appends one `approved` event naming the seal and each trigger's target.
@@ -145,18 +121,7 @@ pub(super) fn append_event(
     seal: &str,
     triggers: &[Trigger],
 ) -> Result<(), FeatureError> {
-    let targets = triggers
-        .iter()
-        .map(|trigger| trigger.target.clone())
-        .collect();
-    append(
-        folder,
-        ApprovedData {
-            hash: seal.to_owned(),
-            targets,
-            plan_edited_at: None,
-        },
-    )
+    append_envelope(folder, &approved_event(seal, triggers))
 }
 
 /// Appends one `approved` event with the time now to the change's stream.
@@ -164,19 +129,24 @@ pub(super) fn append_event(
 /// Implements: rust-approve/steered-approval
 /// Implements: rust-approve/approval-time
 pub(super) fn append(folder: &Path, data: ApprovedData) -> Result<(), FeatureError> {
-    let dir = folder.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| write_error(&dir, &error))?;
-    let path = dir.join("change.jsonl");
     let envelope = Envelope {
         timestamp: time::now(),
         event: Event::Approved(data),
     };
-    append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
+    append_envelope(folder, &envelope)
+}
+
+/// Appends one event envelope to the change's stream.
+fn append_envelope(folder: &Path, envelope: &Envelope) -> Result<(), FeatureError> {
+    let path = EventStream::Change.path_in(&folder.to_string_lossy());
+    ChangeState::at(folder)
+        .append_event(EventStream::Change, envelope)
+        .map_err(|error| write_error(&path, &error))
 }
 
 /// The failed error for a path that could not be written.
 ///
 /// Implements: rust-approve/steered-approval
-fn write_error(path: &Path, error: &std::io::Error) -> FeatureError {
-    failed(&format!("cannot write {}: {error}", path.display()))
+fn write_error(path: &str, error: &std::io::Error) -> FeatureError {
+    failed(&format!("cannot write {path}: {error}"))
 }

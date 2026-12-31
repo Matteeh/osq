@@ -9,8 +9,8 @@ use osq_core::event::{AutoSteerOutcome, PlanLintOutcome};
 use osq_core::{Envelope, Event, FeatureError};
 use osq_kernel_config::load_config;
 use osq_kernel_storage::{
-    ItemApproval, frontmatter_string, item_approval, read_autopilot_marker, read_autopilot_stop,
-    read_plan_run, read_queue_approval, write_autopilot_marker,
+    ChangeState, ItemApproval, frontmatter_string, item_approval, read_autopilot_marker,
+    read_autopilot_stop, read_plan_run, read_queue_approval, write_autopilot_marker,
 };
 
 use super::{ApproveOptions, failed, run_approve};
@@ -37,7 +37,7 @@ pub(crate) fn react(root: &Path, change: &Path, envelope: &Envelope) -> Result<(
     if !config.autopilot.enabled || read_autopilot_stop(root).is_some() {
         return Ok(());
     }
-    if change.join(".run").join("approved").exists() {
+    if ChangeState::at(change).is_approved() {
         return Ok(());
     }
     let Some(marker) = read_autopilot_marker(change) else {

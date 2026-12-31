@@ -1,15 +1,14 @@
 //! Reopening the tasks a default-branch conflict touches.
 
 use std::fmt::Write as _;
-use std::fs;
 use std::path::Path;
 
 use osq_core::FeatureError;
-use osq_core::event::{Envelope, Event, FailureReason, RetryData, event_line};
+use osq_core::event::{Envelope, Event, FailureReason, RetryData};
 use osq_core::scope_covers_path;
 use osq_kernel_config::Config;
 use osq_kernel_specs::read_task_file;
-use osq_kernel_storage::{ChangeSnapshot, append_line};
+use osq_kernel_storage::{ChangeSnapshot, ChangeState, EventStream, StateRecord};
 use osq_kernel_sync::{SyncOutcome, SyncRequest, SyncStop, sync_change_taking_default};
 
 use super::{failed, is_at_or_under, record_commit, record_stop};
@@ -22,7 +21,7 @@ struct Task {
     id: String,
     /// The task file's scope entries.
     scope: Vec<String>,
-    /// Whether `.run/done/<id>` exists.
+    /// Whether the task's done record exists.
     done: bool,
 }
 
@@ -107,8 +106,7 @@ pub(super) fn handle(
     }
     for id in &picked.reopened {
         let ordinal = ordinal(change, id);
-        retain_done(change, id, ordinal)?;
-        append_retry(change, id, ordinal)?;
+        reopen(change, id, ordinal)?;
     }
     Ok(Reopened {
         paths: stop.conflicts.clone(),
@@ -220,56 +218,18 @@ fn planning_message(folder: &str, paths: &[String], default: &str) -> String {
 ///
 /// Implements: rust-approve/conflict-reopen
 fn ordinal(change: &Path, id: &str) -> u64 {
-    let run = change.join(".run");
-    retained(&run.join("dead"), id, ".md")
-        .max(retained(&run.join("regressed"), id, ".md"))
-        .max(retained(&run.join("done"), id, ""))
+    let state = ChangeState::at(change);
+    state
+        .last_kept(StateRecord::Dead(id))
+        .max(state.last_kept(StateRecord::Regressed(id)))
+        .max(state.last_kept(StateRecord::Done(id)))
         + 1
 }
 
-/// The highest retained `<id>.<k><suffix>` under `dir`, or zero.
+/// Keeps the task's done record as `ordinal` and appends its `retry` event.
 ///
 /// Implements: rust-approve/conflict-reopen
-fn retained(dir: &Path, id: &str, suffix: &str) -> u64 {
-    let prefix = format!("{id}.");
-    let Ok(entries) = fs::read_dir(dir) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| {
-            let rest = name.strip_prefix(&prefix)?;
-            rest.strip_suffix(suffix)
-                .filter(|digits| digits.bytes().all(|byte| byte.is_ascii_digit()))
-                .and_then(|digits| digits.parse().ok())
-        })
-        .max()
-        .unwrap_or(0)
-}
-
-/// Renames `.run/done/<id>` to `.run/done/<id>.<ordinal>`.
-///
-/// Implements: rust-approve/conflict-reopen
-fn retain_done(change: &Path, id: &str, ordinal: u64) -> Result<(), FeatureError> {
-    let done = change.join(".run").join("done");
-    let from = done.join(id);
-    let to = done.join(format!("{id}.{ordinal}"));
-    fs::rename(&from, &to).map_err(|error| {
-        failed(&format!(
-            "cannot rename {} to {}: {error}",
-            from.display(),
-            to.display()
-        ))
-    })
-}
-
-/// Appends the reopened task's `retry` event with the current time.
-///
-/// Implements: rust-approve/conflict-reopen
-fn append_retry(change: &Path, id: &str, ordinal: u64) -> Result<(), FeatureError> {
-    let dir = change.join(".run").join("events");
-    fs::create_dir_all(&dir).map_err(|error| write_error(&dir, &error))?;
+fn reopen(change: &Path, id: &str, ordinal: u64) -> Result<(), FeatureError> {
     let envelope = Envelope {
         timestamp: time::now(),
         event: Event::Retry(RetryData {
@@ -279,13 +239,13 @@ fn append_retry(change: &Path, id: &str, ordinal: u64) -> Result<(), FeatureErro
             automatic: None,
         }),
     };
-    let path = dir.join(format!("{id}.jsonl"));
-    append_line(&path, &event_line(&envelope)).map_err(|error| write_error(&path, &error))
-}
-
-/// The failed error for a path that could not be written.
-///
-/// Implements: rust-approve/conflict-reopen
-fn write_error(path: &Path, error: &std::io::Error) -> FeatureError {
-    failed(&format!("cannot write {}: {error}", path.display()))
+    ChangeState::at(change)
+        .keep(
+            &[StateRecord::Done(id)],
+            ordinal,
+            EventStream::Task(id),
+            &envelope,
+        )
+        .map_err(|error| failed(&format!("cannot reopen task {id}: {error}")))?;
+    Ok(())
 }

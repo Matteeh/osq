@@ -1,12 +1,11 @@
-//! The worktree copy's `.run` approval and provenance lines.
+//! The worktree copy's approval and provenance records.
 
-use std::fs;
 use std::path::Path;
 
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
-/// Writes `.run/approved`, `.run/base` and `.run/approver` into `folder`.
+/// Writes the approval, base and approver records into `folder`.
 ///
 /// # Errors
 ///
@@ -20,20 +19,22 @@ pub(crate) fn write(
     base: Option<&str>,
     vcs: &GitVcs,
 ) -> Result<(), String> {
-    let run = folder.join(".run");
-    fs::create_dir_all(&run).map_err(|error| error.to_string())?;
-    write_durable(&run.join("approved"), format!("{seal}\n").as_bytes())
+    let state = ChangeState::at(folder);
+    state
+        .write(StateRecord::Approval, &format!("{seal}\n"))
         .map_err(|error| error.to_string())?;
-    write_durable(
-        &run.join("base"),
-        format!("{}\n", base.unwrap_or_default()).as_bytes(),
-    )
-    .map_err(|error| error.to_string())?;
-    write_durable(&run.join("approver"), approver(vcs)?.as_bytes())
+    state
+        .write(
+            StateRecord::Base,
+            &format!("{}\n", base.unwrap_or_default()),
+        )
+        .map_err(|error| error.to_string())?;
+    state
+        .write(StateRecord::Approver, &approver(vcs)?)
         .map_err(|error| error.to_string())
 }
 
-/// Writes `.run/approved` and `.run/approver` into a stacked copy, no `.run/base`.
+/// Writes the approval and approver records into a stacked copy, no base record.
 ///
 /// # Errors
 ///
@@ -42,11 +43,12 @@ pub(crate) fn write(
 /// Implements: rust-approve/stacked-approval
 /// Implements: rust-storage/marker-writes
 pub(crate) fn write_stacked(folder: &Path, seal: &str, vcs: &GitVcs) -> Result<(), String> {
-    let run = folder.join(".run");
-    fs::create_dir_all(&run).map_err(|error| error.to_string())?;
-    write_durable(&run.join("approved"), format!("{seal}\n").as_bytes())
+    let state = ChangeState::at(folder);
+    state
+        .write(StateRecord::Approval, &format!("{seal}\n"))
         .map_err(|error| error.to_string())?;
-    write_durable(&run.join("approver"), approver(vcs)?.as_bytes())
+    state
+        .write(StateRecord::Approver, &approver(vcs)?)
         .map_err(|error| error.to_string())
 }
 

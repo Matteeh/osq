@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use osq_core::{DependencyState, parse_stacked_on};
 use osq_kernel_config::Config;
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs, read_dependency_state, stacked_root};
 
 use crate::approve::worktree;
@@ -46,8 +46,9 @@ pub(super) fn cut(
     if let Some(command) = &config.vcs.prepare {
         worktree::prepare::run(&worktree, command, &config.timeouts)?;
     }
+    let approved = StateRecord::Approval.path_in(&format!("openspec/changes/{folder}"));
     if !checkout
-        .path_exists(&branch, &format!("openspec/changes/{folder}/.run/approved"))
+        .path_exists(&branch, &approved)
         .map_err(|error| error.to_string())?
     {
         write_copy(&folder, copy, &worktree, config, checkout, repo, home)?;
@@ -109,7 +110,7 @@ fn add_worktree(
 }
 
 /// Replaces the worktree's change folder with `copy`, drops unapproved overlap
-/// lines, writes `.run/base` and commits it.
+/// lines, writes the base record and commits it.
 fn write_copy(
     folder: &str,
     copy: &Path,
@@ -127,7 +128,7 @@ fn write_copy(
         .map_err(|error| error.to_string())
 }
 
-/// Drops every overlap line of `target`'s `.run/stacked-on` whose folder reads
+/// Drops every overlap line of `target`'s stacked-on record whose folder reads
 /// unapproved, keeping every other byte and writing nothing when none is
 /// dropped.
 ///
@@ -139,8 +140,8 @@ fn drop_unapproved_overlaps(
     repo: &Path,
     home: &Path,
 ) -> Result<(), String> {
-    let path = target.join(".run/stacked-on");
-    let Ok(text) = fs::read_to_string(&path) else {
+    let state = ChangeState::at(target);
+    let Some(text) = state.read(StateRecord::StackedOn) else {
         return Ok(());
     };
     let mut kept = String::with_capacity(text.len());
@@ -171,19 +172,21 @@ fn drop_unapproved_overlaps(
         }
     }
     if dropped {
-        write_durable(&path, kept.as_bytes()).map_err(|error| error.to_string())?;
+        state
+            .write(StateRecord::StackedOn, &kept)
+            .map_err(|error| error.to_string())?;
     }
     Ok(())
 }
 
-/// Writes the worktree's HEAD commit and a newline to `target`'s `.run/base`.
+/// Writes the worktree's HEAD commit and a newline to `target`'s base record.
 fn write_base(target: &Path, worktree: &Path, config: &Config) -> Result<(), String> {
     let head = GitVcs::new(worktree)
         .with_timeouts(&config.timeouts)
         .head()
         .map_err(|error| error.to_string())?;
-    let run = target.join(".run");
-    fs::create_dir_all(&run).map_err(|error| error.to_string())?;
     let base = format!("{}\n", head.sha.unwrap_or_default());
-    write_durable(&run.join("base"), base.as_bytes()).map_err(|error| error.to_string())
+    ChangeState::at(target)
+        .write(StateRecord::Base, &base)
+        .map_err(|error| error.to_string())
 }

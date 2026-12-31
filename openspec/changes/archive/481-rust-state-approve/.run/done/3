@@ -1,0 +1,17 @@
+---
+scope_resolver: 2
+scope_hash: sha256:cb9b5dd8c6a09c2cce93e8d48c955965a0c7391ba5de736316845842191c4dc6
+exit_code: 0
+scope_files:
+  crates/features/approve/src/reject.rs: sha256:0f76a3e919e7c869ac938d1f793a6c9110a5995951cb9bd7158b0b41535e496f
+  crates/features/approve/src/reject/args.rs: sha256:337512389178995dfcc50b7a4e8c4d4ade9b169a6428d1c492bf831ac51c32cd
+  crates/features/approve/src/reject/markers.rs: sha256:76465eb8e08b8d938d9781a1fd7dc18a39df64cebab05e9a3c00751580403b0b
+  crates/features/approve/src/reject/record.rs: sha256:b374aaf3c6aec469e30ba30ca64826936169e4ac0fd25a012326cc316dbde7c0
+  crates/features/approve/src/reject/stacked.rs: sha256:945f708762ad8e1ab1eb2ab4f15921183249fb7c664b55feb3b60ec02e142463
+  crates/features/approve/src/reject/text.rs: sha256:8fd5ecd8bf8e7c0023d0bef0b3b852521b95f79feb6b2ec6f54e9da7774bb8b8
+  crates/features/approve/src/reject/time.rs: sha256:5ccb21e93037e20ed22f83b0cb4bec87c671ed27c05aff7c5e0d77963438f3ea
+  crates/features/approve/src/reject/worktree.rs: sha256:0ad9fa3d27c612e3d72b1d771ec74abf5bfafb9d653a7a668ea4c15377c06a11
+  crates/features/approve/tests/reject_files.rs: sha256:94c34e7042f997319f345e5272f01317107b1304564e970339244dfdf9688ee5
+  crates/kernel/linter/src/state_names.rs: sha256:333b134ae302d25507d83fbf3fd34b008c38c335e47ce83f40ad385d0bc4d5ca
+---
+2026-12-31T03:40:28.437Z

@@ -1,56 +1,54 @@
-//! Reading a change folder's reject markers directly, never its event streams.
+//! Reading a change folder's reject markers through storage, never its event streams.
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
+use osq_kernel_storage::{ChangeState, StateRecord};
+
 /// The marker facts refusal and eligibility read from one change folder.
 pub(crate) struct Markers {
-    /// `.run/approved`'s text, or `None` without the file.
-    pub(crate) approved: Option<String>,
-    /// The task names of `.run/running/<n>.pid`.
-    pub(crate) running: BTreeSet<String>,
-    /// The task numbers of `tasks/<n>.md`.
-    pub(crate) tasks: BTreeSet<String>,
-    /// The names of `.run/done/<n>`.
-    pub(crate) done: BTreeSet<String>,
-    /// The task names of `.run/dead/<n>.md`.
-    pub(crate) dead: BTreeSet<String>,
-    /// The names of `.run/regressed/<n>.md`, with `change` for the change.
-    pub(crate) regressed: BTreeSet<String>,
+    /// Whether the change has a non-blank approval record.
+    pub(crate) approved: bool,
+    /// Whether the change has any running task.
+    pub(crate) running: bool,
+    /// Whether the change is failed as TypeScript's `deriveSpecState` gives.
+    pub(crate) failed: bool,
 }
 
-/// Reads one change folder's marker files.
+/// Reads one change folder's marker facts.
 ///
 /// Implements: rust-approve/reject-refusals
 /// Implements: rust-approve/reject-eligibility
 pub(crate) fn read(folder: &Path) -> Markers {
-    let run = folder.join(".run");
+    let state = ChangeState::at(folder);
+    let approved = state
+        .read(StateRecord::Approval)
+        .is_some_and(|text| !text.trim().is_empty());
+    let running = !state.running_tasks().is_empty();
+    let failed = failed(&state, folder);
     Markers {
-        approved: fs::read_to_string(run.join("approved")).ok(),
-        running: with_suffix(&run.join("running"), ".pid"),
-        tasks: with_suffix(&folder.join("tasks"), ".md"),
-        done: names(&run.join("done")),
-        dead: with_suffix(&run.join("dead"), ".md"),
-        regressed: with_suffix(&run.join("regressed"), ".md"),
+        approved,
+        running,
+        failed,
     }
 }
 
-/// The entry names of `dir` without `suffix`.
-fn with_suffix(dir: &Path, suffix: &str) -> BTreeSet<String> {
-    names(dir)
-        .into_iter()
-        .filter_map(|name| name.strip_suffix(suffix).map(str::to_owned))
-        .collect()
-}
-
-/// The entry names directly under `dir`, or none without the folder.
-fn names(dir: &Path) -> BTreeSet<String> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return BTreeSet::new();
+/// Whether the change has failed as TypeScript's `deriveSpecState` gives.
+fn failed(state: &ChangeState, folder: &Path) -> bool {
+    if state.has(StateRecord::Regressed("change")) {
+        return true;
+    }
+    let Ok(entries) = fs::read_dir(folder.join("tasks")) else {
+        return false;
     };
-    entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect()
+    entries.flatten().any(|entry| {
+        let Ok(name) = entry.file_name().into_string() else {
+            return false;
+        };
+        let Some(task) = name.strip_suffix(".md") else {
+            return false;
+        };
+        state.has(StateRecord::Regressed(task))
+            || (state.has(StateRecord::Dead(task)) && !state.has(StateRecord::Done(task)))
+    })
 }

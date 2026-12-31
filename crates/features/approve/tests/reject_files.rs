@@ -107,7 +107,7 @@ fn rejection_files() {
             "openspec/changes/rejected/001-a/.run/events/change.jsonl"
         ),
         format!(
-            "{{\"type\":\"rejected\",\"timestamp\":\"{timestamp}\",\"data\":{{\"reason\":\"why \\\"x\\\"\"}}}}\n"
+            "{{\"data\":{{\"reason\":\"why \\\"x\\\"\"}},\"timestamp\":\"{timestamp}\",\"type\":\"rejected\"}}\n"
         ),
         "the event line"
     );

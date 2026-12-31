@@ -6,6 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use osq_core::FeatureError;
 use osq_core::event::ApprovedData;
+use osq_kernel_storage::{ChangeState, is_state_path};
 
 use super::steered;
 use crate::reject::time;
@@ -23,7 +24,7 @@ use crate::reject::time;
 ///
 /// Implements: rust-approve/approval-time
 pub(super) fn record(source: &Path, target: &Path, seal: &str) -> Result<(), FeatureError> {
-    if source.join(".run").join("approved").exists() {
+    if ChangeState::at(source).is_approved() {
         return Ok(());
     }
     steered::append(
@@ -42,7 +43,9 @@ fn last_edit(folder: &Path) -> Option<SystemTime> {
         .ok()?
         .flatten()
         .filter(|entry| {
-            !["plan-prompt.md", ".run"].contains(&&*entry.file_name().to_string_lossy())
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            name != "plan-prompt.md" && !is_state_path(&name)
         })
         .filter_map(|entry| match entry.file_type().ok()? {
             kind if kind.is_dir() => last_edit(&entry.path()),

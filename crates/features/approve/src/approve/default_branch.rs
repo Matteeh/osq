@@ -7,13 +7,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
-use osq_core::event::{
-    Envelope, Event, RegressedData, RegressionReason, SyncStopReason, event_line,
-};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, SyncStopReason};
 use osq_kernel_config::Config;
 use osq_kernel_storage::{
-    ChangeEntry, ChangeSnapshot, ChangeTree, append_line, change_folder_seal, read_change,
-    read_done_scope, refresh_done_marker, task_scope_hash, write_durable,
+    ChangeEntry, ChangeSnapshot, ChangeState, ChangeTree, EventStream, StateRecord,
+    change_folder_seal, read_change, read_done_scope, refresh_done_marker, task_scope_hash,
 };
 use osq_kernel_sync::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, SyncStop, sync_change};
 use osq_kernel_vcs::{GitVcs, Vcs};
@@ -67,7 +65,7 @@ pub(crate) fn approve(
     write_specs(worktree, &folder, &vcs, &default)?;
     write_requirements_base(root, &folder, config)?;
     let seal = change_folder_seal(&folder).map_err(|error| failed(&error.to_string()))?;
-    super::write_marker(&folder, seal.as_str()).map_err(|error| failed(&error.to_string()))?;
+    super::write_marker(&folder, seal.as_str())?;
     steered::append_event(&folder, seal.as_str(), triggers)?;
     let old_relative = archived.then_some(old_relative.as_str());
     commit_approved(
@@ -243,15 +241,12 @@ fn write_requirements_base(
         .with_timeouts(&config.timeouts)
         .head()
         .map_err(|error| failed(&error.to_string()))?;
-    let path = folder.join(".run").join("requirements-base");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| failed(&error.to_string()))?;
-    }
-    write_durable(
-        &path,
-        format!("{}\n", head.sha.unwrap_or_default()).as_bytes(),
-    )
-    .map_err(|error| failed(&error.to_string()))
+    ChangeState::at(folder)
+        .write(
+            StateRecord::RequirementsBase,
+            &format!("{}\n", head.sha.unwrap_or_default()),
+        )
+        .map_err(|error| failed(&error.to_string()))
 }
 
 /// Stages the moved folder and commits the approval index.
@@ -323,11 +318,15 @@ fn sync(
 /// Implements: rust-approve/default-branch-approval
 fn record_stop(change: &Path, snapshot: &ChangeSnapshot, stop: &SyncStop) -> FeatureError {
     let reason = marker_reason(snapshot, stop.reason);
-    if let Err(error) = write_regressed(change, &reason, &stop.message) {
-        return error;
-    }
-    if let Err(error) = append_regressed_event(change, stop.reason, &stop.message) {
-        return error;
+    let content = format!("---\nreason: {reason}\n---\n{}\n", stop.message);
+    let envelope = regressed_event(stop.reason, &stop.message);
+    if let Err(error) = ChangeState::at(change).write_with_event(
+        StateRecord::Regressed("change"),
+        &content,
+        EventStream::Change,
+        &envelope,
+    ) {
+        return failed(&error.to_string());
     }
     failed(&stop.message)
 }
@@ -345,35 +344,11 @@ fn marker_reason(snapshot: &ChangeSnapshot, reason: SyncStopReason) -> String {
     )
 }
 
-/// Writes `.run/regressed/change.md` for the stop.
+/// The stop's `regressed` event.
 ///
 /// Implements: rust-approve/default-branch-approval
-/// Implements: rust-storage/marker-writes
-fn write_regressed(change: &Path, reason: &str, message: &str) -> Result<(), FeatureError> {
-    let path = change.join(".run").join("regressed").join("change.md");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| failed(&error.to_string()))?;
-    }
-    write_durable(
-        &path,
-        format!("---\nreason: {reason}\n---\n{message}\n").as_bytes(),
-    )
-    .map_err(|error| failed(&error.to_string()))
-}
-
-/// Appends the stop's `regressed` event.
-///
-/// Implements: rust-approve/default-branch-approval
-fn append_regressed_event(
-    change: &Path,
-    reason: SyncStopReason,
-    message: &str,
-) -> Result<(), FeatureError> {
-    let path = change.join(".run").join("events").join("change.jsonl");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| failed(&error.to_string()))?;
-    }
-    let envelope = Envelope {
+fn regressed_event(reason: SyncStopReason, message: &str) -> Envelope {
+    Envelope {
         timestamp: time::now(),
         event: Event::Regressed(RegressedData {
             task: Some("change".to_owned()),
@@ -392,8 +367,7 @@ fn append_regressed_event(
             timed_out: None,
             verification_passed: None,
         }),
-    };
-    append_line(&path, &event_line(&envelope)).map_err(|error| failed(&error.to_string()))
+    }
 }
 
 /// The regression reason that carries a sync stop reason.
