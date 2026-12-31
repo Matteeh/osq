@@ -13,6 +13,7 @@ use serde_json::Value;
 use yaml_rust2::Yaml;
 
 use super::text::{goal_section, markdown_body, timestamp_ms};
+use crate::files;
 
 /// The facts a land needs from one change folder.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -227,7 +228,7 @@ fn read_stacked_on(folder: &Path) -> Vec<String> {
 ///
 /// Implements: rust-storage/land-facts
 fn read_text(path: &Path) -> Option<String> {
-    fs::read_to_string(path).ok()
+    files::read(path).ok()
 }
 
 /// Reads a file's trimmed text, treating blank or absent text as none.

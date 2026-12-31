@@ -8,7 +8,6 @@
 //! Implements: rust-storage/autopilot-stop-writer
 
 use std::fmt::Write as _;
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -18,7 +17,7 @@ use yaml_rust2::yaml::Hash;
 
 use super::AutopilotStop;
 use super::queue_approval::yaml_string;
-use crate::write::write_durable;
+use crate::files;
 
 /// One change folder's `.run/autopilot.md` record.
 ///
@@ -43,7 +42,7 @@ pub struct AutopilotMarker {
 /// Implements: rust-storage/autopilot-marker-record
 #[must_use]
 pub fn read_autopilot_marker(folder: &Path) -> Option<AutopilotMarker> {
-    let content = fs::read_to_string(folder.join(".run").join("autopilot.md")).ok()?;
+    let content = files::read(&folder.join(".run").join("autopilot.md")).ok()?;
     let frontmatter = parse_frontmatter(&content).ok()?;
     let data = &frontmatter.data;
     Some(AutopilotMarker {
@@ -63,10 +62,8 @@ pub fn read_autopilot_marker(folder: &Path) -> Option<AutopilotMarker> {
 ///
 /// Implements: rust-storage/autopilot-marker-record
 pub fn write_autopilot_marker(folder: &Path, marker: &AutopilotMarker) -> io::Result<()> {
-    let run = folder.join(".run");
-    fs::create_dir_all(&run)?;
-    let text = marker_text(marker);
-    write_durable(&run.join("autopilot.md"), text.as_bytes())
+    let path = folder.join(".run").join("autopilot.md");
+    files::write(&path, marker_text(marker).as_bytes())
 }
 
 /// Writes `<project_root>/openspec/.run/autopilot-stop.md` with TypeScript's
@@ -78,10 +75,11 @@ pub fn write_autopilot_marker(folder: &Path, marker: &AutopilotMarker) -> io::Re
 ///
 /// Implements: rust-storage/autopilot-stop-writer
 pub fn write_autopilot_stop(project_root: &Path, stop: &AutopilotStop) -> io::Result<()> {
-    let folder = project_root.join("openspec").join(".run");
-    fs::create_dir_all(&folder)?;
-    let text = stop_text(stop);
-    write_durable(&folder.join("autopilot-stop.md"), text.as_bytes())
+    let path = project_root
+        .join("openspec")
+        .join(".run")
+        .join("autopilot-stop.md");
+    files::write(&path, stop_text(stop).as_bytes())
 }
 
 /// Removes `<project_root>/openspec/.run/autopilot-stop.md`.
@@ -98,7 +96,7 @@ pub fn remove_autopilot_stop(project_root: &Path) -> io::Result<()> {
         .join("openspec")
         .join(".run")
         .join("autopilot-stop.md");
-    match fs::remove_file(path) {
+    match files::remove(&path) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(error),

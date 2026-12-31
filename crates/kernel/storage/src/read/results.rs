@@ -6,12 +6,12 @@
 //! Implements: rust-storage/result-disclosures
 //! Implements: rust-storage/remembered-records
 
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::FileMemo;
 
 use super::sections::parse_result_sections;
+use crate::files;
 
 /// One task result file that holds at least one real disclosure.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,13 +40,12 @@ pub fn read_result_disclosures(folder: &Path) -> Vec<TaskDisclosure> {
 #[must_use]
 pub(crate) fn read_disclosures(folder: &Path) -> Vec<TaskDisclosure> {
     let dir = folder.join(".run").join("results");
-    let Ok(entries) = fs::read_dir(&dir) else {
+    let Ok(entries) = files::names(&dir) else {
         return Vec::new();
     };
     let mut files: Vec<(u64, String)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
+        .into_iter()
+        .filter_map(|name| {
             let number = result_number(&name)?;
             Some((number, name))
         })
@@ -73,8 +72,7 @@ static DISCLOSURES: FileMemo<Option<TaskDisclosure>> = FileMemo::new();
 /// One file's disclosure, or `None` when it holds none or cannot be read.
 fn disclosure(dir: &Path, name: &str) -> Option<TaskDisclosure> {
     let path = dir.join(name);
-    DISCLOSURES
-        .read(&path, |text| disclosure_of(name, text))
+    files::remembered(&DISCLOSURES, &path, |text| disclosure_of(name, text))
         .ok()
         .flatten()
 }

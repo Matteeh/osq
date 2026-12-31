@@ -1,12 +1,11 @@
 //! Appending an event line to a change's event stream.
 
-use std::fs;
 use std::io;
 
 use osq_core::{Envelope, event_line};
 
 use super::ChangeState;
-use crate::write::append_line;
+use crate::files;
 
 /// One event stream of a change.
 ///
@@ -66,7 +65,6 @@ impl ChangeState {
     /// Implements: rust-storage/event-append
     pub fn append_event(&self, stream: EventStream<'_>, event: &Envelope) -> io::Result<()> {
         let folder = self.folder().join(".run").join("events");
-        fs::create_dir_all(&folder)?;
-        append_line(&folder.join(stream.file_name()), &event_line(event))
+        files::append(&folder.join(stream.file_name()), &event_line(event))
     }
 }

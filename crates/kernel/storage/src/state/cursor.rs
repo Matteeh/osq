@@ -2,14 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value};
 
 use super::ChangeState;
-use crate::write::write_durable;
+use crate::files;
 
 /// One feature's byte offset in each event file of a change.
 ///
@@ -83,7 +82,7 @@ impl ChangeState {
     /// Implements: rust-storage/delivery-cursors
     pub fn read_cursor(&self, feature: &str) -> Result<DeliveryCursor, CursorError> {
         let path = cursor_path(self.folder(), feature);
-        let text = match fs::read_to_string(&path) {
+        let text = match files::read(&path) {
             Ok(text) => text,
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 return Ok(DeliveryCursor::default());
@@ -102,9 +101,8 @@ impl ChangeState {
     ///
     /// Implements: rust-storage/delivery-cursors
     pub fn write_cursor(&self, feature: &str, cursor: &DeliveryCursor) -> io::Result<()> {
-        let folder = self.folder().join(".run").join("delivered");
-        fs::create_dir_all(&folder)?;
-        write_durable(&folder.join(feature), serialize_cursor(cursor).as_bytes())
+        let path = cursor_path(self.folder(), feature);
+        files::write(&path, serialize_cursor(cursor).as_bytes())
     }
 }
 

@@ -88,7 +88,7 @@ fn marker_that_cannot_be_written_names_the_path() {
         let change = scratch.join("change");
         let path = if row.change_is_file {
             write(&change, "not a folder\n");
-            change.join(".run").join("done")
+            change.join(".run").join("done").join("1")
         } else {
             fs::create_dir_all(change.join(".run/done/1")).unwrap();
             change.join(".run").join("done").join("1")

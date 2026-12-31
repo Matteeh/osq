@@ -11,7 +11,6 @@ mod steps;
 mod table_events;
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use osq_core::event::DeadReason;
@@ -19,6 +18,7 @@ use osq_core::{ChangeState, ChangeStatus, TaskId, change_status};
 
 use super::results::read_disclosures;
 use super::{ChangeEntry, Location, StorageError, TaskDisclosure};
+use crate::files;
 use events::read_events;
 use folder::{approved_at, read_manifest, read_planner, read_proposal, read_task_files};
 pub use markers::{HaltMarker, RunningLock, TaskMarkers, read_running_lock};
@@ -168,8 +168,8 @@ pub fn read_change(entry: &ChangeEntry) -> Result<ChangeSnapshot, StorageError> 
         disclosures: read_disclosures(&entry.path),
         deltas,
         verify,
-        proposal: entry.path.join("proposal.md").exists(),
-        brief: entry.path.join("brief.md").exists(),
+        proposal: files::exists(&entry.path.join("proposal.md")),
+        brief: files::exists(&entry.path.join("brief.md")),
         before_approval: steps::before_approval(&entry.path),
         change_regressed: markers::read_halt_marker(
             &entry.path.join(".run").join("regressed").join("change.md"),
@@ -179,7 +179,7 @@ pub fn read_change(entry: &ChangeEntry) -> Result<ChangeSnapshot, StorageError> 
 
 /// Reads `.run/plan.jsonl`, treating a missing or unreadable file as no records.
 fn read_plan_records(folder: &Path) -> Vec<PlanRecord> {
-    fs::read_to_string(folder.join(".run").join("plan.jsonl"))
+    files::read(&folder.join(".run").join("plan.jsonl"))
         .map_or_else(|_| Vec::new(), |text| plan_records(&text))
 }
 
@@ -241,7 +241,7 @@ fn status_of(location: Location, approved: bool, state: &ChangeState) -> ChangeS
 
 /// Whether the change holds the `.run/approved` marker.
 fn is_approved(folder: &Path) -> bool {
-    folder.join(".run").join("approved").exists()
+    files::exists(&folder.join(".run").join("approved"))
 }
 
 /// The leading digits of a folder name, or an empty string without any.

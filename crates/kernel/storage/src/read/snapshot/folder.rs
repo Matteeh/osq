@@ -5,6 +5,7 @@ use std::path::Path;
 
 use osq_core::TaskId;
 
+use crate::files;
 use crate::read::StorageError;
 use crate::read::text::{frontmatter_string, goal_section, markdown_body, timestamp_ms};
 
@@ -48,7 +49,7 @@ pub(super) fn read_proposal(folder: &Path) -> Proposal {
 /// manifest.
 pub(super) fn read_manifest(folder: &Path) -> Result<Option<Manifest>, StorageError> {
     let path = folder.join(".run").join("manifest.json");
-    let text = match fs::read_to_string(&path) {
+    let text = match files::read(&path) {
         Ok(text) => text,
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(source) => return Err(StorageError::Read { path, source }),
@@ -133,12 +134,12 @@ fn task_title(path: &Path) -> String {
 
 /// Whether the task's `.run/done/<n>` marker exists.
 fn is_done(folder: &Path, task: &str) -> bool {
-    folder.join(".run").join("done").join(task).exists()
+    files::exists(&folder.join(".run").join("done").join(task))
 }
 
 /// Reads a file as text, treating every failure as absent.
 fn read_text(path: &Path) -> Option<String> {
-    fs::read_to_string(path).ok()
+    files::read(path).ok()
 }
 
 /// Trims a string, giving `None` when the result is empty.
@@ -149,7 +150,7 @@ fn trimmed(value: &str) -> Option<String> {
 
 /// Reads an event file strictly, naming it when it cannot be read.
 pub(super) fn read_events_file(path: &Path) -> Result<String, StorageError> {
-    fs::read_to_string(path).map_err(|source| StorageError::Read {
+    files::read(path).map_err(|source| StorageError::Read {
         path: path.to_path_buf(),
         source,
     })

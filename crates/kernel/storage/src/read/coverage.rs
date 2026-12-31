@@ -6,6 +6,8 @@
 use std::fs;
 use std::path::Path;
 
+use crate::files;
+
 /// One task file and whether its event file exists.
 ///
 /// Implements: rust-storage/task-event-files
@@ -36,11 +38,12 @@ pub fn read_task_event_files(folder: &Path) -> Vec<TaskEventFile> {
     ids.sort();
     ids.into_iter()
         .map(|id| TaskEventFile {
-            events: folder
-                .join(".run")
-                .join("events")
-                .join(format!("{id}.jsonl"))
-                .exists(),
+            events: files::exists(
+                &folder
+                    .join(".run")
+                    .join("events")
+                    .join(format!("{id}.jsonl")),
+            ),
             id,
         })
         .collect()

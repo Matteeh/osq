@@ -9,6 +9,7 @@ use osq_kernel_specs::{FileMemo, js_trim};
 use serde_json::Value;
 
 use super::task_history::stream;
+use crate::files;
 
 /// The latest readable validator run of one change folder.
 ///
@@ -32,7 +33,9 @@ static LATEST_RUNS: FileMemo<Option<ValidationRun>> = FileMemo::new();
 #[must_use]
 pub fn read_latest_validation(folder: &Path) -> Option<ValidationRun> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    LATEST_RUNS.read(&path, latest).ok().flatten()
+    files::remembered(&LATEST_RUNS, &path, latest)
+        .ok()
+        .flatten()
 }
 
 /// The latest readable run among a stream's lines, later lines winning ties.

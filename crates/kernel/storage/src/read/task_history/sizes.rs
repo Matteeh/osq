@@ -10,6 +10,8 @@ use std::path::Path;
 use osq_kernel_specs::{FileMemo, parse_task_file};
 use serde_json::Value;
 
+use crate::files;
+
 use super::stream::{self, Event};
 
 /// The scope-file resolver generation that measured a task.
@@ -82,7 +84,7 @@ fn task_size(folder: &Path, file_name: &str) -> Option<TaskSize> {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    let size = EVENT_SIZES.read(&path, event_size).ok()??;
+    let size = files::remembered(&EVENT_SIZES, &path, event_size).ok()??;
     let (title, acceptance_lines) = metadata(folder, task);
     Some(TaskSize {
         task: task.to_owned(),

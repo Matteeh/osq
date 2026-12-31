@@ -1,8 +1,7 @@
 //! Copying records and streams so a command can undo its writes.
 
-use std::fs;
-
 use super::{ChangeState, EventStream, StateRecord};
+use crate::files;
 
 /// A copy of some of a change's records and event streams.
 ///
@@ -22,11 +21,17 @@ impl ChangeState {
         let mut files = Vec::new();
         for &record in records {
             let path = record.path();
-            files.push((path.clone(), fs::read(self.folder().join(&path)).ok()));
+            files.push((
+                path.clone(),
+                files::read_bytes(&self.folder().join(&path)).ok(),
+            ));
         }
         for &stream in streams {
             let path = format!(".run/events/{}", stream.file_name());
-            files.push((path.clone(), fs::read(self.folder().join(&path)).ok()));
+            files.push((
+                path.clone(),
+                files::read_bytes(&self.folder().join(&path)).ok(),
+            ));
         }
         StateCopy { files }
     }
@@ -41,13 +46,10 @@ impl ChangeState {
             let target = self.folder().join(path);
             match bytes {
                 Some(bytes) => {
-                    if let Some(folder) = target.parent() {
-                        let _ = fs::create_dir_all(folder);
-                    }
-                    let _ = fs::write(&target, bytes);
+                    let _ = files::write(&target, bytes);
                 }
                 None => {
-                    let _ = fs::remove_file(&target);
+                    let _ = files::remove(&target);
                 }
             }
         }

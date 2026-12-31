@@ -1,13 +1,13 @@
 //! Holding a task for one run through its running record.
 
-use std::fs::{self, OpenOptions};
-use std::io::{self, ErrorKind, Write};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
 use super::records::folder_names;
 use super::{ChangeState, StateRecord};
+use crate::files;
 
 /// The folder the kernel reads its process table from.
 const PROC_ROOT: &str = "/proc";
@@ -46,23 +46,18 @@ impl ChangeState {
     /// Implements: rust-storage/task-holds
     pub fn hold_task(&self, task: &str, now_ms: i64) -> io::Result<TaskHold> {
         let path = self.running_path(task);
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent)?;
-        }
         let payload = format!(
             "{{\"pid\":{},\"startedAt\":{}}}",
             std::process::id(),
             now_ms
         );
-        let mut file = match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => file,
+        match files::create(&path, payload.as_bytes()) {
+            Ok(()) => Ok(TaskHold::Fresh),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                return self.take_over(task, &path, &payload);
+                self.take_over(task, &path, &payload)
             }
-            Err(error) => return Err(error),
-        };
-        file.write_all(payload.as_bytes())?;
-        Ok(TaskHold::Fresh)
+            Err(error) => Err(error),
+        }
     }
 
     /// Gives whether `task`'s record can be adopted by this process.
@@ -105,14 +100,14 @@ impl ChangeState {
     /// Implements: rust-storage/task-holds
     #[must_use]
     pub fn has_output(&self, task: &str) -> bool {
-        self.output_folder().join(format!("{task}.jsonl")).exists()
+        files::exists(&self.output_folder().join(format!("{task}.jsonl")))
     }
 
     /// Removes `task`'s record, tolerating a missing record.
     ///
     /// Implements: rust-storage/task-holds
     pub fn release_task(&self, task: &str) {
-        let _ = fs::remove_file(self.running_path(task));
+        let _ = files::remove(&self.running_path(task));
     }
 
     /// The `.run/running/<task>.pid` path of `task`.
@@ -143,21 +138,14 @@ impl ChangeState {
             return Ok(TaskHold::Busy);
         };
         let adopting = adopting_path(path);
-        if fs::rename(path, &adopting).is_err() {
+        if files::rename(path, &adopting).is_err() {
             return Ok(TaskHold::Busy);
         }
-        let mut file = match OpenOptions::new().write(true).create_new(true).open(path) {
-            Ok(file) => file,
-            Err(error) => {
-                let _ = fs::remove_file(&adopting);
-                return Err(error);
-            }
-        };
-        if let Err(error) = file.write_all(payload.as_bytes()) {
-            let _ = fs::remove_file(&adopting);
+        if let Err(error) = files::create(path, payload.as_bytes()) {
+            let _ = files::remove(&adopting);
             return Err(error);
         }
-        let _ = fs::remove_file(&adopting);
+        let _ = files::remove(&adopting);
         Ok(TaskHold::Adopted(started_at))
     }
 }

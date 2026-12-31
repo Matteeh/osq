@@ -6,10 +6,11 @@
 //! Implements: rust-storage/stack-circles
 
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::PathBuf;
 
 use osq_core::{StackCircle, parse_stacked_on, stack_circles};
+
+use crate::files;
 
 /// Reads the circles among the given stacked approval folders.
 ///
@@ -31,7 +32,7 @@ pub fn read_stack_circles(folders: &[PathBuf]) -> Vec<StackCircle> {
             .join(name)
             .join(".run")
             .join("stacked-on");
-        let Ok(text) = fs::read_to_string(&file) else {
+        let Ok(text) = files::read(&file) else {
             continue;
         };
         stacked.insert(name.to_owned(), parse_stacked_on(&text));

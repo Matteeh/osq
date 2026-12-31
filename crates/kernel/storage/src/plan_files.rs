@@ -6,6 +6,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::files;
 use crate::write::write_durable;
 
 /// Why a plan file operation was refused.
@@ -155,7 +156,7 @@ pub fn replace_plan_files(
 /// Implements: rust-storage/plan-files
 #[must_use]
 pub fn awaits_approval(folder: &Path) -> bool {
-    !folder.join(".run").join("approved").exists()
+    !files::exists(&folder.join(".run").join("approved"))
 }
 
 /// Whether `path` is syntactically safe inside a change folder.

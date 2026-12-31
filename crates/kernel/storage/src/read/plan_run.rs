@@ -6,7 +6,6 @@
 //! Implements: rust-storage/plan-run-record
 
 use std::fmt::Write as _;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +15,7 @@ use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
 
 use super::seal::change_folder_seal;
-use crate::write::write_durable;
+use crate::files;
 
 /// The body a `running` record reads as once its process is gone.
 const INTERRUPTED: &str = "interrupted: the planner process stopped";
@@ -45,7 +44,7 @@ pub struct PlanRunRecord {
 /// Implements: rust-storage/plan-run-record
 #[must_use]
 pub fn read_plan_run_record(folder: &Path) -> Option<PlanRunRecord> {
-    let content = fs::read_to_string(record_path(folder)).ok()?;
+    let content = files::read(&record_path(folder)).ok()?;
     parse_record(&content)
 }
 
@@ -57,9 +56,8 @@ pub fn read_plan_run_record(folder: &Path) -> Option<PlanRunRecord> {
 ///
 /// Implements: rust-storage/plan-run-record
 pub fn write_plan_run(folder: &Path, record: &PlanRunRecord) -> io::Result<()> {
-    let run = folder.join(".run");
-    fs::create_dir_all(&run)?;
-    write_durable(&run.join("plan-run.md"), render(record).as_bytes())
+    let path = folder.join(".run").join("plan-run.md");
+    files::write(&path, render(record).as_bytes())
 }
 
 /// Gives the planner run that counts for an unapproved change.
@@ -72,7 +70,7 @@ pub fn write_plan_run(folder: &Path, record: &PlanRunRecord) -> io::Result<()> {
 /// Implements: rust-storage/plan-run-record
 #[must_use]
 pub fn read_plan_run(folder: &Path, proc_root: &Path) -> Option<PlanRunRecord> {
-    if folder.join(".run").join("approved").exists() {
+    if files::exists(&folder.join(".run").join("approved")) {
         return None;
     }
     let record = read_plan_run_record(folder)?;

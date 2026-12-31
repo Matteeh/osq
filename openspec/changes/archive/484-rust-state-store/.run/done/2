@@ -1,0 +1,52 @@
+---
+scope_resolver: 2
+scope_hash: sha256:266cbd07e93f49e7f0ab16684d2ae61876b7a9d2fe9c0537a9f299b7b11c131b
+exit_code: 0
+scope_files:
+  crates/kernel/storage/src/files.rs: sha256:e0a872b847ad9e74ee16b38d05a77d7311b2a552f917a661c4eff402469bd813
+  crates/kernel/storage/src/read/archived_events.rs: sha256:c4767c0e09878bca181bc58a7b3f4c89bfd252465ecaed74d0d52f8866185e1d
+  crates/kernel/storage/src/read/autopilot.rs: sha256:050653846671b53a47a26d0e7c7eef4e17d11ff01ac6651d54dd41ed3ad64952
+  crates/kernel/storage/src/read/change_files.rs: sha256:98f26630e13700dca2958841895c8b718c6802fd58e3f52c081f25053ede8503
+  crates/kernel/storage/src/read/coverage.rs: sha256:e3faf770fae70bb6792f955b011f4c96796468765475e04609addd7c76b2dd5c
+  crates/kernel/storage/src/read/document.rs: sha256:63531546d62bc6c75f75331afeb1be8c1df46c5c99ee9b9a1be75b16839dea11
+  crates/kernel/storage/src/read/error.rs: sha256:3063ac4e4bc0bfa8ae115393be03335e6473cbfd5aee96bead0a69fa14f03145
+  crates/kernel/storage/src/read/fixes.rs: sha256:96a3c43a8c3393de71256d434adb8abf5a4658fd3c132afec4f8094469a4e803
+  crates/kernel/storage/src/read/land.rs: sha256:485882ee9cb01b09f9311f1f0b9fdff8724180f06f6c32bd8a8f5049174cccb0
+  crates/kernel/storage/src/read/listing.rs: sha256:62b38fba9c5776ba069be1347f270d4c298229c8da803dba1261ad5a851c35e6
+  crates/kernel/storage/src/read/lookup.rs: sha256:1690adf600ce21b01f86af260b3b002c728216255a699512df92ba4b373ba0a4
+  crates/kernel/storage/src/read/manual.rs: sha256:610bf911dd7bec400c8041a42e4d70a2acd07d823e7d2c417e8987145b986ef4
+  crates/kernel/storage/src/read/mod.rs: sha256:86d80edbd031a103756d6b5465a5f5f66931a3f834bee88384084cb0229f93c3
+  crates/kernel/storage/src/read/now.rs: sha256:293233d7e837800cbb175a02ce8d34b3c66945a398fbb650f5583778dda204d6
+  crates/kernel/storage/src/read/pending.rs: sha256:9f71e1287bdb0b16d3ef008830416a78ad0f9c3acb6f440a9a5e47bef02a036e
+  crates/kernel/storage/src/read/plan_run.rs: sha256:d40b26a203bb32b128988632de037d0abd707ecd597c3845b7a4915677e10e12
+  crates/kernel/storage/src/read/planner_talk.rs: sha256:84de5aa75a19a4e124eab7326ca657fc150a37d61fdcab3cd504e478380143f5
+  crates/kernel/storage/src/read/planning_models.rs: sha256:aef90c82fd8f5fe6ea8f9e27451fc2398a9eaaa690506ddd654ff021e4fa7b70
+  crates/kernel/storage/src/read/planning_sessions.rs: sha256:2d94d641313a0c8ff852c14ff4849f30499b026f4b89da299123f087778e55f4
+  crates/kernel/storage/src/read/queue.rs: sha256:4a48be969f3345610431b8161f32596c0b6ac2ee5770e50f69b40c4696e7ecd8
+  crates/kernel/storage/src/read/queue_approval.rs: sha256:826b21ecec04866ed1e0275dea4837a396489dc2b21494dc4565c38d45efa783
+  crates/kernel/storage/src/read/recorded_pids.rs: sha256:c04f7898564c0a954bf0fcc452103f0a0a7720040e8a8989308df4ba5f9bca20
+  crates/kernel/storage/src/read/rejection.rs: sha256:2da66282b0eaa512ddf09a23a5113c46ffbbb0c9c3e8b2e89c8e549579bff5c7
+  crates/kernel/storage/src/read/results.rs: sha256:bbc8b4e052cedd5a0951548ffd09874b283b2a6b72feb6008c0de119d4ea5dfd
+  crates/kernel/storage/src/read/retry.rs: sha256:3ad6b0de752619f1928fe1bef2cbf4497cb2f09f4acd6928547df83ac25ceb57
+  crates/kernel/storage/src/read/seal.rs: sha256:719bf1977df0ebcfbff141e573dcc0c30af0ffb63c2d7f84fb2cc3a8324b1caf
+  crates/kernel/storage/src/read/sections.rs: sha256:f64ca3deb9213407bfbe752b376249a69fca89f12ced68e6cdf1a28e5c310723
+  crates/kernel/storage/src/read/snapshot.rs: sha256:5ac86af8dc3dc982b6814a76e36747981b79c26ad3de58c9f1ba3db199f6059c
+  crates/kernel/storage/src/read/snapshot/events.rs: sha256:341d916656bf71dc29323e1dbdf8c1c4cb6fbff6cb70739c48e245e8cbf95bc7
+  crates/kernel/storage/src/read/snapshot/folder.rs: sha256:bc46d4b06a37dde3513290404236959f260a7ffad9ed2b1e7e7aa56225e776fd
+  crates/kernel/storage/src/read/snapshot/manifest.rs: sha256:c75cb63330244491f5eb38644f2026ae627da1db0173a84d9cd5cc13fe2d6a40
+  crates/kernel/storage/src/read/snapshot/markers.rs: sha256:f6915c06e405ac4efc66ad3ad830ce72b39ef58e2ceb33b89c79e7e146642f20
+  crates/kernel/storage/src/read/snapshot/outcomes.rs: sha256:21aae27abdf8fc4fb08dbebb1a5392c870be0f08c2d9f2d1e4e4d6c6446fe548
+  crates/kernel/storage/src/read/snapshot/records.rs: sha256:6b6f8582bfbdf1b13f08644cb7420c744a35e6580e5873e16276af7d5ae58b57
+  crates/kernel/storage/src/read/snapshot/specs.rs: sha256:a5d492b89aba920d4cd7d61a8c0ebe46cb4a11657c32e70fbc9d3b371c2fe931
+  crates/kernel/storage/src/read/snapshot/steps.rs: sha256:ae06773dcd5cc406df096087be3b9f653760af96253fdeaa798deb8fdecd6a56
+  crates/kernel/storage/src/read/snapshot/table_events.rs: sha256:55db1b6ed02efc79cc829f393a5a636681ca1874e4e87269140caf7357d731a4
+  crates/kernel/storage/src/read/stack_circles.rs: sha256:0f976ed4ab9e8cd71d95ab8a618d68dc9484dc376e28d0ff5d1bce2aa24dddd0
+  crates/kernel/storage/src/read/steps.rs: sha256:c7db2969138a9c12b7104f15e4777c0bf3f7e5d75b39d4c2bab8554dce2c3e79
+  crates/kernel/storage/src/read/text.rs: sha256:7d59b02765f13fe105d3313f8db19d5a5901fc51368213151b3ad0aad80cf095
+  crates/kernel/storage/src/read/trees.rs: sha256:ef0ac3e00af28b7fb2a15403edc59a2cb2875dbe31efc5f3f7d332461dae7528
+  crates/kernel/storage/src/read/validation.rs: sha256:1a7fe7d43ba541b562141e9367820384b83842da7cf375751b88b147cd3afe7b
+  crates/kernel/storage/src/read/validator.rs: sha256:b100c0eb1ffe403a1ca960936251d5c46eff9413e5523729911acd0c9d5a49ef
+  crates/kernel/storage/src/read/watch.rs: sha256:60aa62c0b9f47806fc0abc7cffc5616ab565f227bc0129eea83bab62b2d66dd8
+  crates/kernel/storage/tests/unlisted_events.rs: sha256:b11face698339dc59fd7ca33c2a363364702e4bec2c4773b29dd5d17d376b248
+---
+2026-12-31T06:02:33.583Z

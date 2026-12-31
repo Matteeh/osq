@@ -2,12 +2,12 @@
 
 use std::ffi::OsStr;
 use std::fmt;
-use std::fs::{self, File};
-use std::io::{self, ErrorKind, Read, Seek, SeekFrom};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::{ChangeState, EventStream, TaskHolder};
+use crate::files;
 
 /// A state file that could not be read, with the operating system's message.
 ///
@@ -68,8 +68,8 @@ pub struct TaskLock {
 /// Implements: rust-storage/event-files
 #[derive(Debug)]
 pub struct EventFile {
-    /// The open file.
-    file: File,
+    /// The file's path.
+    path: PathBuf,
     /// The size the file had when it was opened.
     size: u64,
 }
@@ -79,9 +79,11 @@ impl EventFile {
     ///
     /// Implements: rust-storage/event-files
     fn open(path: &Path) -> io::Result<Self> {
-        let file = File::open(path)?;
-        let size = file.metadata()?.len();
-        Ok(Self { file, size })
+        let size = files::size(path)?;
+        Ok(Self {
+            path: path.to_path_buf(),
+            size,
+        })
     }
 
     /// Gives the size the file had when it was opened.
@@ -107,10 +109,8 @@ impl EventFile {
         if offset > self.size {
             return Err(offset_past_end());
         }
-        self.file.seek(SeekFrom::Start(offset - 1))?;
-        let mut byte = [0_u8; 1];
-        self.file.read_exact(&mut byte)?;
-        Ok(byte[0] == b'\n')
+        let bytes = files::read_from(&self.path, offset - 1)?;
+        Ok(bytes.first() == Some(&b'\n'))
     }
 
     /// Gives every byte from `offset` on.
@@ -125,10 +125,7 @@ impl EventFile {
         if offset > self.size {
             return Err(offset_past_end());
         }
-        self.file.seek(SeekFrom::Start(offset))?;
-        let mut bytes = Vec::new();
-        self.file.read_to_end(&mut bytes)?;
-        Ok(bytes)
+        files::read_from(&self.path, offset)
     }
 }
 
@@ -154,7 +151,7 @@ impl ChangeState {
             };
             let (holder, started_at) = match super::running::parse_holder(&text) {
                 Some(holder) => (Some(holder), holder.started_at),
-                None => match writing_ms(&path)? {
+                None => match writing_ms(&path) {
                     Some(started_at) => (None, started_at),
                     None => continue,
                 },
@@ -268,23 +265,15 @@ pub fn is_state_bookkeeping(path: &Path) -> bool {
 /// Implements: rust-storage/task-locks
 /// Implements: rust-storage/event-files
 fn folder_files(folder: &Path) -> Result<Vec<String>, StateFileError> {
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
+    let names = match files::names(folder) {
+        Ok(names) => names,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
         Err(error) => return Err(StateFileError::io(folder, &error)),
     };
-    let mut names = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|error| StateFileError::io(folder, &error))?;
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        if entry.file_type().is_ok_and(|kind| kind.is_file()) {
-            names.push(name);
-        }
-    }
-    names.sort();
-    Ok(names)
+    Ok(names
+        .into_iter()
+        .filter(|name| files::is_file(&folder.join(name)))
+        .collect())
 }
 
 /// Reads `path`'s text, giving none when it is missing.
@@ -292,7 +281,7 @@ fn folder_files(folder: &Path) -> Result<Vec<String>, StateFileError> {
 /// Implements: rust-storage/task-locks
 /// Implements: rust-storage/event-files
 fn read_text(path: &Path) -> Result<Option<String>, StateFileError> {
-    match fs::read_to_string(path) {
+    match files::read(path) {
         Ok(text) => Ok(Some(text)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(StateFileError::io(path, &error)),
@@ -302,14 +291,9 @@ fn read_text(path: &Path) -> Result<Option<String>, StateFileError> {
 /// Gives when `path` was last written in epoch milliseconds, or none when it is gone.
 ///
 /// Implements: rust-storage/task-locks
-fn writing_ms(path: &Path) -> Result<Option<i64>, StateFileError> {
-    let Ok(metadata) = fs::metadata(path) else {
-        return Ok(None);
-    };
-    let modified = metadata
-        .modified()
-        .map_err(|error| StateFileError::io(path, &error))?;
-    Ok(Some(epoch_ms(modified)))
+fn writing_ms(path: &Path) -> Option<i64> {
+    let modified = files::modified(path).ok()?;
+    Some(epoch_ms(modified))
 }
 
 /// Converts `time` to epoch milliseconds.

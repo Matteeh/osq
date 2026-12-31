@@ -8,7 +8,6 @@
 //! Implements: rust-storage/queue-approval-record
 
 use std::fmt::Write as _;
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -16,7 +15,7 @@ use osq_kernel_specs::parse_frontmatter;
 use sha2::{Digest, Sha256};
 use yaml_rust2::yaml::{Hash, Yaml};
 
-use crate::write::write_durable;
+use crate::files;
 
 /// The first value JavaScript does not order as an object's integer key.
 const MAX_INTEGER_KEY: u64 = 4_294_967_295;
@@ -67,10 +66,12 @@ pub fn write_queue_approval(
     approver: &str,
     approved_at: &str,
 ) -> io::Result<QueueApproval> {
-    let folder = project_root.join("openspec").join(".run");
-    fs::create_dir_all(&folder)?;
+    let path = project_root
+        .join("openspec")
+        .join(".run")
+        .join("queue-approval.md");
     let text = approval_text(items, approver, approved_at);
-    write_durable(&folder.join("queue-approval.md"), text.as_bytes())?;
+    files::write(&path, text.as_bytes())?;
     Ok(QueueApproval {
         approved_at: approved_at.to_owned(),
         approver: approver.to_owned(),
@@ -88,7 +89,7 @@ pub fn read_queue_approval(project_root: &Path) -> Option<QueueApproval> {
         .join("openspec")
         .join(".run")
         .join("queue-approval.md");
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     parse_approval(&content)
 }
 

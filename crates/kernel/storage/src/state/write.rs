@@ -1,13 +1,12 @@
 //! Writing a record and keeping the records of an ended attempt.
 
-use std::fs;
 use std::io;
 
 use osq_core::Envelope;
 
 use super::records::folder_names;
 use super::{ChangeState, EventStream, StateRecord};
-use crate::write::write_durable;
+use crate::files;
 
 impl ChangeState {
     /// Replaces `record` with `text`, creating its folder when missing.
@@ -19,11 +18,7 @@ impl ChangeState {
     ///
     /// Implements: rust-storage/record-writes
     pub fn write(&self, record: StateRecord<'_>, text: &str) -> io::Result<()> {
-        let path = self.folder().join(record.path());
-        if let Some(folder) = path.parent() {
-            fs::create_dir_all(folder)?;
-        }
-        write_durable(&path, text.as_bytes())
+        files::write(&self.folder().join(record.path()), text.as_bytes())
     }
 
     /// Writes `record` and then appends `event` to `stream`.
@@ -57,25 +52,7 @@ impl ChangeState {
     /// Implements: rust-storage/record-writes
     pub fn reset_to_draft(&self) -> io::Result<()> {
         let run = self.folder().join(".run");
-        let entries = match fs::read_dir(&run) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(error),
-        };
-        let manifest = self.folder().join(StateRecord::Manifest.path());
-        let plan_log = self.folder().join(StateRecord::PlanLog.path());
-        for entry in entries {
-            let path = entry?.path();
-            if path == manifest || path == plan_log {
-                continue;
-            }
-            if path.is_dir() {
-                fs::remove_dir_all(&path)?;
-            } else {
-                fs::remove_file(&path)?;
-            }
-        }
-        Ok(())
+        files::clear(&run, &["manifest.json", "plan.jsonl"])
     }
 
     /// Removes `record`. A missing record is an error.
@@ -86,7 +63,7 @@ impl ChangeState {
     ///
     /// Implements: rust-storage/record-writes
     pub fn remove(&self, record: StateRecord<'_>) -> io::Result<()> {
-        fs::remove_file(self.folder().join(record.path()))
+        files::remove(&self.folder().join(record.path()))
     }
 
     /// Gives the highest attempt number a kept file of `record` has.
@@ -143,9 +120,9 @@ impl ChangeState {
                 continue;
             }
             let target = record.kept_path(attempt);
-            fs::rename(
-                self.folder().join(record.path()),
-                self.folder().join(&target),
+            files::rename(
+                &self.folder().join(record.path()),
+                &self.folder().join(&target),
             )?;
             kept.push(target);
         }

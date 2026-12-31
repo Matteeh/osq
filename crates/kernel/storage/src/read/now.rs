@@ -13,6 +13,8 @@ use std::path::Path;
 use osq_kernel_specs::{FileMemo, parse_frontmatter};
 use yaml_rust2::Yaml;
 
+use crate::files;
+
 /// The facts of one change folder that give each task its current status.
 ///
 /// Implements: rust-storage/now-facts
@@ -89,9 +91,9 @@ fn task_facts(folder: &Path, id: String) -> NowTask {
     }
 }
 
-/// Whether any entry exists at a path, whatever its kind and even when broken.
+/// Whether any entry exists at a path.
 fn entry_exists(path: &Path) -> bool {
-    fs::symlink_metadata(path).is_ok()
+    files::exists(path)
 }
 
 /// Memoised manual flags, keyed by done marker path.
@@ -99,7 +101,7 @@ static MANUAL_FLAGS: FileMemo<bool> = FileMemo::new();
 
 /// Whether a done marker reads as text whose frontmatter holds `manual: true`.
 fn manual_marker(path: &Path) -> bool {
-    MANUAL_FLAGS.read(path, manual_is_true).unwrap_or(false)
+    files::remembered(&MANUAL_FLAGS, path, manual_is_true).unwrap_or(false)
 }
 
 /// Whether a document's frontmatter holds the boolean key `manual: true`.

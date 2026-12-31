@@ -4,10 +4,11 @@
 //! Implements: rust-storage/remembered-records
 
 use std::cmp::Ordering;
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::FileMemo;
+
+use crate::files;
 
 use super::stream::{self, Event};
 use super::tokens::{self, TokenUse};
@@ -55,17 +56,17 @@ static ACTIVITIES: FileMemo<StreamActivity> = FileMemo::new();
 #[must_use]
 pub fn read_stream_activity(folder: &Path) -> Vec<StreamActivity> {
     let dir = folder.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(&dir) else {
+    let Ok(names) = files::names(&dir) else {
         return Vec::new();
     };
-    let mut activities: Vec<StreamActivity> = entries
-        .flatten()
-        .filter_map(|entry| {
-            let file_name = entry.file_name().into_string().ok()?;
+    let mut activities: Vec<StreamActivity> = names
+        .iter()
+        .filter_map(|file_name| {
             let name = file_name.strip_suffix(".jsonl")?.to_owned();
-            ACTIVITIES
-                .read(&entry.path(), |content| activity(&name, content))
-                .ok()
+            files::remembered(&ACTIVITIES, &dir.join(file_name), |content| {
+                activity(&name, content)
+            })
+            .ok()
         })
         .collect();
     activities.sort_by(|left, right| compare_streams(&left.stream, &right.stream));

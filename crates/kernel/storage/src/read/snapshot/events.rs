@@ -1,13 +1,14 @@
 //! Reading a change's event files into a folded state and the table facts.
 
 use std::collections::BTreeMap;
-use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use osq_core::event::DeadReason;
 use osq_core::{ChangeState, Envelope, Event, Stream, TaskId, apply, parse_event_line};
 use yaml_rust2::{Yaml, YamlLoader};
 
+use crate::files;
 use crate::read::StorageError;
 use crate::read::text::timestamp_ms;
 
@@ -24,32 +25,31 @@ pub(super) fn read_events(
     task_ids: Vec<TaskId>,
 ) -> Result<(ChangeState, Option<EventFacts>), StorageError> {
     let dir = folder.join(".run").join("events");
-    if !dir.is_dir() {
-        return Ok((ChangeState::new(task_ids), None));
-    }
+    let names = match files::names(&dir) {
+        Ok(names) => names,
+        Err(source) if source.kind() == ErrorKind::NotFound => {
+            return Ok((ChangeState::new(task_ids), None));
+        }
+        Err(source) => {
+            return Err(StorageError::Read { path: dir, source });
+        }
+    };
     let mut state = ChangeState::new(task_ids);
     let mut facts = Facts::new();
-    for (stream, path) in collect_files(&dir)? {
+    for (stream, path) in collect_files(&dir, names) {
         state = read_stream(&path, &stream, state, &mut facts)?;
     }
     Ok((state, Some(facts.build())))
 }
 
 /// The event files of a directory: task streams in id order, then change, then validator.
-fn collect_files(dir: &Path) -> Result<Vec<(Stream, PathBuf)>, StorageError> {
-    let entries = fs::read_dir(dir).map_err(|source| StorageError::Read {
-        path: dir.to_path_buf(),
-        source,
-    })?;
+fn collect_files(dir: &Path, names: Vec<String>) -> Vec<(Stream, PathBuf)> {
     let mut tasks: BTreeMap<TaskId, PathBuf> = BTreeMap::new();
     let mut change = None;
     let mut validator = None;
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
-            continue;
-        };
-        match Stream::from_file_name(name) {
+    for name in names {
+        let path = dir.join(&name);
+        match Stream::from_file_name(&name) {
             Some(Stream::Task(id)) => {
                 tasks.insert(id, path);
             }
@@ -68,7 +68,7 @@ fn collect_files(dir: &Path) -> Result<Vec<(Stream, PathBuf)>, StorageError> {
     if let Some(path) = validator {
         files.push((Stream::Validator, path));
     }
-    Ok(files)
+    files
 }
 
 /// Reads one file's lines in order, skipping blanks and failing on any other refusal.

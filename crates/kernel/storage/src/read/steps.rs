@@ -4,7 +4,6 @@
 //!
 //! Implements: rust-storage/step-times
 
-use std::fs;
 use std::path::Path;
 
 use serde_json::Value;
@@ -12,6 +11,7 @@ use serde_json::Value;
 use super::document::read_change_times;
 use super::task_history::stream::{self, Event};
 use super::text::timestamp_ms;
+use crate::files;
 
 /// When a change reached each step, and every stop on its way.
 ///
@@ -143,16 +143,14 @@ fn stop(task: &str, event: &Event) -> Option<TaskStop> {
 
 /// Every event of the numbered task streams with its task, in time order.
 fn task_events(folder: &Path) -> Vec<(String, Event)> {
-    let Ok(files) = fs::read_dir(folder.join(".run").join("events")) else {
-        return Vec::new();
-    };
-    let mut all: Vec<(String, Event)> = files
-        .flatten()
-        .filter_map(|file| {
-            let name = file.file_name().to_string_lossy().into_owned();
+    let dir = folder.join(".run").join("events");
+    let names = files::names(&dir).unwrap_or_default();
+    let mut all: Vec<(String, Event)> = names
+        .into_iter()
+        .filter_map(|name| {
             let task = name.strip_suffix(".jsonl")?.to_owned();
             task.parse::<u64>().ok()?;
-            Some((task, file.path()))
+            Some((task, dir.join(&name)))
         })
         .flat_map(|(task, path)| {
             events(&path)
@@ -168,7 +166,7 @@ fn task_events(folder: &Path) -> Vec<(String, Event)> {
 
 /// The events of one stream, none when it does not read.
 fn events(path: &Path) -> Vec<Event> {
-    fs::read_to_string(path)
+    files::read(path)
         .map(|text| stream::parse(&text))
         .unwrap_or_default()
 }

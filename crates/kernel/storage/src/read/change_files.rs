@@ -3,13 +3,14 @@
 //!
 //! Implements: rust-storage/change-folder-files
 
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_specs::parse_frontmatter;
 use serde_json::Value;
 use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
+
+use crate::files;
 
 /// The files of one change folder that doctor's checks read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,7 +59,7 @@ pub fn read_change_files(folder: &Path) -> ChangeFiles {
 
 /// Whether any of the names exists directly under a folder.
 fn exists_any(folder: &Path, names: &[&str]) -> bool {
-    names.iter().any(|name| folder.join(name).exists())
+    names.iter().any(|name| files::exists(&folder.join(name)))
 }
 
 /// Every `.pid` entry of `.run/running` and then of `.run/locks`.
@@ -87,7 +88,7 @@ fn done_markers(run: &Path) -> Vec<DoneMarker> {
         .into_iter()
         .map(|name| {
             let path = dir.join(&name);
-            let verified = fs::read_to_string(&path).is_ok_and(|text| marker_verified(&text));
+            let verified = files::read(&path).is_ok_and(|text| marker_verified(&text));
             DoneMarker { path, verified }
         })
         .collect()
@@ -95,20 +96,12 @@ fn done_markers(run: &Path) -> Vec<DoneMarker> {
 
 /// The names directly under one directory in byte order, or none.
 fn sorted_names(dir: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
+    files::names(dir).unwrap_or_default()
 }
 
 /// A lock file's integer pid, or `None` when it does not read as one.
 fn read_pid(path: &Path) -> Option<i64> {
-    let text = fs::read_to_string(path).ok()?;
+    let text = files::read(path).ok()?;
     let value: Value = serde_json::from_str(&text).ok()?;
     value.as_object()?.get("pid")?.as_i64()
 }

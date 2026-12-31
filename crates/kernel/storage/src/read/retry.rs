@@ -6,12 +6,12 @@
 //!
 //! Implements: rust-storage/retry-context
 
-use std::fs;
 use std::path::Path;
 
 use serde_json::{Map, Value};
 
 use super::text::markdown_body;
+use crate::files;
 
 /// The attempt, failure reason and failure output carried into a task's run.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -35,7 +35,7 @@ pub fn read_retry_context(folder: &Path, task: &str) -> RetryContext {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    let file_text = fs::read_to_string(path).unwrap_or_default();
+    let file_text = files::read(&path).unwrap_or_default();
     let mut context = RetryContext {
         attempt: 1,
         reason: None,
@@ -88,7 +88,7 @@ pub fn read_retry_context(folder: &Path, task: &str) -> RetryContext {
 #[must_use]
 pub fn read_dead_output(folder: &Path, task: &str) -> Option<String> {
     let path = folder.join(".run").join("dead").join(format!("{task}.md"));
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     let output = strip_ansi(markdown_body(&content));
     if output.is_empty() {
         None
@@ -124,7 +124,7 @@ fn retained_marker_body(folder: &Path, task: &str, attempt: u64) -> Option<Strin
         .join(".run")
         .join("dead")
         .join(format!("{task}.{}.md", attempt.saturating_sub(1)));
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     Some(strip_ansi(markdown_body(&content)))
 }
 

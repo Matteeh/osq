@@ -3,11 +3,12 @@
 //! Implements: rust-storage/dependencies-added
 //! Implements: rust-storage/remembered-records
 
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::{FileMemo, js_trim};
 use serde_json::Value;
+
+use crate::files;
 
 use super::stream;
 
@@ -31,17 +32,14 @@ static ADDED_PAIRS: FileMemo<Vec<DependencyPair>> = FileMemo::new();
 #[must_use]
 pub fn read_dependencies_added(folder: &Path) -> Vec<DependencyPair> {
     let dir = folder.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(&dir) else {
-        return Vec::new();
-    };
-    let names: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().into_string().ok())
+    let names: Vec<String> = files::names(&dir)
+        .unwrap_or_default()
+        .into_iter()
         .filter(|name| is_event_file(name))
         .collect();
     let mut pairs = Vec::new();
     for name in names {
-        let Ok(file_pairs) = ADDED_PAIRS.read(&dir.join(name), file_pairs) else {
+        let Ok(file_pairs) = files::remembered(&ADDED_PAIRS, &dir.join(&name), file_pairs) else {
             continue;
         };
         pairs.extend(file_pairs);

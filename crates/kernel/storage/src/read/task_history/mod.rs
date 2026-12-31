@@ -10,6 +10,8 @@ use std::path::Path;
 
 use osq_kernel_specs::FileMemo;
 
+use crate::files;
+
 mod activity;
 mod attempts;
 mod costs;
@@ -136,7 +138,7 @@ pub fn read_task_history(folder: &Path, task: &str) -> TaskHistory {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    HISTORIES.read(&path, build_history).unwrap_or_default()
+    files::remembered(&HISTORIES, &path, build_history).unwrap_or_default()
 }
 
 /// Folds one task stream's parsed lines into its history.

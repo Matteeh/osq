@@ -4,10 +4,11 @@
 //! Implements: rust-storage/planning-token-models
 
 use std::collections::BTreeSet;
-use std::fs;
 use std::path::Path;
 
 use serde_json::{Map, Value};
+
+use crate::files;
 
 /// What one planning session's exit recorded.
 ///
@@ -126,7 +127,7 @@ enum Outcome {
 
 /// Reads the file's records into sorted sessions with their token flag.
 fn session_records(folder: &Path) -> Vec<SessionRecord> {
-    let Ok(text) = fs::read_to_string(folder.join(".run").join("plan.jsonl")) else {
+    let Ok(text) = files::read(&folder.join(".run").join("plan.jsonl")) else {
         return Vec::new();
     };
     let mut drafts: Vec<(String, Draft)> = Vec::new();

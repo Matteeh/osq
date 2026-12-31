@@ -20,6 +20,7 @@ use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
 
 use super::text::timestamp_ms;
+use crate::files;
 
 /// The default body when a usage limit carried no error.
 const DEFAULT_BODY: &str = "usage limit reached";
@@ -97,7 +98,7 @@ pub struct AfterLandFailure {
 /// Implements: rust-storage/usage-pause-record
 #[must_use]
 pub fn read_usage_pause(folder: &Path) -> Option<PauseRecord> {
-    let content = fs::read_to_string(folder.join(".run").join("paused.md")).ok()?;
+    let content = files::read(&folder.join(".run").join("paused.md")).ok()?;
     let frontmatter = parse_frontmatter(&content).ok()?;
     let task = string_field(&frontmatter.data, "task")?;
     let until = string_field(&frontmatter.data, "until")?;
@@ -130,7 +131,7 @@ pub fn read_autopilot_stop(project_root: &Path) -> Option<AutopilotStop> {
         .join("openspec")
         .join(".run")
         .join("autopilot-stop.md");
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     let frontmatter = parse_frontmatter(&content).ok()?;
     let reason = string_field(&frontmatter.data, "reason")?;
     if !REASONS.contains(&reason.as_str()) {
@@ -203,7 +204,7 @@ pub fn read_after_land_failure(project_root: &Path, home: &Path) -> Option<After
 /// Implements: rust-storage/failed-archive-record
 #[must_use]
 pub fn archive_tried(folder: &Path) -> bool {
-    folder.join(".run").join("archive-tried").is_file()
+    files::is_file(&folder.join(".run").join("archive-tried"))
 }
 
 /// A top-level frontmatter key's string value, or `None` without one.

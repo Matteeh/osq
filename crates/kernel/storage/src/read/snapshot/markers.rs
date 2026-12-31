@@ -2,13 +2,13 @@
 //!
 //! Implements: rust-storage/marker-facts
 
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::parse_frontmatter;
 use yaml_rust2::Yaml;
 use yaml_rust2::yaml::Hash;
 
+use crate::files;
 use crate::read::parse_result_sections;
 
 /// The halt markers, running lock and blocked section of one task.
@@ -67,10 +67,10 @@ pub(super) fn read_task_markers(folder: &Path, task: &str) -> TaskMarkers {
 
 /// Reads a marker file that exists into its facts, even when it cannot be read.
 pub(super) fn read_halt_marker(path: &Path) -> Option<HaltMarker> {
-    if !path.exists() {
+    if !files::exists(path) {
         return None;
     }
-    Some(halt_marker(&fs::read_to_string(path).unwrap_or_default()))
+    Some(halt_marker(&files::read(path).unwrap_or_default()))
 }
 
 /// Reads a marker's frontmatter facts and `- ` body entries.
@@ -128,7 +128,7 @@ pub fn read_running_lock(folder: &Path, task: &str) -> Option<RunningLock> {
         .join(".run")
         .join("running")
         .join(format!("{task}.pid"));
-    let text = fs::read_to_string(path).ok()?;
+    let text = files::read(&path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     let object = value.as_object()?;
     let pid = object.get("pid")?.as_u64()?;
@@ -138,6 +138,6 @@ pub fn read_running_lock(folder: &Path, task: &str) -> Option<RunningLock> {
 
 /// Reads a task result file's `## Blocked` section, or `None` without one.
 fn read_blocked(path: &Path) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
+    let text = files::read(path).ok()?;
     parse_result_sections(&text).blocked
 }

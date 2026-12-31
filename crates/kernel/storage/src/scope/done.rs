@@ -2,7 +2,6 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::parse_frontmatter;
@@ -11,7 +10,7 @@ use yaml_rust2::yaml::Hash;
 
 use super::ScopeHash;
 use super::yaml;
-use crate::write::write_durable;
+use crate::files;
 
 /// The resolver version the recertified marker records.
 const SCOPE_RESOLVER: i64 = 2;
@@ -46,7 +45,7 @@ impl std::error::Error for DoneMarkerError {}
 #[must_use]
 pub fn read_done_scope(folder: &Path, task: &str) -> Option<DoneScope> {
     let path = folder.join(".run").join("done").join(task);
-    let text = fs::read_to_string(path).ok()?;
+    let text = files::read(&path).ok()?;
     let frontmatter = parse_frontmatter(&text).ok()?;
     let scope_hash = string_field(&frontmatter.data, "scope_hash")?;
     Some(DoneScope {
@@ -105,12 +104,12 @@ pub fn refresh_done_marker(
     now: &str,
 ) -> Result<(), DoneMarkerError> {
     let path = folder.join(".run").join("done").join(task);
-    let original = fs::read_to_string(&path).map_err(|error| read_error(&path, &error))?;
+    let original = files::read(&path).map_err(|error| read_error(&path, &error))?;
     let frontmatter = parse_frontmatter(&original).map_err(|error| parse_error(&error))?;
     let mut data = frontmatter.data;
     set_original(&mut data, recorded_hash);
     set(&mut data, "scope_hash", Yaml::String(current.hash.clone()));
-    set(&mut data, "scope_files", files(current));
+    set(&mut data, "scope_files", scope_files(current));
     set(&mut data, "scope_resolver", Yaml::Integer(SCOPE_RESOLVER));
     set(&mut data, "recertified_at", Yaml::String(now.to_owned()));
     let recertification_count = count(&data);
@@ -120,7 +119,7 @@ pub fn refresh_done_marker(
         Yaml::Integer(recertification_count),
     );
     let rewritten = format!("---\n{}---\n{}", yaml::write(&data), frontmatter.body);
-    write_durable(&path, rewritten.as_bytes()).map_err(|error| write_error(&path, &error))
+    files::write(&path, rewritten.as_bytes()).map_err(|error| write_error(&path, &error))
 }
 
 /// A top-level key's non-empty string value, or none.
@@ -181,7 +180,7 @@ fn set_original(data: &mut Hash, recorded_hash: &str) {
 /// The mapping of each resolved path to its hash or `null`.
 ///
 /// Implements: rust-storage/done-marker-refresh
-fn files(current: &ScopeHash) -> Yaml {
+fn scope_files(current: &ScopeHash) -> Yaml {
     let mut mapping = Hash::new();
     for file in &current.files {
         let hash = match &file.hash {

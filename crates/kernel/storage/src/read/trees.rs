@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use super::listing::{
     ARCHIVE, ChangeEntry, Location, REJECTED, changes_dir, compare_names, list_entries,
 };
+use crate::files;
 
 /// One worktree a project's changes may live in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -125,7 +126,7 @@ fn holds_change(tree: &ChangeTree, folder: &str) -> bool {
     let rejected = changes.join(REJECTED).join(folder);
     [approved, archived, rejected]
         .iter()
-        .any(|candidate| fs::metadata(candidate).is_ok())
+        .any(|candidate| files::exists(candidate))
 }
 
 /// Whether the first tree holds the same landed folder in the same place.

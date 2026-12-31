@@ -6,13 +6,12 @@
 //!
 //! Implements: rust-storage/archived-events
 
-use std::fs;
-
 use osq_core::event::ValidatorRanData;
 use osq_core::{Event, parse_event_line};
 
 use super::text::timestamp_ms;
 use super::{ChangeEntry, Location};
+use crate::files;
 
 /// One archived change's archive time and validator runs.
 ///
@@ -44,7 +43,7 @@ fn archived_events(entry: &ChangeEntry) -> ArchivedEvents {
     let path = entry.path.join(".run").join("events").join("change.jsonl");
     let mut archived_at = None;
     let mut validator_runs = Vec::new();
-    if let Ok(text) = fs::read_to_string(path) {
+    if let Ok(text) = files::read(&path) {
         for line in text.lines() {
             if !line.contains("\"archived\"") && !line.contains("\"validator_ran\"") {
                 continue;

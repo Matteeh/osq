@@ -6,10 +6,11 @@
 //!
 //! Implements: rust-storage/planner-talk
 
-use std::fs;
 use std::path::Path;
 
 use osq_core::{Event, parse_event_line};
+
+use crate::files;
 
 /// Who wrote a message.
 ///
@@ -44,7 +45,7 @@ pub struct TalkMessage {
 #[must_use]
 pub fn read_planner_talk(folder: &Path) -> Vec<TalkMessage> {
     let path = folder.join(".run").join("events").join("planner.jsonl");
-    let text = fs::read_to_string(path).unwrap_or_default();
+    let text = files::read(&path).unwrap_or_default();
     let mut messages = Vec::new();
     let mut answer = None;
     for envelope in text.lines().filter_map(|line| parse_event_line(line).ok()) {

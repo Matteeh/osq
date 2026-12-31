@@ -6,7 +6,6 @@
 //! Implements: rust-storage/change-document-facts
 //! Implements: rust-storage/remembered-records
 
-use std::fs;
 use std::path::Path;
 
 use osq_kernel_specs::{FileMemo, parse_frontmatter};
@@ -16,6 +15,7 @@ use yaml_rust2::Yaml;
 use super::steps::first_approval;
 use super::task_history::{duration_ms, stream};
 use super::text::{frontmatter_string, timestamp_ms};
+use crate::files;
 
 /// When a change was created, approved and archived.
 ///
@@ -53,7 +53,7 @@ pub fn read_planner(folder: &Path) -> Option<String> {
     if let Some(planner) = manifest_planner(folder) {
         return Some(planner);
     }
-    let brief = fs::read_to_string(folder.join("brief.md")).ok()?;
+    let brief = files::read(&folder.join("brief.md")).ok()?;
     frontmatter_string(&brief, "planner")
         .as_deref()
         .and_then(trimmed)
@@ -62,7 +62,7 @@ pub fn read_planner(folder: &Path) -> Option<String> {
 /// The manifest's non-blank `planner`, trimmed, or `None`.
 fn manifest_planner(folder: &Path) -> Option<String> {
     let path = folder.join(".run").join("manifest.json");
-    let text = fs::read_to_string(path).ok()?;
+    let text = files::read(&path).ok()?;
     let value: serde_json::Value = serde_json::from_str(&text).ok()?;
     value
         .as_object()?
@@ -88,7 +88,7 @@ pub fn read_rejection(folder: &Path) -> Option<Rejection> {
 /// The first valid `rejected` event of `.run/events/change.jsonl`.
 fn event_rejection(folder: &Path) -> Option<Rejection> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     stream::parse(&content)
         .iter()
         .filter(|event| event.kind() == Some("rejected"))
@@ -106,7 +106,7 @@ fn event_rejection(folder: &Path) -> Option<Rejection> {
 /// The `reason` and `timestamp` of `.run/rejected.md`'s frontmatter.
 fn marker_rejection(folder: &Path) -> Option<Rejection> {
     let path = folder.join(".run").join("rejected.md");
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     let frontmatter = parse_frontmatter(&content).ok()?;
     let reason = frontmatter
         .data
@@ -133,7 +133,7 @@ pub fn read_measured_ms(folder: &Path, task: &str) -> Option<i64> {
         .join(".run")
         .join("events")
         .join(format!("{task}.jsonl"));
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     duration_ms(&stream::parse(&content))
 }
 
@@ -143,7 +143,7 @@ pub fn read_measured_ms(folder: &Path, task: &str) -> Option<i64> {
 #[must_use]
 pub fn read_change_times(folder: &Path) -> ChangeTimes {
     let (manifest_created, manifest_approved) = manifest_times(folder);
-    let approved = if folder.join(".run").join("approved").exists() {
+    let approved = if files::exists(&folder.join(".run").join("approved")) {
         manifest_approved.or_else(|| first_approval(folder).map(|approval| approval.at))
     } else {
         None
@@ -157,7 +157,7 @@ pub fn read_change_times(folder: &Path) -> ChangeTimes {
 
 /// The brief's trimmed, non-blank frontmatter `date`, if any.
 fn brief_date(folder: &Path) -> Option<String> {
-    let brief = fs::read_to_string(folder.join("brief.md")).ok()?;
+    let brief = files::read(&folder.join("brief.md")).ok()?;
     let date = frontmatter_string(&brief, "date")?;
     trimmed(&date)
 }
@@ -165,7 +165,7 @@ fn brief_date(folder: &Path) -> Option<String> {
 /// The manifest's readable `createdAt` and `approvedAt`, if any.
 fn manifest_times(folder: &Path) -> (Option<String>, Option<String>) {
     let path = folder.join(".run").join("manifest.json");
-    let Ok(text) = fs::read_to_string(path) else {
+    let Ok(text) = files::read(&path) else {
         return (None, None);
     };
     let Ok(Value::Object(manifest)) = serde_json::from_str(&text) else {
@@ -189,7 +189,9 @@ static ARCHIVED_TIMES: FileMemo<Option<String>> = FileMemo::new();
 /// The last readable `archived` event's time in `change.jsonl`, if any.
 fn archived_time(folder: &Path) -> Option<String> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    ARCHIVED_TIMES.read(&path, archived_time_of).ok().flatten()
+    files::remembered(&ARCHIVED_TIMES, &path, archived_time_of)
+        .ok()
+        .flatten()
 }
 
 /// The last readable `archived` event's time in a change stream's text.

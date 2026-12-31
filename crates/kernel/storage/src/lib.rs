@@ -2,6 +2,8 @@
 //!
 //! A kernel crate depends only on core and other kernel crates (ADR 022).
 
+mod files;
+
 pub mod model;
 pub mod plan_files;
 pub mod query;

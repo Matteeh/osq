@@ -2,11 +2,11 @@
 //!
 //! Implements: rust-storage/rejection-planner
 
-use std::fs;
 use std::path::Path;
 
 use super::task_history::has_rejected_line;
 use super::text::frontmatter_string;
+use crate::files;
 
 /// Reads the planner of a rejected change, or `None` without a rejection.
 ///
@@ -14,11 +14,11 @@ use super::text::frontmatter_string;
 #[must_use]
 pub fn read_rejection_planner(folder: &Path) -> Option<String> {
     let path = folder.join(".run").join("events").join("change.jsonl");
-    let content = fs::read_to_string(path).ok()?;
+    let content = files::read(&path).ok()?;
     if !has_rejected_line(&content) {
         return None;
     }
-    let brief = fs::read_to_string(folder.join("brief.md")).unwrap_or_default();
+    let brief = files::read(&folder.join("brief.md")).unwrap_or_default();
     let planner = frontmatter_string(&brief, "planner")
         .map(|planner| planner.trim().to_owned())
         .filter(|planner| !planner.is_empty())

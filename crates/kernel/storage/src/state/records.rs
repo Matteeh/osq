@@ -1,10 +1,10 @@
 //! Reading what osq records about one change by name.
 
-use std::fs;
 use std::path::Path;
 use std::time::SystemTime;
 
 use super::{ChangeState, EventStream};
+use crate::files;
 
 /// Gives whether `path`, relative to a change folder with `/`, is osq state.
 ///
@@ -168,7 +168,7 @@ impl ChangeState {
     /// Implements: rust-storage/change-records
     #[must_use]
     pub fn has(&self, record: StateRecord<'_>) -> bool {
-        self.folder().join(record.path()).is_file()
+        files::is_file(&self.folder().join(record.path()))
     }
 
     /// Gives `record`'s text unchanged, and none when it is missing or not UTF-8.
@@ -176,7 +176,7 @@ impl ChangeState {
     /// Implements: rust-storage/change-records
     #[must_use]
     pub fn read(&self, record: StateRecord<'_>) -> Option<String> {
-        fs::read_to_string(self.folder().join(record.path())).ok()
+        files::read(&self.folder().join(record.path())).ok()
     }
 
     /// Gives when `record` was last written, and none when it is missing.
@@ -184,10 +184,7 @@ impl ChangeState {
     /// Implements: rust-storage/change-records
     #[must_use]
     pub fn written_at(&self, record: StateRecord<'_>) -> Option<SystemTime> {
-        fs::metadata(self.folder().join(record.path()))
-            .ok()?
-            .modified()
-            .ok()
+        files::modified(&self.folder().join(record.path())).ok()
     }
 
     /// Gives the names in `.run/done/` in byte order.
@@ -219,7 +216,7 @@ impl ChangeState {
     #[must_use]
     pub fn events(&self, stream: EventStream<'_>) -> Option<String> {
         let folder = self.folder().join(".run").join("events");
-        fs::read_to_string(folder.join(stream.file_name())).ok()
+        files::read(&folder.join(stream.file_name())).ok()
     }
 
     /// Gives the name and text of every UTF-8 `.run/events/<name>.jsonl`.
@@ -235,7 +232,7 @@ impl ChangeState {
             let Some(stem) = name.strip_suffix(".jsonl") else {
                 continue;
             };
-            let Ok(text) = fs::read_to_string(folder.join(&name)) else {
+            let Ok(text) = files::read(&folder.join(&name)) else {
                 continue;
             };
             streams.push((stem.to_owned(), text));
@@ -249,13 +246,5 @@ impl ChangeState {
 /// Implements: rust-storage/change-records
 /// Implements: rust-storage/change-event-streams
 pub(super) fn folder_names(folder: &Path) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
-    };
-    let mut names: Vec<String> = entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .collect();
-    names.sort();
-    names
+    files::names(folder).unwrap_or_default()
 }
