@@ -5,7 +5,7 @@ Active specs:
   [ ] 2. When gamma is new, it stores the count [pending]
   [ ] 3. When beta reads the count, it prints it [pending]
 002-approved: Beta prints the count [pending] (approved)
-  next: running — osq show 002
+  next: running (no task runs right now) — osq show 002
   [x] 1. When beta runs, it prints the count [done]
   [ ] 2. When beta prints, it adds a newline [pending]
 003-running: Alpha logs each call [running] (approved)

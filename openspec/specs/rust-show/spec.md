@@ -190,7 +190,10 @@ An active change whose rust-storage `read_plan_run`, with the process table
 `/proc`, gives a `running` record is `planning`, with the detail `since <time>`
 and the command `osq show <id>`, before any other step; an approved change has
 no such record. When an active change's step is `running` and its
-`read_usage_pause` ends after now, the detail is `paused until <time>`. Both
+`read_usage_pause` ends after now, the detail is `paused until <time>`. Without
+such a pause, and when a task is pending and none runs, the detail is
+`no task runs right now`; TypeScript prints none there, so a golden with such a step has
+that detail added. Both
 times are written `YYYY-MM-DD HH:MM UTC`, seconds cut off. `show`, `status`,
 `--json` and "Change document" give the same step.
 
@@ -210,7 +213,7 @@ change if the red verify came from outside the change`, as TypeScript's
 | unapproved, no verify | `Status: [unapproved]` | `Next: unplanned — osq lint 001` | `[ ] 1. When a runs, it works [pending]` |
 | unapproved, sentinel verify | `Status: [unapproved]` | `Next: unplanned — osq lint 001` | `[ ] 1. When a runs, it works [pending]` |
 | unapproved, sentinel verify, brief | `Status: [unapproved]` | `Next: unplanned — osq plan 001` | `[ ] 1. When a runs, it works [pending]` |
-| approved | `Status: [pending]` | `Next: running — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
+| approved | `Status: [pending]` | `Next: running (no task runs right now) — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
 | approved, done 1 | `Status: [done]` | `Next: running — osq show 001` | `[x] 1. When a runs, it works [done]` |
 | approved, running 1 | `Status: [running]` | `Next: running — osq show 001` | `[>] 1. When a runs, it works [running]` |
 | dead verify_red | `Status: [dead]` | `Next: dead — osq retry 001 1` | `[!] 1. When a runs, it works [dead] (reason: verify_red)` |
@@ -233,7 +236,7 @@ change if the red verify came from outside the change`, as TypeScript's
 
 #### Scenario: Next step in a circle
 - **WHEN** a test runs `show 001`, `show 001 --json`, `show 003` and `status` on a scratch git repository on `main` whose `osq.toml` turns git on with an `author` and a scratch `worktreeRoot`, and whose only changes are the approved stacked approvals, each with one task: `001-a` with the lines `002-b x overlap c`, `002-b` with `001-a x`, and `003-c` with `001-a x`
-- **THEN** `show 001` holds the line `Next: blocked (001, 002 wait for each other; after this command, wait for 001 to start, then approve 002 again) — osq reject 002 --reason "waits in a circle"`; its `--json` has the `next` object with that state, command and detail; `show 003` holds `Next: running — osq show 003`; and `status` holds the first line's text after `  next: ` for `001-a` and `002-b` alike
+- **THEN** `show 001` holds the line `Next: blocked (001, 002 wait for each other; after this command, wait for 001 to start, then approve 002 again) — osq reject 002 --reason "waits in a circle"`; its `--json` has the `next` object with that state, command and detail; `show 003` holds `Next: running (no task runs right now) — osq show 003`; and `status` holds the first line's text after `  next: ` for `001-a` and `002-b` alike
 
 #### Scenario: Steering and running come before a circle
 - **WHEN** a test runs `show 001` on the repository of "Next step in a circle" after `001-a`'s stacked copy gains the row's file
@@ -251,7 +254,7 @@ change if the red verify came from outside the change`, as TypeScript's
 | Files | Next |
 |---|---|
 | `.run/done/1` | `Next: blocked (its archive stopped; this command says why, or archives it) — osq archive 001` |
-| none | `Next: running — osq show 001` |
+| none | `Next: running (no task runs right now) — osq show 001` |
 | `.run/done/1` and `.run/regressed/change.md` with `reason: commit_failed` | `Next: dead — osq retry 001 change` |
 
 #### Scenario: Next step of a planned or paused change
@@ -262,9 +265,9 @@ change if the red verify came from outside the change`, as TypeScript's
 |---|---|
 | a planner whose process, the test's own, is alive | `planning (since 2026-10-02 09:30 UTC) — osq show 001` |
 | a planner whose process has ended | `ready for approval — osq approve 001` |
-| approved, a planner whose process is alive | `running — osq show 001` |
+| approved, a planner whose process is alive | `running (no task runs right now) — osq show 001` |
 | approved, a pause until `2126-01-02T03:04:59.000Z` | `running (paused until 2126-01-02 03:04 UTC) — osq show 001` |
-| approved, a pause until `2026-10-02T03:04:05.000Z` | `running — osq show 001` |
+| approved, a pause until `2026-10-02T03:04:05.000Z` | `running (no task runs right now) — osq show 001` |
 | a pause until `2126-01-02T03:04:59.000Z` | `ready for approval — osq approve 001` |
 | approved, that pause, task 1 dead with `verify_red` | `dead — osq retry 001 1` |
 
@@ -278,6 +281,13 @@ never met. A rejected change, a missing one and an active one
 without task files never count as met, and an unmet dependency makes the
 change `blocked`.
 
+A stacked approval, a change in a folder directly under rust-vcs `stacked_root`,
+lies outside the project, so its proposal's dependencies are not looked up
+beside it. It waits for the entries of rust-vcs "Awaited changes" for it, those
+of its overlap lines included, except one that any tree lists as archived: the
+loop cuts it onto that one. Each is named by its folder's leading digits, or its
+folder name without any, in the order of the entries.
+
 #### Scenario: Dependency readiness from folders
 - **WHEN** a test runs `show 1` on a scratch root built as "Status and next step from markers" says, for the row
 - **THEN** the output's `Status:` line, `Next:` line and first task line, trimmed, are the row's:
@@ -285,11 +295,21 @@ change `blocked`.
 | Row | Status | Next | Task line |
 |---|---|---|---|
 | depends 002 missing | `Status: [blocked]` | `Next: blocked (waiting for 002) — osq show 002` | `[ ] 1. When a runs, it works [pending]` |
-| depends 2 archived | `Status: [pending]` | `Next: running — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
+| depends 2 archived | `Status: [pending]` | `Next: running (no task runs right now) — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
 | depends 002 rejected | `Status: [blocked]` | `Next: blocked (waiting for 002) — osq show 002` | `[ ] 1. When a runs, it works [pending]` |
 | depends 002 active unfinished | `Status: [blocked]` | `Next: blocked (waiting for 002) — osq show 002` | `[ ] 1. When a runs, it works [pending]` |
-| depends 002 active done | `Status: [pending]` | `Next: running — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
+| depends 002 active done | `Status: [pending]` | `Next: running (no task runs right now) — osq show 001` | `[ ] 1. When a runs, it works [pending]` |
 | depends 002 active no tasks | `Status: [blocked]` | `Next: blocked (waiting for 002) — osq show 002` | `[ ] 1. When a runs, it works [pending]` |
+
+#### Scenario: Waiting changes of a repository
+- **WHEN** a test builds a git repository with git on, whose checkout holds the approved `001-a`, whose worktree on `osq/002-b` holds the archived `002-b`, and whose stacked approvals are as the rows say, each with one task, and runs `show` for each and `status`
+- **THEN** the `Status:` and `Next:` lines are the row's, and `status` prints the same next step:
+
+| Stacked approval | Status | Next |
+|---|---|---|
+| `003-c`, depends on `001` | `[blocked]` | `blocked (waiting for 001) — osq show 001` |
+| `004-d`, with overlap lines on `001-a`, `002-b` and `003-c` | `[blocked]` | `blocked (waiting for 001, 003) — osq show 001` |
+| `005-e`, depends on `002` | `[pending]` | `running (no task runs right now) — osq show 005` |
 
 ### Requirement: Show git state
 `show` SHALL read the root's `osq.toml` with the config kernel's

@@ -66,7 +66,7 @@ fn next_step_in_a_circle() {
     let other = run_show(&repo.root, &["003"]);
     assert_eq!(
         line(&other, "Next: "),
-        "Next: running — osq show 003",
+        "Next: running (no task runs right now) — osq show 003",
         "show 003 is outside the circle"
     );
 
@@ -77,7 +77,7 @@ fn next_step_in_a_circle() {
     assert!(
         status
             .lines()
-            .any(|line| line == "  next: running — osq show 003"),
+            .any(|line| line == "  next: running (no task runs right now) — osq show 003"),
         "status runs 003-c"
     );
 }

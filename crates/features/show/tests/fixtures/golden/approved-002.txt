@@ -1,7 +1,7 @@
 Spec: 002-approved (002)
 Title: Beta prints the count
 Status: [pending]
-Next: running — osq show 002
+Next: running (no task runs right now) — osq show 002
 Location: active
 Approval: approved (sha256:approved-002)
 Depends on: none

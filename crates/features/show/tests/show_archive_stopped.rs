@@ -58,9 +58,9 @@ fn next_step_of_a_stopped_archive() {
         Row {
             files: &[],
             state: "running",
-            detail: None,
+            detail: Some("no task runs right now"),
             command: "osq show 001",
-            next: "running — osq show 001",
+            next: "running (no task runs right now) — osq show 001",
         },
         Row {
             files: &[

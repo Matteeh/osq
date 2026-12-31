@@ -123,7 +123,7 @@ const STATUS_ROWS: &[Row<'_>] = &[
         front: VERIFY,
         files: &[(".run/approved", "sha\n")],
         status: "Status: [pending]",
-        next: "Next: running — osq show 001",
+        next: "Next: running (no task runs right now) — osq show 001",
         task: "[ ] 1. When a runs, it works [pending]",
     },
     Row {
@@ -356,7 +356,7 @@ fn dependency_readiness_from_folders() {
                 ("../archive/002-b/tasks/1.md", TASK),
             ],
             status: "Status: [pending]",
-            next: "Next: running — osq show 001",
+            next: "Next: running (no task runs right now) — osq show 001",
             task: "[ ] 1. When a runs, it works [pending]",
         },
         Row {
@@ -392,7 +392,7 @@ fn dependency_readiness_from_folders() {
                 ("../002-b/.run/done/1", ""),
             ],
             status: "Status: [pending]",
-            next: "Next: running — osq show 001",
+            next: "Next: running (no task runs right now) — osq show 001",
             task: "[ ] 1. When a runs, it works [pending]",
         },
         Row {

@@ -83,9 +83,9 @@ fn rows() -> [Row; 7] {
             approved: true,
             pause: None,
             dead: false,
-            next: "running — osq show 001",
+            next: "running (no task runs right now) — osq show 001",
             state: "running",
-            detail: None,
+            detail: Some("no task runs right now"),
             command: "osq show 001",
         },
         Row {
@@ -105,9 +105,9 @@ fn rows() -> [Row; 7] {
             approved: true,
             pause: Some(PAST_UNTIL),
             dead: false,
-            next: "running — osq show 001",
+            next: "running (no task runs right now) — osq show 001",
             state: "running",
-            detail: None,
+            detail: Some("no task runs right now"),
             command: "osq show 001",
         },
         Row {

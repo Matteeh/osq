@@ -29,6 +29,8 @@ pub(crate) struct Facts {
     worktrees: Vec<PathBuf>,
     /// The circles the stacked approvals wait in, when git is on.
     circles: Vec<StackCircle>,
+    /// The folders directly under the stacked approvals root, when git is on.
+    stacked: Vec<PathBuf>,
 }
 
 /// The git reader every earlier land read shares.
@@ -49,6 +51,8 @@ struct Trees {
     worktrees: Vec<PathBuf>,
     /// The circles the stacked approvals wait in.
     circles: Vec<StackCircle>,
+    /// The folders directly under the stacked approvals root.
+    stacked: Vec<PathBuf>,
 }
 
 /// The git facts one archived change's land view prints.
@@ -88,6 +92,7 @@ pub(crate) fn read(root: &Path) -> Result<Facts, FeatureError> {
             entries: list_changes(root),
             worktrees: Vec::new(),
             circles: Vec::new(),
+            stacked: Vec::new(),
         },
     };
     Ok(Facts {
@@ -96,6 +101,7 @@ pub(crate) fn read(root: &Path) -> Result<Facts, FeatureError> {
         entries: trees.entries,
         worktrees: trees.worktrees,
         circles: trees.circles,
+        stacked: trees.stacked,
     })
 }
 
@@ -150,6 +156,7 @@ fn across_trees(root: &Path, config: &Config, git: &Git) -> Result<Trees, Featur
         entries: list_tree_changes(&change_trees(root, &candidates, &stacked)),
         worktrees: roots,
         circles,
+        stacked,
     })
 }
 
@@ -248,6 +255,37 @@ impl Facts {
             reads.for_approval(&found.path, &found.folder)
         };
         awaited.map_err(|error| failed(error.to_string()))
+    }
+
+    /// The ids a stacked approval waits for, or none when `found` lies under
+    /// no stacked folder.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`FeatureError::failed`] for a git read that fails.
+    ///
+    /// Implements: rust-show/show-dependency-readiness
+    pub(crate) fn stacked_waits(&self, found: &Found) -> Result<Option<Vec<String>>, FeatureError> {
+        if !self
+            .stacked
+            .iter()
+            .any(|folder| found.path.starts_with(folder))
+        {
+            return Ok(None);
+        }
+        let awaited = self.runs_after(found, true)?;
+        let archived = |folder: &str| {
+            self.entries
+                .iter()
+                .any(|entry| entry.location == Location::Archived && entry.folder == folder)
+        };
+        Ok(Some(
+            awaited
+                .iter()
+                .filter(|entry| !archived(&entry.folder))
+                .map(|entry| crate::model::id(&entry.folder))
+                .collect(),
+        ))
     }
 
     /// The archived folders the default branch holds, or none when git is off.

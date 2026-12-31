@@ -208,14 +208,7 @@ pub(crate) fn read(
     let writes = written_capabilities(folder);
     let tasks = tasks(folder)?;
     let change_regressed = read_marker(&ChangeState::at(folder), StateRecord::Regressed("change"));
-    let unmet = if found.location == Location::Active {
-        dependency::unmet(
-            folder.parent().unwrap_or_else(|| Path::new("")),
-            &proposal.depends_on,
-        )
-    } else {
-        Vec::new()
-    };
+    let unmet = unmet(found, &proposal.depends_on, facts)?;
     let steering = steering::has(&tasks, change_regressed.as_ref(), approved_hash.is_some())
         .then_some(Steering {
             sync_verify_red: steering::is_change_sync_verify_red(change_regressed.as_ref()),
@@ -343,8 +336,25 @@ fn land_header(path: &Path, default: LandMode) -> Option<LandHeader> {
     })
 }
 
+/// The dependencies that still block one change, in proposal order.
+fn unmet(found: &Found, depends_on: &[String], facts: &Facts) -> Result<Vec<String>, String> {
+    if found.location != Location::Active {
+        return Ok(Vec::new());
+    }
+    if let Some(ids) = facts
+        .stacked_waits(found)
+        .map_err(|error| error.to_string())?
+    {
+        return Ok(ids);
+    }
+    Ok(dependency::unmet(
+        found.path.parent().unwrap_or_else(|| Path::new("")),
+        depends_on,
+    ))
+}
+
 /// The change id: its leading digits, else its folder name.
-fn id(folder: &str) -> String {
+pub(crate) fn id(folder: &str) -> String {
     let digits: String = folder.chars().take_while(char::is_ascii_digit).collect();
     if digits.is_empty() {
         folder.to_owned()
@@ -703,7 +713,11 @@ fn next_step(input: &NextInput<'_>) -> Option<NextStep> {
     if input.archive == ArchiveState::Stopped {
         return Some(NextStep::archive_stopped(input.id));
     }
-    Some(NextStep::running(input.id, input.paused_until))
+    Some(NextStep::running(
+        input.id,
+        input.paused_until,
+        state == SpecStatus::Pending,
+    ))
 }
 
 /// The next step of a change that has no approval seal.

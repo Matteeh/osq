@@ -13,7 +13,7 @@
   "nextStep": {
     "state": "running",
     "command": "osq show 002",
-    "detail": null
+    "detail": "no task runs right now"
   },
   "planHandoff": {
     "text": "You are the planner for osq change 002-approved.\nRead <base>/checkout/openspec/changes/002-approved/plan-prompt.md and follow it exactly; it is your complete prompt.\n",
