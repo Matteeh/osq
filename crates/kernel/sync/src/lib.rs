@@ -19,12 +19,11 @@ mod time;
 mod trial;
 mod verify;
 
-use std::fs;
 use std::path::Path;
 
-use osq_core::event::{Envelope, Event, SyncStopReason, SyncStoppedData, event_line};
+use osq_core::event::{Envelope, Event, SyncStopReason, SyncStoppedData};
 use osq_kernel_config::{Limits, Timeouts, VcsConfig};
-use osq_kernel_storage::append_line;
+use osq_kernel_storage::{ChangeState, EventStream};
 
 pub use bridge::sync_bridge;
 pub use trial::TrialMerge;
@@ -149,10 +148,6 @@ pub fn sync_change_reporting(
 ///
 /// Implements: rust-sync/sync-stopped-event
 pub fn append_sync_stopped(change: &Path, stop: &SyncStop, default_branch: &str) {
-    let path = change.join(".run").join("events").join("change.jsonl");
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
     let data = SyncStoppedData {
         reason: stop.reason,
         message: stop.message.clone(),
@@ -162,5 +157,5 @@ pub fn append_sync_stopped(change: &Path, stop: &SyncStop, default_branch: &str)
         timestamp: time::format_utc(time::now_ms()),
         event: Event::SyncStopped(data),
     };
-    let _ = append_line(&path, &event_line(&envelope));
+    let _ = ChangeState::at(change).append_event(EventStream::Change, &envelope);
 }

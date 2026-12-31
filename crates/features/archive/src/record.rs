@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, StateRecord, write_durable};
 
 /// The living specs folder under the project root.
 const SPECS: &str = "openspec/specs";
@@ -13,27 +13,17 @@ const SPECS: &str = "openspec/specs";
 /// The change's delta specs folder.
 const DELTAS: &str = "specs";
 
-/// The record file inside a change's run folder.
-const RECORD: &str = ".run/archive-specs.json";
-
 /// The two living files recorded for every delta capability.
 const RECORDED_FILES: [&str; 2] = ["spec.md", "osq.yml"];
 
 /// Each recorded path's text, or none when the file could not be read.
 type Record = BTreeMap<String, Option<String>>;
 
-/// The path of a change folder's transient archive record.
-///
-/// Implements: rust-archive/archive-record
-pub(crate) fn path(change: &Path) -> PathBuf {
-    change.join(RECORD)
-}
-
 /// Whether the change already holds the record a stopped archive left.
 ///
 /// Implements: rust-archive/archive-record
 pub(crate) fn exists(change: &Path) -> bool {
-    path(change).is_file()
+    ChangeState::at(change).has(StateRecord::ArchivedSpecs)
 }
 
 /// Writes the record of the living files the change is about to overwrite.
@@ -47,15 +37,15 @@ pub(crate) fn exists(change: &Path) -> bool {
 pub(crate) fn write(root: &Path, change: &Path) -> io::Result<()> {
     let record = collect(root, change);
     let text = serde_json::to_string(&record).map_err(io::Error::other)?;
-    write_durable(&path(change), text.as_bytes())
+    ChangeState::at(change).write(StateRecord::ArchivedSpecs, &text)
 }
 
 /// Puts every recorded living file back, ignoring every failure.
 ///
 /// Implements: rust-archive/archive-put-back
 pub(crate) fn restore(root: &Path, change: &Path) {
-    let path = path(change);
-    let Ok(text) = fs::read_to_string(&path) else {
+    let state = ChangeState::at(change);
+    let Some(text) = state.read(StateRecord::ArchivedSpecs) else {
         return;
     };
     let record: Record = serde_json::from_str(&text).unwrap_or_default();
@@ -70,7 +60,7 @@ pub(crate) fn restore(root: &Path, change: &Path) {
             }
         }
     }
-    let _ = fs::remove_file(path);
+    let _ = state.remove(StateRecord::ArchivedSpecs);
 }
 
 /// Undoes a stopped archive's recorded living-file writes, returning the first
@@ -82,8 +72,10 @@ pub(crate) fn restore(root: &Path, change: &Path) {
 ///
 /// Implements: rust-archive/archive-recovery
 pub(crate) fn recover(root: &Path, change: &Path) -> Result<(), String> {
-    let path = path(change);
-    let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    let state = ChangeState::at(change);
+    let text = state
+        .read(StateRecord::ArchivedSpecs)
+        .ok_or_else(|| "the archive record is missing or not UTF-8".to_owned())?;
     let record: Record = serde_json::from_str(&text).map_err(|error| error.to_string())?;
     for (relative, content) in record {
         let target = root.join(&relative);
@@ -92,14 +84,16 @@ pub(crate) fn recover(root: &Path, change: &Path) -> Result<(), String> {
             None => remove_recorded(&target).map_err(|error| error.to_string())?,
         }
     }
-    fs::remove_file(&path).map_err(|error| error.to_string())
+    state
+        .remove(StateRecord::ArchivedSpecs)
+        .map_err(|error| error.to_string())
 }
 
 /// Removes the record a successful archive no longer needs.
 ///
 /// Implements: rust-archive/archive-record
 pub(crate) fn remove(change: &Path) {
-    let _ = fs::remove_file(path(change));
+    let _ = ChangeState::at(change).remove(StateRecord::ArchivedSpecs);
 }
 
 /// Records each living file of every delta capability.

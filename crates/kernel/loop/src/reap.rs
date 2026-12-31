@@ -22,6 +22,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use osq_core::event::DeadReason;
+use osq_kernel_storage::ChangeState;
 
 use crate::pass_input::PassError;
 
@@ -109,14 +110,14 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
         .file_name()
         .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let stale_ms = lock::stale_ms(check.stale);
+    let state = ChangeState::at(change);
     let mut reaped = Vec::new();
     let mut kept = BTreeSet::new();
     let mut adoptable = Vec::new();
     let mut deadline_ms: Option<i64> = None;
     for lock in lock::read_locks(change)? {
         let reason = lock::reason(&lock, check);
-        let adopted =
-            matches!(reason, Some(DeadReason::Crashed)) && lock::has_output(change, &lock.task);
+        let adopted = matches!(reason, Some(DeadReason::Crashed)) && state.has_output(&lock.task);
         if adopted {
             adoptable.push(lock.task.clone());
         }

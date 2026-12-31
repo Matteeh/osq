@@ -1,18 +1,17 @@
 //! Appending the sync's `synced` event.
 
-use std::fs;
 use std::path::Path;
 use std::time::Instant;
 
-use osq_core::event::{Envelope, Event, SyncedData, event_line};
-use osq_kernel_storage::append_line;
+use osq_core::event::{Envelope, Event, SyncedData};
+use osq_kernel_storage::{ChangeState, EventStream};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
 use super::{stop::Stop, time};
 
 /// Appends and stages the `synced` event, then gives nothing.
 ///
-/// `change_rel` is the change folder's worktree-relative path.
+/// `change` is the change folder and `change_rel` its worktree-relative path.
 ///
 /// # Errors
 ///
@@ -21,7 +20,7 @@ use super::{stop::Stop, time};
 /// Implements: rust-land/land-sync
 pub(crate) fn synced(
     vcs: &GitVcs,
-    path: &Path,
+    change: &Path,
     change_rel: &str,
     default_branch: &str,
     commits: u64,
@@ -37,11 +36,10 @@ pub(crate) fn synced(
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Synced(data),
     };
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| Stop::failed(error.to_string()))?;
-    }
-    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))?;
-    let relative = format!("{change_rel}/.run/events/change.jsonl");
+    ChangeState::at(change)
+        .append_event(EventStream::Change, &envelope)
+        .map_err(|error| Stop::failed(error.to_string()))?;
+    let relative = EventStream::Change.path_in(change_rel);
     vcs.stage(&[relative.as_str()])
         .map_err(|error| Stop::vcs(&error))
 }
@@ -49,9 +47,9 @@ pub(crate) fn synced(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
     use std::time::Instant;
 
+    use osq_kernel_storage::{ChangeState, EventStream};
     use osq_kernel_vcs::GitVcs;
 
     /// Proves a sync appends its `synced` event before staging it.
@@ -62,11 +60,10 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("osq-sync-event-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).expect("the scratch folder is created");
-        let path: PathBuf = folder.join(".run/events/change.jsonl");
 
         let result = super::synced(
             &GitVcs::new(&folder),
-            &path,
+            &folder,
             "openspec/changes/archive/001-alpha",
             "main",
             1,
@@ -77,7 +74,9 @@ mod tests {
             result.is_err(),
             "a folder that is not a git worktree cannot stage the event"
         );
-        let text = fs::read_to_string(&path).expect("the event is appended before staging");
+        let text = ChangeState::at(&folder)
+            .events(EventStream::Change)
+            .expect("the event is appended before staging");
         assert!(text.contains("\"type\":\"synced\""), "{text}");
         let _ = fs::remove_dir_all(&folder);
     }

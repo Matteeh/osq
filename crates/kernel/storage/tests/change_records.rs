@@ -79,6 +79,16 @@ fn record_rows() -> Vec<RecordRow> {
         row("Pause", StateRecord::Pause, ".run/paused.md"),
         row("Manifest", StateRecord::Manifest, ".run/manifest.json"),
         row("Approver", StateRecord::Approver, ".run/approver"),
+        row(
+            "ArchiveTried",
+            StateRecord::ArchiveTried,
+            ".run/archive-tried",
+        ),
+        row(
+            "ArchivedSpecs",
+            StateRecord::ArchivedSpecs,
+            ".run/archive-specs.json",
+        ),
     ]
 }
 
@@ -138,7 +148,42 @@ fn one_record_at_a_time() {
         write_bytes(&change.join(row.file), &[0xff]);
         assert!(state.has(row.record), "{} exists with bad bytes", row.name);
         assert_eq!(state.read(row.record), None, "{} bad bytes", row.name);
+        fs::remove_file(change.join(row.file)).expect("remove the bad file");
+        fs::create_dir_all(change.join(row.file)).expect("put a folder at the record path");
+        assert!(
+            !state.has(row.record),
+            "{} is a folder, not a record",
+            row.name
+        );
+        assert_eq!(state.read(row.record), None, "{} folder read", row.name);
     }
+}
+
+/// Proves removing a record takes it away and removing it again is an error.
+///
+/// Covers: rust-storage/a-removed-record
+#[test]
+fn a_removed_record() {
+    let change = scratch("a_removed_record");
+    let state = ChangeState::at(&change);
+    state
+        .write(StateRecord::ArchiveTried, "tried\n")
+        .expect("write the archive-tried record");
+    state
+        .write(StateRecord::Base, "base\n")
+        .expect("write the base record");
+    state
+        .remove(StateRecord::ArchiveTried)
+        .expect("remove the archive-tried record");
+    assert!(
+        !state.has(StateRecord::ArchiveTried),
+        "ArchiveTried is gone"
+    );
+    assert!(state.has(StateRecord::Base), "Base is still there");
+    assert!(
+        state.remove(StateRecord::ArchiveTried).is_err(),
+        "removing a missing record is an error"
+    );
 }
 
 /// Proves files that are not records, and when a record was written.

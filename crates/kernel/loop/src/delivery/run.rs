@@ -1,8 +1,7 @@
 //! The one command entry point and the delivery pass it ends with.
 
 use std::cmp::Ordering;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use osq_core::{
     EventKind, Feature, FeatureError, Invocation, Output, Printed, Reaction, parse_event_line,
@@ -10,7 +9,7 @@ use osq_core::{
 use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor};
 
 use super::changes::delivered_changes;
-use super::event_file::{self, EventFile};
+use super::event_file;
 use super::failure::ReactionFailure;
 use super::lock::{self, DeliveryLock};
 
@@ -214,8 +213,8 @@ impl FeatureDelivery<'_> {
     ///
     /// Implements: rust-loop/event-delivery
     fn files(&mut self, report: &mut DeliveryReport) -> bool {
-        for (name, path) in event_files(&self.change.path) {
-            match self.file(&name, &path, report) {
+        for name in self.state.event_file_names() {
+            match self.file(&name, report) {
                 Step::Continue => {}
                 Step::StopFeature => break,
                 Step::StopChange => return true,
@@ -227,8 +226,8 @@ impl FeatureDelivery<'_> {
     /// Delivers one event file, returning how delivery goes on.
     ///
     /// Implements: rust-loop/event-delivery
-    fn file(&mut self, name: &str, path: &Path, report: &mut DeliveryReport) -> Step {
-        let mut file = match EventFile::open(path) {
+    fn file(&mut self, name: &str, report: &mut DeliveryReport) -> Step {
+        let mut file = match self.state.open_event_file(name) {
             Ok(file) => file,
             Err(error) => {
                 self.failure(
@@ -363,33 +362,4 @@ impl FeatureDelivery<'_> {
             message,
         ));
     }
-}
-
-/// Lists a change's event files by name, in byte order.
-///
-/// Implements: rust-loop/event-delivery
-fn event_files(change: &Path) -> Vec<(String, PathBuf)> {
-    let directory = change.join(".run").join("events");
-    let Ok(entries) = fs::read_dir(directory) else {
-        return Vec::new();
-    };
-    let mut files: Vec<(String, PathBuf)> = entries
-        .flatten()
-        .filter_map(|entry| {
-            if !entry.file_type().ok()?.is_file() {
-                return None;
-            }
-            let path = entry.path();
-            if path
-                .extension()
-                .is_none_or(|extension| extension != "jsonl")
-            {
-                return None;
-            }
-            let name = path.file_name()?.to_str()?.to_owned();
-            Some((name, path))
-        })
-        .collect();
-    files.sort_by(|left, right| left.0.as_bytes().cmp(right.0.as_bytes()));
-    files
 }

@@ -78,6 +78,17 @@ impl ChangeState {
         Ok(())
     }
 
+    /// Removes `record`. A missing record is an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of removing the record.
+    ///
+    /// Implements: rust-storage/record-writes
+    pub fn remove(&self, record: StateRecord<'_>) -> io::Result<()> {
+        fs::remove_file(self.folder().join(record.path()))
+    }
+
     /// Gives the highest attempt number a kept file of `record` has.
     ///
     /// Gives zero when there is none.

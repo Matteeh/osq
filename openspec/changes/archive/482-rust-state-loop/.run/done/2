@@ -1,0 +1,26 @@
+---
+scope_resolver: 2
+scope_hash: sha256:8f6f048d7bc4072d61bc35d89665af91e57608fb8375f0e382c8b6175889d243
+exit_code: 0
+scope_files:
+  crates/features/archive/src/apply.rs: sha256:a264accddc1d6ff97743c4d3a762cb257c3e067dee5be5bd241739ef5a44c6a3
+  crates/features/archive/src/archive.rs: sha256:94ebb4a261d1c2b6946e7bd241773f40c1ee1eca2d81aee15a390d952bea1651
+  crates/features/archive/src/commit.rs: sha256:1ef6615dfd8d1e1adf2422fe8aafb8659a7682d9fdc60d6e9dbb14a5204f8a4a
+  crates/features/archive/src/excerpt.rs: sha256:18aee27589614198b8e8a23840392bfc80ab2a862452eced240fa7ee006cd14b
+  crates/features/archive/src/feature.rs: sha256:1c5d370d2e6184da9114f1b7bf64e22fde2f69d13aa719db349a1a9a0d3bb442
+  crates/features/archive/src/lib.rs: sha256:dbe394e04864698f4323d23dd22d941debf46218f01355a95d00198e53a13821
+  crates/features/archive/src/lookup.rs: sha256:6a7987240bd73211ef12eef1d6602389cf0a23cef6b16abae6e60098a1cb48ec
+  crates/features/archive/src/reaction.rs: sha256:892b52b2d1e7b72022b56c8090fb31a051faf714829d170cc0b654b7a0bb0ad7
+  crates/features/archive/src/record.rs: sha256:cbfcb7651fd054ec170ab221a2e8b44f3111f2938cafdd413b07762a015f79f0
+  crates/features/archive/src/regress.rs: sha256:a8ecf3e90abc7ea59b18411ed8cdc51f783bb9ce67181b6448b8e6fc5ee55e96
+  crates/features/archive/src/relocate.rs: sha256:bea6ea821e0bcb62b5b28c41b34065b5c7b2a547f156bf9bdde6ab2227df4bae
+  crates/features/archive/src/sync.rs: sha256:59e1483bfcb6ef1def4f28d80103dd0df71ee217cde5c1cd42675c0f8177f80f
+  crates/features/archive/src/tick.rs: sha256:47a27d890f8ee0ec1eda494d9b20e96b72049a58b2729883110283ac89b05018
+  crates/features/archive/src/time.rs: sha256:b1fb597a1ff7f092a6619778b44e70bbb8d46b0b44dcb54f6b8417b00360f514
+  crates/features/archive/src/verify.rs: sha256:78a30290c31aa35bea4ae83c80c7271cf9e8e1ee37de65fd392898125680ac39
+  crates/features/archive/src/verify/excerpt.rs: sha256:a1da809cf2d94251f1ef24ba3caa59ad64a231f2bf2fb7a640d5b71dcdfab18b
+  crates/features/archive/src/verify/named.rs: sha256:4c74cf85386285090eef3d6577482fc7e84ba8c048d64b561460752476001b67
+  crates/features/archive/src/verify/record.rs: sha256:ff9e3b48841418f8a03a6aa85d569f4bec8b9e2a1d080d572e434e0964827ba6
+  crates/features/archive/src/verify/red.rs: sha256:0cbff1407d471962f06b92690e8deb797aa2ccb4a50e1ef47c3dddae14c618a6
+---
+2026-12-31T04:18:24.763Z

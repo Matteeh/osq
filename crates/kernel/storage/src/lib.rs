@@ -52,7 +52,8 @@ pub use scope::{
     write_done_marker,
 };
 pub use state::{
-    ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventStream, Marker, StateCopy,
-    StateRecord, TaskHold, TaskHolder, is_state_path,
+    ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventFile, EventStream, Marker,
+    StateCopy, StateFileError, StateRecord, TaskHold, TaskHolder, TaskLock, is_state_bookkeeping,
+    is_state_path,
 };
 pub use write::{append_line, write_durable};

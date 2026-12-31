@@ -4,10 +4,10 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use osq_core::event::{Envelope, Event, SyncStopReason, VerifyRanData, event_line};
+use osq_core::event::{Envelope, Event, SyncStopReason, VerifyRanData};
 use osq_kernel_config::{Limits, Timeouts};
 use osq_kernel_specs::{Frontmatter, js_trim, parse_frontmatter, parse_proposal};
-use osq_kernel_storage::append_line;
+use osq_kernel_storage::{ChangeState, EventStream};
 
 use super::{active::Picked, command, stop::Stop, text, time};
 
@@ -25,7 +25,7 @@ type Run = (i32, String, Duration);
 
 /// The change folder one run records into, and its task and change env.
 struct Target<'a> {
-    /// The change folder holding `.run/logs` and `.run/events`.
+    /// The change folder holding the logs and events.
     folder: &'a Path,
     /// The task the run belongs to, or none for an archived change.
     task: Option<&'a str>,
@@ -176,19 +176,10 @@ fn one(
 ///
 /// Implements: rust-land/land-sync-verify
 fn record(target: &Target<'_>, command: &str, run: &Run, tails: &Tails) -> Result<(), Stop> {
-    let log = write_log(target.folder, &run.1)?;
-    append_event(
-        &target
-            .folder
-            .join(".run")
-            .join("events")
-            .join("change.jsonl"),
-        command,
-        run,
-        log,
-        tails,
-        target.task,
-    )
+    let log = ChangeState::at(target.folder)
+        .write_log("change", &run.1)
+        .map_err(|error| Stop::failed(error.to_string()))?;
+    append_event(target.folder, command, run, log, tails, target.task)
 }
 
 /// The archived proposal's verify and check commands.
@@ -207,61 +198,17 @@ fn commands(archived: &Path) -> Commands {
     Commands { verify, check }
 }
 
-/// Writes the whole output to the next free log and gives its relative path.
-///
-/// Implements: rust-land/land-sync-verify
-fn write_log(archived: &Path, output: &str) -> Result<String, Stop> {
-    let logs = archived.join(".run").join("logs");
-    fs::create_dir_all(&logs).map_err(|error| Stop::failed(error.to_string()))?;
-    let gitignore = logs.join(".gitignore");
-    if !gitignore.exists() {
-        fs::write(&gitignore, "*\n").map_err(|error| Stop::failed(error.to_string()))?;
-    }
-    let next = count_logs(&logs) + 1;
-    let relative = format!(".run/logs/change-{next}.log");
-    fs::write(archived.join(&relative), output).map_err(|error| Stop::failed(error.to_string()))?;
-    Ok(relative)
-}
-
-/// How many `change-<digits>.log` files the logs folder holds.
-///
-/// Implements: rust-land/land-sync-verify
-fn count_logs(logs: &Path) -> usize {
-    let Ok(entries) = fs::read_dir(logs) else {
-        return 0;
-    };
-    entries
-        .flatten()
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
-        .filter(|entry| entry.file_name().to_str().is_some_and(is_log_name))
-        .count()
-}
-
-/// Whether a file name is `change-<digits>.log`.
-///
-/// Implements: rust-land/land-sync-verify
-fn is_log_name(name: &str) -> bool {
-    name.strip_prefix("change-")
-        .and_then(|rest| rest.strip_suffix(".log"))
-        .is_some_and(|digits| {
-            !digits.is_empty() && digits.chars().all(|character| character.is_ascii_digit())
-        })
-}
-
 /// Appends the `verify_ran` event for one run.
 ///
 /// Implements: rust-land/land-sync-verify
 fn append_event(
-    path: &Path,
+    change: &Path,
     command: &str,
     run: &Run,
     log: String,
     tails: &Tails,
     task: Option<&str>,
 ) -> Result<(), Stop> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| Stop::failed(error.to_string()))?;
-    }
     let millis = u64::try_from(run.2.as_millis()).unwrap_or(u64::MAX);
     let tail = tail_verify_output(&run.1, tails.marker, tails.chars);
     let data = VerifyRanData {
@@ -281,7 +228,9 @@ fn append_event(
         timestamp: time::format_utc(time::now_ms()),
         event: Event::VerifyRan(data),
     };
-    append_line(path, &event_line(&envelope)).map_err(|error| Stop::failed(error.to_string()))
+    ChangeState::at(change)
+        .append_event(EventStream::Change, &envelope)
+        .map_err(|error| Stop::failed(error.to_string()))
 }
 
 /// The tail a `verify_ran` event keeps of a command's output.
@@ -337,6 +286,44 @@ mod tests {
     use std::fs;
     use std::time::Duration;
 
+    use osq_kernel_storage::{ChangeState, EventStream};
+
+    /// Proves a recorded verify appends its `verify_ran` event.
+    ///
+    /// Covers: rust-land/sync-verify-outcomes
+    #[test]
+    fn record_writes_the_log_and_appends_the_verify_ran_event() {
+        let folder =
+            std::env::temp_dir().join(format!("osq-sync-verify-record-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the scratch folder is created");
+        let state = ChangeState::at(&folder);
+        let target = super::Target {
+            folder: &folder,
+            task: Some("1"),
+            change_env: None,
+        };
+        let run = (0, "output\n".to_owned(), Duration::from_millis(5));
+        let tails = super::Tails {
+            output: 5,
+            marker: 5,
+            chars: 100,
+        };
+
+        super::record(&target, "true", &run, &tails).expect("the run is recorded");
+
+        assert!(
+            state.log_folder().join("change-1.log").is_file(),
+            "the log is written"
+        );
+        let text = state
+            .events(EventStream::Change)
+            .expect("the event file reads");
+        assert!(text.contains("\"type\":\"verify_ran\""), "{text}");
+        assert!(text.contains("\"output\":\"output"), "{text}");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
     /// Proves a recorded verify appends its `verify_ran` event.
     ///
     /// Covers: rust-sync/options-chosen-by-the-caller
@@ -345,25 +332,22 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("osq-sync-verify-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         fs::create_dir_all(&folder).expect("the scratch folder is created");
-        let path = folder.join(".run/events/change.jsonl");
         let run = (0, String::new(), Duration::ZERO);
         let tails = super::Tails {
             output: 1,
             marker: 1,
             chars: 1,
         };
+        let log = ChangeState::at(&folder)
+            .write_log("change", "")
+            .expect("the log is written");
 
-        super::append_event(
-            &path,
-            "true",
-            &run,
-            ".run/logs/change-1.log".to_owned(),
-            &tails,
-            Some("1"),
-        )
-        .expect("the event is appended");
+        super::append_event(&folder, "true", &run, log, &tails, Some("1"))
+            .expect("the event is appended");
 
-        let text = fs::read_to_string(&path).expect("the event file reads");
+        let text = ChangeState::at(&folder)
+            .events(EventStream::Change)
+            .expect("the event file reads");
         assert!(text.contains("\"type\":\"verify_ran\""), "{text}");
         let _ = fs::remove_dir_all(&folder);
     }

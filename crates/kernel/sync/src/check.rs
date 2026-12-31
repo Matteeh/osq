@@ -5,6 +5,7 @@ use std::path::Path;
 
 use osq_core::event::SyncStopReason;
 use osq_kernel_specs::{Delta, LivingSpec, parse_delta, parse_living_spec};
+use osq_kernel_storage::{ChangeState, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
 
 use super::{stop::Stop, text};
@@ -42,18 +43,20 @@ pub(crate) fn run(
     Ok(Some(Stop::new(SyncStopReason::RequirementChanged, message)))
 }
 
-/// The requirements base: `.run/requirements-base`, else `.run/base`, else none.
+/// The requirements base record, else the base record, else none.
 ///
 /// Implements: rust-land/land-sync
 fn requirements_base(archived: &Path) -> Option<String> {
-    marker(&archived.join(".run/requirements-base")).or_else(|| marker(&archived.join(".run/base")))
+    let state = ChangeState::at(archived);
+    marker(state.read(StateRecord::RequirementsBase))
+        .or_else(|| marker(state.read(StateRecord::Base)))
 }
 
 /// One marker's trimmed text, or none when it is absent or blank.
 ///
 /// Implements: rust-land/land-sync
-fn marker(path: &Path) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
+fn marker(text: Option<String>) -> Option<String> {
+    let text = text?;
     let trimmed = text.trim();
     (!trimmed.is_empty()).then(|| trimmed.to_owned())
 }
@@ -161,4 +164,62 @@ fn folder_name(archived: &Path) -> String {
         .file_name()
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::PathBuf;
+
+    use osq_kernel_storage::{ChangeState, StateRecord};
+
+    /// Creates a scratch change folder for one test.
+    fn scratch(name: &str) -> PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("osq-sync-check-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the scratch folder is created");
+        folder
+    }
+
+    /// Proves the requirements base falls back from its own record to the base.
+    ///
+    /// Covers: rust-land/requirement-changed-since-approval
+    #[test]
+    fn requirements_base_reads_its_record_then_base() {
+        let folder = scratch("base");
+        let state = ChangeState::at(&folder);
+
+        assert_eq!(None, super::requirements_base(&folder));
+        state
+            .write(StateRecord::Base, "  base  \n")
+            .expect("the base is written");
+        assert_eq!(Some("base".to_owned()), super::requirements_base(&folder));
+        state
+            .write(StateRecord::RequirementsBase, "\n requirements \n")
+            .expect("the requirements base is written");
+        assert_eq!(
+            Some("requirements".to_owned()),
+            super::requirements_base(&folder)
+        );
+        state
+            .write(StateRecord::RequirementsBase, "  \n")
+            .expect("the blank requirements base is written");
+        assert_eq!(Some("base".to_owned()), super::requirements_base(&folder));
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// Proves a marker's text is trimmed and a blank one is none.
+    ///
+    /// Covers: rust-land/requirement-changed-since-approval
+    #[test]
+    fn marker_trims_and_drops_blank_text() {
+        assert_eq!(None, super::marker(None));
+        assert_eq!(None, super::marker(Some(String::new())));
+        assert_eq!(None, super::marker(Some(" \n\t".to_owned())));
+        assert_eq!(
+            Some("base".to_owned()),
+            super::marker(Some("  base \n".to_owned()))
+        );
+    }
 }

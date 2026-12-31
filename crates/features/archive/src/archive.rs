@@ -1,7 +1,6 @@
 //! The archive command's orchestrator: find the change, pass its gates, merge.
 
 use std::fmt;
-use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -11,7 +10,9 @@ use osq_kernel_loop::{
     ChangeLock, HolderKind, LockHolder, LockOutcome, WhenBusy, take_change_lock,
 };
 use osq_kernel_specs::{MergeChangeError, MergedSpec, merge_change};
-use osq_kernel_storage::{ChangeEntry, ChangeSnapshot, change_folder_seal, read_change};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeSnapshot, ChangeState, StateRecord, change_folder_seal, read_change,
+};
 use osq_kernel_vcs::project_git_root;
 
 use crate::lookup::{self, Found};
@@ -22,12 +23,6 @@ const COMMAND: &str = "archive";
 
 /// The living specs folder under the project root.
 const SPECS: &str = "openspec/specs";
-
-/// The approval marker inside a change folder.
-const APPROVED: &str = ".run/approved";
-
-/// The record of an event whose archive attempt failed.
-const TRIED: &str = ".run/archive-tried";
 
 /// Runs `archive` for one change argument, returning the output text.
 ///
@@ -116,11 +111,8 @@ fn archive_change(config: &Config, found: &Found) -> Result<String, FeatureError
     let merged = merge(entry, &found.tree_root)?;
     if let Err(source) = record::write(&found.tree_root, &entry.path) {
         record::restore(&found.tree_root, &entry.path);
-        return Err(cannot_write(
-            &found.tree_root,
-            &record::path(&entry.path),
-            &source,
-        ));
+        let record_path = entry.path.join(StateRecord::ArchivedSpecs.path());
+        return Err(cannot_write(&found.tree_root, &record_path, &source));
     }
     if let Err(error) = apply::write(&found.tree_root, &entry.path, &merged) {
         record::restore(&found.tree_root, &entry.path);
@@ -131,7 +123,7 @@ fn archive_change(config: &Config, found: &Found) -> Result<String, FeatureError
         return Err(error);
     }
     record::remove(&entry.path);
-    let _ = fs::remove_file(entry.path.join(TRIED));
+    let _ = ChangeState::at(&entry.path).remove(StateRecord::ArchiveTried);
     let archived = relocate::run(&found.tree_root, &entry.path).map_err(failed)?;
     if found.worktree {
         if let Err(failure) = commit::run(
@@ -158,8 +150,9 @@ fn recover(root: &Path, entry: &ChangeEntry, folder: &str) -> Result<(), Feature
         return Ok(());
     }
     record::recover(root, &entry.path).map_err(|error| {
+        let record_path = StateRecord::ArchivedSpecs.path();
         failed(format_args!(
-            "{folder} holds .run/archive-specs.json from a stopped archive, and it could not be put back: {error}"
+            "{folder} holds {record_path} from a stopped archive, and it could not be put back: {error}"
         ))
     })
 }
@@ -192,9 +185,9 @@ fn pass_gates(entry: &ChangeEntry, snapshot: &ChangeSnapshot) -> Result<(), Feat
     }
 }
 
-/// The seal recorded in the change folder's `.run/approved`, when it reads.
+/// The seal recorded in the change folder's approval record, when it reads.
 fn read_seal(folder: &Path) -> Option<Seal> {
-    let text = fs::read_to_string(folder.join(APPROVED)).ok()?;
+    let text = ChangeState::at(folder).read(StateRecord::Approval)?;
     Seal::parse(&text).ok()
 }
 

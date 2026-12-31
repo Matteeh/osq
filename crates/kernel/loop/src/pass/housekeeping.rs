@@ -1,15 +1,14 @@
 //! Recording the lanes that failed since the last pass.
 
-use std::fs;
 use std::path::Path;
 
-use osq_core::event::{Envelope, Event, LaneFailedData, event_line};
+use osq_core::event::{Envelope, Event, LaneFailedData};
 use osq_kernel_config::Timeouts;
-use osq_kernel_storage::append_line;
+use osq_kernel_storage::EventStream;
 
 use super::report::{LaneOutcome, LaneReport};
 use super::time::format_utc;
-use crate::pass_input::{PassChange, PassError};
+use crate::pass_input::{PassChange, PassError, append};
 use crate::reap::{ReapCheck, ReapedLock, StoppedGroup, reap_change};
 
 /// The process table the loop checks a lock's holder against.
@@ -56,8 +55,13 @@ pub(crate) fn record_lane_failures(
         let Some(change) = changes.iter().find(|change| change.folder == lane.folder) else {
             continue;
         };
-        let file = change.path.join(".run").join("events").join("change.jsonl");
-        append_lane_failed(&file, message, now_ms)?;
+        let envelope = Envelope {
+            timestamp: format_utc(now_ms),
+            event: Event::LaneFailed(LaneFailedData {
+                message: message.clone(),
+            }),
+        };
+        append(&change.path, EventStream::Change, &envelope)?;
     }
     Ok(())
 }
@@ -115,26 +119,4 @@ pub(crate) fn reap_changes(
 /// Implements: rust-loop/loop-pass
 pub(crate) fn earlier_deadline(left: Option<i64>, right: Option<i64>) -> Option<i64> {
     left.into_iter().chain(right).min()
-}
-
-/// Appends one `lane_failed` line to a change's event file.
-fn append_lane_failed(file: &Path, message: &str, now_ms: i64) -> Result<(), PassError> {
-    let envelope = Envelope {
-        timestamp: format_utc(now_ms),
-        event: Event::LaneFailed(LaneFailedData {
-            message: message.to_owned(),
-        }),
-    };
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
-    }
-    append_line(file, &event_line(&envelope)).map_err(|error| io_error(file, &error))
-}
-
-/// Builds an I/O error for a file.
-fn io_error(file: &Path, error: &std::io::Error) -> PassError {
-    PassError::Io {
-        file: file.to_path_buf(),
-        message: error.to_string(),
-    }
 }

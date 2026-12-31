@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 
 use osq_core::{LandCandidate, StackCut, land_next};
 use osq_kernel_config::{Config, autopilot_blocker, load_config};
-use osq_kernel_storage::timestamp_ms;
+use osq_kernel_storage::{ChangeState, StateRecord, timestamp_ms};
 use osq_kernel_vcs::{GitVcs, project_git_root, read_stack_cut, stacked_root};
 
 use super::autopilot::{self, AutopilotJob};
@@ -147,7 +147,7 @@ impl Loop {
             .filter(|change| {
                 change.state == ActiveState::Running || started.contains(&change.folder)
             })
-            .map(|change| change.path.join(".run"))
+            .map(|change| ChangeState::at(&change.path).watched_folder())
             .collect();
         Ok(PassReport {
             steps,
@@ -226,12 +226,7 @@ impl Loop {
             let Some(next_task) = next_scheduled_task(change) else {
                 continue;
             };
-            let running = change
-                .path
-                .join(".run")
-                .join("running")
-                .join(format!("{next_task}.pid"));
-            let waiting = running.exists();
+            let waiting = ChangeState::at(&change.path).has(StateRecord::Running(&next_task));
             let adopted = waiting && is_adoptable(adoptable, &change.folder, &next_task);
             if waiting && !adopted {
                 busy.push(change.folder.clone());
@@ -256,7 +251,7 @@ impl Loop {
                 Ok(LockOutcome::Skipped) => busy.push(change.folder.clone()),
                 Err(error) => {
                     return Err(PassError::Io {
-                        file: change.path.join(".run").join("delivery.lock"),
+                        file: ChangeState::at(&change.path).watched_folder(),
                         message: error.to_string(),
                     });
                 }
@@ -392,12 +387,7 @@ impl Loop {
             if !copy.is_dir() || self.lanes.contains_key(&folder) {
                 continue;
             }
-            if copy
-                .join(".run")
-                .join("regressed")
-                .join("change.md")
-                .exists()
-            {
+            if ChangeState::at(&copy).has(StateRecord::Regressed("change")) {
                 continue;
             }
             let Ok(decision) = read_stack_cut(&vcs, &config.vcs, &repo, &home, &copy) else {
@@ -529,22 +519,7 @@ fn next_scheduled_task(change: &crate::pass_input::PassChange) -> Option<String>
         .or_else(|| locked_task(&change.path))
 }
 
-/// Gives the first task a change's `.run/running` folder holds a lock for.
+/// Gives the first task a change holds a running record for.
 fn locked_task(change: &Path) -> Option<String> {
-    let running = change.join(".run").join("running");
-    let mut tasks: Vec<String> = fs::read_dir(running)
-        .ok()?
-        .flatten()
-        .filter_map(|entry| {
-            let path = entry.path();
-            if path.extension().is_some_and(|extension| extension == "pid") {
-                path.file_stem()
-                    .map(|stem| stem.to_string_lossy().into_owned())
-            } else {
-                None
-            }
-        })
-        .collect();
-    tasks.sort();
-    tasks.into_iter().next()
+    ChangeState::at(change).running_tasks().into_iter().next()
 }

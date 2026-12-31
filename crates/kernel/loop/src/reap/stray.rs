@@ -7,21 +7,18 @@ use std::fs;
 use std::path::Path;
 
 use osq_kernel_harnesses::{process_record_alive, read_process_record, stop_process_group};
+use osq_kernel_storage::ChangeState;
 
 use super::lock;
 use super::{ReapCheck, StoppedGroup};
 use crate::pass_input::PassError;
 
-/// The suffix of one recorded process file.
-const RECORD_SUFFIX: &str = ".process.json";
+/// The suffix of a verify's process record after the process suffix is gone.
+const VERIFY_SUFFIX: &str = ".verify";
 
-/// The suffix of a verify's process record, which also ends in
-/// [`RECORD_SUFFIX`] and so is tested first.
-const VERIFY_SUFFIX: &str = ".verify.process.json";
-
-/// The suffix of a format command's process record, which also ends in
-/// [`RECORD_SUFFIX`] and so is tested first.
-const FORMAT_SUFFIX: &str = ".format.process.json";
+/// The suffix of a format command's process record after the process suffix
+/// is gone.
+const FORMAT_SUFFIX: &str = ".format";
 
 /// What a process record file belongs to.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -44,10 +41,8 @@ pub(super) fn reap_strays(
     let holds_run = kept
         .iter()
         .any(|task| !adoptable.iter().any(|adopted| adopted == task));
-    for path in lock::running_paths(change)? {
-        let Some((task, kind)) = record_task(&path) else {
-            continue;
-        };
+    for (name, path) in ChangeState::at(change).process_records()? {
+        let (task, kind) = record_task(&name);
         let Some(record) = read_process_record(&path) else {
             continue;
         };
@@ -75,20 +70,15 @@ pub(super) fn reap_strays(
     Ok(stopped)
 }
 
-/// Gives the task a process record file names and what it belongs to, or none
-/// for another file.
-fn record_task(path: &Path) -> Option<(String, RecordKind)> {
-    let name = path.file_name()?.to_str()?;
+/// Gives the task a process record name names and what it belongs to.
+fn record_task(name: &str) -> (String, RecordKind) {
     if let Some(task) = name.strip_suffix(VERIFY_SUFFIX) {
-        return Some((task.to_owned(), RecordKind::Command));
+        return (task.to_owned(), RecordKind::Command);
     }
     if let Some(task) = name.strip_suffix(FORMAT_SUFFIX) {
-        return Some((task.to_owned(), RecordKind::Command));
+        return (task.to_owned(), RecordKind::Command);
     }
-    Some((
-        name.strip_suffix(RECORD_SUFFIX)?.to_owned(),
-        RecordKind::Harness,
-    ))
+    (name.to_owned(), RecordKind::Harness)
 }
 
 /// Removes a process record file, ignoring why it could not be removed.

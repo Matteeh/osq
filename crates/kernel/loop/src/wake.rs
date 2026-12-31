@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use notify::event::EventKind;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
+use osq_kernel_storage::is_state_bookkeeping;
 
 /// The only message a wake signal carries: nothing.
 type Signal = ();
@@ -76,7 +77,7 @@ pub struct Wake {
     root: Option<PathBuf>,
     /// The `notify` watcher, which stops its watches when dropped.
     watcher: Option<RecommendedWatcher>,
-    /// The `.run` folders watched below the root, outside `openspec`.
+    /// The state folders watched below the root, outside `openspec`.
     watched_runs: BTreeSet<PathBuf>,
 }
 
@@ -134,7 +135,7 @@ impl Wake {
         }
     }
 
-    /// Makes the watched `.run` folders exactly the given existing ones
+    /// Makes the watched state folders exactly the given existing ones
     /// outside `<root>/openspec/`.
     ///
     /// # Errors
@@ -165,7 +166,7 @@ impl Wake {
         Ok(())
     }
 
-    /// Gives `<root>/openspec` when watched, then the watched `.run` folders.
+    /// Gives `<root>/openspec` when watched, then the watched state folders.
     ///
     /// Implements: rust-loop/wake-source
     #[must_use]
@@ -230,7 +231,7 @@ impl Default for Wake {
 /// modify or a remove, and not every path it names is the loop's own
 /// bookkeeping.
 fn wakes(event: &Event) -> bool {
-    wakes_kind(event.kind) && event.paths.iter().any(|path| !bookkeeping(path))
+    wakes_kind(event.kind) && event.paths.iter().any(|path| !is_state_bookkeeping(path))
 }
 
 /// Whether an event's kind is a create, a modify or a remove.
@@ -239,14 +240,4 @@ pub(crate) fn wakes_kind(kind: EventKind) -> bool {
         kind,
         EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
     )
-}
-
-/// Whether a path is one of the loop's own bookkeeping: a `delivery.lock`,
-/// anything under a `.run/delivered/` folder, or anything under a
-/// `.run/output/` folder a running task's harness writes.
-pub(crate) fn bookkeeping(path: &Path) -> bool {
-    let lock = path.file_name().is_some_and(|name| name == "delivery.lock");
-    lock || path
-        .ancestors()
-        .any(|folder| folder.ends_with(".run/delivered") || folder.ends_with(".run/output"))
 }

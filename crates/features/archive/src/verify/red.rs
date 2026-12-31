@@ -1,24 +1,17 @@
 //! The marker and `regressed` event a red archive verify leaves behind.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 use std::time::Duration;
 
-use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, event_line};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason};
 use osq_kernel_config::Limits;
-use osq_kernel_storage::{append_line, write_durable};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 use crate::time;
 
 use super::excerpt;
 use super::record;
-
-/// The regressed folder under a change's run folder.
-const REGRESSED: &str = ".run/regressed";
-
-/// The events folder under a change's run folder.
-const EVENTS: &str = ".run/events";
 
 /// One red run: its command, exit code, output, log and duration.
 pub(crate) struct Red<'a> {
@@ -56,11 +49,7 @@ pub(crate) struct Missing<'a> {
 /// Implements: rust-archive/archive-verify
 pub(crate) fn write(change: &Path, run: &Red<'_>, limits: &Limits) -> io::Result<()> {
     let marker = marker(run, limits);
-    write_marker(
-        &change.join(REGRESSED).join(format!("{}.md", run.target)),
-        &marker,
-    )?;
-    append_event(change, run.target, data(run))
+    write_event(change, run.target, &marker, data(run))
 }
 
 /// Writes the `verify_path_missing` marker and appends its `regressed` event.
@@ -73,11 +62,7 @@ pub(crate) fn write(change: &Path, run: &Red<'_>, limits: &Limits) -> io::Result
 /// Implements: rust-archive/missing-verify-paths
 pub(crate) fn write_missing(change: &Path, run: &Missing<'_>) -> io::Result<()> {
     let marker = missing_marker(run);
-    write_marker(
-        &change.join(REGRESSED).join(format!("{}.md", run.target)),
-        &marker,
-    )?;
-    append_event(change, run.target, missing_data(run))
+    write_event(change, run.target, &marker, missing_data(run))
 }
 
 /// The marker text for a red archive verify run.
@@ -140,30 +125,21 @@ fn missing_label(target: &str) -> String {
     }
 }
 
-/// Writes one marker, creating its folder.
-///
-/// Implements: rust-archive/archive-verify
-fn write_marker(path: &Path, text: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    write_durable(path, text.as_bytes())
-}
-
-/// Appends one `regressed` event for a target.
+/// Writes one marker and appends its `regressed` event for a target.
 ///
 /// Implements: rust-archive/archive-verify
 /// Implements: rust-archive/missing-verify-paths
-fn append_event(change: &Path, target: &str, data: RegressedData) -> io::Result<()> {
-    let path = change.join(EVENTS).join(format!("{target}.jsonl"));
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
+fn write_event(change: &Path, target: &str, marker: &str, data: RegressedData) -> io::Result<()> {
     let envelope = Envelope {
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Regressed(data),
     };
-    append_line(&path, &event_line(&envelope))
+    ChangeState::at(change).write_with_event(
+        StateRecord::Regressed(target),
+        marker,
+        EventStream::of(target),
+        &envelope,
+    )
 }
 
 /// The `regressed` payload for a red archive verify run.

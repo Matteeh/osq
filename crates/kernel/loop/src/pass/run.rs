@@ -1,4 +1,4 @@
-//! The loop's run: a pass, the watched `.run` folders, the caller's stop rule
+//! The loop's run: a pass, the watched state folders, the caller's stop rule
 //! and the sleep until the next pass.
 
 use std::time::Duration;
@@ -52,7 +52,7 @@ impl Clock for SystemClock {
 }
 
 impl Loop {
-    /// Repeats a pass, the watched `.run` folders, the caller's stop rule and
+    /// Repeats a pass, the watched state folders, the caller's stop rule and
     /// a sleep until the next pass.
     ///
     /// # Errors

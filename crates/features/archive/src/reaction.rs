@@ -4,24 +4,12 @@ use std::fs;
 use std::path::Path;
 
 use osq_core::{Envelope, EventKind, FeatureError, Output, event_line};
-use osq_kernel_storage::write_durable;
+use osq_kernel_storage::{ChangeState, StateRecord};
 
 use crate::archive;
 
-/// The record of the event whose archive attempt failed.
-const TRIED: &str = ".run/archive-tried";
-
 /// The folder holding a change's task files.
 const TASKS: &str = "tasks";
-
-/// The folder holding a change's done markers.
-const DONE: &str = ".run/done";
-
-/// The folder holding a change's running task locks.
-const RUNNING: &str = ".run/running";
-
-/// The suffix of a running task lock's name.
-const LOCK_SUFFIX: &str = ".pid";
 
 /// The task file suffix a done marker's name comes from.
 const TASK_SUFFIX: &str = ".md";
@@ -57,25 +45,25 @@ pub(crate) fn react(
     else {
         return Ok(Output::text(""));
     };
-    if let Some(task) = running_task(change) {
+    let state = ChangeState::at(change);
+    if let Some(task) = state.running_tasks().into_iter().next() {
         return Err(FeatureError::failed(
             "archive",
             format!("{folder} waits for the run of task {task} to end"),
         ));
     }
     let line = format!("{}\n", event_line(envelope));
-    let tried = change.join(TRIED);
-    if remembered(&tried, &line) {
+    if remembered(&state, &line) {
         return Ok(Output::text(""));
     }
-    if tried.exists() {
-        let _ = fs::remove_file(&tried);
+    if state.has(StateRecord::ArchiveTried) {
+        let _ = state.remove(StateRecord::ArchiveTried);
     }
     match archive::run_reaction(root, &folder) {
         Ok(_) => Ok(Output::text("")),
         Err(error) => {
             if change.is_dir() && !retried_not_done(envelope.event.kind(), &error) {
-                let _ = write_durable(&tried, line.as_bytes());
+                let _ = state.write(StateRecord::ArchiveTried, &line);
             }
             Err(error)
         }
@@ -93,6 +81,7 @@ fn retried_not_done(kind: EventKind, error: &FeatureError) -> bool {
 
 /// Whether the change holds a task file with no done marker.
 fn has_open_task(change: &Path) -> bool {
+    let state = ChangeState::at(change);
     let Ok(entries) = fs::read_dir(change.join(TASKS)) else {
         return false;
     };
@@ -103,24 +92,13 @@ fn has_open_task(change: &Path) -> bool {
         let Some(task) = name.strip_suffix(TASK_SUFFIX) else {
             return false;
         };
-        !change.join(DONE).join(task).exists()
+        !state.has(StateRecord::Done(task))
     })
 }
 
-/// The first task by name whose running lock sits in the change's `.run/running/`.
-fn running_task(change: &Path) -> Option<String> {
-    let entries = fs::read_dir(change.join(RUNNING)).ok()?;
-    entries
-        .flatten()
-        .filter_map(|entry| {
-            let name = entry.file_name();
-            let name = name.to_str()?;
-            name.strip_suffix(LOCK_SUFFIX).map(str::to_owned)
-        })
-        .min()
-}
-
 /// Whether the record already holds exactly the event's line.
-fn remembered(path: &Path, line: &str) -> bool {
-    fs::read_to_string(path).is_ok_and(|text| text == line)
+fn remembered(state: &ChangeState, line: &str) -> bool {
+    state
+        .read(StateRecord::ArchiveTried)
+        .is_some_and(|text| text == line)
 }

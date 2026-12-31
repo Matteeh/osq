@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use osq_core::Seal;
 use osq_kernel_config::{Config, Timeouts};
 use osq_kernel_harnesses::{VerifyRequest, run_verify};
+use osq_kernel_storage::StateRecord;
 use osq_kernel_vcs::{
     GitVcs, Vcs, VcsError, Worktree, append_tree_record, project_git_root, stacked_root,
 };
@@ -196,7 +197,7 @@ fn rebuild_one(
 
 /// Whether the branch's tip holds a seal core reads.
 fn has_seal(vcs: &GitVcs, branch: &str, folder: &str) -> Result<bool, VcsError> {
-    let path = format!("openspec/changes/{folder}/.run/approved");
+    let path = format!("openspec/changes/{}", StateRecord::Approval.path_in(folder));
     match vcs.show(branch, &path)? {
         Some(text) => Ok(Seal::parse(&text).is_ok()),
         None => Ok(false),

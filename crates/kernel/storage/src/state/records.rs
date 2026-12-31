@@ -53,6 +53,10 @@ pub enum StateRecord<'a> {
     Manifest,
     /// The change's approver, `.run/approver`.
     Approver,
+    /// The change's archive-tried marker, `.run/archive-tried`.
+    ArchiveTried,
+    /// The change's archived specs, `.run/archive-specs.json`.
+    ArchivedSpecs,
 }
 
 impl<'a> StateRecord<'a> {
@@ -77,6 +81,8 @@ impl<'a> StateRecord<'a> {
             Self::Pause => ("", "paused", ".md"),
             Self::Manifest => ("", "manifest", ".json"),
             Self::Approver => ("", "approver", ""),
+            Self::ArchiveTried => ("", "archive-tried", ""),
+            Self::ArchivedSpecs => ("", "archive-specs", ".json"),
         }
     }
 
@@ -146,6 +152,8 @@ impl<'a> StateRecord<'a> {
                 Self::Pause,
                 Self::Manifest,
                 Self::Approver,
+                Self::ArchiveTried,
+                Self::ArchivedSpecs,
             ]
             .into_iter()
             .find(|record| record.path() == path),
@@ -160,7 +168,7 @@ impl ChangeState {
     /// Implements: rust-storage/change-records
     #[must_use]
     pub fn has(&self, record: StateRecord<'_>) -> bool {
-        self.folder().join(record.path()).exists()
+        self.folder().join(record.path()).is_file()
     }
 
     /// Gives `record`'s text unchanged, and none when it is missing or not UTF-8.

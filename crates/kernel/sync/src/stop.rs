@@ -1,15 +1,12 @@
 //! The stop value and the record a land commits on the change's branch.
 
-use std::fs;
 use std::path::Path;
 
-use osq_core::event::{
-    Envelope, Event, RegressedData, RegressionReason, SyncStopReason, event_line,
-};
-use osq_kernel_storage::{append_line, write_durable};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, SyncStopReason};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError};
 
-use super::{files, text, time};
+use super::{text, time};
 
 /// Why a sync stopped, with the message the land fails with.
 #[derive(Debug)]
@@ -91,64 +88,38 @@ pub(crate) fn record(
     author: &str,
     stop: &Stop,
 ) -> Result<(), String> {
-    let marker_path = archived.join(".run/regressed/change.md");
-    let events_path = archived.join(".run/events/change.jsonl");
-    let marker_before = files::read(&marker_path);
-    let events_before = files::read(&events_path);
-    write_marker(&marker_path, folder, stop)?;
-    append_event(&events_path, stop)?;
+    let state = ChangeState::at(archived);
+    let marker = StateRecord::Regressed("change");
+    let copy = state.copy(&[marker], &[EventStream::Change]);
+    let envelope = Envelope {
+        timestamp: time::format_utc(time::now_ms()),
+        event: Event::Regressed(data(stop)),
+    };
+    state
+        .write_with_event(marker, &marker_text(stop), EventStream::Change, &envelope)
+        .map_err(|error| format!("osq could not record the stop: {error}"))?;
     let message = format!("osq: {} land stopped", text::change_id(folder));
     let base = format!("openspec/changes/archive/{folder}");
-    let paths = [
-        format!("{base}/.run/regressed/change.md"),
-        format!("{base}/.run/events/change.jsonl"),
-    ];
+    let paths = [marker.path_in(&base), EventStream::Change.path_in(&base)];
     let refs: Vec<&str> = paths.iter().map(String::as_str).collect();
     if let Err(error) = vcs.commit(&refs, &message, author) {
-        let _ = files::restore(&marker_path, marker_before.as_deref());
-        let _ = files::restore(&events_path, events_before.as_deref());
+        state.put_back(&copy);
         let _ = vcs.stage(&refs);
         return Err(format!("osq could not record the stop: {error}"));
     }
     Ok(())
 }
 
-/// Writes `.run/regressed/change.md` for the stop.
+/// The marker text for the stop.
 ///
 /// Implements: rust-land/land-stop-record
 /// Implements: rust-storage/marker-writes
-fn write_marker(path: &Path, folder: &str, stop: &Stop) -> Result<(), String> {
-    let text = format!(
+fn marker_text(stop: &Stop) -> String {
+    format!(
         "---\nreason: {}\n---\n{}\n",
         reason_name(stop.reason),
         stop.message
-    );
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))?;
-    }
-    write_durable(path, text.as_bytes())
-        .map_err(|error| format!("osq could not record the stop: {folder}: {error}"))
-}
-
-/// Appends the `regressed` event for the stop.
-///
-/// Implements: rust-land/land-stop-record
-fn append_event(path: &Path, stop: &Stop) -> Result<(), String> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent).map_err(|error| {
-            format!(
-                "osq could not record the stop: {}: {error}",
-                parent.display()
-            )
-        })?;
-    }
-    let envelope = Envelope {
-        timestamp: time::format_utc(time::now_ms()),
-        event: Event::Regressed(data(stop)),
-    };
-    append_line(path, &event_line(&envelope))
-        .map_err(|error| format!("osq could not record the stop: {error}"))
+    )
 }
 
 /// The `regressed` payload for the stop.
@@ -191,4 +162,20 @@ fn regression(reason: SyncStopReason) -> RegressionReason {
 /// Implements: rust-land/land-stop-record
 fn reason_name(reason: SyncStopReason) -> &'static str {
     reason.as_str()
+}
+
+#[cfg(test)]
+mod tests {
+    use osq_core::event::SyncStopReason;
+
+    /// Proves only the stopping reasons are committed as a stop record.
+    ///
+    /// Covers: rust-land/a-code-conflict-is-recorded
+    #[test]
+    fn records_only_the_stopping_reasons() {
+        assert!(super::records(SyncStopReason::SyncConflict));
+        assert!(super::records(SyncStopReason::RequirementChanged));
+        assert!(super::records(SyncStopReason::SyncVerifyRed));
+        assert!(!super::records(SyncStopReason::SyncFailed));
+    }
 }

@@ -1,11 +1,10 @@
 //! The record a failed worktree archive write leaves behind.
 
-use std::fs;
 use std::io;
 use std::path::Path;
 
-use osq_core::event::{Envelope, Event, RegressedData, RegressionReason, event_line};
-use osq_kernel_storage::{append_line, write_durable};
+use osq_core::event::{Envelope, Event, RegressedData, RegressionReason};
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 use osq_kernel_vcs::VcsError;
 
 use crate::time;
@@ -33,8 +32,8 @@ pub(crate) fn record(archived: &Path, detail: &str) -> io::Result<()> {
     record_reason(archived, RegressionReason::CommitFailed, detail)
 }
 
-/// Writes `.run/regressed/change.md` and appends the `regressed` event for
-/// `reason`.
+/// Writes the change's `regressed` marker and appends the `regressed` event
+/// for `reason`.
 ///
 /// # Errors
 ///
@@ -48,39 +47,18 @@ pub(crate) fn record_reason(
     reason: RegressionReason,
     detail: &str,
 ) -> io::Result<()> {
-    let run = archived.join(".run");
-    write_marker(&run.join("regressed").join("change.md"), reason, detail)?;
-    append_event(&run.join("events").join("change.jsonl"), reason, detail)
-}
-
-/// Writes the marker with `reason` and the detail.
-///
-/// Implements: rust-archive/worktree-archive
-/// Implements: rust-archive/archive-sync
-/// Implements: rust-storage/marker-writes
-fn write_marker(path: &Path, reason: RegressionReason, detail: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    write_durable(
-        path,
-        format!("---\nreason: {}\n---\n{detail}\n", reason.as_str()).as_bytes(),
-    )
-}
-
-/// Appends one `regressed` event carrying `reason` and the detail.
-///
-/// Implements: rust-archive/worktree-archive
-/// Implements: rust-archive/archive-sync
-fn append_event(path: &Path, reason: RegressionReason, detail: &str) -> io::Result<()> {
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
+    let target = "change";
+    let marker = format!("---\nreason: {}\n---\n{detail}\n", reason.as_str());
     let envelope = Envelope {
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Regressed(data(reason, detail)),
     };
-    append_line(path, &event_line(&envelope))
+    ChangeState::at(archived).write_with_event(
+        StateRecord::Regressed(target),
+        &marker,
+        EventStream::of(target),
+        &envelope,
+    )
 }
 
 /// The `regressed` payload for a failed archive write.

@@ -21,6 +21,8 @@ mod marker;
 mod records;
 /// Holding a task for one run.
 mod running;
+/// What runs in a change and which state a watcher watches.
+mod watch;
 /// Writing a record and keeping an ended attempt.
 mod write;
 
@@ -33,6 +35,7 @@ pub use lock::ChangeLockFile;
 pub use marker::Marker;
 pub use records::{StateRecord, is_state_path};
 pub use running::{TaskHold, TaskHolder};
+pub use watch::{EventFile, StateFileError, TaskLock, is_state_bookkeeping};
 
 /// The value through which other crates reach what osq records about one change.
 ///

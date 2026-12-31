@@ -2,20 +2,18 @@
 //! one event per reaped lock.
 
 use std::fs;
-use std::io::ErrorKind;
-use std::path::{Path, PathBuf};
-use std::time::{Duration, UNIX_EPOCH};
+use std::path::Path;
+use std::time::Duration;
 
-use osq_core::event::{DeadReason, Envelope, Event, LockReapedData, StrayStoppedData, event_line};
+use osq_core::event::{DeadReason, Envelope, Event, LockReapedData, StrayStoppedData};
 use osq_core::parse_event_line;
-use osq_kernel_storage::append_line;
-use serde_json::Value;
+use osq_kernel_storage::{ChangeState, EventStream, StateRecord};
 
 use super::time;
 use super::{ReapCheck, ReapedLock};
-use crate::pass_input::PassError;
+use crate::pass_input::{PassError, append};
 
-/// The lock's `.pid` suffix.
+/// The lock's file suffix.
 const LOCK_SUFFIX: &str = "pid";
 
 /// One running lock file, read or treated as unreadable.
@@ -30,96 +28,46 @@ pub(super) struct LockFile {
     pub(super) readable: bool,
 }
 
-/// Reads every entry path in a change's `.run/running` folder, in name order.
-pub(super) fn running_paths(change: &Path) -> Result<Vec<PathBuf>, PassError> {
-    let running = change.join(".run").join("running");
-    let entries = match fs::read_dir(&running) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(io_error(&running, &error)),
-    };
-    let mut paths = Vec::new();
-    for entry in entries {
-        let entry = entry.map_err(|error| io_error(&running, &error))?;
-        paths.push(entry.path());
-    }
-    paths.sort();
-    Ok(paths)
-}
-
-/// Reads every `.pid` lock of a change, in name order.
+/// Reads every lock of a change, in name order.
 pub(super) fn read_locks(change: &Path) -> Result<Vec<LockFile>, PassError> {
-    let mut locks = Vec::new();
-    for path in running_paths(change)? {
-        if path
-            .extension()
-            .is_none_or(|extension| extension != LOCK_SUFFIX)
-        {
-            continue;
-        }
-        let Some(task) = path.file_stem() else {
-            continue;
-        };
-        let task = task.to_string_lossy().into_owned();
-        if let Some(lock) = read_lock(&path, task)? {
-            locks.push(lock);
-        }
-    }
-    Ok(locks)
+    reject_running_folder(change)?;
+    let locks = ChangeState::at(change).task_locks()?;
+    Ok(locks
+        .into_iter()
+        .map(|lock| LockFile {
+            task: lock.task,
+            pid: lock.holder.map_or(0, |holder| holder.pid),
+            started_at: lock.started_at,
+            readable: lock.holder.is_some(),
+        })
+        .collect())
 }
 
-/// Reads one lock, or gives none when it vanished after the listing.
-fn read_lock(path: &Path, task: String) -> Result<Option<LockFile>, PassError> {
-    let text = match fs::read_to_string(path) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(io_error(path, &error)),
+/// Fails when a running record is a folder, as reading it would.
+fn reject_running_folder(change: &Path) -> Result<(), PassError> {
+    let record = change.join(StateRecord::Running("").path());
+    let Some(folder) = record.parent() else {
+        return Ok(());
     };
-    if let Some((pid, started_at)) = parse_lock(&text) {
-        return Ok(Some(LockFile {
-            task,
-            pid,
-            started_at,
-            readable: true,
-        }));
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Ok(());
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let is_lock = path
+            .extension()
+            .is_some_and(|extension| extension == LOCK_SUFFIX);
+        if path.is_dir()
+            && is_lock
+            && let Err(error) = fs::read_to_string(&path)
+        {
+            return Err(PassError::Io {
+                file: path,
+                message: error.to_string(),
+            });
+        }
     }
-    let started_at = modified_ms(path)?;
-    Ok(Some(LockFile {
-        task,
-        pid: 0,
-        started_at,
-        readable: false,
-    }))
-}
-
-/// Reads the object rust-run writes into a lock, or none for other text.
-fn parse_lock(text: &str) -> Option<(u32, i64)> {
-    let value: Value = serde_json::from_str(text).ok()?;
-    let object = value.as_object()?;
-    let pid = u32::try_from(object.get("pid")?.as_u64()?).ok()?;
-    let started_at = object.get("startedAt")?.as_i64()?;
-    Some((pid, started_at))
-}
-
-/// Reads a file's modified time in epoch milliseconds.
-fn modified_ms(path: &Path) -> Result<i64, PassError> {
-    let modified = fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .map_err(|error| io_error(path, &error))?;
-    let millis = modified
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis());
-    Ok(i64::try_from(millis).unwrap_or(i64::MAX))
-}
-
-/// Whether a change holds the output file that makes a task's crashed lock
-/// adoptable.
-pub(super) fn has_output(change: &Path, task: &str) -> bool {
-    change
-        .join(".run")
-        .join("output")
-        .join(format!("{task}.jsonl"))
-        .exists()
+    Ok(())
 }
 
 /// Gives the duration in whole milliseconds, saturating at `i64::MAX`.
@@ -149,8 +97,8 @@ pub(super) fn append_event(
     reaped: &ReapedLock,
     now_ms: i64,
 ) -> Result<(), PassError> {
-    let file = task_events(change, &reaped.task);
-    if recorded(&file, reaped.pid, reaped.started_at)? {
+    let text = ChangeState::at(change).try_events(EventStream::Task(&reaped.task))?;
+    if recorded(text.as_deref(), reaped.pid, reaped.started_at) {
         return Ok(());
     }
     let envelope = Envelope {
@@ -162,7 +110,7 @@ pub(super) fn append_event(
             started_at: reaped.started_at,
         }),
     };
-    write_envelope(&file, &envelope)
+    append(change, EventStream::Task(&reaped.task), &envelope)
 }
 
 /// Appends one `stray_stopped` line to a task's event file.
@@ -173,7 +121,6 @@ pub(super) fn append_stray(
     group: u32,
     now_ms: i64,
 ) -> Result<(), PassError> {
-    let file = task_events(change, task);
     let envelope = Envelope {
         timestamp: time::format_utc(now_ms),
         event: Event::StrayStopped(StrayStoppedData {
@@ -182,47 +129,20 @@ pub(super) fn append_stray(
             pgid: group,
         }),
     };
-    write_envelope(&file, &envelope)
+    append(change, EventStream::Task(task), &envelope)
 }
 
-/// Gives a task's event file below a change.
-fn task_events(change: &Path, task: &str) -> PathBuf {
-    change
-        .join(".run")
-        .join("events")
-        .join(format!("{task}.jsonl"))
-}
-
-/// Writes one event line to a file, creating its folder.
-fn write_envelope(file: &Path, envelope: &Envelope) -> Result<(), PassError> {
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
-    }
-    append_line(file, &event_line(envelope)).map_err(|error| io_error(file, &error))
-}
-
-/// Whether an event file already holds a `lock_reaped` line for a lock.
-fn recorded(file: &Path, pid: u32, started_at: i64) -> Result<bool, PassError> {
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(false),
-        Err(error) => return Err(io_error(file, &error)),
-    };
-    Ok(text.lines().any(|line| {
-        matches!(
-            parse_event_line(line),
-            Ok(Envelope {
-                event: Event::LockReaped(data),
-                ..
-            }) if data.pid == pid && data.started_at == started_at
-        )
-    }))
-}
-
-/// Builds an I/O error for a file.
-fn io_error(file: &Path, error: &std::io::Error) -> PassError {
-    PassError::Io {
-        file: PathBuf::from(file),
-        message: error.to_string(),
-    }
+/// Whether an event file's text already holds a `lock_reaped` line for a lock.
+fn recorded(text: Option<&str>, pid: u32, started_at: i64) -> bool {
+    text.is_some_and(|text| {
+        text.lines().any(|line| {
+            matches!(
+                parse_event_line(line),
+                Ok(Envelope {
+                    event: Event::LockReaped(data),
+                    ..
+                }) if data.pid == pid && data.started_at == started_at
+            )
+        })
+    })
 }

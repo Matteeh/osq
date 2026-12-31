@@ -109,7 +109,7 @@ pub struct PassReport {
     pub poll: Duration,
     /// The earliest deadline the pass knows, in epoch milliseconds.
     pub deadline_ms: Option<i64>,
-    /// The `.run` folder of each running or newly started change.
+    /// The watched state folder of each running or newly started change.
     pub runs: Vec<PathBuf>,
 }
 

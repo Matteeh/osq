@@ -3009,6 +3009,8 @@ be an enum exported from the crate root that derives `Clone`, `Copy`, `Debug`,
 | `Pause` | `.run/paused.md` |
 | `Manifest` | `.run/manifest.json` |
 | `Approver` | `.run/approver` |
+| `ArchiveTried` | `.run/archive-tried` |
+| `ArchivedSpecs` | `.run/archive-specs.json` |
 
 - `ChangeState::has(&self, record: StateRecord<'_>) -> bool` gives whether the record exists.
 - `ChangeState::read(&self, record: StateRecord<'_>) -> Option<String>` gives its text unchanged, and none when it is missing or not UTF-8.
@@ -3145,6 +3147,7 @@ is no error, and any other error is given to the caller.
 - `write(&self, record: StateRecord<'_>, text: &str) -> io::Result<()>` replaces the record with `text` through `write_durable`, and creates its folder when it is missing.
 - `write_with_event(&self, record, text, stream: EventStream<'_>, event: &Envelope) -> io::Result<()>` writes the record and then appends the event. When the record cannot be written, no event is appended.
 - `reset_to_draft(&self) -> io::Result<()>` forgets everything osq recorded about the change except the `Manifest` and `PlanLog` records, so the change is a draft again. A change without records stays as it is.
+- `remove(&self, record: StateRecord<'_>) -> io::Result<()>` removes the record. A missing record is an error.
 
 #### Scenario: A record with its event
 - **WHEN** a test writes `first` as the `Dead` record of task 2, and then `second` with a `dead` event for the stream of task 2, and does the second call again for a change where a folder is at the record's path
@@ -3153,6 +3156,10 @@ is no error, and any other error is given to the caller.
 #### Scenario: A draft again
 - **WHEN** a test calls `reset_to_draft` for a change without records, then writes its `Manifest`, `PlanLog`, `Approval`, `StackedOn`, `Done("1")` and `Regressed("change")` records and one event, and calls it again
 - **THEN** both calls succeed, and the change's `.run/` then holds only `manifest.json` and `plan.jsonl`, with their texts
+
+#### Scenario: A removed record
+- **WHEN** a test writes the `ArchiveTried` and `Base` records of a change, removes the first, and removes it again
+- **THEN** the change no longer has `ArchiveTried` and still has `Base`, and the second call gives an error
 
 ### Requirement: Kept attempts
 `ChangeState` SHALL keep the records of an ended attempt beside the next one's:
@@ -3183,6 +3190,7 @@ derive `Clone`, `Copy`, `Debug`, `PartialEq` and `Eq`.
 - `ChangeState::task_holder(&self, task: &str) -> Option<TaskHolder>` gives the run the record names, and none when it is missing or does not read.
 - `ChangeState::running_tasks(&self) -> Vec<String>` gives the names of the tasks that have a `Running` record, in byte order.
 - `ChangeState::task_pid(&self, task: &str) -> Option<i64>` gives the number `pid` of a record that is a JSON object, whatever else it holds, as older records name it.
+- `ChangeState::has_output(&self, task: &str) -> bool` gives whether `.run/output/<task>.jsonl` exists.
 - `ChangeState::release_task(&self, task: &str)` removes the record. A missing record is no error.
 
 #### Scenario: A task held once
@@ -3255,3 +3263,66 @@ back, for a command that undoes its writes when git refuses its commit:
 #### Scenario: Records put back
 - **WHEN** a test copies the `Regressed("change")` and `Regressed("change.1")` records and the stream `Change` of a change that has a halt and one event, or neither, then writes another halt, keeps it as attempt 1 with an event, and puts the copy back
 - **THEN** the halt and the stream are what they were, `last_kept` of the halt is 0, and a new copy equals the first
+
+### Requirement: Task locks
+`ChangeState` SHALL say what runs in a change, and say it when a file cannot be
+read. `StateFileError` holds the `file: PathBuf` and the `message: String` of
+the operating system, displays as `<file>: <message>` and implements `Error`.
+`TaskLock` holds `task: String`, `holder: Option<TaskHolder>` and
+`started_at: i64`. Both are exported from the crate root and derive `Clone`,
+`Debug`, `PartialEq` and `Eq`.
+
+- `task_locks(&self) -> Result<Vec<TaskLock>, StateFileError>` gives one lock for each `Running` record, in byte order of the file names. `holder` is none when the text does not read, and `started_at` is then the time the record was written, in epoch milliseconds. A record that goes away meanwhile is left out.
+- `process_records(&self) -> Result<Vec<(String, PathBuf)>, StateFileError>` gives the name each process record was written under, and its path, in the same order.
+- `try_events(&self, stream: EventStream<'_>) -> Result<Option<String>, StateFileError>` gives a stream's text, and none when it is missing.
+
+A change without the folder `.run/running/` has no locks and no process records.
+
+#### Scenario: What runs in a change
+- **WHEN** a test asks a change without records, and one that has the row's files in `.run/running/`, for its locks and process records
+- **THEN** the first has none, and the second gives the locks and process records of the rows, in the order `1`, `10`, `2`, `3` and `1`, `2.verify`:
+
+| File | Text | Gives |
+|---|---|---|
+| `1.pid` | `{"pid":12,"startedAt":-5}` | task `1`, pid 12, started at -5 |
+| `10.pid` | `{"startedAt":5,"pid":13,"a":[1,2]}` | task `10`, pid 13, started at 5 |
+| `2.pid` | `{"pid":12}` | task `2`, no holder, started when the file was written |
+| `3.pid` | `{"pid":-1,"startedAt":5}` | task `3`, no holder, started when the file was written |
+| `1.process.json` | `{}` | process record `1` |
+| `2.verify.process.json` | `{}` | process record `2.verify` |
+| `other` | empty | nothing |
+
+#### Scenario: State that cannot be read
+- **WHEN** a test asks for the locks and process records of a change whose `.run/running` is a file, for the locks of one whose `1.pid` holds the byte `0xff`, and for the events of task 1 and of the change where only `1.jsonl` exists and holds that byte
+- **THEN** each gives an error that names the file and displays it with its message, except the change's events, which are none
+
+### Requirement: Event files
+`ChangeState` SHALL let a reader go on in an event file where it stopped:
+
+- `event_file_names(&self) -> Vec<String>` gives the names of the files in `.run/events/` that end in `.jsonl`, in byte order. A folder is not one.
+- `open_event_file(&self, name: &str) -> io::Result<EventFile>` opens one of them. `EventFile` is exported from the crate root.
+- `EventFile::size(&self) -> u64` gives the size the file had when it was opened, `starts_line(&mut self, offset: u64) -> io::Result<bool>` whether `offset` is 0 or follows a newline, and `read_from(&mut self, offset: u64) -> io::Result<Vec<u8>>` every byte from `offset` on.
+
+#### Scenario: An event file read on
+- **WHEN** a test asks a change whose `.run/events/` holds `change.jsonl` with `one\ntwo\nth`, an empty `1.jsonl`, `notes.txt` and the folder `2.jsonl` for its event files, and reads `change.jsonl`
+- **THEN** the names are `1.jsonl` and `change.jsonl`, the size is 10, the offsets 0, 4 and 8 start a line and 1 and 3 do not, 11 is an error, reading from 4 gives `two\nth` and from 0 the whole text, and opening `3.jsonl` is an error
+
+### Requirement: Watched state
+`ChangeState::watched_folder(&self) -> PathBuf` SHALL give `.run` in the change
+folder, where every change of state changes a file. `is_state_bookkeeping(path:
+&Path) -> bool` SHALL give whether `path` is named `delivery.lock` or is in or
+under a folder `.run/delivered/` or `.run/output/`, so that its change means
+nothing happened. It is exported from the crate root.
+
+#### Scenario: Files a watcher passes over
+- **WHEN** a test asks about the row's path in the watched folder of the change folder `a/001-b`, and about `a/001-b/output/2.jsonl` and `a/001-b/delivered/2`
+- **THEN** the folder is `a/001-b/.run`, the answers are the rows', and the last two are not bookkeeping:
+
+| Path | Bookkeeping |
+|---|---|
+| `delivery.lock` | yes |
+| `delivered/inbox.json` | yes |
+| `output/2.jsonl` | yes |
+| `events/2.jsonl` | no |
+| `done/2` | no |
+| `running/2.pid` | no |

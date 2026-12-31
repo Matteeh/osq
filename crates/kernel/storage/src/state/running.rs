@@ -4,6 +4,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
+use serde_json::Value;
+
 use super::records::folder_names;
 use super::{ChangeState, StateRecord};
 
@@ -76,9 +78,7 @@ impl ChangeState {
     /// Implements: rust-storage/task-holds
     #[must_use]
     pub fn task_holder(&self, task: &str) -> Option<TaskHolder> {
-        let text = self.read(StateRecord::Running(task))?;
-        let (pid, started_at) = parse_lock(&text)?;
-        Some(TaskHolder { pid, started_at })
+        parse_holder(&self.read(StateRecord::Running(task))?)
     }
 
     /// Gives the names of tasks that have a running record, in byte order.
@@ -100,6 +100,14 @@ impl ChangeState {
         parse_pid(&self.read(StateRecord::Running(task))?)
     }
 
+    /// Gives whether `.run/output/<task>.jsonl` exists.
+    ///
+    /// Implements: rust-storage/task-holds
+    #[must_use]
+    pub fn has_output(&self, task: &str) -> bool {
+        self.output_folder().join(format!("{task}.jsonl")).exists()
+    }
+
     /// Removes `task`'s record, tolerating a missing record.
     ///
     /// Implements: rust-storage/task-holds
@@ -118,17 +126,13 @@ impl ChangeState {
     ///
     /// Implements: rust-storage/task-holds
     fn adoptable_started(&self, task: &str) -> Option<i64> {
-        let text = self.read(StateRecord::Running(task))?;
-        let (pid, started_at) = parse_lock(&text)?;
-        let ours = pid == std::process::id();
-        let absent = !Path::new(PROC_ROOT).join(pid.to_string()).exists();
+        let holder = self.task_holder(task)?;
+        let ours = holder.pid == std::process::id();
+        let absent = !Path::new(PROC_ROOT).join(holder.pid.to_string()).exists();
         if !(ours || absent) {
             return None;
         }
-        self.output_folder()
-            .join(format!("{task}.jsonl"))
-            .exists()
-            .then_some(started_at)
+        self.has_output(task).then_some(holder.started_at)
     }
 
     /// Takes an adoptable record over, so only one run can finish its task.
@@ -171,32 +175,20 @@ fn adopting_path(path: &Path) -> PathBuf {
 ///
 /// Implements: rust-storage/task-holds
 fn parse_pid(text: &str) -> Option<i64> {
-    let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
-    for field in inner.split(',') {
-        let Some((key, value)) = field.split_once(':') else {
-            continue;
-        };
-        if key.trim() == "\"pid\"" {
-            return value.trim().parse::<i64>().ok();
-        }
-    }
-    None
+    let Value::Object(object) = serde_json::from_str::<Value>(text).ok()? else {
+        return None;
+    };
+    object.get("pid")?.as_i64()
 }
 
 /// Reads the object rust-run writes into a record, or none for other text.
 ///
 /// Implements: rust-storage/task-holds
-fn parse_lock(text: &str) -> Option<(u32, i64)> {
-    let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
-    let mut pid = None;
-    let mut started_at = None;
-    for field in inner.split(',') {
-        let (key, value) = field.split_once(':')?;
-        match key.trim() {
-            "\"pid\"" => pid = Some(value.trim().parse::<u32>().ok()?),
-            "\"startedAt\"" => started_at = Some(value.trim().parse::<i64>().ok()?),
-            _ => {}
-        }
-    }
-    Some((pid?, started_at?))
+pub(super) fn parse_holder(text: &str) -> Option<TaskHolder> {
+    let Value::Object(object) = serde_json::from_str::<Value>(text).ok()? else {
+        return None;
+    };
+    let pid = u32::try_from(object.get("pid")?.as_u64()?).ok()?;
+    let started_at = object.get("startedAt")?.as_i64()?;
+    Some(TaskHolder { pid, started_at })
 }

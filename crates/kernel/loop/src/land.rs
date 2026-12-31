@@ -9,7 +9,9 @@ use std::path::{Path, PathBuf};
 use osq_core::{LandCandidate, LandMode, scope_covers_path};
 use osq_kernel_config::Config;
 use osq_kernel_specs::{LandField, read_proposal, read_proposal_land};
-use osq_kernel_storage::{ChangeEntry, Location, list_changes, read_land_facts};
+use osq_kernel_storage::{
+    ChangeEntry, ChangeState, Location, StateRecord, list_changes, read_land_facts,
+};
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree};
 
 use crate::pass_input::{PassError, git_enabled_root};
@@ -163,11 +165,7 @@ fn candidate(
     LandCandidate {
         id: change_id(folder),
         mode,
-        stopped: path
-            .join(".run")
-            .join("regressed")
-            .join("change.md")
-            .exists(),
+        stopped: ChangeState::at(path).has(StateRecord::Regressed("change")),
         waiting_on,
         tried: false,
     }

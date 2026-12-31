@@ -4,8 +4,8 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use osq_core::event::{ArchivedData, Envelope, Event, event_line};
-use osq_kernel_storage::append_line;
+use osq_core::event::{ArchivedData, Envelope, Event};
+use osq_kernel_storage::{ChangeState, EventStream};
 
 use crate::{tick, time};
 
@@ -42,10 +42,6 @@ pub(crate) fn run(root: &Path, change: &Path) -> io::Result<String> {
 
 /// Appends the `archived` event naming `archive_path` to the archived folder.
 fn append_archived(archived: &Path, archive_path: &str) -> io::Result<()> {
-    let path = archived.join(".run").join("events").join("change.jsonl");
-    if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)?;
-    }
     let envelope = Envelope {
         timestamp: time::format_utc(time::now_ms()),
         event: Event::Archived(ArchivedData {
@@ -53,7 +49,7 @@ fn append_archived(archived: &Path, archive_path: &str) -> io::Result<()> {
             verification: None,
         }),
     };
-    append_line(&path, &event_line(&envelope))
+    ChangeState::at(archived).append_event(EventStream::Change, &envelope)
 }
 
 /// Removes the change's planning prompt, treating a missing one as removed.

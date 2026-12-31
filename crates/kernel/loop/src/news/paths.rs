@@ -4,7 +4,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use crate::wake::bookkeeping;
+use osq_kernel_storage::is_state_bookkeeping;
 
 /// What one path gives the news reader.
 pub(crate) enum PathNews {
@@ -23,7 +23,7 @@ pub(crate) fn meaning(
     change_folders: &[PathBuf],
     tree_record: Option<&Path>,
 ) -> PathNews {
-    if bookkeeping(path) {
+    if is_state_bookkeeping(path) {
         return PathNews::Nothing;
     }
     if let Some(record) = tree_record

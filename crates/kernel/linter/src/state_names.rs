@@ -169,10 +169,7 @@ pub fn state_name_growth(names: &[StateName], accepted: &[(&str, usize)]) -> Vec
 /// behind `osq-kernel-storage`. The linter kernel's 1 is `state_names.rs`.
 pub const ACCEPTED_STATE_NAMES: &[(&str, usize)] = &[
     ("crates/core", 1),
-    ("crates/features/archive", 7),
     ("crates/features/run", 1),
     ("crates/kernel/harnesses", 1),
     ("crates/kernel/linter", 1),
-    ("crates/kernel/loop", 8),
-    ("crates/kernel/sync", 7),
 ];

@@ -7,16 +7,15 @@
 //! Implements: rust-loop/pass-conflicts
 
 use std::fmt;
-use std::fs;
-use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-use osq_core::event::{ConflictFoundData, Envelope, Event, event_line};
+use osq_core::event::{ConflictFoundData, Envelope, Event};
 use osq_core::{ChangeStatus, parse_event_line};
 use osq_kernel_config::{Config, ConfigError};
 use osq_kernel_storage::{
-    AutopilotStop, ChangeEntry, ChangeSnapshot, Location, TreeCandidate, change_trees,
-    list_changes, list_tree_changes, read_autopilot_stop, read_usage_pause, timestamp_ms,
+    AutopilotStop, ChangeEntry, ChangeSnapshot, ChangeState, EventStream, Location, StateFileError,
+    TreeCandidate, change_trees, list_changes, list_tree_changes, read_autopilot_stop,
+    read_usage_pause, timestamp_ms,
 };
 use osq_kernel_sync::TrialMerge;
 use osq_kernel_vcs::{GitVcs, Vcs, VcsError, Worktree, project_git_root};
@@ -88,6 +87,16 @@ impl std::error::Error for PassError {
             Self::Read(error) => Some(error),
             Self::Config(error) => Some(error),
             Self::Io { .. } => None,
+        }
+    }
+}
+
+impl From<StateFileError> for PassError {
+    /// Turns a state file read error into an I/O error naming the file.
+    fn from(error: StateFileError) -> Self {
+        Self::Io {
+            file: error.file,
+            message: error.message,
         }
     }
 }
@@ -351,8 +360,7 @@ fn record_conflicts(
         else {
             continue;
         };
-        let file = change.path.join(".run").join("events").join("change.jsonl");
-        if last_conflict(&file)?
+        if last_conflict(&ChangeState::at(&change.path))?
             .is_some_and(|last| last.0 == conflict.against && last.1 == conflict.paths)
         {
             continue;
@@ -364,17 +372,15 @@ fn record_conflicts(
                 paths: conflict.paths.clone(),
             }),
         };
-        append_event_line(&file, &event_line(&envelope))?;
+        append(&change.path, EventStream::Change, &envelope)?;
     }
     Ok(())
 }
 
-/// The last `conflict_found` line of an events file, or none without one.
-fn last_conflict(file: &Path) -> Result<Option<(String, Vec<String>)>, PassError> {
-    let text = match fs::read_to_string(file) {
-        Ok(text) => text,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(io_error(file, &error)),
+/// The last `conflict_found` event of a change's stream, or none without one.
+fn last_conflict(state: &ChangeState) -> Result<Option<(String, Vec<String>)>, PassError> {
+    let Some(text) = state.try_events(EventStream::Change)? else {
+        return Ok(None);
     };
     Ok(text
         .lines()
@@ -388,20 +394,19 @@ fn last_conflict(file: &Path) -> Result<Option<(String, Vec<String>)>, PassError
         .next_back())
 }
 
-/// Appends one line to a file through storage, creating its folder.
-fn append_event_line(file: &Path, line: &str) -> Result<(), PassError> {
-    if let Some(parent) = file.parent() {
-        fs::create_dir_all(parent).map_err(|error| io_error(file, &error))?;
-    }
-    osq_kernel_storage::append_line(file, line).map_err(|error| io_error(file, &error))
-}
-
-/// Builds an I/O error for a file.
-fn io_error(file: &Path, error: &std::io::Error) -> PassError {
-    PassError::Io {
-        file: file.to_path_buf(),
-        message: error.to_string(),
-    }
+/// Appends one event to a change's stream through storage.
+pub(crate) fn append(
+    change: &Path,
+    stream: EventStream<'_>,
+    envelope: &Envelope,
+) -> Result<(), PassError> {
+    let state = ChangeState::at(change);
+    state
+        .append_event(stream, envelope)
+        .map_err(|error| PassError::Io {
+            file: state.watched_folder(),
+            message: error.to_string(),
+        })
 }
 
 /// Writes epoch milliseconds as `YYYY-MM-DDTHH:MM:SS.mmmZ` in UTC.

@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use osq_core::event::SyncStopReason;
 use osq_kernel_specs::parse_proposal;
+use osq_kernel_storage::{ChangeState, EventStream, StateCopy};
 use osq_kernel_vcs::{GitVcs, MergeOutcome, Vcs};
 
 use crate::{SyncKind, SyncOptions, SyncOutcome, SyncRequest, SyncStop};
@@ -55,10 +56,10 @@ struct Sync<'a> {
     head: String,
     /// The conflicted paths the caller resolves to the default branch.
     listed: &'a [String],
-    /// The change stream's path in the change folder.
-    events: PathBuf,
-    /// The change stream's bytes before the sync, or none when it was absent.
-    kept_events: Option<Vec<u8>>,
+    /// The change's state, through which its events and records are reached.
+    state: ChangeState,
+    /// A copy of the change stream, put back when the sync stops.
+    kept_events: StateCopy,
     /// The done tasks an active sync verifies, in numeric order.
     picked: Vec<active::Picked>,
     /// The done-marker and task-event files a recertification overwrote.
@@ -92,8 +93,8 @@ pub(crate) fn run(
         }
     }
     let (change, change_rel) = change_path(request.worktree, request.folder, request.kind);
-    let events = change.join(".run").join("events").join("change.jsonl");
-    let kept_events = files::read(&events);
+    let state = ChangeState::at(&change);
+    let kept_events = state.copy(&[], &[EventStream::Change]);
     let head_ref = head.as_deref().unwrap_or("HEAD");
     let commits = vcs
         .count_commits(head_ref, request.default_branch)
@@ -109,7 +110,7 @@ pub(crate) fn run(
         default_branch: request.default_branch,
         head: head_ref.to_owned(),
         listed: paths,
-        events,
+        state,
         kept_events,
         picked: Vec::new(),
         backups: Vec::new(),
@@ -299,7 +300,7 @@ impl Sync<'_> {
         }
         event::synced(
             &self.vcs,
-            &self.events,
+            &self.change,
             &self.change_rel,
             self.default_branch,
             self.commits,
@@ -317,8 +318,8 @@ impl Sync<'_> {
     /// Implements: rust-land/land-stop-record
     fn finish(&self, stop: &Stop) -> SyncStop {
         let _ = self.vcs.merge_abort();
-        let _ = files::restore(&self.events, self.kept_events.as_deref());
-        restore_recertified(&self.backups);
+        self.state.put_back(&self.kept_events);
+        restore_recertified(&self.state, &self.backups);
         if self.options.records
             && stop::records(stop.reason)
             && let Err(message) =
@@ -335,8 +336,8 @@ impl Sync<'_> {
 }
 
 /// Puts every file a recertification wrote back as it was.
-fn restore_recertified(backups: &recertify::Backups) {
-    for (path, before) in backups {
-        let _ = files::restore(path, before.as_deref());
+fn restore_recertified(state: &ChangeState, backups: &recertify::Backups) {
+    for copy in backups {
+        state.put_back(copy);
     }
 }
