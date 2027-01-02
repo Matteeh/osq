@@ -2,7 +2,6 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::thread::{sleep, spawn};
@@ -17,7 +16,7 @@ use super::{PiSettings, PiStreamState, pi_args, pi_line_events};
 use crate::launch;
 use crate::process::{
     ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, process_record_alive,
-    read_process_record,
+    read_process_record, signal_group,
 };
 
 /// A counter that keeps each internal process record apart.
@@ -88,17 +87,6 @@ fn stop_settled_group(receiver: &Receiver<ProcessRecord>, kill_grace: Duration) 
     signal_group(record.pgid, "TERM");
     sleep(kill_grace);
     signal_group(record.pgid, "KILL");
-}
-
-/// Asks one whole process group to stop or die through `kill`.
-fn signal_group(pgid: u32, name: &str) {
-    let _ = Command::new("kill")
-        .arg(format!("-{name}"))
-        .arg("--")
-        .arg(format!("-{pgid}"))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
 }
 
 /// The pi adapter for the runners kernel's harness port.

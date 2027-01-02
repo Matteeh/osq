@@ -93,10 +93,10 @@ fn run_refusal_texts() {
             "Task 7 not found in 001-a",
         ),
         (
-            "claude executor",
+            "codex executor",
             ["1", "1"],
-            claude,
-            "Rust run supports only the pi and opencode harnesses, not claude",
+            codex,
+            "Rust run supports only the pi, opencode and claude harnesses, not codex",
         ),
         (
             "outside git",
@@ -296,9 +296,9 @@ fn bad_config(root: &Path) {
 /// Leaves a copy the row does not change.
 fn unchanged(_root: &Path) {}
 
-/// Names the claude executor harness.
-fn claude(root: &Path) {
-    support::write(root, "osq.toml", "[executor]\nharness = \"claude\"\n");
+/// Names the codex executor harness.
+fn codex(root: &Path) {
+    support::write(root, "osq.toml", "[executor]\nharness = \"codex\"\n");
 }
 
 /// Removes the repository's `.git` folder.

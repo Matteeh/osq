@@ -1,6 +1,5 @@
 //! Everything `run` refuses before it writes anything.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use osq_core::FeatureError;
@@ -11,7 +10,7 @@ use osq_kernel_storage::{
 };
 use osq_kernel_vcs::project_git_root;
 
-use super::{catch_up, checks, start, text, worktree};
+use super::{catch_up, checks, text, worktree};
 
 /// The change, the config and the root of the tree the change lives in.
 pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
@@ -35,7 +34,7 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
     if !task_file(&entry, task).is_file() {
         return Err(failed(text::missing_task(task, &entry.folder)));
     }
-    if start::adapter(&config, &BTreeMap::new()).is_none() {
+    if !config.executor.harness.is_startable() {
         return Err(failed(text::unsupported_harness(
             config.executor.harness.as_str(),
         )));

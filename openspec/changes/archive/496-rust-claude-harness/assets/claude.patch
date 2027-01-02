@@ -1,0 +1,2064 @@
+diff --git a/crates/features/doctor/src/doctor/autopilot.rs b/crates/features/doctor/src/doctor/autopilot.rs
+index c020a60d0..0fb03b920 100644
+--- a/crates/features/doctor/src/doctor/autopilot.rs
++++ b/crates/features/doctor/src/doctor/autopilot.rs
+@@ -14,7 +14,8 @@ pub(super) fn autopilot_line(config: &Config) -> Option<String> {
+     Some(match autopilot_blocker(config) {
+         Some(reason) => format!("[fail] autopilot: {reason}"),
+         None => format!(
+-            "[ok] autopilot: on, planner pi {}, at most {} planners at once",
++            "[ok] autopilot: on, planner {} {}, at most {} planners at once",
++            config.planner.harness.as_str(),
+             config.planner.model.as_deref().unwrap_or_default(),
+             config.autopilot.max_planners
+         ),
+diff --git a/crates/features/doctor/src/setup/build.rs b/crates/features/doctor/src/setup/build.rs
+index ff1db200b..fcc9523e5 100644
+--- a/crates/features/doctor/src/setup/build.rs
++++ b/crates/features/doctor/src/setup/build.rs
+@@ -86,13 +86,18 @@ fn coder(config: &Config) -> Part {
+         1 => runs,
+         tasks => format!("{runs}, up to {tasks} tasks at once"),
+     };
++    let state = if executor.harness.is_startable() {
++        State::On
++    } else {
++        State::Idle
++    };
+     Part::new(
+         ("build", "coder"),
+         Kind::Agent,
+         "Coder",
+         "An agent writes the code, one task at a time.",
+     )
+-    .set("[executor]", State::On, Some(detail))
++    .set("[executor]", state, Some(detail))
+     .stopping(&[
+         FailureReason::Blocked,
+         FailureReason::Crashed,
+diff --git a/crates/features/doctor/src/setup/plan.rs b/crates/features/doctor/src/setup/plan.rs
+index 5179fcb12..2818ac708 100644
+--- a/crates/features/doctor/src/setup/plan.rs
++++ b/crates/features/doctor/src/setup/plan.rs
+@@ -32,13 +32,13 @@ pub(super) fn parts(config: &Config) -> Vec<Part> {
+     ]
+ }
+ 
+-/// The planner osq starts itself, which only the pi harness can be.
++/// The planner osq starts itself, on a harness it can start.
+ fn planner(config: &Config) -> Part {
+     let planner = &config.planner;
+-    let state = match (config.planner_named, planner.harness) {
++    let state = match (config.planner_named, planner.harness.is_startable()) {
+         (false, _) => State::Off,
+-        (true, Harness::Pi) => State::On,
+-        (true, _) => State::Idle,
++        (true, true) => State::On,
++        (true, false) => State::Idle,
+     };
+     Part::new(
+         ("plan", "planner"),
+diff --git a/crates/features/doctor/tests/doctor_autopilot.rs b/crates/features/doctor/tests/doctor_autopilot.rs
+index 65e183d99..c70bf1341 100644
+--- a/crates/features/doctor/tests/doctor_autopilot.rs
++++ b/crates/features/doctor/tests/doctor_autopilot.rs
+@@ -41,10 +41,10 @@ const ROWS: &[Row] = &[
+         ),
+     },
+     Row {
+-        name: "claude-planner",
+-        config: "[autopilot]\nenabled = true\n[planner]\nharness = \"claude\"\nmodel = \"m\"",
++        name: "codex-planner",
++        config: "[autopilot]\nenabled = true\n[planner]\nharness = \"codex\"\nmodel = \"m\"",
+         line: Some(
+-            "[fail] autopilot: the [planner] harness is claude; Rust autopilot plans with pi only",
++            "[fail] autopilot: osq cannot start the [planner] harness codex; name pi, opencode or claude",
+         ),
+     },
+     Row {
+@@ -54,8 +54,8 @@ const ROWS: &[Row] = &[
+     },
+     Row {
+         name: "autopilot-on",
+-        config: "[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
+-        line: Some("[ok] autopilot: on, planner pi m, at most 2 planners at once"),
++        config: "[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = \"claude\"\nmodel = \"m\"\n\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
++        line: Some("[ok] autopilot: on, planner claude m, at most 2 planners at once"),
+     },
+ ];
+ 
+diff --git a/crates/features/doctor/tests/setup_operation.rs b/crates/features/doctor/tests/setup_operation.rs
+index 4002c3637..1e0356745 100644
+--- a/crates/features/doctor/tests/setup_operation.rs
++++ b/crates/features/doctor/tests/setup_operation.rs
+@@ -46,9 +46,9 @@ budgetSeconds = 9
+ /// Settings that are there but cannot work, and osq landing by itself.
+ const CANNOT_RUN: &str = r#"
+ [executor]
+-harness = "claude"
++harness = "codex"
+ [planner]
+-harness = "claude"
++harness = "codex"
+ model = "m"
+ [validator]
+ enabled = false
+@@ -203,10 +203,10 @@ fn parts_that_do_not_run() {
+     assert_eq!(
+         changing("cannot", Some(CANNOT_RUN)),
+         [
+-            "plan | planner | agent | idle | claude, m",
+-            "plan | autopilot | osq | idle | the [planner] harness is claude; Rust autopilot plans with pi only",
++            "plan | planner | agent | idle | codex, m",
++            "plan | autopilot | osq | idle | osq cannot start the [planner] harness codex; name pi, opencode or claude",
+             "build | prepare | script | idle | make ready",
+-            "build | coder | agent | on | claude",
++            "build | coder | agent | idle | codex",
+             "build | format | script | off | -",
+             "build | try-again | osq | off | -",
+             "land | landing | osq | off | -",
+diff --git a/crates/features/plan/src/run.rs b/crates/features/plan/src/run.rs
+index cad0d19e7..6b6950ff0 100644
+--- a/crates/features/plan/src/run.rs
++++ b/crates/features/plan/src/run.rs
+@@ -47,7 +47,7 @@ pub(crate) fn run_plan(
+     record::append_plan_ran(
+         &accepted.folder,
+         outcome,
+-        accepted.config.planner.model.clone(),
++        &accepted.config,
+         started.elapsed().as_secs(),
+         worked.exit_code,
+         &worked.changed,
+diff --git a/crates/features/plan/src/run/checks.rs b/crates/features/plan/src/run/checks.rs
+index 6bdb8718f..22822a02c 100644
+--- a/crates/features/plan/src/run/checks.rs
++++ b/crates/features/plan/src/run/checks.rs
+@@ -3,7 +3,7 @@
+ use std::path::{Path, PathBuf};
+ 
+ use osq_core::{FeatureError, parse_change_id};
+-use osq_kernel_config::{Config, Harness, load_config};
++use osq_kernel_config::{Config, load_config};
+ use osq_kernel_storage::{ChangeEntry, ChangeState, Location, changes_named, list_changes};
+ use osq_kernel_vcs::project_git_root;
+ 
+@@ -36,9 +36,9 @@ pub(crate) fn checks(root: &Path, id: &str) -> Result<Accepted, FeatureError> {
+     if !config.planner_named {
+         return Err(failed(NEEDS_PLANNER));
+     }
+-    if config.planner.harness != Harness::Pi {
++    if !config.planner.harness.is_startable() {
+         return Err(failed(format!(
+-            "Rust `osq plan --run` runs the pi harness only; [planner] names {}",
++            "`osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names {}",
+             config.planner.harness.as_str()
+         )));
+     }
+diff --git a/crates/features/plan/src/run/planner.rs b/crates/features/plan/src/run/planner.rs
+index 37e0e7e5d..3ca7e531d 100644
+--- a/crates/features/plan/src/run/planner.rs
++++ b/crates/features/plan/src/run/planner.rs
+@@ -1,11 +1,11 @@
+-//! Starting the pi planner once in the scratch tree.
++//! Starting the planner once in the scratch tree.
+ 
+ use std::collections::BTreeMap;
+ use std::path::Path;
+ use std::time::Duration;
+ 
+ use osq_kernel_config::Config;
+-use osq_kernel_harnesses::PiHarness;
++use osq_kernel_harnesses::named_harness;
+ use osq_kernel_runners::{
+     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
+ };
+@@ -44,10 +44,13 @@ pub(crate) fn run(
+     let source_env: BTreeMap<String, String> = std::env::vars().collect();
+     let settings = runner_settings(config);
+     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
+-    harnesses.insert(
+-        config.planner.harness.as_str().to_owned(),
+-        Box::new(PiHarness::from_config(config, &source_env)),
+-    );
++    let mut planning = config.clone();
++    if let Some(agent) = &config.planner.agent {
++        planning.opencode.agent.clone_from(agent);
++    }
++    if let Some(harness) = named_harness(config.planner.harness, &planning, &source_env) {
++        harnesses.insert(config.planner.harness.as_str().to_owned(), harness);
++    }
+     let request = TaskRequest {
+         role: Role::Planner,
+         task: String::from("planner"),
+diff --git a/crates/features/plan/src/run/record.rs b/crates/features/plan/src/run/record.rs
+index 2446cf93a..4f57bb5f5 100644
+--- a/crates/features/plan/src/run/record.rs
++++ b/crates/features/plan/src/run/record.rs
+@@ -4,6 +4,7 @@ use std::io;
+ use std::path::Path;
+ 
+ use osq_core::event::{AutoSteerOutcome, Envelope, Event, Nullable, PlanRanData, PlanRunOutcome};
++use osq_kernel_config::Config;
+ use osq_kernel_storage::{
+     ChangeState, EventStream, PlanRunRecord, change_folder_seal, write_plan_run,
+ };
+@@ -99,7 +100,7 @@ pub(crate) fn append_planner(folder: &Path, event: Event, now_ms: i64) -> io::Re
+ pub(crate) fn append_plan_ran(
+     folder: &Path,
+     outcome: PlanRunOutcome,
+-    model: Option<String>,
++    config: &Config,
+     duration: u64,
+     exit_code: Option<i32>,
+     changed: &[String],
+@@ -107,8 +108,8 @@ pub(crate) fn append_plan_ran(
+ ) -> Result<(), osq_core::FeatureError> {
+     let event = Event::PlanRan(PlanRanData {
+         outcome,
+-        harness: String::from("pi"),
+-        model: Nullable(model),
++        harness: config.planner.harness.as_str().to_owned(),
++        model: Nullable(config.planner.model.clone()),
+         duration: duration.into(),
+         exit_code: Nullable(exit_code.map(i64::from)),
+         changed: changed.to_vec(),
+diff --git a/crates/features/plan/tests/plan_run_worker.rs b/crates/features/plan/tests/plan_run_worker.rs
+index b052113bc..b81c9459d 100644
+--- a/crates/features/plan/tests/plan_run_worker.rs
++++ b/crates/features/plan/tests/plan_run_worker.rs
+@@ -247,10 +247,10 @@ const REFUSAL_ROWS: [RefusalRow; 6] = [
+         "`osq plan --run` needs a [planner] table with harness and model in osq.toml",
+     ),
+     (
+-        "[planner]\nharness = \"claude\"\nmodel = \"m\"\n",
++        "[planner]\nharness = \"codex\"\nmodel = \"m\"\n",
+         true,
+         true,
+-        "Rust `osq plan --run` runs the pi harness only; [planner] names claude",
++        "`osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names codex",
+     ),
+     (
+         "[planner]\nharness = \"pi\"\nmodel = \"m\"\n",
+@@ -443,6 +443,37 @@ fn assert_worker_row(row: WorkerRow) {
+     assert_scratch_gone(&fixture);
+ }
+ 
++/// Proves each harness osq can start plans under its own name.
++///
++/// Covers: rust-plan/a-planner-on-another-harness
++#[test]
++fn a_planner_on_another_harness() {
++    for harness in ["opencode", "claude"] {
++        let fixture = build(
++            &format!("a_planner_on_another_harness/{harness}"),
++            "printf '%s\\n' \"$@\" > openspec/changes/001-a/asked.txt\n",
++        );
++        let planner = format!(
++            "[planner]\nharness = \"{harness}\"\nmodel = \"m\"\n\n[{harness}]\nbin = \"{}\"\n",
++            fake_pi().display()
++        );
++        fixture.config(&fixture.config_text(&planner, ""));
++        let output = run(&fixture.root, &["001", "--run", "--worker"]).expect("the worker runs");
++        assert_eq!(output.text, "Planner for 001-a: planned\n", "{harness}");
++        let data = plan_ran(&fixture);
++        assert_eq!(data.harness, harness);
++        assert_eq!(data.model.0.as_deref(), Some("m"), "{harness}");
++        assert_eq!(data.changed, ["asked.txt"], "{harness}");
++        let asked = fs::read_to_string(fixture.folder.join("asked.txt")).expect("the arguments");
++        assert_eq!(
++            asked.contains("--agent\nosq-planner\n"),
++            harness == "opencode",
++            "{asked}"
++        );
++        assert_scratch_gone(&fixture);
++    }
++}
++
+ /// The line a prompt with notes ends with.
+ const CLOSING: &str = "When you are done, end with a short message to the person in plain words: what you changed, or the one question you need answered.";
+ 
+diff --git a/crates/features/run/src/feature/refusals.rs b/crates/features/run/src/feature/refusals.rs
+index e58c9973f..df9ad26a7 100644
+--- a/crates/features/run/src/feature/refusals.rs
++++ b/crates/features/run/src/feature/refusals.rs
+@@ -1,6 +1,5 @@
+ //! Everything `run` refuses before it writes anything.
+ 
+-use std::collections::BTreeMap;
+ use std::path::{Path, PathBuf};
+ 
+ use osq_core::FeatureError;
+@@ -11,7 +10,7 @@ use osq_kernel_storage::{
+ };
+ use osq_kernel_vcs::project_git_root;
+ 
+-use super::{catch_up, checks, start, text, worktree};
++use super::{catch_up, checks, text, worktree};
+ 
+ /// The change, the config and the root of the tree the change lives in.
+ pub(crate) type Checked = (ChangeEntry, Config, PathBuf);
+@@ -35,7 +34,7 @@ pub(crate) fn check(root: &Path, id: &str, task: &str) -> Result<Checked, Featur
+     if !task_file(&entry, task).is_file() {
+         return Err(failed(text::missing_task(task, &entry.folder)));
+     }
+-    if start::adapter(&config, &BTreeMap::new()).is_none() {
++    if !config.executor.harness.is_startable() {
+         return Err(failed(text::unsupported_harness(
+             config.executor.harness.as_str(),
+         )));
+diff --git a/crates/features/run/src/feature/start.rs b/crates/features/run/src/feature/start.rs
+index c7979f707..ac927e19a 100644
+--- a/crates/features/run/src/feature/start.rs
++++ b/crates/features/run/src/feature/start.rs
+@@ -5,8 +5,8 @@ use std::time::Duration;
+ 
+ use osq_core::FeatureError;
+ use osq_core::event::{Event, ExitedData, StartedData};
+-use osq_kernel_config::{Config, Harness as ConfigHarness};
+-use osq_kernel_harnesses::{OpencodeHarness, PiHarness};
++use osq_kernel_config::Config;
++use osq_kernel_harnesses::named_harness;
+ use osq_kernel_runners::{
+     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
+ };
+@@ -55,20 +55,6 @@ pub(crate) struct Exit {
+     pub(crate) stalled: bool,
+ }
+ 
+-/// Maps the config's executor harness to its adapter, or `None` when unsupported.
+-///
+-/// Implements: rust-run/executor-harness
+-/// Implements: rust-run/run-refusals
+-pub(crate) fn adapter(config: &Config, env: &BTreeMap<String, String>) -> Option<Box<dyn Harness>> {
+-    match config.executor.harness {
+-        ConfigHarness::Pi => Some(Box::new(PiHarness::from_config(config, env))),
+-        ConfigHarness::Opencode => Some(Box::new(OpencodeHarness::from_config(config, env))),
+-        ConfigHarness::Agy | ConfigHarness::Mock | ConfigHarness::Codex | ConfigHarness::Claude => {
+-            None
+-        }
+-    }
+-}
+-
+ /// Starts the executor's harness once, appending its events to the task's stream.
+ ///
+ /// Implements: rust-run/executor-start
+@@ -133,7 +119,11 @@ pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, Fea
+ pub(crate) fn drive(start: &Start<'_>, request: &TaskRequest) -> Result<Started, FeatureError> {
+     let settings = runner_settings(start.config);
+     let name = start.config.executor.harness.as_str();
+-    let Some(adapter) = adapter(start.config, &request.source_env) else {
++    let Some(adapter) = named_harness(
++        start.config.executor.harness,
++        start.config,
++        &request.source_env,
++    ) else {
+         return Err(failed(text::unsupported_harness(name)));
+     };
+     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
+diff --git a/crates/features/run/src/feature/text.rs b/crates/features/run/src/feature/text.rs
+index 08cb2a106..6631a791a 100644
+--- a/crates/features/run/src/feature/text.rs
++++ b/crates/features/run/src/feature/text.rs
+@@ -11,11 +11,11 @@ pub(crate) fn missing_task(task: &str, folder: &str) -> String {
+     format!("Task {task} not found in {folder}")
+ }
+ 
+-/// The refusal for an executor harness other than pi and opencode.
++/// The refusal for an executor harness osq cannot start.
+ ///
+ /// Implements: rust-run/run-refusals
+ pub(crate) fn unsupported_harness(harness: &str) -> String {
+-    format!("Rust run supports only the pi and opencode harnesses, not {harness}")
++    format!("Rust run supports only the pi, opencode and claude harnesses, not {harness}")
+ }
+ 
+ /// The refusal for a root outside a git repository.
+diff --git a/crates/features/run/tests/fixtures/fake-claude/run.sh b/crates/features/run/tests/fixtures/fake-claude/run.sh
+new file mode 100755
+index 000000000..e0766ddcd
+--- /dev/null
++++ b/crates/features/run/tests/fixtures/fake-claude/run.sh
+@@ -0,0 +1,19 @@
++#!/bin/sh
++# A fake Claude Code for the run feature: writes its arguments beside the
++# project, then acts out fake-claude-mode.
++project=$(pwd)
++printf '%s\n' "$@" > "$(dirname "$project")/$(basename "$project").args"
++case "$(cat fake-claude-mode 2>/dev/null || true)" in
++    done)
++        printf 'a\n' > src/a.txt
++        mkdir -p openspec/changes/001-a/.run/results
++        printf '## Changed\n\nA file.\n\nTouched: src/a.txt\n' > openspec/changes/001-a/.run/results/1.md
++        printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"modelUsage":{"m":{"inputTokens":10,"outputTokens":2,"costUSD":0.5}}}'
++        ;;
++    limit)
++        printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}'
++        printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"You have hit your limit"}'
++        exit 1
++        ;;
++esac
++exit 0
+diff --git a/crates/features/run/tests/run_claude.rs b/crates/features/run/tests/run_claude.rs
+new file mode 100644
+index 000000000..c2841d482
+--- /dev/null
++++ b/crates/features/run/tests/run_claude.rs
+@@ -0,0 +1,56 @@
++//! Proves the run feature starts Claude Code when osq.toml names it.
++
++mod support;
++
++use std::path::PathBuf;
++
++use osq_core::event::{Envelope, Event, parse_event_line};
++
++use support::{FOLDER, TASK};
++
++/// Runs task 1 with the fake Claude Code in `mode`, giving the root and the ending.
++fn run_mode(mode: &str) -> (PathBuf, Result<String, String>) {
++    let root = support::repo(&format!("claude-{mode}"));
++    let bin = support::fixture("fake-claude").join("run.sh");
++    support::write(
++        &root,
++        "osq.toml",
++        format!(
++            "[executor]\nharness = \"claude\"\nmodel = \"a-model\"\n\n[claude]\nbin = \"{}\"\n",
++            bin.display()
++        ),
++    );
++    support::write(&root, "fake-claude-mode", mode);
++    let result = support::run(&root, &[FOLDER, TASK]).map(|output| output.text);
++    (root, result.map_err(|error| error.to_string()))
++}
++
++/// Covers: rust-run/run-on-claude-code
++#[test]
++fn run_on_claude_code() {
++    let state = |path: &str| format!("openspec/changes/{FOLDER}/.run/{path}");
++    let (root, result) = run_mode("done");
++    assert_eq!(
++        result.expect("the run"),
++        format!("Task {TASK} of {FOLDER} done\n")
++    );
++    let args = std::fs::read_to_string(root.with_extension("args")).expect("the arguments");
++    assert!(args.contains("\n--model\na-model\n"), "{args}");
++    let events: Vec<Envelope> = support::read_text(&root, &state(&format!("events/{TASK}.jsonl")))
++        .lines()
++        .map(|line| parse_event_line(line).expect("the event parses"))
++        .collect();
++    assert!(events.iter().any(|envelope| matches!(&envelope.event,
++        Event::Started(data) if data.harness.as_deref() == Some("claude")
++            && data.model.as_deref() == Some("a-model"))));
++    assert!(events.iter().any(|envelope| matches!(&envelope.event,
++        Event::Tokens(data) if data.prompt_tokens == 10 && data.model.as_deref() == Some("m"))));
++
++    let (root, result) = run_mode("limit");
++    assert_eq!(
++        result.expect_err("the limit pauses"),
++        format!("run failed: task {TASK} of {FOLDER} paused on a usage limit")
++    );
++    assert!(support::exists(&root, &state("paused.md")));
++    assert!(!support::exists(&root, &state(&format!("dead/{TASK}.md"))));
++}
+diff --git a/crates/features/run/tests/run_refusals.rs b/crates/features/run/tests/run_refusals.rs
+index cafdd29d3..6b866783e 100644
+--- a/crates/features/run/tests/run_refusals.rs
++++ b/crates/features/run/tests/run_refusals.rs
+@@ -93,10 +93,10 @@ fn run_refusal_texts() {
+             "Task 7 not found in 001-a",
+         ),
+         (
+-            "claude executor",
++            "codex executor",
+             ["1", "1"],
+-            claude,
+-            "Rust run supports only the pi and opencode harnesses, not claude",
++            codex,
++            "Rust run supports only the pi, opencode and claude harnesses, not codex",
+         ),
+         (
+             "outside git",
+@@ -296,9 +296,9 @@ fn bad_config(root: &Path) {
+ /// Leaves a copy the row does not change.
+ fn unchanged(_root: &Path) {}
+ 
+-/// Names the claude executor harness.
+-fn claude(root: &Path) {
+-    support::write(root, "osq.toml", "[executor]\nharness = \"claude\"\n");
++/// Names the codex executor harness.
++fn codex(root: &Path) {
++    support::write(root, "osq.toml", "[executor]\nharness = \"codex\"\n");
+ }
+ 
+ /// Removes the repository's `.git` folder.
+diff --git a/crates/features/show/src/actions.rs b/crates/features/show/src/actions.rs
+index a851a231d..8dee23dc7 100644
+--- a/crates/features/show/src/actions.rs
++++ b/crates/features/show/src/actions.rs
+@@ -166,7 +166,7 @@ fn archived_on_unlanded_branch(change: &Change, land: Option<&LandFacts>) -> boo
+ /// Whether `osq plan <id> --run` would start a planner for the change.
+ fn planner_can_start(facts: &Facts, change: &Change, next: &NextStep) -> bool {
+     facts.vcs_enabled()
+-        && facts.planner_is_pi()
++        && facts.planner_can_run()
+         && change.location == Location::Active
+         && matches!(next.state(), "unplanned" | "ready-for-approval")
+         && change.path.join("plan-prompt.md").is_file()
+diff --git a/crates/features/show/src/facts.rs b/crates/features/show/src/facts.rs
+index fd31b2be2..eebb7a328 100644
+--- a/crates/features/show/src/facts.rs
++++ b/crates/features/show/src/facts.rs
+@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
+ use std::path::{Path, PathBuf};
+ 
+ use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
+-use osq_kernel_config::{Config, Harness, VcsConfig, load_config};
++use osq_kernel_config::{Config, VcsConfig, load_config};
+ use osq_kernel_linter::part_uses;
+ use osq_kernel_specs::{PlanReview, read_plan_review};
+ use osq_kernel_storage::{
+@@ -198,9 +198,9 @@ impl Facts {
+         self.config.vcs.enabled
+     }
+ 
+-    /// Whether `osq.toml` names a `[planner]` whose harness is `pi`.
+-    pub(crate) fn planner_is_pi(&self) -> bool {
+-        self.config.planner_named && self.config.planner.harness == Harness::Pi
++    /// Whether `osq.toml` names a `[planner]` whose harness osq can start.
++    pub(crate) fn planner_can_run(&self) -> bool {
++        self.config.planner_named && self.config.planner.harness.is_startable()
+     }
+ 
+     /// The land mode a change takes when its proposal names none.
+diff --git a/crates/features/show/tests/change_document.rs b/crates/features/show/tests/change_document.rs
+index 984a7a2c7..9cc825885 100644
+--- a/crates/features/show/tests/change_document.rs
++++ b/crates/features/show/tests/change_document.rs
+@@ -321,6 +321,8 @@ fn without_plan(mut document: Value) -> Value {
+ const VCS_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n";
+ /// The `osq.toml` adding a pi planner.
+ const VCS_PI_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n";
++/// The `osq.toml` adding a planner osq cannot start.
++const VCS_CODEX_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"codex\"\nmodel = \"m\"\n";
+ /// The `osq.toml` adding a claude planner.
+ const VCS_CLAUDE_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"claude\"\nmodel = \"m\"\n";
+ /// The `osq.toml` naming a pi planner with git off.
+@@ -361,8 +363,8 @@ fn planner_row(
+     }
+ }
+ 
+-/// The seven rows of "When a planner can start".
+-fn planner_rows() -> [PlannerRow; 7] {
++/// The eight rows of "When a planner can start".
++fn planner_rows() -> [PlannerRow; 8] {
+     [
+         planner_row(
+             "active",
+@@ -383,7 +385,15 @@ fn planner_rows() -> [PlannerRow; 7] {
+         planner_row("steering", "005-steering", "005", VCS_PI_TOML, true, &[]),
+         planner_row("no-prompt", "007-unplanned", "007", VCS_PI_TOML, false, &[]),
+         planner_row("no-planner", "007-unplanned", "007", VCS_TOML, true, &[]),
+-        planner_row("claude", "007-unplanned", "007", VCS_CLAUDE_TOML, true, &[]),
++        planner_row(
++            "claude",
++            "007-unplanned",
++            "007",
++            VCS_CLAUDE_TOML,
++            true,
++            &["plan"],
++        ),
++        planner_row("codex", "007-unplanned", "007", VCS_CODEX_TOML, true, &[]),
+         planner_row("no-vcs", "007-unplanned", "007", PI_TOML, true, &[]),
+     ]
+ }
+diff --git a/crates/kernel/config/src/blocks/autopilot.rs b/crates/kernel/config/src/blocks/autopilot.rs
+index b82fb61d6..808d37a31 100644
+--- a/crates/kernel/config/src/blocks/autopilot.rs
++++ b/crates/kernel/config/src/blocks/autopilot.rs
+@@ -4,7 +4,6 @@ use toml::Table;
+ 
+ use crate::config::Config;
+ use crate::error::ConfigError;
+-use crate::roles::Harness;
+ 
+ use super::value;
+ 
+@@ -79,9 +78,9 @@ pub fn autopilot_blocker(config: &Config) -> Option<String> {
+             "osq.toml names no planner; add a [planner] table with harness and model".to_owned(),
+         );
+     }
+-    if config.planner.harness != Harness::Pi {
++    if !config.planner.harness.is_startable() {
+         return Some(format!(
+-            "the [planner] harness is {}; Rust autopilot plans with pi only",
++            "osq cannot start the [planner] harness {}; name pi, opencode or claude",
+             config.planner.harness.as_str()
+         ));
+     }
+diff --git a/crates/kernel/config/src/roles/harness.rs b/crates/kernel/config/src/roles/harness.rs
+index 1a0741a3b..1f5c17373 100644
+--- a/crates/kernel/config/src/roles/harness.rs
++++ b/crates/kernel/config/src/roles/harness.rs
+@@ -47,6 +47,14 @@ impl Harness {
+         }
+     }
+ 
++    /// Whether osq can start the harness, for a task or for a plan.
++    ///
++    /// Implements: rust-config/startable-harnesses
++    #[must_use]
++    pub const fn is_startable(self) -> bool {
++        matches!(self, Self::Pi | Self::Opencode | Self::Claude)
++    }
++
+     /// The model TypeScript's defaults give the harness, absent when none.
+     ///
+     /// Implements: rust-config/role-settings
+diff --git a/crates/kernel/config/tests/config_autopilot.rs b/crates/kernel/config/tests/config_autopilot.rs
+index c58ea2575..7adb6c7cb 100644
+--- a/crates/kernel/config/tests/config_autopilot.rs
++++ b/crates/kernel/config/tests/config_autopilot.rs
+@@ -110,8 +110,8 @@ fn autopilot_blockers() {
+             Some("osq.toml names no planner; add a [planner] table with harness and model"),
+         ),
+         (
+-            "[planner]\nharness = \"claude\"\nmodel = \"m\"\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
+-            Some("the [planner] harness is claude; Rust autopilot plans with pi only"),
++            "[planner]\nharness = \"codex\"\nmodel = \"m\"\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
++            Some("osq cannot start the [planner] harness codex; name pi, opencode or claude"),
+         ),
+         (
+             "[planner]\nharness = \"pi\"\nmodel = \"m\"",
+diff --git a/crates/kernel/config/tests/roles.rs b/crates/kernel/config/tests/roles.rs
+index aad02ced7..16ad67ca1 100644
+--- a/crates/kernel/config/tests/roles.rs
++++ b/crates/kernel/config/tests/roles.rs
+@@ -338,3 +338,18 @@ fn validator_errors() {
+         );
+     }
+ }
++
++/// Covers: rust-config/harnesses-osq-can-start
++#[test]
++fn harnesses_osq_can_start() {
++    for (harness, startable) in [
++        (Harness::Pi, true),
++        (Harness::Opencode, true),
++        (Harness::Claude, true),
++        (Harness::Agy, false),
++        (Harness::Codex, false),
++        (Harness::Mock, false),
++    ] {
++        assert_eq!(harness.is_startable(), startable, "{}", harness.as_str());
++    }
++}
+diff --git a/crates/kernel/harnesses/src/claude.rs b/crates/kernel/harnesses/src/claude.rs
+new file mode 100644
+index 000000000..1c075ecc1
+--- /dev/null
++++ b/crates/kernel/harnesses/src/claude.rs
+@@ -0,0 +1,125 @@
++//! Claude Code's headless arguments, binary choice and JSON stream translation.
++//!
++//! One start is one `claude -p` process with no session, no settings file and
++//! no MCP server of the person's. Each stdout line becomes the core events
++//! Claude Code's `stream-json` output implies.
++
++mod harness;
++mod stream;
++
++use std::collections::BTreeMap;
++
++use osq_core::event::Event;
++
++pub use harness::ClaudeHarness;
++
++/// The claude program used when the setting names none.
++const DEFAULT_PROGRAM: &str = "claude";
++
++/// The arguments every start gets, in TypeScript's order.
++const BASE_ARGS: &[&str] = &[
++    "-p",
++    "--output-format",
++    "stream-json",
++    "--verbose",
++    "--no-session-persistence",
++    "--permission-mode",
++    "dontAsk",
++    "--tools",
++    "Bash,Read,Edit,Write,Glob,Grep",
++    "--allowedTools",
++    "Bash",
++    "Read",
++    "Edit(./**)",
++    "Write(./**)",
++    "Glob",
++    "Grep",
++    "--disallowedTools",
++    "Bash(git:*)",
++    "Bash(curl:*)",
++    "Bash(wget:*)",
++    "Bash(ssh:*)",
++    "Bash(scp:*)",
++    "Bash(sudo:*)",
++    "--strict-mcp-config",
++    "--disable-slash-commands",
++    "--setting-sources",
++    "",
++    "--settings",
++];
++
++/// The settings every start gets: no auto-memory.
++const SETTINGS: &str = r#"{"autoMemoryEnabled":false}"#;
++
++/// The settings of a sandboxed start: no auto-memory, and a Bash tool that
++/// runs in Claude Code's sandbox with no network or does not run.
++const SANDBOX_SETTINGS: &str = r#"{"autoMemoryEnabled":false,"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":false,"network":{"allowedDomains":[],"strictAllowlist":true}}}"#;
++
++/// What a Claude Code stream remembers between lines.
++#[derive(Debug, Clone, Default)]
++pub struct ClaudeStreamState {
++    /// The path each unanswered edit or write names, by its tool use id.
++    edits: BTreeMap<String, String>,
++    /// The failure the result line named, when it named one.
++    error: Option<String>,
++}
++
++impl ClaudeStreamState {
++    /// The failure the stream's result line named, when it named one.
++    ///
++    /// Implements: rust-harnesses/claude-stream-events
++    #[must_use]
++    pub fn error(&self) -> Option<&str> {
++        self.error.as_deref()
++    }
++}
++
++/// Builds Claude Code's arguments for one headless run.
++///
++/// Implements: rust-harnesses/claude-arguments
++#[must_use]
++pub fn claude_args(sandbox: bool, bare: bool, model: Option<&str>, prompt: &str) -> Vec<String> {
++    let settings = if sandbox { SANDBOX_SETTINGS } else { SETTINGS };
++    let mut args: Vec<String> = BASE_ARGS
++        .iter()
++        .chain([&settings])
++        .map(|argument| (*argument).to_owned())
++        .collect();
++    if let Some(model) = trimmed_non_blank(model) {
++        args.push("--model".to_owned());
++        args.push(model.to_owned());
++    }
++    if bare {
++        args.push("--bare".to_owned());
++    }
++    args.push("--".to_owned());
++    args.push(prompt.to_owned());
++    args
++}
++
++/// Returns a string trimmed when it is set and not blank.
++fn trimmed_non_blank(value: Option<&str>) -> Option<&str> {
++    value.map(str::trim).filter(|value| !value.is_empty())
++}
++
++/// Chooses claude's program from the setting or the default.
++///
++/// Implements: rust-harnesses/claude-binary
++#[must_use]
++pub fn resolve_claude_binary(setting: Option<&str>) -> String {
++    trimmed_non_blank(setting)
++        .unwrap_or(DEFAULT_PROGRAM)
++        .to_owned()
++}
++
++/// Turns one Claude Code stdout line into the core events it implies.
++///
++/// Implements: rust-harnesses/claude-stream-events
++#[must_use]
++pub fn claude_line_events(
++    line: &str,
++    project_root: &str,
++    state: &mut ClaudeStreamState,
++) -> Vec<Event> {
++    stream::events(line, project_root, state)
++}
+diff --git a/crates/kernel/harnesses/src/claude/harness.rs b/crates/kernel/harnesses/src/claude/harness.rs
+new file mode 100644
+index 000000000..4e051293e
+--- /dev/null
++++ b/crates/kernel/harnesses/src/claude/harness.rs
+@@ -0,0 +1,159 @@
++//! Starting Claude Code through the process runner and translating its stream.
++
++use std::time::Duration;
++
++use osq_core::event::Event;
++use osq_kernel_config::{Config, Timeouts};
++use osq_kernel_runners::{Harness, HarnessExit, StartError, StartRequest};
++
++use super::{
++    ClaudeStreamState, claude_args, claude_line_events, resolve_claude_binary, trimmed_non_blank,
++};
++use crate::launch;
++use crate::process::{ProcessOutcome, ProcessSpec};
++
++/// The variable that holds an API key, which `--bare` needs.
++const API_KEY: &str = "ANTHROPIC_API_KEY";
++
++/// The names Claude Code reads for its login and credentials, in TypeScript's order.
++const AGENT_ENV: &[&str] = &[
++    API_KEY,
++    "ANTHROPIC_AUTH_TOKEN",
++    "ANTHROPIC_BASE_URL",
++    "CLAUDE_CODE_OAUTH_TOKEN",
++    "CLAUDE_CONFIG_DIR",
++];
++
++/// The Claude Code adapter for the runners kernel's harness port.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct ClaudeHarness {
++    /// The claude program to start.
++    bin: String,
++    /// Whether the Bash tool runs in Claude Code's sandbox.
++    sandbox: bool,
++    /// How long the runner waits after a stopped program.
++    kill_grace: Duration,
++    /// How often a detached start reads the output files.
++    output_poll: Duration,
++}
++
++impl ClaudeHarness {
++    /// Creates a harness that starts `bin` with `kill_grace`.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    #[must_use]
++    pub fn new(bin: String, sandbox: bool, kill_grace: Duration) -> Self {
++        Self {
++            bin,
++            sandbox,
++            kill_grace,
++            output_poll: Timeouts::default().output_poll,
++        }
++    }
++
++    /// Builds a harness from the loaded config.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    #[must_use]
++    pub fn from_config(config: &Config) -> Self {
++        Self {
++            bin: resolve_claude_binary(config.claude.bin.as_deref()),
++            sandbox: config.claude.sandbox,
++            kill_grace: config.timeouts.harness_kill_grace,
++            output_poll: config.timeouts.output_poll,
++        }
++    }
++
++    /// Builds the process request for one Claude Code start.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    fn process_spec(&self, request: &StartRequest) -> ProcessSpec {
++        let bare = trimmed_non_blank(request.env.get(API_KEY).map(String::as_str)).is_some();
++        ProcessSpec {
++            program: self.bin.clone(),
++            args: claude_args(
++                self.sandbox,
++                bare,
++                request.model.as_deref(),
++                &request.prompt,
++            ),
++            cwd: request.cwd.clone(),
++            env: request.env.clone(),
++            timeout: request.timeout,
++            kill_grace: self.kill_grace,
++        }
++    }
++}
++
++/// Describes why a start failed, in the order the spec names.
++///
++/// Implements: rust-harnesses/claude-harness
++fn failure(
++    outcome: &ProcessOutcome,
++    state: &ClaudeStreamState,
++    stall: Option<Duration>,
++) -> Option<String> {
++    if outcome.stalled {
++        return Some(launch::stall_error(stall.unwrap_or_default()));
++    }
++    if outcome.exit_code == 0 {
++        return None;
++    }
++    if outcome.timed_out {
++        return Some(launch::TIMEOUT_ERROR.to_owned());
++    }
++    state
++        .error()
++        .or_else(|| trimmed_non_blank(Some(&outcome.stderr)))
++        .map(str::to_owned)
++}
++
++impl Harness for ClaudeHarness {
++    /// Returns the names Claude Code reads for its login and credentials.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    fn agent_env(&self) -> Vec<String> {
++        AGENT_ENV.iter().map(|name| (*name).to_owned()).collect()
++    }
++
++    /// Returns no version, since no preflight runs.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    fn harness_version(&self) -> Option<String> {
++        None
++    }
++
++    /// Starts one Claude Code run and gives each translated line to `on_event`.
++    ///
++    /// Implements: rust-harnesses/claude-harness
++    fn start(
++        &mut self,
++        request: &StartRequest,
++        on_event: &mut dyn FnMut(Event),
++    ) -> Result<HarnessExit, StartError> {
++        launch::check_adoption(request)?;
++        let mut state = ClaudeStreamState::default();
++        let project_root = request.cwd.to_string_lossy().into_owned();
++        let spec = self.process_spec(request);
++        let outcome = launch::run_launch(
++            &spec,
++            request,
++            request.record.as_deref(),
++            self.output_poll,
++            &mut |line| {
++                for event in claude_line_events(line, &project_root, &mut state) {
++                    on_event(event);
++                }
++            },
++        )
++        .map_err(|error| StartError {
++            message: error.to_string(),
++        })?;
++        Ok(HarnessExit {
++            exit_code: outcome.exit_code,
++            timed_out: outcome.timed_out || outcome.stalled,
++            stalled: outcome.stalled,
++            error: failure(&outcome, &state, request.stall),
++        })
++    }
++}
+diff --git a/crates/kernel/harnesses/src/claude/stream.rs b/crates/kernel/harnesses/src/claude/stream.rs
+new file mode 100644
+index 000000000..704364244
+--- /dev/null
++++ b/crates/kernel/harnesses/src/claude/stream.rs
+@@ -0,0 +1,160 @@
++//! Translating one Claude Code stdout line into the core events it implies.
++
++use osq_core::event::{Event, FileChangedData, TextData, TokensData, ToolData, UsageLimitData};
++use osq_kernel_storage::timestamp_text;
++use serde_json::{Map, Value};
++
++use super::ClaudeStreamState;
++use crate::json::{count_field, object_field, text_field};
++use crate::pi::{project_relative_path, relativize_summary};
++
++/// The longest summary kept for a tool that names no file.
++const SUMMARY_MAX: usize = 60;
++
++/// Turns one stdout line into the events Claude Code implies.
++pub(super) fn events(line: &str, project_root: &str, state: &mut ClaudeStreamState) -> Vec<Event> {
++    let Ok(Value::Object(event)) = serde_json::from_str::<Value>(line) else {
++        return Vec::new();
++    };
++    match text_field(&event, "type") {
++        Some("assistant") => blocks(&event)
++            .filter_map(|block| said(block, project_root, state))
++            .collect(),
++        Some("user") => blocks(&event)
++            .filter_map(|block| answered(block, project_root, state))
++            .collect(),
++        Some("result") => result(&event, state),
++        Some("rate_limit_event") => usage_limit(&event).into_iter().collect(),
++        _ => Vec::new(),
++    }
++}
++
++/// The content blocks of a message line that are objects.
++fn blocks(event: &Map<String, Value>) -> impl Iterator<Item = &Map<String, Value>> {
++    object_field(event, "message")
++        .and_then(|message| message.get("content"))
++        .and_then(Value::as_array)
++        .into_iter()
++        .flatten()
++        .filter_map(Value::as_object)
++}
++
++/// Builds the event of one block the model said, remembering what it edits.
++fn said(
++    block: &Map<String, Value>,
++    project_root: &str,
++    state: &mut ClaudeStreamState,
++) -> Option<Event> {
++    match text_field(block, "type")? {
++        "text" => Some(Event::Text(TextData {
++            text: text_field(block, "text")?.to_owned(),
++        })),
++        "tool_use" => {
++            let tool = text_field(block, "name")?;
++            let input = object_field(block, "input");
++            if matches!(tool, "Edit" | "Write")
++                && let Some(id) = text_field(block, "id")
++                && let Some(path) = field(input, "file_path")
++            {
++                state.edits.insert(id.to_owned(), path.to_owned());
++            }
++            Some(Event::Tool(ToolData {
++                tool: tool.to_owned(),
++                summary: tool_summary(tool, input, project_root),
++            }))
++        }
++        _ => None,
++    }
++}
++
++/// Builds the event of one tool answer: a file changed when an edit worked.
++fn answered(
++    block: &Map<String, Value>,
++    project_root: &str,
++    state: &mut ClaudeStreamState,
++) -> Option<Event> {
++    let path = state.edits.remove(text_field(block, "tool_use_id")?)?;
++    if block.get("is_error").and_then(Value::as_bool) == Some(true) {
++        return None;
++    }
++    Some(Event::FileChanged(FileChangedData {
++        path: project_relative_path(&path, project_root),
++    }))
++}
++
++/// Builds a tool's summary, relativized and cut like pi's summaries.
++fn tool_summary(tool: &str, input: Option<&Map<String, Value>>, project_root: &str) -> String {
++    let raw = match tool {
++        "Read" | "Edit" | "Write" => {
++            return relativize_summary(field(input, "file_path").unwrap_or_default(), project_root);
++        }
++        "Bash" => field(input, "command").unwrap_or_default().to_owned(),
++        "Glob" | "Grep" => field(input, "pattern").unwrap_or_default().to_owned(),
++        _ => input.map_or_else(
++            || "{}".to_owned(),
++            |input| Value::Object(input.clone()).to_string(),
++        ),
++    };
++    relativize_summary(&raw, project_root)
++        .chars()
++        .take(SUMMARY_MAX)
++        .collect()
++}
++
++/// Reads a non-empty string field from optional tool input.
++fn field<'a>(input: Option<&'a Map<String, Value>>, key: &str) -> Option<&'a str> {
++    input.and_then(|input| text_field(input, key))
++}
++
++/// Builds one `tokens` event per model of a result line and keeps its failure.
++fn result(event: &Map<String, Value>, state: &mut ClaudeStreamState) -> Vec<Event> {
++    state.error = None;
++    if event.get("is_error").and_then(Value::as_bool) == Some(true) {
++        state.error = text_field(event, "result").map(str::to_owned).or_else(|| {
++            Some(format!(
++                "Claude Code result: {}",
++                text_field(event, "subtype")?
++            ))
++        });
++    }
++    object_field(event, "modelUsage")
++        .into_iter()
++        .flatten()
++        .filter_map(|(model, usage)| Some(tokens(model, usage.as_object()?)))
++        .collect()
++}
++
++/// Builds the `tokens` event of one model's usage.
++fn tokens(model: &str, usage: &Map<String, Value>) -> Event {
++    let cached = count_field(usage, "cacheReadInputTokens");
++    let prompt =
++        count_field(usage, "inputTokens") + cached + count_field(usage, "cacheCreationInputTokens");
++    let candidate = count_field(usage, "outputTokens");
++    Event::Tokens(TokensData {
++        prompt_tokens: prompt,
++        candidate_tokens: candidate,
++        total_tokens: Some(prompt + candidate),
++        cached_tokens: Some(cached),
++        reasoning_tokens: usage.get("thinkingTokens").and_then(Value::as_u64),
++        cost: usage.get("costUSD").and_then(Value::as_number).cloned(),
++        provider: None,
++        model: Some(model.to_owned()),
++    })
++}
++
++/// Builds the `usage_limit` event of a limit that refused the run.
++fn usage_limit(event: &Map<String, Value>) -> Option<Event> {
++    let info = object_field(event, "rate_limit_info")?;
++    if text_field(info, "status") != Some("rejected") {
++        return None;
++    }
++    let resets_at = info
++        .get("resetsAt")
++        .and_then(Value::as_i64)
++        .and_then(|seconds| seconds.checked_mul(1000))
++        .map(timestamp_text);
++    Some(Event::UsageLimit(UsageLimitData {
++        resets_at,
++        error: None,
++    }))
++}
+diff --git a/crates/kernel/harnesses/src/json.rs b/crates/kernel/harnesses/src/json.rs
+new file mode 100644
+index 000000000..77e85be22
+--- /dev/null
++++ b/crates/kernel/harnesses/src/json.rs
+@@ -0,0 +1,24 @@
++//! Reading optional fields from the JSON a harness prints.
++
++use serde_json::{Map, Value};
++
++/// Reads a non-empty string field from a JSON object.
++pub(crate) fn text_field<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
++    object
++        .get(key)
++        .and_then(Value::as_str)
++        .filter(|text| !text.is_empty())
++}
++
++/// Reads an object field from a JSON object.
++pub(crate) fn object_field<'a>(
++    object: &'a Map<String, Value>,
++    key: &str,
++) -> Option<&'a Map<String, Value>> {
++    object.get(key).and_then(Value::as_object)
++}
++
++/// Reads a whole number field, counting anything else as 0.
++pub(crate) fn count_field(object: &Map<String, Value>, key: &str) -> u64 {
++    object.get(key).and_then(Value::as_u64).unwrap_or(0)
++}
+diff --git a/crates/kernel/harnesses/src/lib.rs b/crates/kernel/harnesses/src/lib.rs
+index caf28c08b..fe154b04f 100644
+--- a/crates/kernel/harnesses/src/lib.rs
++++ b/crates/kernel/harnesses/src/lib.rs
+@@ -2,13 +2,20 @@
+ //!
+ //! A kernel crate depends only on core and other kernel crates (ADR 022).
+ 
++mod claude;
++mod json;
+ mod launch;
++mod named;
+ mod opencode;
+ mod pi;
+ mod process;
+ mod strays;
+ mod verify;
+ 
++pub use claude::{
++    ClaudeHarness, ClaudeStreamState, claude_args, claude_line_events, resolve_claude_binary,
++};
++pub use named::named_harness;
+ pub use opencode::{
+     OpencodeHarness, OpencodeSettings, OpencodeStreamState, opencode_args, opencode_line_events,
+     opencode_session_remainder, resolve_opencode_binary,
+diff --git a/crates/kernel/harnesses/src/named.rs b/crates/kernel/harnesses/src/named.rs
+new file mode 100644
+index 000000000..ecbc02107
+--- /dev/null
++++ b/crates/kernel/harnesses/src/named.rs
+@@ -0,0 +1,25 @@
++//! Building the adapter of the harness a role's settings name.
++
++use std::collections::BTreeMap;
++
++use osq_kernel_config::{Config, Harness as Name};
++use osq_kernel_runners::Harness;
++
++use crate::{ClaudeHarness, OpencodeHarness, PiHarness};
++
++/// Builds the adapter of `name`, or `None` for a harness osq cannot start.
++///
++/// Implements: rust-harnesses/named-harness
++#[must_use]
++pub fn named_harness(
++    name: Name,
++    config: &Config,
++    env: &BTreeMap<String, String>,
++) -> Option<Box<dyn Harness>> {
++    match name {
++        Name::Pi => Some(Box::new(PiHarness::from_config(config, env))),
++        Name::Opencode => Some(Box::new(OpencodeHarness::from_config(config, env))),
++        Name::Claude => Some(Box::new(ClaudeHarness::from_config(config))),
++        Name::Agy | Name::Codex | Name::Mock => None,
++    }
++}
+diff --git a/crates/kernel/harnesses/src/opencode/stream.rs b/crates/kernel/harnesses/src/opencode/stream.rs
+index 8d5ba275a..46362955e 100644
+--- a/crates/kernel/harnesses/src/opencode/stream.rs
++++ b/crates/kernel/harnesses/src/opencode/stream.rs
+@@ -4,6 +4,7 @@ use osq_core::event::{Event, FileChangedData, TextData, TokensData, ToolData, Us
+ use serde_json::{Map, Value};
+ 
+ use super::OpencodeStreamState;
++use crate::json::{count_field, object_field, text_field};
+ use crate::pi::{is_usage_limit, project_relative_path, relativize_summary};
+ 
+ /// The longest summary kept for a tool other than read, edit and write.
+@@ -163,25 +164,7 @@ fn error_event(event: &Map<String, Value>, state: &mut OpencodeStreamState) -> V
+     }
+ }
+ 
+-/// Reads a non-empty string field from a JSON object.
+-fn text_field<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
+-    object
+-        .get(key)
+-        .and_then(Value::as_str)
+-        .filter(|text| !text.is_empty())
+-}
+-
+ /// Reads a non-empty string field from optional tool input.
+ fn field<'a>(input: Option<&'a Map<String, Value>>, key: &str) -> Option<&'a str> {
+     input.and_then(|input| text_field(input, key))
+ }
+-
+-/// Reads an object field from a JSON object.
+-fn object_field<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a Map<String, Value>> {
+-    object.get(key).and_then(Value::as_object)
+-}
+-
+-/// Reads a whole number field, counting anything else as 0.
+-fn count_field(object: &Map<String, Value>, key: &str) -> u64 {
+-    object.get(key).and_then(Value::as_u64).unwrap_or(0)
+-}
+diff --git a/crates/kernel/harnesses/src/pi/harness.rs b/crates/kernel/harnesses/src/pi/harness.rs
+index e6c01d55f..ae3ef034c 100644
+--- a/crates/kernel/harnesses/src/pi/harness.rs
++++ b/crates/kernel/harnesses/src/pi/harness.rs
+@@ -2,7 +2,6 @@
+ 
+ use std::collections::BTreeMap;
+ use std::path::{Path, PathBuf};
+-use std::process::{Command, Stdio};
+ use std::sync::atomic::{AtomicU64, Ordering};
+ use std::sync::mpsc::{Receiver, channel};
+ use std::thread::{sleep, spawn};
+@@ -17,7 +16,7 @@ use super::{PiSettings, PiStreamState, pi_args, pi_line_events};
+ use crate::launch;
+ use crate::process::{
+     ProcessError, ProcessOutcome, ProcessRecord, ProcessSpec, process_record_alive,
+-    read_process_record,
++    read_process_record, signal_group,
+ };
+ 
+ /// A counter that keeps each internal process record apart.
+@@ -90,17 +89,6 @@ fn stop_settled_group(receiver: &Receiver<ProcessRecord>, kill_grace: Duration)
+     signal_group(record.pgid, "KILL");
+ }
+ 
+-/// Asks one whole process group to stop or die through `kill`.
+-fn signal_group(pgid: u32, name: &str) {
+-    let _ = Command::new("kill")
+-        .arg(format!("-{name}"))
+-        .arg("--")
+-        .arg(format!("-{pgid}"))
+-        .stdout(Stdio::null())
+-        .stderr(Stdio::null())
+-        .status();
+-}
+-
+ /// The pi adapter for the runners kernel's harness port.
+ #[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct PiHarness {
+diff --git a/crates/kernel/harnesses/src/process.rs b/crates/kernel/harnesses/src/process.rs
+index 111771a6f..05687bfe8 100644
+--- a/crates/kernel/harnesses/src/process.rs
++++ b/crates/kernel/harnesses/src/process.rs
+@@ -20,6 +20,7 @@ use std::time::Duration;
+ pub use detached::run_process_detached;
+ pub use follow::{FollowLimits, ProcessFiles, follow_process};
+ pub use record::{ProcessRecord, process_record_alive, read_process_record};
++pub(crate) use runner::signal_group;
+ pub use runner::{run_process, run_process_until, run_process_watched};
+ pub use stop::{GroupStop, stop_process_group};
+ 
+diff --git a/crates/kernel/harnesses/src/process/runner.rs b/crates/kernel/harnesses/src/process/runner.rs
+index 377230dc1..ef9983598 100644
+--- a/crates/kernel/harnesses/src/process/runner.rs
++++ b/crates/kernel/harnesses/src/process/runner.rs
+@@ -183,10 +183,16 @@ fn receive(
+ }
+ 
+ /// Asks one program's whole process group to stop or die through `kill`.
+-pub(super) fn signal_group(pid: u32, name: &str) {
++///
++/// A group already gone is no error, so what `kill` says about it is dropped.
++///
++/// Implements: rust-harnesses/process-groups
++pub(crate) fn signal_group(pid: u32, name: &str) {
+     let _ = Command::new("kill")
+         .arg(format!("-{name}"))
+         .arg("--")
+         .arg(format!("-{pid}"))
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
+         .status();
+ }
+diff --git a/crates/kernel/harnesses/src/verify/runner.rs b/crates/kernel/harnesses/src/verify/runner.rs
+index bb3be95a0..2adcef325 100644
+--- a/crates/kernel/harnesses/src/verify/runner.rs
++++ b/crates/kernel/harnesses/src/verify/runner.rs
+@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
+ 
+ use super::VerifyRequest;
+ use crate::ProcessError;
++use crate::process::signal_group;
+ use crate::strays::stat_start_ticks;
+ use osq_kernel_storage::write_durable;
+ 
+@@ -295,12 +296,3 @@ fn collect(
+         output: state.output.clone(),
+     }
+ }
+-
+-/// Asks the command's whole process group to stop through the system `kill`.
+-fn signal_group(pid: u32, name: &str) {
+-    let _ = Command::new("kill")
+-        .arg(format!("-{name}"))
+-        .arg("--")
+-        .arg(format!("-{pid}"))
+-        .status();
+-}
+diff --git a/crates/kernel/harnesses/tests/claude_args.rs b/crates/kernel/harnesses/tests/claude_args.rs
+new file mode 100644
+index 000000000..d989f685e
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/claude_args.rs
+@@ -0,0 +1,99 @@
++//! Claude Code argument and program tests.
++
++use osq_kernel_harnesses::{claude_args, resolve_claude_binary};
++
++/// The prompt every row gives.
++const PROMPT: &str = "Do task 1.\nThen exit.";
++
++/// The arguments every row starts with.
++const BASE: &[&str] = &[
++    "-p",
++    "--output-format",
++    "stream-json",
++    "--verbose",
++    "--no-session-persistence",
++    "--permission-mode",
++    "dontAsk",
++    "--tools",
++    "Bash,Read,Edit,Write,Glob,Grep",
++    "--allowedTools",
++    "Bash",
++    "Read",
++    "Edit(./**)",
++    "Write(./**)",
++    "Glob",
++    "Grep",
++    "--disallowedTools",
++    "Bash(git:*)",
++    "Bash(curl:*)",
++    "Bash(wget:*)",
++    "Bash(ssh:*)",
++    "Bash(scp:*)",
++    "Bash(sudo:*)",
++    "--strict-mcp-config",
++    "--disable-slash-commands",
++    "--setting-sources",
++    "",
++    "--settings",
++];
++
++/// The settings of a start without the sandbox.
++const OPEN: &str = r#"{"autoMemoryEnabled":false}"#;
++
++/// The settings of a sandboxed start.
++const SANDBOXED: &str = r#"{"autoMemoryEnabled":false,"sandbox":{"enabled":true,"failIfUnavailable":true,"autoAllowBashIfSandboxed":true,"allowUnsandboxedCommands":false,"network":{"allowedDomains":[],"strictAllowlist":true}}}"#;
++
++/// One row: sandbox, bare, model and the arguments after the base.
++type Row = (bool, bool, Option<&'static str>, &'static [&'static str]);
++
++/// Covers: rust-harnesses/arguments-for-claude-code
++#[test]
++fn arguments_for_claude_code() {
++    let rows: [Row; 6] = [
++        (false, false, None, &[OPEN]),
++        (true, false, None, &[SANDBOXED]),
++        (false, false, Some("   "), &[OPEN]),
++        (
++            false,
++            false,
++            Some(" claude-sonnet-5-6 "),
++            &[OPEN, "--model", "claude-sonnet-5-6"],
++        ),
++        (false, true, None, &[OPEN, "--bare"]),
++        (
++            true,
++            true,
++            Some("m"),
++            &[SANDBOXED, "--model", "m", "--bare"],
++        ),
++    ];
++    for (sandbox, bare, model, after) in rows {
++        let expected: Vec<&str> = BASE
++            .iter()
++            .chain(after)
++            .copied()
++            .chain(["--", PROMPT])
++            .collect();
++        assert_eq!(
++            claude_args(sandbox, bare, model, PROMPT),
++            expected,
++            "sandbox {sandbox}, bare {bare}, model {model:?}"
++        );
++    }
++}
++
++/// Covers: rust-harnesses/claude-binary-choice
++#[test]
++fn claude_binary_choice() {
++    for (setting, program) in [
++        (None, "claude"),
++        (Some(" /opt/claude "), "/opt/claude"),
++        (Some("  "), "claude"),
++    ] {
++        assert_eq!(
++            resolve_claude_binary(setting),
++            program,
++            "setting {setting:?}"
++        );
++    }
++}
+diff --git a/crates/kernel/harnesses/tests/claude_harness.rs b/crates/kernel/harnesses/tests/claude_harness.rs
+new file mode 100644
+index 000000000..92c5d890b
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/claude_harness.rs
+@@ -0,0 +1,279 @@
++//! Claude Code harness tests: a fake claude, start errors, agent names, the
++//! harness built from osq.toml and the harness picked by name.
++
++use std::collections::BTreeMap;
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::time::{Duration, Instant};
++
++use osq_core::event::{Event, UsageLimitData};
++use osq_kernel_config::{Harness as Name, parse_config};
++use osq_kernel_harnesses::{
++    ClaudeHarness, ClaudeStreamState, claude_args, claude_line_events, named_harness,
++};
++use osq_kernel_runners::{Harness, HarnessExit, Role, StartError, StartRequest};
++
++/// The prompt every start gives.
++const PROMPT: &str = "Do task 1.";
++
++/// The grace every fake start gives the process runner.
++const KILL_GRACE: Duration = Duration::from_millis(300);
++
++/// The longest a row may take before the test calls the harness stuck.
++const ROW_LIMIT: Duration = Duration::from_secs(5);
++
++/// The captured run the fake prints in the mode `work`.
++const RUN: &str = include_str!("fixtures/claude/claude-run.jsonl");
++
++/// Creates a fresh temporary folder under the crate's target folder.
++fn folder(name: &str) -> PathBuf {
++    let folder = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("claude_harness")
++        .join(name);
++    let _ = fs::remove_dir_all(&folder);
++    fs::create_dir_all(&folder).expect("the temporary folder is created");
++    folder
++}
++
++/// The harness that starts the committed fake claude.
++fn fake(sandbox: bool) -> ClaudeHarness {
++    let bin = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fake-claude/run.sh");
++    ClaudeHarness::new(bin.to_string_lossy().into_owned(), sandbox, KILL_GRACE)
++}
++
++/// Builds one start request in `cwd` with the fake's mode.
++fn request(cwd: &Path, mode: &str) -> StartRequest {
++    StartRequest {
++        role: Role::Planner,
++        harness: "claude".to_owned(),
++        model: Some("m-role".to_owned()),
++        prompt: PROMPT.to_owned(),
++        cwd: cwd.to_path_buf(),
++        env: BTreeMap::from([("FAKE_CLAUDE_MODE".to_owned(), mode.to_owned())]),
++        timeout: None,
++        stall: None,
++        record: None,
++        output: None,
++        adopt: false,
++    }
++}
++
++/// Starts `request`, giving the exit and every event.
++fn start(
++    harness: &mut ClaudeHarness,
++    request: &StartRequest,
++) -> (Result<HarnessExit, StartError>, Vec<Event>) {
++    let mut events = Vec::new();
++    let result = harness.start(request, &mut |event| events.push(event));
++    (result, events)
++}
++
++/// The text the fake writes for these arguments.
++fn lines(args: &[String]) -> String {
++    format!("{}\n", args.join("\n"))
++}
++
++/// The events of the captured run.
++fn captured() -> Vec<Event> {
++    let mut state = ClaudeStreamState::default();
++    RUN.lines()
++        .flat_map(|line| claude_line_events(line, "/", &mut state))
++        .collect()
++}
++
++/// Builds an exit with a code, whether it timed out and stalled, and an error.
++fn exit(code: i32, timed_out: bool, stalled: bool, error: Option<&str>) -> HarnessExit {
++    HarnessExit {
++        exit_code: code,
++        timed_out,
++        stalled,
++        error: error.map(str::to_owned),
++    }
++}
++
++/// Covers: rust-harnesses/runs-with-a-fake-claude-code
++#[test]
++fn runs_with_a_fake_claude_code() {
++    let limit = Event::UsageLimit(UsageLimitData {
++        resets_at: Some("2027-01-02T19:00:00.000Z".to_owned()),
++        error: None,
++    });
++    let short = Some(Duration::from_millis(300));
++    let second = Some(Duration::from_secs(1));
++    let rows = [
++        (
++            "work",
++            None,
++            None,
++            captured().len(),
++            exit(0, false, false, None),
++        ),
++        (
++            "limit",
++            None,
++            None,
++            1,
++            exit(1, false, false, Some("You have hit your limit")),
++        ),
++        (
++            "login",
++            None,
++            None,
++            0,
++            exit(1, false, false, Some("Not logged in")),
++        ),
++        ("fail", None, None, 0, exit(2, false, false, Some("boom"))),
++        ("quiet", None, None, 0, exit(3, false, false, None)),
++        (
++            "hang",
++            short,
++            None,
++            0,
++            exit(124, true, false, Some("Task execution timed out")),
++        ),
++        (
++            "hang",
++            None,
++            second,
++            0,
++            exit(1, true, true, Some("stalled: no output for 1 seconds")),
++        ),
++    ];
++    for (index, (mode, timeout, stall, count, expected)) in rows.into_iter().enumerate() {
++        let cwd = folder(&format!("row-{index}"));
++        let mut request = request(&cwd, mode);
++        request.timeout = timeout;
++        request.stall = stall;
++        let began = Instant::now();
++        let (result, events) = start(&mut fake(false), &request);
++        assert!(
++            began.elapsed() < ROW_LIMIT,
++            "row {index} {mode} ends in time"
++        );
++        assert_eq!(
++            result.expect("the fake starts"),
++            expected,
++            "row {index} {mode}"
++        );
++        assert_eq!(events.len(), count, "row {index} {mode}: {events:?}");
++        if mode == "limit" {
++            assert_eq!(events, std::slice::from_ref(&limit));
++        }
++        assert_eq!(
++            fs::read_to_string(cwd.join("args.txt")).expect("the fake wrote its arguments"),
++            lines(&claude_args(false, false, Some("m-role"), PROMPT)),
++            "row {index} {mode}"
++        );
++    }
++}
++
++/// Covers: rust-harnesses/an-api-key-needs-no-login
++#[test]
++fn an_api_key_needs_no_login() {
++    for (key, sandbox, bare) in [("sk-1", true, true), ("  ", true, false)] {
++        let cwd = folder(&format!("key-{bare}"));
++        let mut request = request(&cwd, "quiet");
++        request
++            .env
++            .insert("ANTHROPIC_API_KEY".to_owned(), key.to_owned());
++        let _ = start(&mut fake(sandbox), &request);
++        assert_eq!(
++            fs::read_to_string(cwd.join("args.txt")).expect("the fake wrote its arguments"),
++            lines(&claude_args(sandbox, bare, Some("m-role"), PROMPT)),
++            "key {key:?}"
++        );
++    }
++}
++
++/// Covers: rust-harnesses/claude-code-writes-to-files
++#[test]
++fn claude_code_writes_to_files() {
++    let cwd = folder("files");
++    let (piped, piped_events) = start(&mut fake(false), &request(&cwd, "work"));
++    let mut detached = request(&cwd, "work");
++    detached.output = Some(cwd.join("out/1"));
++    fs::create_dir_all(cwd.join("out")).expect("the output folder is created");
++    let (filed, filed_events) = start(&mut fake(false), &detached);
++    assert_eq!(filed.expect("it starts"), piped.expect("it starts"));
++    assert_eq!(filed_events, piped_events);
++    assert_eq!(
++        fs::read_to_string(cwd.join("out/1.jsonl")).expect("the output is kept"),
++        RUN
++    );
++}
++
++/// Covers: rust-harnesses/claude-code-that-cannot-start
++#[test]
++fn claude_code_that_cannot_start() {
++    let cwd = folder("cannot-start");
++    let mut missing = ClaudeHarness::new("/nonexistent/claude".to_owned(), false, KILL_GRACE);
++    let (result, events) = start(&mut missing, &request(&cwd, "work"));
++    let message = result.expect_err("no program").message;
++    assert!(
++        message.starts_with("cannot start /nonexistent/claude: "),
++        "{message}"
++    );
++    assert_eq!(events, []);
++    let mut adopt = request(&cwd, "work");
++    adopt.adopt = true;
++    let (result, _) = start(&mut fake(false), &adopt);
++    assert_eq!(
++        result.expect_err("nothing to adopt").message,
++        "cannot adopt without output files and a process record"
++    );
++}
++
++/// Covers: rust-harnesses/claude-code-built-from-osq-toml
++#[test]
++fn claude_code_built_from_osq_toml() {
++    let rows = [
++        ("", "claude", false, 5000),
++        (
++            "[claude]\nbin = \"/opt/claude\"\nsandbox = true\n[timeouts]\nharnessKillGracePeriodMs = 300\n",
++            "/opt/claude",
++            true,
++            300,
++        ),
++    ];
++    for (text, bin, sandbox, grace) in rows {
++        let config = parse_config(text).expect("the config parses");
++        let harness = ClaudeHarness::from_config(&config);
++        assert_eq!(
++            harness,
++            ClaudeHarness::new(bin.to_owned(), sandbox, Duration::from_millis(grace)),
++            "{text}"
++        );
++        assert_eq!(harness.harness_version(), None);
++        assert_eq!(
++            harness.agent_env(),
++            [
++                "ANTHROPIC_API_KEY",
++                "ANTHROPIC_AUTH_TOKEN",
++                "ANTHROPIC_BASE_URL",
++                "CLAUDE_CODE_OAUTH_TOKEN",
++                "CLAUDE_CONFIG_DIR"
++            ]
++        );
++    }
++}
++
++/// Covers: rust-harnesses/harness-by-name
++#[test]
++fn harness_by_name() {
++    let config = parse_config("").expect("the config parses");
++    let first = |name| {
++        named_harness(name, &config, &BTreeMap::new()).map(|harness| harness.agent_env()[0].clone())
++    };
++    assert_eq!(first(Name::Claude).as_deref(), Some("ANTHROPIC_API_KEY"));
++    assert_eq!(first(Name::Opencode).as_deref(), Some("OPENCODE_CONFIG"));
++    for name in [
++        Name::Pi,
++        Name::Opencode,
++        Name::Claude,
++        Name::Agy,
++        Name::Codex,
++        Name::Mock,
++    ] {
++        assert_eq!(first(name).is_some(), name.is_startable(), "{name:?}");
++    }
++}
+diff --git a/crates/kernel/harnesses/tests/claude_stream.rs b/crates/kernel/harnesses/tests/claude_stream.rs
+new file mode 100644
+index 000000000..3146ceecf
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/claude_stream.rs
+@@ -0,0 +1,227 @@
++//! Claude Code stream tests: the captured run and the lines at the edges.
++
++use osq_core::event::{Event, FileChangedData, TextData, TokensData, ToolData, UsageLimitData};
++use osq_kernel_harnesses::{ClaudeStreamState, claude_line_events};
++use serde_json::{Number, json};
++
++/// The captured run, committed beside this test.
++const RUN: &str = include_str!("fixtures/claude/claude-run.jsonl");
++
++/// The project root every line uses.
++const ROOT: &str = "/work/project";
++
++/// Builds a `tool` event.
++fn tool(tool: &str, summary: &str) -> Event {
++    Event::Tool(ToolData {
++        tool: tool.to_owned(),
++        summary: summary.to_owned(),
++    })
++}
++
++/// Builds a `file_changed` event.
++fn changed(path: &str) -> Event {
++    Event::FileChanged(FileChangedData {
++        path: path.to_owned(),
++    })
++}
++
++/// Builds a `text` event.
++fn text(text: &str) -> Event {
++    Event::Text(TextData {
++        text: text.to_owned(),
++    })
++}
++
++/// Builds a `tokens` event of `model` from prompt, candidate and cached counts.
++fn tokens(model: &str, counts: [u64; 3], reasoning: Option<u64>, cost: Option<&str>) -> Event {
++    let [prompt, candidate, cached] = counts;
++    Event::Tokens(TokensData {
++        prompt_tokens: prompt,
++        candidate_tokens: candidate,
++        total_tokens: Some(prompt + candidate),
++        cached_tokens: Some(cached),
++        reasoning_tokens: reasoning,
++        cost: cost.map(|cost| serde_json::from_str::<Number>(cost).expect("a JSON number")),
++        provider: None,
++        model: Some(model.to_owned()),
++    })
++}
++
++/// Builds a `usage_limit` event.
++fn limit(resets_at: Option<&str>) -> Event {
++    Event::UsageLimit(UsageLimitData {
++        resets_at: resets_at.map(str::to_owned),
++        error: None,
++    })
++}
++
++/// Covers: rust-harnesses/captured-claude-code-run
++#[test]
++fn captured_claude_code_run() {
++    let mut state = ClaudeStreamState::default();
++    let events: Vec<Event> = RUN
++        .lines()
++        .flat_map(|line| claude_line_events(line, ROOT, &mut state))
++        .collect();
++    assert_eq!(
++        events,
++        vec![
++            tool("Read", "a.txt"),
++            tool("Write", "b.txt"),
++            changed("b.txt"),
++            tool("Edit", "b.txt"),
++            changed("b.txt"),
++            tool("Bash", "ls"),
++            tool("Bash", "git status"),
++            text(
++                "Done, with one step not completed: the `git status` call was denied by the permission settings, so I didn't retry it.\n\n- `a.txt` contains `hello`.\n- `b.txt` was created with `bye`, then edited to `hi`.\n- `ls` shows `a.txt` and `b.txt`.\n- `git status` was denied."
++            ),
++            tokens(
++                "claude-haiku-5-5",
++                [33_657, 636, 28_851],
++                Some(57),
++                Some("0.00144511")
++            ),
++        ]
++    );
++    assert_eq!(state.error(), None);
++}
++
++/// Covers: rust-harnesses/claude-code-lines-at-the-edges
++#[test]
++fn claude_code_lines_at_the_edges() {
++    let said = |block: &str| format!(r#"{{"type":"assistant","message":{{"content":[{block}]}}}}"#);
++    let rows: Vec<(String, Vec<Event>, Option<&str>)> = vec![
++        ("   ".to_owned(), vec![], None),
++        ("not json".to_owned(), vec![], None),
++        ("[1]".to_owned(), vec![], None),
++        (r#"{"type":"assistant"}"#.to_owned(), vec![], None),
++        (said(r#"{"type":"text","text":""}"#), vec![], None),
++        (said(r#"{"type":"thinking","thinking":"hm"}"#), vec![], None),
++        (said(r#"{"type":"tool_use"}"#), vec![], None),
++        (
++            said(r#"7,{"type":"text","text":"a"},{"type":"text","text":"b"}"#),
++            vec![text("a"), text("b")],
++            None,
++        ),
++        (
++            said(r#"{"type":"tool_use","name":"Grep","input":{"pattern":"fn main"}}"#),
++            vec![tool("Grep", "fn main")],
++            None,
++        ),
++        (
++            said(r#"{"type":"tool_use","name":"Glob","input":{"pattern":"/work/project/src/*"}}"#),
++            vec![tool("Glob", "src/*")],
++            None,
++        ),
++        (
++            said(r#"{"type":"tool_use","name":"Read","input":{}}"#),
++            vec![tool("Read", "")],
++            None,
++        ),
++        (
++            said(r#"{"type":"tool_use","name":"Todo","input":{"n":1}}"#),
++            vec![tool("Todo", r#"{"n":1}"#)],
++            None,
++        ),
++        (
++            said(r#"{"type":"tool_use","name":"Todo"}"#),
++            vec![tool("Todo", "{}")],
++            None,
++        ),
++        (
++            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"x"}]}}"#
++                .to_owned(),
++            vec![],
++            None,
++        ),
++        (
++            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1798916400}}"#.to_owned(),
++            vec![],
++            None,
++        ),
++        (
++            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1798916400}}"#.to_owned(),
++            vec![limit(Some("2027-01-02T19:00:00.000Z"))],
++            None,
++        ),
++        (
++            r#"{"type":"rate_limit_event","rate_limit_info":{"status":"rejected"}}"#.to_owned(),
++            vec![limit(None)],
++            None,
++        ),
++        (
++            r#"{"type":"result","subtype":"success","is_error":true,"result":"Not logged in"}"#
++                .to_owned(),
++            vec![],
++            Some("Not logged in"),
++        ),
++        (
++            r#"{"type":"result","subtype":"error_max_turns","is_error":true}"#.to_owned(),
++            vec![],
++            Some("Claude Code result: error_max_turns"),
++        ),
++        (
++            r#"{"type":"result","subtype":"success","is_error":false,"result":"ok"}"#.to_owned(),
++            vec![],
++            None,
++        ),
++        (
++            r#"{"type":"result","modelUsage":{"m":{"inputTokens":3,"cacheReadInputTokens":5,"cacheCreationInputTokens":7,"outputTokens":11},"n":4}}"#.to_owned(),
++            vec![tokens("m", [15, 11, 5], None, None)],
++            None,
++        ),
++    ];
++    for (line, events, error) in rows {
++        let mut state = ClaudeStreamState::default();
++        assert_eq!(
++            claude_line_events(&line, ROOT, &mut state),
++            events,
++            "{line}"
++        );
++        assert_eq!(state.error(), error, "{line}");
++    }
++}
++
++/// Gives the events of one tool call and then of its answer.
++fn call(tool: &str, answer: &serde_json::Value) -> Vec<Event> {
++    let mut state = ClaudeStreamState::default();
++    let said = json!({"type": "assistant", "message": {"content": [
++        {"type": "tool_use", "id": "t1", "name": tool, "input": {"file_path": "/work/project/src/a.rs"}}
++    ]}});
++    let _ = claude_line_events(&said.to_string(), ROOT, &mut state);
++    let answered = json!({"type": "user", "message": {"content": [answer]}}).to_string();
++    let mut events = claude_line_events(&answered, ROOT, &mut state);
++    events.extend(claude_line_events(&answered, ROOT, &mut state));
++    events
++}
++
++/// Covers: rust-harnesses/files-claude-code-changed
++#[test]
++fn files_claude_code_changed() {
++    let answer = |id: &str, error: bool| json!({"type": "tool_result", "tool_use_id": id, "is_error": error});
++    assert_eq!(call("Edit", &answer("t1", false)), [changed("src/a.rs")]);
++    assert_eq!(call("Write", &answer("t1", false)), [changed("src/a.rs")]);
++    assert_eq!(call("Read", &answer("t1", false)), []);
++    assert_eq!(call("Edit", &answer("t1", true)), []);
++    assert_eq!(call("Edit", &answer("t2", false)), []);
++}
++
++/// Covers: rust-harnesses/long-claude-code-summaries
++#[test]
++fn long_claude_code_summaries() {
++    for (name, field, length) in [
++        ("Read", "file_path", 70),
++        ("Bash", "command", 60),
++        ("Grep", "pattern", 60),
++    ] {
++        let line = json!({"type": "assistant", "message": {"content": [
++            {"type": "tool_use", "name": name, "input": {field: "a".repeat(70)}}
++        ]}});
++        assert_eq!(
++            claude_line_events(&line.to_string(), ROOT, &mut ClaudeStreamState::default()),
++            [tool(name, &"a".repeat(length))],
++            "{name}"
++        );
++    }
++}
+diff --git a/crates/kernel/harnesses/tests/fixtures/claude/claude-run.jsonl b/crates/kernel/harnesses/tests/fixtures/claude/claude-run.jsonl
+new file mode 100644
+index 000000000..cf38d9950
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/fixtures/claude/claude-run.jsonl
+@@ -0,0 +1,18 @@
++{"type":"system","subtype":"init","cwd":"/work/project","tools":["Bash","Edit","Glob","Grep","Read","Write"],"model":"claude-haiku-5-5"}
++{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","resetsAt":1798916400}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsG4cT1G7dCFNVPVMLe","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01AceivMsLLbLJLMuzc36rB4","name":"Read","input":{"file_path":"/work/project/a.txt"}}]}}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01AceivMsLLbLJLMuzc36rB4","type":"tool_result","content":"1\thello\n2\t"}]}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsG7mhnfyxamBvHbLAy","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_01XWdR1NbDEAiSqmXcszHccs","name":"Write","input":{"file_path":"/work/project/b.txt","content":"bye\n"}}]}}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_01XWdR1NbDEAiSqmXcszHccs","type":"tool_result","content":"File created successfully at: /work/project/b.txt (file state is current in your context — no need to Read it back)"}]}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsGBEK4kmWqnqsZVcKW","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_019QnX8JCP97ZmzzxYNbVvrt","name":"Edit","input":{"replace_all":false,"file_path":"/work/project/b.txt","old_string":"bye","new_string":"hi"}}]}}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_019QnX8JCP97ZmzzxYNbVvrt","type":"tool_result","content":"The file /work/project/b.txt has been updated successfully. (file state is current in your context — no need to Read it back)"}]}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsGBEK4kmWqnqsZVcKW","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_011TPz13GAbErm5nGbss1Vkr","name":"Bash","input":{"command":"ls","description":"List files in working directory"}}]}}
++{"type":"user","message":{"role":"user","content":[{"tool_use_id":"toolu_011TPz13GAbErm5nGbss1Vkr","type":"tool_result","content":"a.txt\nb.txt","is_error":false}]}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsGBEK4kmWqnqsZVcKW","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_0159RUe6BM9nR3K6m5UphKjq","name":"Bash","input":{"command":"git status","description":"Show git working tree status"}}]}}
++{"type":"system","subtype":"permission_denied","tool_name":"Bash","tool_use_id":"toolu_0159RUe6BM9nR3K6m5UphKjq","message":"Permission to use Bash with command git status has been denied."}
++{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"Permission to use Bash with command git status has been denied.","is_error":true,"tool_use_id":"toolu_0159RUe6BM9nR3K6m5UphKjq"}]}}
++{"type":"system","subtype":"thinking_tokens","estimated_tokens":50}
++{"type":"system","subtype":"thinking_tokens","estimated_tokens":193}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsGH4o3G8nitmkNnJab","type":"message","role":"assistant","content":[{"type":"thinking","thinking":""}]}}
++{"type":"assistant","message":{"model":"claude-haiku-5-5","id":"msg_011CidsGH4o3G8nitmkNnJab","type":"message","role":"assistant","content":[{"type":"text","text":"Done, with one step not completed: the `git status` call was denied by the permission settings, so I didn't retry it.\n\n- `a.txt` contains `hello`.\n- `b.txt` was created with `bye`, then edited to `hi`.\n- `ls` shows `a.txt` and `b.txt`.\n- `git status` was denied."}]}}
++{"type":"result","subtype":"success","is_error":false,"num_turns":6,"result":"Done, with one step not completed: the `git status` call was denied by the permission settings, so I didn't retry it.\n\n- `a.txt` contains `hello`.\n- `b.txt` was created with `bye`, then edited to `hi`.\n- `ls` shows `a.txt` and `b.txt`.\n- `git status` was denied.","total_cost_usd":0.00144511,"modelUsage":{"claude-haiku-5-5":{"inputTokens":1226,"outputTokens":636,"cacheReadInputTokens":28851,"cacheCreationInputTokens":3580,"webSearchRequests":0,"costUSD":0.00144511,"contextWindow":1000000,"maxOutputTokens":128000,"thinkingTokens":57,"canonicalModel":"claude-haiku-5-5","provider":"firstParty","costBasis":"list"}}}
+diff --git a/crates/kernel/harnesses/tests/fixtures/fake-claude/run.sh b/crates/kernel/harnesses/tests/fixtures/fake-claude/run.sh
+new file mode 100755
+index 000000000..9346d985d
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/fixtures/fake-claude/run.sh
+@@ -0,0 +1,31 @@
++#!/bin/sh
++# A fake Claude Code for harness tests: writes its arguments, then acts out one mode.
++dir=$(dirname "$0")
++printf '%s\n' "$@" > args.txt
++case "${FAKE_CLAUDE_MODE:-}" in
++    work)
++        cat "$dir/../claude/claude-run.jsonl"
++        ;;
++    limit)
++        printf '%s\n' '{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1798916400}}'
++        printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"You have hit your limit"}'
++        exit 1
++        ;;
++    login)
++        printf '%s\n' '{"type":"result","subtype":"success","is_error":true,"result":"Not logged in"}'
++        printf '%s\n' noise >&2
++        exit 1
++        ;;
++    fail)
++        printf '%s\n' boom >&2
++        exit 2
++        ;;
++    quiet)
++        exit 3
++        ;;
++    hang)
++        i=0
++        while [ "$i" -lt 100 ]; do sleep 0.1; i=$((i+1)); done
++        ;;
++esac
++exit 0
+diff --git a/crates/kernel/harnesses/tests/quiet_stop.rs b/crates/kernel/harnesses/tests/quiet_stop.rs
+new file mode 100644
+index 000000000..cbd9d75a3
+--- /dev/null
++++ b/crates/kernel/harnesses/tests/quiet_stop.rs
+@@ -0,0 +1,35 @@
++//! Proves that stopping a group that is already gone prints nothing.
++
++use std::collections::BTreeMap;
++use std::process::Command;
++use std::time::Duration;
++
++use osq_kernel_harnesses::{ProcessSpec, run_process};
++
++/// The variable that tells this test's own process to run the program.
++const CHILD: &str = "OSQ_QUIET_STOP_CHILD";
++
++/// Covers: rust-harnesses/a-group-already-gone-is-quiet
++#[test]
++fn a_group_already_gone_is_quiet() {
++    if std::env::var_os(CHILD).is_some() {
++        let spec = ProcessSpec {
++            program: "/bin/sh".to_owned(),
++            args: vec!["-c".to_owned(), "exit 0".to_owned()],
++            cwd: std::env::temp_dir(),
++            env: BTreeMap::new(),
++            timeout: None,
++            kill_grace: Duration::from_millis(300),
++        };
++        let outcome = run_process(&spec, &mut |_| {}).expect("the shell starts");
++        assert_eq!(outcome.exit_code, 0);
++        return;
++    }
++    let output = Command::new(std::env::current_exe().expect("the test knows its program"))
++        .args(["--exact", "a_group_already_gone_is_quiet", "--nocapture"])
++        .env(CHILD, "1")
++        .output()
++        .expect("the test starts itself");
++    assert!(output.status.success(), "{output:?}");
++    assert_eq!(String::from_utf8_lossy(&output.stderr), "");
++}

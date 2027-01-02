@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use osq_core::FeatureError;
 use osq_core::event::{Event, ExitedData, StartedData};
-use osq_kernel_config::{Config, Harness as ConfigHarness};
-use osq_kernel_harnesses::{OpencodeHarness, PiHarness};
+use osq_kernel_config::Config;
+use osq_kernel_harnesses::named_harness;
 use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
@@ -53,20 +53,6 @@ pub(crate) struct Exit {
     pub(crate) timed_out: bool,
     /// Whether the harness stopped the process because it stalled.
     pub(crate) stalled: bool,
-}
-
-/// Maps the config's executor harness to its adapter, or `None` when unsupported.
-///
-/// Implements: rust-run/executor-harness
-/// Implements: rust-run/run-refusals
-pub(crate) fn adapter(config: &Config, env: &BTreeMap<String, String>) -> Option<Box<dyn Harness>> {
-    match config.executor.harness {
-        ConfigHarness::Pi => Some(Box::new(PiHarness::from_config(config, env))),
-        ConfigHarness::Opencode => Some(Box::new(OpencodeHarness::from_config(config, env))),
-        ConfigHarness::Agy | ConfigHarness::Mock | ConfigHarness::Codex | ConfigHarness::Claude => {
-            None
-        }
-    }
 }
 
 /// Starts the executor's harness once, appending its events to the task's stream.
@@ -133,7 +119,11 @@ pub(crate) fn request(start: &Start<'_>, adopt: bool) -> Result<TaskRequest, Fea
 pub(crate) fn drive(start: &Start<'_>, request: &TaskRequest) -> Result<Started, FeatureError> {
     let settings = runner_settings(start.config);
     let name = start.config.executor.harness.as_str();
-    let Some(adapter) = adapter(start.config, &request.source_env) else {
+    let Some(adapter) = named_harness(
+        start.config.executor.harness,
+        start.config,
+        &request.source_env,
+    ) else {
         return Err(failed(text::unsupported_harness(name)));
     };
     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();

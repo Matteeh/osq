@@ -992,8 +992,8 @@ reason that holds:
 
 1. `planner_named` is `false`:
    `osq.toml names no planner; add a [planner] table with harness and model`;
-2. the planner's harness is not `pi`:
-   `the [planner] harness is <name>; Rust autopilot plans with pi only`,
+2. "Startable harnesses" says osq cannot start the planner's harness:
+   `osq cannot start the [planner] harness <name>; name pi, opencode or claude`,
    where `<name>` is the harness's `as_str()`;
 3. `vcs.enabled` is `false`:
    `vcs.enabled is off; autopilot plans in git worktrees`.
@@ -1008,7 +1008,7 @@ The doctor and the plan feature both word a blocked autopilot with it.
 |---|---|
 | empty | `Some("osq.toml names no planner; add a [planner] table with harness and model")` |
 | `[executor]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `Some("osq.toml names no planner; add a [planner] table with harness and model")` |
-| `[planner]\nharness = "claude"\nmodel = "m"\n[vcs]\nenabled = true` | `Some("the [planner] harness is claude; Rust autopilot plans with pi only")` |
+| `[planner]\nharness = "codex"\nmodel = "m"\n[vcs]\nenabled = true` | `Some("osq cannot start the [planner] harness codex; name pi, opencode or claude")` |
 | `[planner]\nharness = "pi"\nmodel = "m"` | `Some("vcs.enabled is off; autopilot plans in git worktrees")` |
 | `[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |
 | `[autopilot]\nenabled = true\n[planner]\nharness = "pi"\nmodel = "m"\n[vcs]\nenabled = true` | `None` |
@@ -1237,3 +1237,12 @@ folder.
 | `backupDir = "~/backups"` | 5 | `~/backups` |
 | `keepBackups = 0` | `InvalidValue` for `state.keepBackups`, reason `must be a positive integer` | |
 | `backupDir = 1` | `WrongType` for `state.backupDir`, expected `a string` | |
+
+### Requirement: Startable harnesses
+`Harness::is_startable(self) -> bool` in `osq-kernel-config` SHALL say whether
+osq can start the harness, for a task or for a plan. It is the one answer every
+feature asks for, and rust-harnesses "Named harness" builds exactly these.
+
+#### Scenario: Harnesses osq can start
+- **WHEN** `is_startable` is asked for each harness
+- **THEN** it is true for `Pi`, `Opencode` and `Claude`, and false for `Agy`, `Codex` and `Mock`

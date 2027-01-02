@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, parse_change_id};
-use osq_kernel_config::{Config, Harness, load_config};
+use osq_kernel_config::{Config, load_config};
 use osq_kernel_storage::{ChangeEntry, ChangeState, Location, changes_named, list_changes};
 use osq_kernel_vcs::project_git_root;
 
@@ -36,9 +36,9 @@ pub(crate) fn checks(root: &Path, id: &str) -> Result<Accepted, FeatureError> {
     if !config.planner_named {
         return Err(failed(NEEDS_PLANNER));
     }
-    if config.planner.harness != Harness::Pi {
+    if !config.planner.harness.is_startable() {
         return Err(failed(format!(
-            "Rust `osq plan --run` runs the pi harness only; [planner] names {}",
+            "`osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names {}",
             config.planner.harness.as_str()
         )));
     }

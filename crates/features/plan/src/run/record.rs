@@ -4,6 +4,7 @@ use std::io;
 use std::path::Path;
 
 use osq_core::event::{AutoSteerOutcome, Envelope, Event, Nullable, PlanRanData, PlanRunOutcome};
+use osq_kernel_config::Config;
 use osq_kernel_storage::{
     ChangeState, EventStream, PlanRunRecord, change_folder_seal, write_plan_run,
 };
@@ -99,7 +100,7 @@ pub(crate) fn append_planner(folder: &Path, event: Event, now_ms: i64) -> io::Re
 pub(crate) fn append_plan_ran(
     folder: &Path,
     outcome: PlanRunOutcome,
-    model: Option<String>,
+    config: &Config,
     duration: u64,
     exit_code: Option<i32>,
     changed: &[String],
@@ -107,8 +108,8 @@ pub(crate) fn append_plan_ran(
 ) -> Result<(), osq_core::FeatureError> {
     let event = Event::PlanRan(PlanRanData {
         outcome,
-        harness: String::from("pi"),
-        model: Nullable(model),
+        harness: config.planner.harness.as_str().to_owned(),
+        model: Nullable(config.planner.model.clone()),
         duration: duration.into(),
         exit_code: Nullable(exit_code.map(i64::from)),
         changed: changed.to_vec(),

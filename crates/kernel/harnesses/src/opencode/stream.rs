@@ -4,6 +4,7 @@ use osq_core::event::{Event, FileChangedData, TextData, TokensData, ToolData, Us
 use serde_json::{Map, Value};
 
 use super::OpencodeStreamState;
+use crate::json::{count_field, object_field, text_field};
 use crate::pi::{is_usage_limit, project_relative_path, relativize_summary};
 
 /// The longest summary kept for a tool other than read, edit and write.
@@ -163,25 +164,7 @@ fn error_event(event: &Map<String, Value>, state: &mut OpencodeStreamState) -> V
     }
 }
 
-/// Reads a non-empty string field from a JSON object.
-fn text_field<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a str> {
-    object
-        .get(key)
-        .and_then(Value::as_str)
-        .filter(|text| !text.is_empty())
-}
-
 /// Reads a non-empty string field from optional tool input.
 fn field<'a>(input: Option<&'a Map<String, Value>>, key: &str) -> Option<&'a str> {
     input.and_then(|input| text_field(input, key))
-}
-
-/// Reads an object field from a JSON object.
-fn object_field<'a>(object: &'a Map<String, Value>, key: &str) -> Option<&'a Map<String, Value>> {
-    object.get(key).and_then(Value::as_object)
-}
-
-/// Reads a whole number field, counting anything else as 0.
-fn count_field(object: &Map<String, Value>, key: &str) -> u64 {
-    object.get(key).and_then(Value::as_u64).unwrap_or(0)
 }

@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
-use osq_kernel_config::{Config, Harness, VcsConfig, load_config};
+use osq_kernel_config::{Config, VcsConfig, load_config};
 use osq_kernel_linter::part_uses;
 use osq_kernel_specs::{PlanReview, read_plan_review};
 use osq_kernel_storage::{
@@ -198,9 +198,9 @@ impl Facts {
         self.config.vcs.enabled
     }
 
-    /// Whether `osq.toml` names a `[planner]` whose harness is `pi`.
-    pub(crate) fn planner_is_pi(&self) -> bool {
-        self.config.planner_named && self.config.planner.harness == Harness::Pi
+    /// Whether `osq.toml` names a `[planner]` whose harness osq can start.
+    pub(crate) fn planner_can_run(&self) -> bool {
+        self.config.planner_named && self.config.planner.harness.is_startable()
     }
 
     /// The land mode a change takes when its proposal names none.

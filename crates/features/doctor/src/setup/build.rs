@@ -86,13 +86,18 @@ fn coder(config: &Config) -> Part {
         1 => runs,
         tasks => format!("{runs}, up to {tasks} tasks at once"),
     };
+    let state = if executor.harness.is_startable() {
+        State::On
+    } else {
+        State::Idle
+    };
     Part::new(
         ("build", "coder"),
         Kind::Agent,
         "Coder",
         "An agent writes the code, one task at a time.",
     )
-    .set("[executor]", State::On, Some(detail))
+    .set("[executor]", state, Some(detail))
     .stopping(&[
         FailureReason::Blocked,
         FailureReason::Crashed,

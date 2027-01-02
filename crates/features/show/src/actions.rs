@@ -166,7 +166,7 @@ fn archived_on_unlanded_branch(change: &Change, land: Option<&LandFacts>) -> boo
 /// Whether `osq plan <id> --run` would start a planner for the change.
 fn planner_can_start(facts: &Facts, change: &Change, next: &NextStep) -> bool {
     facts.vcs_enabled()
-        && facts.planner_is_pi()
+        && facts.planner_can_run()
         && change.location == Location::Active
         && matches!(next.state(), "unplanned" | "ready-for-approval")
         && change.path.join("plan-prompt.md").is_file()

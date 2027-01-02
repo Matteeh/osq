@@ -618,8 +618,8 @@ print one `autopilot` line right after the lines of "Doctor validator
 checks" and before the line of "Doctor stray processes", as ADR 033
 decision 2 says. It is `[fail] autopilot: <reason>` when rust-config
 `autopilot_blocker` gives a reason, and otherwise
-`[ok] autopilot: on, planner pi <model>, at most <n> planners at once`,
-where `<model>` is the planner's model and `<n>` is
+`[ok] autopilot: on, planner <harness> <model>, at most <n> planners at once`,
+where `<harness>` and `<model>` are the planner's and `<n>` is
 `autopilot.maxPlanners`. With autopilot off, or when `osq.toml` did not
 load, there is no `autopilot` line. A `[fail]` line fails `doctor` as
 every `[fail]` line does.
@@ -633,9 +633,9 @@ every `[fail]` line does.
 | no `[autopilot]` table | none |
 | `[autopilot]\nenabled = false` | none |
 | `[autopilot]\nenabled = true` | `[fail] autopilot: osq.toml names no planner; add a [planner] table with harness and model` |
-| `[autopilot]\nenabled = true\n[planner]\nharness = "claude"\nmodel = "m"` | `[fail] autopilot: the [planner] harness is claude; Rust autopilot plans with pi only` |
+| `[autopilot]\nenabled = true\n[planner]\nharness = "codex"\nmodel = "m"` | `[fail] autopilot: osq cannot start the [planner] harness codex; name pi, opencode or claude` |
 | `[autopilot]\nenabled = true\n[planner]\nharness = "pi"\nmodel = "m"` with `[vcs]` off | `[fail] autopilot: vcs.enabled is off; autopilot plans in git worktrees` |
-| `[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = "pi"\nmodel = "m"` with `[vcs]` on | `[ok] autopilot: on, planner pi m, at most 2 planners at once` |
+| `[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = "claude"\nmodel = "m"` with `[vcs]` on | `[ok] autopilot: on, planner claude m, at most 2 planners at once` |
 
 ### Requirement: Setup operation
 `DoctorFeature` SHALL offer the operation `setup`, with the summary `What runs
@@ -655,7 +655,8 @@ work goes. Each part holds:
   can change;
 - `stops`: the failure reasons it stops work for, each reason on one part only.
 
-A planner runs only with the pi harness, autopilot only when rust-config
+A planner and a coder run only on a harness rust-config "Startable harnesses"
+names, autopilot only when rust-config
 `autopilot_blocker` gives no reason, and `prepare` and `afterLand` only with git
 on; set without that, they are `idle`. A validator, `focusedTests` and mutation
 command are `idle` when set, because no Rust feature runs them, and are not
@@ -695,9 +696,9 @@ listed otherwise. An `osq.toml` that cannot be read SHALL give
 | land | `after-land` | script | on | `make install` |
 
 #### Scenario: Parts that do not run
-- **WHEN** `setup` is called without an `osq.toml`; then with git off, a claude planner, autopilot on, no automatic retries, `prepare`, `afterLand` and a validator with `enabled = false`; then with git on and `manualFor` holding `ui/**` and `docs/**`; then with an `osq.toml` that does not read
+- **WHEN** `setup` is called without an `osq.toml`; then with git off, a codex planner and a codex executor, autopilot on, no automatic retries, `prepare`, `afterLand` and a validator with `enabled = false`; then with git on and `manualFor` holding `ui/**` and `docs/**`; then with an `osq.toml` that does not read
 - **THEN** in the first the planner, autopilot, `prepare`, `format`, `landing` and `after-land` are `off`, `try-again` is `on` with `Once`, and no part of Check can be changed
-- **AND** in the second the planner, autopilot, `prepare` and `after-land` are `idle`, autopilot with the reason `autopilot_blocker` gives, `try-again` is `off` and there is no validator
+- **AND** in the second the planner, the coder, autopilot, `prepare` and `after-land` are `idle`, autopilot with the reason `autopilot_blocker` gives, `try-again` is `off` and there is no validator
 - **AND** in the third `landing` is of kind osq with `You land a change in ui/**, docs/**`
 - **AND** the last fails with a text that starts with `setup failed: `
 

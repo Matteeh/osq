@@ -110,8 +110,8 @@ fn autopilot_blockers() {
             Some("osq.toml names no planner; add a [planner] table with harness and model"),
         ),
         (
-            "[planner]\nharness = \"claude\"\nmodel = \"m\"\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
-            Some("the [planner] harness is claude; Rust autopilot plans with pi only"),
+            "[planner]\nharness = \"codex\"\nmodel = \"m\"\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
+            Some("osq cannot start the [planner] harness codex; name pi, opencode or claude"),
         ),
         (
             "[planner]\nharness = \"pi\"\nmodel = \"m\"",

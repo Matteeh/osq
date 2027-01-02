@@ -41,10 +41,10 @@ const ROWS: &[Row] = &[
         ),
     },
     Row {
-        name: "claude-planner",
-        config: "[autopilot]\nenabled = true\n[planner]\nharness = \"claude\"\nmodel = \"m\"",
+        name: "codex-planner",
+        config: "[autopilot]\nenabled = true\n[planner]\nharness = \"codex\"\nmodel = \"m\"",
         line: Some(
-            "[fail] autopilot: the [planner] harness is claude; Rust autopilot plans with pi only",
+            "[fail] autopilot: osq cannot start the [planner] harness codex; name pi, opencode or claude",
         ),
     },
     Row {
@@ -54,8 +54,8 @@ const ROWS: &[Row] = &[
     },
     Row {
         name: "autopilot-on",
-        config: "[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
-        line: Some("[ok] autopilot: on, planner pi m, at most 2 planners at once"),
+        config: "[autopilot]\nenabled = true\nmaxPlanners = 2\n[planner]\nharness = \"claude\"\nmodel = \"m\"\n\n[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"",
+        line: Some("[ok] autopilot: on, planner claude m, at most 2 planners at once"),
     },
 ];
 

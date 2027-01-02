@@ -1255,8 +1255,8 @@ rust-config and then refuse with `FeatureError::failed` for the command
 2. rust-config `planner_named` is `false`:
    `` `osq plan --run` needs a [planner] table with harness and model in osq.toml ``,
    as ADR 033 decision 2 says;
-3. the planner's harness is not `pi`:
-   `` Rust `osq plan --run` runs the pi harness only; [planner] names <harness> ``;
+3. rust-config "Startable harnesses" says osq cannot start the planner's harness:
+   `` `osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names <harness> ``;
 4. no active change folder in the checkout, `<root>/openspec/changes/`,
    matches the id as rust-core `parse_change_id` reads it:
    `` No change matching "<id>" in the checkout for osq plan --run ``;
@@ -1276,7 +1276,7 @@ it, and steering it stays the handoff of "Steering lookup".
 |---|---|---|
 | `[planner]` pi with a model, no `[vcs]` | unapproved, with `plan-prompt.md` | `` `osq plan --run` needs vcs.enabled `` |
 | `[vcs]` enabled, `[executor]` pi | unapproved, with `plan-prompt.md` | `` `osq plan --run` needs a [planner] table with harness and model in osq.toml `` |
-| `[vcs]` enabled, `[planner]` claude with a model | unapproved, with `plan-prompt.md` | `` Rust `osq plan --run` runs the pi harness only; [planner] names claude `` |
+| `[vcs]` enabled, `[planner]` codex with a model | unapproved, with `plan-prompt.md` | `` `osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names codex `` |
 | `[vcs]` enabled, `[planner]` pi with a model | no such folder | `` No change matching "001" in the checkout for osq plan --run `` |
 | `[vcs]` enabled, `[planner]` pi with a model | approved | `` 001-a is approved; osq plan --run plans an unapproved change only `` |
 | `[vcs]` enabled, `[planner]` pi with a model | unapproved, no `plan-prompt.md` | `` 001-a has no plan-prompt.md; run osq plan --next or osq plan <name> --brief first `` |
@@ -1298,8 +1298,8 @@ decisions 4 to 7 say for a change in the checkout. It SHALL:
    outside `.run/`;
 3. start the planner with the runners kernel's `run_task`, role `Planner`,
    task `planner`, the change's `plan-prompt.md` text followed, when
-   `--notes` is given, by what "Planner talk" adds, the scratch tree's root as the working directory, the pi harness built with
-   `PiHarness::from_config`, the planner's harness and model, the task
+   `--notes` is given, by what "Planner talk" adds, the scratch tree's root as the working directory, the harness rust-harnesses
+   `named_harness` builds for the planner, which for opencode runs the planner's `agent`, the planner's harness and model, the task
    timeout and stall of `timeouts`, and each event the harness gives
    appended, when it comes and with the time it came, as one line to the change folder's
    planner's event stream through rust-storage `ChangeState::append_event`;
@@ -1317,7 +1317,7 @@ decisions 4 to 7 say for a change in the checkout. It SHALL:
    `output`;
 7. append a `plan_ran` event to the change folder's
    own event stream through `append_event`, with that outcome,
-   harness `pi`, the planner's model, the run's whole seconds as
+   the planner's harness and model, the run's whole seconds as
    `duration`, the exit code when the planner exited, `changed` and any
    `output`;
 8. for `planned`, leave the `running` record for rust-lint "Plan run lint
@@ -1349,6 +1349,10 @@ outcome. It never approves, commits or runs a task.
 #### Scenario: Notes reach the planner
 - **WHEN** the worker runs as in "Worker outcomes" with `--notes` `keep it small` and a fake pi that writes the prompt it was given to a file outside the repository
 - **THEN** that prompt is the change's `plan-prompt.md` text followed by `\n\n## Notes from the human\n\nkeep it small\n\n` and the closing line of "Planner talk"
+
+#### Scenario: A planner on another harness
+- **WHEN** the worker runs as in "Worker outcomes" with a `[planner]` of `opencode` and then of `claude`, with the model `m` and a fake program that writes its arguments to `asked.txt` in the change folder
+- **THEN** both give `Planner for 001-a: planned`, a `plan_ran` line with that harness, the model `m` and the changed path `asked.txt`, and no scratch tree, and only opencode's arguments hold `--agent` and `osq-planner`
 
 ### Requirement: Plan run start
 `plan <id> --run [--notes <text>]` without `--worker` SHALL start the

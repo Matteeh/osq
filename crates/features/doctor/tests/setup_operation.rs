@@ -46,9 +46,9 @@ budgetSeconds = 9
 /// Settings that are there but cannot work, and osq landing by itself.
 const CANNOT_RUN: &str = r#"
 [executor]
-harness = "claude"
+harness = "codex"
 [planner]
-harness = "claude"
+harness = "codex"
 model = "m"
 [validator]
 enabled = false
@@ -203,10 +203,10 @@ fn parts_that_do_not_run() {
     assert_eq!(
         changing("cannot", Some(CANNOT_RUN)),
         [
-            "plan | planner | agent | idle | claude, m",
-            "plan | autopilot | osq | idle | the [planner] harness is claude; Rust autopilot plans with pi only",
+            "plan | planner | agent | idle | codex, m",
+            "plan | autopilot | osq | idle | osq cannot start the [planner] harness codex; name pi, opencode or claude",
             "build | prepare | script | idle | make ready",
-            "build | coder | agent | on | claude",
+            "build | coder | agent | idle | codex",
             "build | format | script | off | -",
             "build | try-again | osq | off | -",
             "land | landing | osq | off | -",

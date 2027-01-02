@@ -183,10 +183,16 @@ fn receive(
 }
 
 /// Asks one program's whole process group to stop or die through `kill`.
-pub(super) fn signal_group(pid: u32, name: &str) {
+///
+/// A group already gone is no error, so what `kill` says about it is dropped.
+///
+/// Implements: rust-harnesses/process-groups
+pub(crate) fn signal_group(pid: u32, name: &str) {
     let _ = Command::new("kill")
         .arg(format!("-{name}"))
         .arg("--")
         .arg(format!("-{pid}"))
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
         .status();
 }

@@ -4,7 +4,6 @@ use toml::Table;
 
 use crate::config::Config;
 use crate::error::ConfigError;
-use crate::roles::Harness;
 
 use super::value;
 
@@ -79,9 +78,9 @@ pub fn autopilot_blocker(config: &Config) -> Option<String> {
             "osq.toml names no planner; add a [planner] table with harness and model".to_owned(),
         );
     }
-    if config.planner.harness != Harness::Pi {
+    if !config.planner.harness.is_startable() {
         return Some(format!(
-            "the [planner] harness is {}; Rust autopilot plans with pi only",
+            "osq cannot start the [planner] harness {}; name pi, opencode or claude",
             config.planner.harness.as_str()
         ));
     }

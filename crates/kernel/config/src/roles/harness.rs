@@ -47,6 +47,14 @@ impl Harness {
         }
     }
 
+    /// Whether osq can start the harness, for a task or for a plan.
+    ///
+    /// Implements: rust-config/startable-harnesses
+    #[must_use]
+    pub const fn is_startable(self) -> bool {
+        matches!(self, Self::Pi | Self::Opencode | Self::Claude)
+    }
+
     /// The model TypeScript's defaults give the harness, absent when none.
     ///
     /// Implements: rust-config/role-settings

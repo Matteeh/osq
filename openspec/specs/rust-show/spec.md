@@ -942,9 +942,9 @@ otherwise. A change without a next step has no action.
 ### Requirement: Planner offer
 `plan` SHALL be offered only when `osq plan <id> --run` would start a planner
 by rust-plan "Plan run checks": git is on, `osq.toml` names a `[planner]` whose
-harness is `pi`, the change is unplanned or ready for approval, and its folder
+harness osq can start, as rust-config "Startable harnesses" says, the change is unplanned or ready for approval, and its folder
 holds `plan-prompt.md`. TypeScript offers it more often, because its planner
-runs on every harness and also steers an approved change.
+also runs on other harnesses and steers an approved change.
 
 #### Scenario: When a planner can start
 - **WHEN** the operation answers for the row's change of `show-project` in a git repository
@@ -957,7 +957,8 @@ runs on every harness and also steers an approved change.
 | `005-steering` | the same | yes | none |
 | `007-unplanned` | the same | no | none |
 | `007-unplanned` | git on, no `[planner]` | yes | none |
-| `007-unplanned` | git on, `[planner]` with `claude` | yes | none |
+| `007-unplanned` | git on, `[planner]` with `claude` | yes | `plan` |
+| `007-unplanned` | git on, `[planner]` with `codex` | yes | none |
 | `007-unplanned` | `[planner]` with `pi`, git not on | yes | none |
 
 ### Requirement: Graph git commands

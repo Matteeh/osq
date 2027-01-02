@@ -338,3 +338,18 @@ fn validator_errors() {
         );
     }
 }
+
+/// Covers: rust-config/harnesses-osq-can-start
+#[test]
+fn harnesses_osq_can_start() {
+    for (harness, startable) in [
+        (Harness::Pi, true),
+        (Harness::Opencode, true),
+        (Harness::Claude, true),
+        (Harness::Agy, false),
+        (Harness::Codex, false),
+        (Harness::Mock, false),
+    ] {
+        assert_eq!(harness.is_startable(), startable, "{}", harness.as_str());
+    }
+}

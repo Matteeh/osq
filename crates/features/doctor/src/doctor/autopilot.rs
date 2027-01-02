@@ -14,7 +14,8 @@ pub(super) fn autopilot_line(config: &Config) -> Option<String> {
     Some(match autopilot_blocker(config) {
         Some(reason) => format!("[fail] autopilot: {reason}"),
         None => format!(
-            "[ok] autopilot: on, planner pi {}, at most {} planners at once",
+            "[ok] autopilot: on, planner {} {}, at most {} planners at once",
+            config.planner.harness.as_str(),
             config.planner.model.as_deref().unwrap_or_default(),
             config.autopilot.max_planners
         ),

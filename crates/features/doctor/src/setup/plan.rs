@@ -32,13 +32,13 @@ pub(super) fn parts(config: &Config) -> Vec<Part> {
     ]
 }
 
-/// The planner osq starts itself, which only the pi harness can be.
+/// The planner osq starts itself, on a harness it can start.
 fn planner(config: &Config) -> Part {
     let planner = &config.planner;
-    let state = match (config.planner_named, planner.harness) {
+    let state = match (config.planner_named, planner.harness.is_startable()) {
         (false, _) => State::Off,
-        (true, Harness::Pi) => State::On,
-        (true, _) => State::Idle,
+        (true, true) => State::On,
+        (true, false) => State::Idle,
     };
     Part::new(
         ("plan", "planner"),

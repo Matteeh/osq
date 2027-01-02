@@ -1,11 +1,11 @@
-//! Starting the pi planner once in the scratch tree.
+//! Starting the planner once in the scratch tree.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::Duration;
 
 use osq_kernel_config::Config;
-use osq_kernel_harnesses::PiHarness;
+use osq_kernel_harnesses::named_harness;
 use osq_kernel_runners::{
     Harness, Role, RoleSettings, RunOutcome, RunnerSettings, SystemClock, TaskRequest, run_task,
 };
@@ -44,10 +44,13 @@ pub(crate) fn run(
     let source_env: BTreeMap<String, String> = std::env::vars().collect();
     let settings = runner_settings(config);
     let mut harnesses: BTreeMap<String, Box<dyn Harness>> = BTreeMap::new();
-    harnesses.insert(
-        config.planner.harness.as_str().to_owned(),
-        Box::new(PiHarness::from_config(config, &source_env)),
-    );
+    let mut planning = config.clone();
+    if let Some(agent) = &config.planner.agent {
+        planning.opencode.agent.clone_from(agent);
+    }
+    if let Some(harness) = named_harness(config.planner.harness, &planning, &source_env) {
+        harnesses.insert(config.planner.harness.as_str().to_owned(), harness);
+    }
     let request = TaskRequest {
         role: Role::Planner,
         task: String::from("planner"),

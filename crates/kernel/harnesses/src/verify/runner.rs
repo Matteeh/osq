@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use super::VerifyRequest;
 use crate::ProcessError;
+use crate::process::signal_group;
 use crate::strays::stat_start_ticks;
 use osq_kernel_storage::write_durable;
 
@@ -294,13 +295,4 @@ fn collect(
         timed_out: state.timed_out,
         output: state.output.clone(),
     }
-}
-
-/// Asks the command's whole process group to stop through the system `kill`.
-fn signal_group(pid: u32, name: &str) {
-    let _ = Command::new("kill")
-        .arg(format!("-{name}"))
-        .arg("--")
-        .arg(format!("-{pid}"))
-        .status();
 }

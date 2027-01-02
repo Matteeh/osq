@@ -321,6 +321,8 @@ fn without_plan(mut document: Value) -> Value {
 const VCS_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n";
 /// The `osq.toml` adding a pi planner.
 const VCS_PI_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"pi\"\nmodel = \"m\"\n";
+/// The `osq.toml` adding a planner osq cannot start.
+const VCS_CODEX_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"codex\"\nmodel = \"m\"\n";
 /// The `osq.toml` adding a claude planner.
 const VCS_CLAUDE_TOML: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@example.com>\"\n[planner]\nharness = \"claude\"\nmodel = \"m\"\n";
 /// The `osq.toml` naming a pi planner with git off.
@@ -361,8 +363,8 @@ fn planner_row(
     }
 }
 
-/// The seven rows of "When a planner can start".
-fn planner_rows() -> [PlannerRow; 7] {
+/// The eight rows of "When a planner can start".
+fn planner_rows() -> [PlannerRow; 8] {
     [
         planner_row(
             "active",
@@ -383,7 +385,15 @@ fn planner_rows() -> [PlannerRow; 7] {
         planner_row("steering", "005-steering", "005", VCS_PI_TOML, true, &[]),
         planner_row("no-prompt", "007-unplanned", "007", VCS_PI_TOML, false, &[]),
         planner_row("no-planner", "007-unplanned", "007", VCS_TOML, true, &[]),
-        planner_row("claude", "007-unplanned", "007", VCS_CLAUDE_TOML, true, &[]),
+        planner_row(
+            "claude",
+            "007-unplanned",
+            "007",
+            VCS_CLAUDE_TOML,
+            true,
+            &["plan"],
+        ),
+        planner_row("codex", "007-unplanned", "007", VCS_CODEX_TOML, true, &[]),
         planner_row("no-vcs", "007-unplanned", "007", PI_TOML, true, &[]),
     ]
 }

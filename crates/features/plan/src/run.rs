@@ -47,7 +47,7 @@ pub(crate) fn run_plan(
     record::append_plan_ran(
         &accepted.folder,
         outcome,
-        accepted.config.planner.model.clone(),
+        &accepted.config,
         started.elapsed().as_secs(),
         worked.exit_code,
         &worked.changed,

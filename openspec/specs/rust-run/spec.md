@@ -182,7 +182,7 @@ Before it writes anything, `run` SHALL load `osq.toml`, then find the first
 active change matching the id as rust-approve "Approve lookup" does, and
 refuse with `FeatureError::failed("run", ..)` and the text "Run refusal
 texts" gives: a config error, no matching change, no `tasks/<task>.md`, an
-executor harness other than `pi` and `opencode`, and a root outside git. For a change in
+executor harness that rust-config "Startable harnesses" says osq cannot start, and a root outside git. For a change in
 an osq worktree it then runs "Commit catch-up" and "Worktree checks".
 It then refuses, with the texts "Run refusal texts" gives, a task holding
 `.run/done/<task>`, `.run/dead/<task>.md` or `.run/regressed/<task>.md`,
@@ -204,7 +204,7 @@ rust-core `parse_change_id` refuses the id, the `ChangeIdError`'s display.
 | `osq.toml` holds `[vcs]` with `enabled = "yes"` | `vcs.enabled must be a boolean` |
 | arguments `9`, `1` | `no change matches "9"; give the change's number, such as 7 or 007, or its full folder name` |
 | arguments `1`, `7` | `Task 7 not found in 001-a` |
-| `osq.toml` names the executor harness `claude` | `Rust run supports only the pi and opencode harnesses, not claude` |
+| `osq.toml` names the executor harness `codex` | `Rust run supports only the pi, opencode and claude harnesses, not codex` |
 | `.git` removed | `Rust run needs a git repository at <root>` |
 | `.run/done/1` exists | `Task 1 of 001-a is done; nothing to run` |
 | `.run/dead/1.md` exists | `Task 1 of 001-a is dead; nothing to run` |
@@ -1298,12 +1298,12 @@ as the other run requirements say.
 - **THEN** `src/a.txt` holds `z\n` when pi starts, the prompt is `executor_prompt`'s, and the task is done
 
 ### Requirement: Executor harness
-`run` SHALL start the harness `executor.harness` names: rust-harnesses
-`PiHarness::from_config` for `pi` and `OpencodeHarness::from_config` for
-`opencode`. The runner settings and the `started` event SHALL hold that
+`run` SHALL start the harness `executor.harness` names: the one
+rust-harnesses `named_harness` builds from the config and the process
+environment. The runner settings and the `started` event SHALL hold that
 harness's name and `executor.model`; the model holds no variant, so records
 of one model stay comparable. Every requirement of this capability that
-names pi as the running executor SHALL hold for opencode the same way.
+names pi as the running executor SHALL hold for opencode and claude the same way.
 
 #### Scenario: Run on opencode
 - **WHEN** `run` runs with the arguments `1`, `1` on a copy of the run fixture made as "Run outcomes" says, whose `osq.toml` instead names the executor harness `opencode` with the model `a/b`, `opencode.variant` `high` and the crate's fake opencode as `opencode.bin`, and whose `fake-opencode-mode` file holds the row's mode; for a `run` call the fake writes its arguments one per line to `<root>.args` beside the project and prints `{"type":"step_finish","sessionID":"s1","part":{"cost":0.5,"tokens":{"input":10,"output":2,"reasoning":0,"cache":{"read":0,"write":0}}}}`, then in `done` writes `src/a.txt` and the result file, in `crash` prints `{"type":"error","sessionID":"s1","error":{"type":"unknown","message":"Agent not found: \"osq-coder\""}}` and exits 1, and in `quota` prints `{"type":"error","sessionID":"s1","error":{"type":"provider.quota","message":"Monthly quota exceeded"}}` and exits 1; for a `session` call it prints `{"info":{"cost":0.75,"tokens":{"input":15,"output":3,"reasoning":0,"cache":{"read":0,"write":0}}}}`
@@ -1314,6 +1314,11 @@ names pi as the running executor SHALL hold for opencode the same way.
 | `done` | `Task 1 of 001-a done\n`, and `.run/done/1` exists |
 | `crash` | `run failed: task 1 of 001-a died: crashed`, and `.run/dead/1.md` names the reason `crashed` |
 | `quota` | `run failed: task 1 of 001-a paused on a usage limit`, `.run/paused.md` ends with `Monthly quota exceeded\n`, and neither `.run/dead/1.md` nor `.run/done/1` exists |
+
+#### Scenario: Run on Claude Code
+- **WHEN** `run` runs with the arguments `1`, `1` on a copy of the run fixture whose `osq.toml` names the executor harness `claude` with the model `a-model` and the crate's fake Claude Code as `claude.bin`, once in the mode `done`, where the fake writes its file, its result and a `result` line with 10 input tokens of the model `m`, and once in `limit`, where it prints a refused rate limit and exits 1
+- **THEN** the first ends with `Task 1 of 001-a done\n`, was given `--model` and `a-model`, and has a `started` event with the harness `claude` and the model `a-model` and a `tokens` event of `m` with 10 prompt tokens
+- **AND** the second fails with `run failed: task 1 of 001-a paused on a usage limit`, writes `.run/paused.md` and no `.run/dead/1.md`
 
 ### Requirement: Ended task recovery
 A task has ended once `.run/done/<task>` or `.run/dead/<task>.md` exists, but

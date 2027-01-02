@@ -247,10 +247,10 @@ const REFUSAL_ROWS: [RefusalRow; 6] = [
         "`osq plan --run` needs a [planner] table with harness and model in osq.toml",
     ),
     (
-        "[planner]\nharness = \"claude\"\nmodel = \"m\"\n",
+        "[planner]\nharness = \"codex\"\nmodel = \"m\"\n",
         true,
         true,
-        "Rust `osq plan --run` runs the pi harness only; [planner] names claude",
+        "`osq plan --run` runs the pi, opencode and claude harnesses only; [planner] names codex",
     ),
     (
         "[planner]\nharness = \"pi\"\nmodel = \"m\"\n",
@@ -441,6 +441,37 @@ fn assert_worker_row(row: WorkerRow) {
         assert!(!fixture.folder.join("tasks/1.md").exists());
     }
     assert_scratch_gone(&fixture);
+}
+
+/// Proves each harness osq can start plans under its own name.
+///
+/// Covers: rust-plan/a-planner-on-another-harness
+#[test]
+fn a_planner_on_another_harness() {
+    for harness in ["opencode", "claude"] {
+        let fixture = build(
+            &format!("a_planner_on_another_harness/{harness}"),
+            "printf '%s\\n' \"$@\" > openspec/changes/001-a/asked.txt\n",
+        );
+        let planner = format!(
+            "[planner]\nharness = \"{harness}\"\nmodel = \"m\"\n\n[{harness}]\nbin = \"{}\"\n",
+            fake_pi().display()
+        );
+        fixture.config(&fixture.config_text(&planner, ""));
+        let output = run(&fixture.root, &["001", "--run", "--worker"]).expect("the worker runs");
+        assert_eq!(output.text, "Planner for 001-a: planned\n", "{harness}");
+        let data = plan_ran(&fixture);
+        assert_eq!(data.harness, harness);
+        assert_eq!(data.model.0.as_deref(), Some("m"), "{harness}");
+        assert_eq!(data.changed, ["asked.txt"], "{harness}");
+        let asked = fs::read_to_string(fixture.folder.join("asked.txt")).expect("the arguments");
+        assert_eq!(
+            asked.contains("--agent\nosq-planner\n"),
+            harness == "opencode",
+            "{asked}"
+        );
+        assert_scratch_gone(&fixture);
+    }
 }
 
 /// The line a prompt with notes ends with.
