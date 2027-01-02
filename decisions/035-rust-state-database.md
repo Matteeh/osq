@@ -5,10 +5,19 @@ rule: osq's state lives in one database per project behind the storage kernel. C
 checks:
   - tests/rust-adrs.test.ts
   - crates/kernel/linter/tests/state_names_corpus.rs
+  - crates/kernel/storage/tests/state_database.rs
+  - crates/kernel/storage/tests/state_import.rs
+  - crates/kernel/storage/tests/state_backup.rs
+  - crates/kernel/storage/tests/state_owner.rs
+  - crates/kernel/storage/tests/committed_records.rs
+  - crates/kernel/vcs/tests/state_outside_git.rs
+  - crates/features/export/tests/import_feature.rs
 ---
 # 035. osq's state in a database
 
 Date: 2026-12-23
+
+Amended 2027-01-02 (change 494): the last section says what the first version does, and what is still a goal.
 
 ## Status
 
@@ -239,17 +248,24 @@ checks and is linked from the index once.
 `crates/kernel/linter/tests/state_names_corpus.rs` proves that the number of
 files that reach state around storage never grows.
 
-Not enforced yet, each with the work that will enforce it. None of it is
-queued. Each adds its tests to this ADR's `checks`:
+These tests prove what the first version does:
+
+| Rule | Proved by |
+| --- | --- |
+| Files and database behave the same | `crates/kernel/storage/tests/state_database.rs`, random writes on both |
+| A record and its event are written together | the same file |
+| A database of another version, or a missing one, is refused | the same file |
+| An import gives back every file byte for byte, and a failed one changes nothing | `crates/kernel/storage/tests/state_import.rs` and `crates/features/export/tests/import_feature.rs` |
+| A backup of every day that changed something | `crates/kernel/storage/tests/state_backup.rs` |
+| One clone on a machine owns the state | `crates/kernel/storage/tests/state_owner.rs` |
+| Git gets no state when a database keeps it | `crates/kernel/vcs/tests/state_outside_git.rs` and `crates/kernel/storage/tests/committed_records.rs` |
+
+Not enforced yet. Each adds its tests to this ADR's `checks`:
 
 | Rule | Enforced by |
 | --- | --- |
-| State is reached only through storage | the follow-ups of `rust-storage-door`, one per feature, until the linter's list holds only the linter |
-| An export is complete | `rust-state-export`, which exports and reads back this repository's archive |
-| Files and database behave the same | `rust-state-database`, storage's tests run on both |
-| State equals a fold over the events, and an event and its state are written together | `rust-state-database`, a property test and a test that stops between the two |
-| An import gives back every file byte for byte, and a failed one changes nothing | `rust-state-import` |
-| A newer database is refused, and an upgrade makes a backup first | `rust-state-database` |
+| State equals a fold over the events | the change that builds the state tables (see the amendment) |
+| An upgrade of the tables makes a backup first | the change that adds the second table version |
 | After the cut-over no osq record is tracked by git | `rust-state-cutover`, a linter gate on tracked files |
 
 ## Consequences
@@ -299,3 +315,26 @@ queued. Each adds its tests to this ADR's `checks`:
   give the same safety without a second truth.
 - **Merging two machines' histories.** Change numbers, approvals and locks
   would need rules for every kind of conflict. A server is the simple answer.
+
+## Amendment, 2027-01-02
+
+The first version of the database is built. It is smaller than this decision,
+so that each step could be checked against the files. Nothing above is dropped.
+Until a later change builds a part, this table says what is true:
+
+| Section | The decision | The first version |
+| --- | --- | --- |
+| 2, 4 | Approved and archived plans are in the database, and a land adds no change folder | Only what is in `.run/` moves. Proposals, tasks and spec changes stay in git, on the change's branch and in the land commit |
+| 3 | The import or `osq init` writes the id to `osq.toml` | `osq import` prints the two lines, and a human adds them |
+| 3 | A command that would write from another clone is refused | Every command is refused there, because the two would also show different things |
+| 4 | Runs refuse a plan whose files differ from the sealed text | As today, by the hash in the approval |
+| 5 | State is a set of tables built from the events | A record is kept as the text its file had, next to the events |
+| 5 | The tables `osq query` reads are current after every event | The read model stays, and reads again each change that was written to |
+| 5 | A reader's place is an event number | It is still a byte offset. Each event also has its number |
+| 5 | A change's lock is a row | It is still a lock on the file `.run/delivery.lock` |
+| 5 | Plan texts and results are stored once, by hash | Results are stored as they are |
+| 6 | osq sets `osq.toml` and removes the files after an import | A human does both, in one ordinary commit |
+
+So the database alone makes no page faster. That comes with the tables that are
+always current. What the first version gives is a git history without osq's
+records, and a record and its event that are written together.
