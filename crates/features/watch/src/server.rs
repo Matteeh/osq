@@ -114,7 +114,11 @@ fn stop_server(setup: &Setup, server: &ServerRecord) -> Result<String, FeatureEr
 /// Refuses a port that cannot be bound on loopback.
 fn check_port(setup: &Setup, port: u16) -> Result<(), FeatureError> {
     let listener = TcpListener::bind(("127.0.0.1", port))
-        .map_err(|error| setup.failed(format!("cannot listen on 127.0.0.1:{port}: {error}")))?;
+        .map_err(|error| {
+            setup.failed(format!(
+                "cannot listen on 127.0.0.1:{port}: {error}; the server of another project may use it, so set another port under [serve.server] in osq.toml"
+            ))
+        })?;
     drop(listener);
     Ok(())
 }

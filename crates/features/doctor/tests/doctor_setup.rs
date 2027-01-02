@@ -99,7 +99,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
             ("PLANNER.md", "<planner>\n"),
             (".claude/commands/osq-plan.md", "<command>\n"),
         ],
-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing (run osq setup)",
+        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing; .opencode/agent/osq-planner.md is missing (run osq init)",
     },
     ManagedRow {
         name: "opencode-planner-missing",
@@ -109,7 +109,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
             ("PLANNER.md", "<planner>\n"),
             (".claude/commands/osq-plan.md", "<command>\n"),
         ],
-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing (run osq setup)",
+        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing; .opencode/agent/osq-planner.md is missing (run osq init)",
     },
     ManagedRow {
         name: "opencode-planner-valid",
@@ -119,6 +119,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
             ("PLANNER.md", "<planner>\n"),
             (".claude/commands/osq-plan.md", "<command>\n"),
             (".opencode/agent/osq-coder.md", "<agents>\n"),
+            (".opencode/agent/osq-planner.md", "Plan.\n"),
         ],
         line: "[ok] managed-blocks: managed blocks valid",
     },
@@ -126,7 +127,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
         name: "opencode-partial",
         config: Some("[executor]\nharness = \"opencode\""),
         files: &[(".opencode/agent/osq-coder.md", "<end>\n")],
-        line: "[fail] managed-blocks: AGENTS.md is missing; PLANNER.md is missing; .claude/commands/osq-plan.md is missing (run osq init); .opencode/agent/osq-coder.md has a partial managed block (run osq setup)",
+        line: "[fail] managed-blocks: AGENTS.md is missing; PLANNER.md is missing; .claude/commands/osq-plan.md is missing; .opencode/agent/osq-coder.md has a partial managed block; .opencode/agent/osq-planner.md is missing (run osq init)",
     },
     ManagedRow {
         name: "opencode-stale",
@@ -136,8 +137,9 @@ const MANAGED_ROWS: &[ManagedRow] = &[
             ("PLANNER.md", "<planner>\n"),
             (".claude/commands/osq-plan.md", "<command>\n"),
             (".opencode/agent/osq-coder.md", "<start>\nold\n<end>\n"),
+            (".opencode/agent/osq-planner.md", "Plan.\n"),
         ],
-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md has a stale managed block (run osq setup)",
+        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md has a stale managed block (run osq init)",
     },
 ];
 

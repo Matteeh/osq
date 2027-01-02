@@ -1,0 +1,44 @@
+---
+scope_resolver: 2
+scope_hash: sha256:0283c56773d8490b2f6ecccf3b469f770bbd6dc881f8d67c1da05ddddc5019b6
+exit_code: 0
+scope_files:
+  crates/features/doctor/src/doctor/managed.rs: sha256:ea2c92a9df12ca8b735495b4bdd043f443c29dc61f021ef9cd916774e367a090
+  crates/features/doctor/tests/doctor_setup.rs: sha256:48e2a164bab79e7328f531b6c5f56bf604aa9e46af0e3fbb58f64a0f14a72a66
+  crates/features/init/src/feature.rs: sha256:5103bee1a809cfe48a82b980c7451db3a54c04f4388b6da78d78b4ecbae12d78
+  crates/features/init/src/files.rs: sha256:cfb88f44669033f55619724ce1b6b11868d586405fa6fade8b35473b0a3b041a
+  crates/features/init/src/init.rs: sha256:028c7aa90846f890212e7c32b6fa9e0d8b6ac1f34487caf6f0514fe14ebc6b58
+  crates/features/init/src/lib.rs: sha256:f8dc0ff6608452b99f30f028c5b900aad97059933fe369383df15e5981a5efdf
+  crates/features/init/src/managed.rs: sha256:221ffa80b6684cbc9ddd457c466a10b7c56bece8d701804a4ab1f42175afcfba
+  crates/features/init/src/opencode.rs: sha256:439bbf1c35785a1d94fc87c14260e7ed3af09425623ee14f30b90c58204423ac
+  crates/features/init/src/opencode/coder.txt: sha256:879c25edbb2a6b433150d193136a181b5d1c836c2dd452408985088209f743a5
+  crates/features/init/src/opencode/planner.txt: sha256:33e09e1a23122a4c5580fa8ab7a6042937edd7bd80151c5931e7f8228e7f026c
+  crates/features/init/src/osq.toml: sha256:941e997f53608d177ba22967f071a0a7ff5b8cc963468571bd44afe58c821d45
+  crates/features/init/src/result.rs: sha256:311d9d51cbf88cb654d881d16cf977c60ed5f61381422faa8b73a73fc1045ae7
+  crates/features/init/src/scaffold.rs: sha256:b02623f6aa02a9cd47ea5481bcc44d7fefbf8582407c6acb441502f093728f46
+  crates/features/init/src/templates.rs: sha256:2b67e1b428418fe2ed2e84b1ce719ee3d6fa0ec15a87c26cd75ffa685b38da61
+  crates/features/init/tests/config_template.rs: sha256:d63ce6cee3fad1b6bd7713312c72cd38075cdd985d3ca61c95493ce99cc706ff
+  crates/features/init/tests/config_template_autopilot.rs: sha256:1dd49f180cb0a0b2fc16112eda91c696dab11e407afe7a16c946f48e2b95e5e0
+  crates/features/init/tests/config_template_format.rs: sha256:ecb640386082878c7aac51f9922d5c4d9b6da3b0c64713cfc2091b65810df036
+  crates/features/init/tests/config_template_gates.rs: sha256:611b1e0ee2e29690ec809d0b43b84345e37be9ef11cc78d07dda3b64e1ca0f9a
+  crates/features/init/tests/config_template_notices.rs: sha256:9248099782edfdddefc1ef6347e134b36ef4af01008c5f0f47361f63d8079ae4
+  crates/features/init/tests/config_template_retry.rs: sha256:ad30657c3a6e26d2d1de00b96a5585e1fbfd917971ef49e2ef408dfbda72239d
+  crates/features/init/tests/config_template_serve.rs: sha256:dc6af0551b7b700c461040142ac89fca7902cc7cc120a0ce269eb68743d20983
+  crates/features/init/tests/feature.rs: sha256:3fe02a2c64d11ddddd1c5e5df1342ba5a8c9ba216f30b19a02eaea242910df2e
+  crates/features/init/tests/fixtures/golden/again.txt: sha256:0541e7c8986123a5bfea5b15e3bf1c2c44a134f0ec4fd1f49f7de52858d6544d
+  crates/features/init/tests/fixtures/golden/cases.json: sha256:6ffbd7f4dcab3a1af43075b533932c5d102dc67a954817e24376f490cf38eb93
+  crates/features/init/tests/fixtures/golden/empty.txt: sha256:02b5ce3ce2f06ce4b443f18e9ceabceb0eebab980211def621a910a4e3d74b32
+  crates/features/init/tests/fixtures/golden/existing.txt: sha256:5725d0a7c8302ee9579621b84500028a4d1e7c55e38fbb5dfc60a6dd0e75b790
+  crates/features/init/tests/fixtures/golden/print-goldens.mjs.txt: sha256:01b1916fb463007cee31906caad76745a139ea089294fa3d63074f3d99dad2a7
+  crates/features/init/tests/fixtures/golden/refresh.txt: sha256:0360e74739137d0f1459021eab390fe92567f1eb8aeeb8889675e9af8500010e
+  crates/features/init/tests/fixtures/golden/rules-removed.txt: sha256:965983fa41abd20415846ec701c1cd496c3b69be60a71eea97ef3eabb02fe65f
+  crates/features/init/tests/fixtures/golden/stray-markers.txt: sha256:c2252aaa5f33c4c4e790d5d05586bbf5b4938df1b9c31d488bfbcbd6d18fa691
+  crates/features/init/tests/fixtures/golden/traceability-all.txt: sha256:8c400c1ad1783d2d7b7627583b906c8e5ac7bdee3a400144e93fade1e36dd721
+  crates/features/init/tests/fixtures/golden/traceability-list.txt: sha256:632ec54abc3fcddc3b9edec256248be5dd4a3f6480393b80dbf3eb60869bccb6
+  crates/features/init/tests/init_golden.rs: sha256:9820595afdac302eb9e6c9649a0ca039ed7ce14f6b12320b0299bf182f430b27
+  crates/features/init/tests/new_project.rs: sha256:fe0bfade8b4eee0dbca953adb5ce2f698c5e482475de9ca53d4a0ea32e3863ac
+  crates/features/init/tests/support/mod.rs: sha256:962ea75a24ef891a4539f43efcbd6df64f00c06f5eef0a420c3220ba33bb0920
+  crates/features/watch/src/server.rs: sha256:d6f48c506f4e0a0b1bcef194cbcbdaf974595d153f10fa043c07120be509459f
+  crates/features/watch/tests/server_service.rs: sha256:361735c747d476acc00f96e1ae0cba9dbad26f050ed358121ff7b59272ac1300
+---
+2027-01-02T17:15:02.119Z

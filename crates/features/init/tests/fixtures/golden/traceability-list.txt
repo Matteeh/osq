@@ -6,7 +6,6 @@ run 1:
   created  openspec/specs/
   created  openspec/changes/
   created  openspec/changes/archive/
-  created  .env.example
   created  openspec/config.yaml
   created  openspec/schemas/osq/schema.yaml
   created  openspec/schemas/osq/README.md
@@ -21,13 +20,16 @@ run 1:
   updated  .gitattributes (line endings)
 
 osq initialized successfully.
+
+Next:
+1. In osq.toml, name who plans and who builds: [planner] and [executor].
+2. Run osq init again when one of them is opencode, then osq doctor.
+3. Commit the new files, run osq server start and open the address it prints.
 tree:
 --- .claude/
 --- .claude/commands/
 --- .claude/commands/osq-plan.md
 "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
---- .env.example
-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
 --- .gitattributes
 "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
 --- AGENTS.md

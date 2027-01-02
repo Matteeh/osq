@@ -439,6 +439,10 @@ fn refused_port() {
         )),
         "{error}"
     );
+    assert!(
+        error.to_string().ends_with("; the server of another project may use it, so set another port under [serve.server] in osq.toml"),
+        "{error}"
+    );
     assert!(!case.root.join("fake-supervisor-started").exists());
     assert!(!case.watch_log().exists());
     assert!(!case.server_log().exists());

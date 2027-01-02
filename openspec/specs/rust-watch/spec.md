@@ -482,7 +482,7 @@ as "Watch records" writes the others, with exactly the keys `pid`, `startedAt`,
 `server start` SHALL refuse a live server, read with rust-storage "Server
 record", with `osq server is already running (pid <pid>). Log: <log>. Stop it
 with osq server stop`, and a port it cannot listen on with `cannot listen on
-127.0.0.1:<port>: <error>`, so that a start never says it runs when another
+127.0.0.1:<port>: <error>; the server of another project may use it, so set another port under [serve.server] in osq.toml`, so that a start never says it runs when another
 program has the port. Then, only when the project has neither a live service nor
 a live watcher, it SHALL do what `watch --background` does.
 

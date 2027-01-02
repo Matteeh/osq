@@ -49,7 +49,13 @@ impl Scaffold {
         if self.updated_gitattributes {
             text.push_str("  updated  .gitattributes (line endings)\n");
         }
-        text.push_str("\nosq initialized successfully.\n");
+        text.push_str(
+            "\nosq initialized successfully.\n\n\
+             Next:\n\
+             1. In osq.toml, name who plans and who builds: [planner] and [executor].\n\
+             2. Run osq init again when one of them is opencode, then osq doctor.\n\
+             3. Commit the new files, run osq server start and open the address it prints.\n",
+        );
         text
     }
 }

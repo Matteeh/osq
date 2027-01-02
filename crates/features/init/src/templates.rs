@@ -3,8 +3,28 @@
 /// The `osq.toml` text `init` writes.
 pub(crate) const CONFIG_TEMPLATE: &str = include_str!("osq.toml");
 
-/// TypeScript's `DEFAULT_ENV_EXAMPLE`, byte for byte.
-pub(crate) const ENV_EXAMPLE: &str = include_str!("../../../../templates/.env.example");
+/// The commented git settings of [`CONFIG_TEMPLATE`].
+const GIT_OFF: &str = "# [vcs]\n# enabled = false\n";
+
+/// The git settings of a project that is a git repository.
+const GIT_ON: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@noreply.invalid>\"\n";
+
+/// The `osq.toml` text for a project, with git on when it is a repository.
+///
+/// Implements: rust-init/init-git-settings
+pub(crate) fn config(repository: bool) -> String {
+    if repository {
+        CONFIG_TEMPLATE.replacen(GIT_OFF, GIT_ON, 1)
+    } else {
+        CONFIG_TEMPLATE.to_owned()
+    }
+}
+
+/// The start of opencode's agent for tasks, before the managed block.
+pub(crate) const OPENCODE_CODER: &str = include_str!("opencode/coder.txt");
+
+/// Opencode's agent for plans.
+pub(crate) const OPENCODE_PLANNER: &str = include_str!("opencode/planner.txt");
 
 /// The decisions folder's README.
 pub(crate) const DECISIONS_README: &str = include_str!("../../../../templates/decisions/README.md");

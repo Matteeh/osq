@@ -1,0 +1,806 @@
+diff --git a/crates/features/doctor/src/doctor/managed.rs b/crates/features/doctor/src/doctor/managed.rs
+index afe95173..ff906cc3 100644
+--- a/crates/features/doctor/src/doctor/managed.rs
++++ b/crates/features/doctor/src/doctor/managed.rs
+@@ -1,4 +1,4 @@
+-//! Doctor's managed-block check for the files `osq init` and `osq setup` write.
++//! Doctor's managed-block check for the files `osq init` writes.
+ //!
+ //! The line is pure text; only this module reads the project's setup files
+ //! (ADR 023). The canonical blocks are TypeScript's, copied byte for byte.
+@@ -13,8 +13,10 @@ use osq_kernel_config::{Config, Harness};
+ const START_MARKER: &str = "<!-- OSQ:START -->";
+ /// The marker every managed block closes with.
+ const END_MARKER: &str = "<!-- OSQ:END -->";
+-/// TypeScript's default opencode agent, held in code as it holds it (ADR 029).
+-const OPENCODE_AGENT: &str = "osq-coder";
++/// The opencode agent for tasks that `osq init` writes.
++const OPENCODE_CODER: &str = ".opencode/agent/osq-coder.md";
++/// The opencode agent for plans that `osq init` writes.
++const OPENCODE_PLANNER: &str = ".opencode/agent/osq-planner.md";
+ /// The managed files `osq init` writes, paired with their canonical blocks.
+ const MANAGED_FILES: [(&str, &str); 3] = [
+     ("AGENTS.md", AGENTS_BLOCK),
+@@ -43,30 +45,31 @@ pub(super) fn managed_blocks_line(root: &Path, config: &Config) -> String {
+             failures.push(failure);
+         }
+     }
+-    let setup_failure = opencode_failure(root, config);
+-    let mut groups = Vec::new();
+-    if !failures.is_empty() {
+-        groups.push(format!("{} (run osq init)", failures.join("; ")));
+-    }
+-    if let Some(failure) = setup_failure {
+-        groups.push(format!("{failure} (run osq setup)"));
+-    }
+-    if groups.is_empty() {
++    failures.extend(opencode_failures(root, config));
++    if failures.is_empty() {
+         return "[ok] managed-blocks: managed blocks valid".to_owned();
+     }
+-    format!("[fail] managed-blocks: {}", groups.join("; "))
++    format!(
++        "[fail] managed-blocks: {} (run osq init)",
++        failures.join("; ")
++    )
+ }
+ 
+-/// The opencode agent file's failure, or none when opencode is not configured
+-/// or its file is current.
++/// The failures of opencode's two agent files, none when opencode is not
++/// configured. The agent for plans has no managed block, so it only has to be
++/// there.
+ ///
+ /// Implements: rust-doctor/doctor-managed-blocks
+-fn opencode_failure(root: &Path, config: &Config) -> Option<String> {
++fn opencode_failures(root: &Path, config: &Config) -> Vec<String> {
+     if !opencode_configured(config) {
+-        return None;
++        return Vec::new();
++    }
++    let mut failures = Vec::new();
++    failures.extend(file_failure(root, OPENCODE_CODER, AGENTS_BLOCK));
++    if !root.join(OPENCODE_PLANNER).is_file() {
++        failures.push(format!("{OPENCODE_PLANNER} is missing"));
+     }
+-    let path = format!(".opencode/agent/{OPENCODE_AGENT}.md");
+-    file_failure(root, &path, AGENTS_BLOCK)
++    failures
+ }
+ 
+ /// Whether either the executor or the planner harness is opencode.
+diff --git a/crates/features/doctor/tests/doctor_setup.rs b/crates/features/doctor/tests/doctor_setup.rs
+index fac7b91e..e0ad3206 100644
+--- a/crates/features/doctor/tests/doctor_setup.rs
++++ b/crates/features/doctor/tests/doctor_setup.rs
+@@ -99,7 +99,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
+             ("PLANNER.md", "<planner>\n"),
+             (".claude/commands/osq-plan.md", "<command>\n"),
+         ],
+-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing (run osq setup)",
++        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing; .opencode/agent/osq-planner.md is missing (run osq init)",
+     },
+     ManagedRow {
+         name: "opencode-planner-missing",
+@@ -109,7 +109,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
+             ("PLANNER.md", "<planner>\n"),
+             (".claude/commands/osq-plan.md", "<command>\n"),
+         ],
+-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing (run osq setup)",
++        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md is missing; .opencode/agent/osq-planner.md is missing (run osq init)",
+     },
+     ManagedRow {
+         name: "opencode-planner-valid",
+@@ -119,6 +119,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
+             ("PLANNER.md", "<planner>\n"),
+             (".claude/commands/osq-plan.md", "<command>\n"),
+             (".opencode/agent/osq-coder.md", "<agents>\n"),
++            (".opencode/agent/osq-planner.md", "Plan.\n"),
+         ],
+         line: "[ok] managed-blocks: managed blocks valid",
+     },
+@@ -126,7 +127,7 @@ const MANAGED_ROWS: &[ManagedRow] = &[
+         name: "opencode-partial",
+         config: Some("[executor]\nharness = \"opencode\""),
+         files: &[(".opencode/agent/osq-coder.md", "<end>\n")],
+-        line: "[fail] managed-blocks: AGENTS.md is missing; PLANNER.md is missing; .claude/commands/osq-plan.md is missing (run osq init); .opencode/agent/osq-coder.md has a partial managed block (run osq setup)",
++        line: "[fail] managed-blocks: AGENTS.md is missing; PLANNER.md is missing; .claude/commands/osq-plan.md is missing; .opencode/agent/osq-coder.md has a partial managed block; .opencode/agent/osq-planner.md is missing (run osq init)",
+     },
+     ManagedRow {
+         name: "opencode-stale",
+@@ -136,8 +137,9 @@ const MANAGED_ROWS: &[ManagedRow] = &[
+             ("PLANNER.md", "<planner>\n"),
+             (".claude/commands/osq-plan.md", "<command>\n"),
+             (".opencode/agent/osq-coder.md", "<start>\nold\n<end>\n"),
++            (".opencode/agent/osq-planner.md", "Plan.\n"),
+         ],
+-        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md has a stale managed block (run osq setup)",
++        line: "[fail] managed-blocks: .opencode/agent/osq-coder.md has a stale managed block (run osq init)",
+     },
+ ];
+ 
+diff --git a/crates/features/init/src/lib.rs b/crates/features/init/src/lib.rs
+index df9e3c7f..7f2e45e6 100644
+--- a/crates/features/init/src/lib.rs
++++ b/crates/features/init/src/lib.rs
+@@ -7,6 +7,7 @@ mod feature;
+ mod files;
+ mod init;
+ mod managed;
++mod opencode;
+ mod result;
+ mod scaffold;
+ mod templates;
+diff --git a/crates/features/init/src/opencode.rs b/crates/features/init/src/opencode.rs
+new file mode 100644
+index 00000000..d82dd136
+--- /dev/null
++++ b/crates/features/init/src/opencode.rs
+@@ -0,0 +1,40 @@
++//! The agents opencode needs for osq, written when the config names opencode.
++
++use std::path::Path;
++
++use osq_core::{AGENTS_BLOCK, FeatureError, replace_managed_block};
++use osq_kernel_config::{Config, Harness};
++
++use crate::files::{read_text, write_file, write_or_refresh};
++use crate::result::Scaffold;
++use crate::templates::{OPENCODE_CODER, OPENCODE_PLANNER};
++
++/// The path of opencode's agent for tasks.
++const CODER_PATH: &str = ".opencode/agent/osq-coder.md";
++/// The path of opencode's agent for plans.
++const PLANNER_PATH: &str = ".opencode/agent/osq-planner.md";
++
++/// Writes both agents when opencode builds or plans, and keeps their rules:
++/// only the managed block of an agent that exists is refreshed.
++///
++/// # Errors
++///
++/// Returns a `Failed` init error when a file cannot be written.
++///
++/// Implements: rust-init/init-opencode-agents
++pub(crate) fn write_agents(
++    root: &Path,
++    config: &Config,
++    result: &mut Scaffold,
++) -> Result<(), FeatureError> {
++    if config.executor.harness != Harness::Opencode && config.planner.harness != Harness::Opencode {
++        return Ok(());
++    }
++    let path = root.join(CODER_PATH);
++    if let Some(current) = read_text(&path) {
++        write_file(&path, &replace_managed_block(&current, AGENTS_BLOCK))?;
++    }
++    let coder = format!("{OPENCODE_CODER}\n{AGENTS_BLOCK}\n");
++    write_or_refresh(root, CODER_PATH, &coder, false, result)?;
++    write_or_refresh(root, PLANNER_PATH, OPENCODE_PLANNER, false, result)
++}
+diff --git a/crates/features/init/src/opencode/coder.txt b/crates/features/init/src/opencode/coder.txt
+new file mode 100644
+index 00000000..4751d401
+--- /dev/null
++++ b/crates/features/init/src/opencode/coder.txt
+@@ -0,0 +1,20 @@
++---
++description: Autonomous task execution agent for osq
++mode: all
++permission:
++  read: allow
++  edit: allow
++  bash:
++    "*": allow
++    "git": deny
++    "git *": deny
++    "curl *": deny
++    "wget *": deny
++    "ssh *": deny
++    "scp *": deny
++    "sudo *": deny
++  glob: allow
++  grep: allow
++  webfetch: deny
++  websearch: deny
++---
+diff --git a/crates/features/init/src/opencode/planner.txt b/crates/features/init/src/opencode/planner.txt
+new file mode 100644
+index 00000000..f5bab010
+--- /dev/null
++++ b/crates/features/init/src/opencode/planner.txt
+@@ -0,0 +1,31 @@
++---
++description: Interactive planning agent for osq
++mode: all
++permission:
++  read: allow
++  edit: allow
++  glob: allow
++  grep: allow
++  bash:
++    "*": deny
++    "osq lint*": allow
++    "pnpm osq lint*": allow
++    "npx osq lint*": allow
++    "osq spec*": allow
++    "pnpm osq spec*": allow
++    "npx osq spec*": allow
++    "*;*": deny
++    "*&*": deny
++    "*|*": deny
++    "*>*": deny
++    "*<*": deny
++    "*`*": deny
++    "*$(*": deny
++    "*\n*": deny
++  webfetch: deny
++  websearch: deny
++---
++
++Follow PLANNER.md strictly for change planning rules and procedure.
++Writes are expected only under openspec/changes/<id>/.
++The only shell commands you may run are `osq lint <slug>` and `osq spec`.
+diff --git a/crates/features/init/src/osq.toml b/crates/features/init/src/osq.toml
+index b3e05ba7..c3b20f3a 100644
+--- a/crates/features/init/src/osq.toml
++++ b/crates/features/init/src/osq.toml
+@@ -31,7 +31,10 @@ harness = "pi"
+ 
+ ## [planner] names the harness, model and agent that plan a change. Its
+ ## harness and model are required when the table is present, so none is set
+-## here; planner.agent follows the harness when it is unset.
++## here; planner.agent follows the harness when it is unset. Such as:
++## [planner]
++## harness = "claude"
++## model = "claude-sonnet-5-6"
+ 
+ ## [validator] judges each change at archive. validator.enabled defaults to
+ ## true and validator.timeoutSeconds to 900. validator.harness and
+diff --git a/crates/features/init/src/result.rs b/crates/features/init/src/result.rs
+index 0fba1cf7..54cdbe27 100644
+--- a/crates/features/init/src/result.rs
++++ b/crates/features/init/src/result.rs
+@@ -49,7 +49,13 @@ impl Scaffold {
+         if self.updated_gitattributes {
+             text.push_str("  updated  .gitattributes (line endings)\n");
+         }
+-        text.push_str("\nosq initialized successfully.\n");
++        text.push_str(
++            "\nosq initialized successfully.\n\n\
++             Next:\n\
++             1. In osq.toml, name who plans and who builds: [planner] and [executor].\n\
++             2. Run osq init again when one of them is opencode, then osq doctor.\n\
++             3. Commit the new files, run osq server start and open the address it prints.\n",
++        );
+         text
+     }
+ }
+diff --git a/crates/features/init/src/scaffold.rs b/crates/features/init/src/scaffold.rs
+index 52c13e50..10ad7fd3 100644
+--- a/crates/features/init/src/scaffold.rs
++++ b/crates/features/init/src/scaffold.rs
+@@ -7,6 +7,7 @@ use osq_kernel_config::Config;
+ 
+ use crate::files::{create_dir, exists, has_other_markdown, write_or_refresh};
+ use crate::managed;
++use crate::opencode;
+ use crate::result::Scaffold;
+ use crate::templates;
+ 
+@@ -34,7 +35,7 @@ const DECISIONS_STARTER: &str = "decisions/000-how-this-project-is-built.md";
+ pub(crate) fn run(root: &Path, refresh: bool, config: &Config) -> Result<Scaffold, FeatureError> {
+     let mut result = Scaffold::default();
+     write_dirs(root, &mut result)?;
+-    write_base_files(root, &mut result)?;
++    write_config(root, &mut result)?;
+     write_schema(root, refresh, &mut result)?;
+     write_decisions(root, &mut result)?;
+     write_blocks(root, config, &mut result)?;
+@@ -53,15 +54,10 @@ fn write_dirs(root: &Path, result: &mut Scaffold) -> Result<(), FeatureError> {
+     Ok(())
+ }
+ 
+-/// Writes the config file and `.env.example`.
+-fn write_base_files(root: &Path, result: &mut Scaffold) -> Result<(), FeatureError> {
+-    for (relative, text) in [
+-        ("osq.toml", templates::CONFIG_TEMPLATE),
+-        (".env.example", templates::ENV_EXAMPLE),
+-    ] {
+-        write_or_refresh(root, relative, text, false, result)?;
+-    }
+-    Ok(())
++/// Writes the config file, with git on in a git repository.
++fn write_config(root: &Path, result: &mut Scaffold) -> Result<(), FeatureError> {
++    let text = templates::config(exists(&root.join(".git")));
++    write_or_refresh(root, "osq.toml", &text, false, result)
+ }
+ 
+ /// Writes the embedded schema files, refreshing them when asked.
+@@ -103,5 +99,6 @@ fn write_blocks(root: &Path, config: &Config, result: &mut Scaffold) -> Result<(
+     managed::write_gitattributes(root, result)?;
+     managed::write_planner(root)?;
+     managed::write_claude_and_record(root, result)?;
++    opencode::write_agents(root, config, result)?;
+     managed::write_traceability(root, config.traceability.scope().as_deref())
+ }
+diff --git a/crates/features/init/src/templates.rs b/crates/features/init/src/templates.rs
+index a99c9abe..45ff42dc 100644
+--- a/crates/features/init/src/templates.rs
++++ b/crates/features/init/src/templates.rs
+@@ -3,8 +3,28 @@
+ /// The `osq.toml` text `init` writes.
+ pub(crate) const CONFIG_TEMPLATE: &str = include_str!("osq.toml");
+ 
+-/// TypeScript's `DEFAULT_ENV_EXAMPLE`, byte for byte.
+-pub(crate) const ENV_EXAMPLE: &str = include_str!("../../../../templates/.env.example");
++/// The commented git settings of [`CONFIG_TEMPLATE`].
++const GIT_OFF: &str = "# [vcs]\n# enabled = false\n";
++
++/// The git settings of a project that is a git repository.
++const GIT_ON: &str = "[vcs]\nenabled = true\nauthor = \"osq <osq@noreply.invalid>\"\n";
++
++/// The `osq.toml` text for a project, with git on when it is a repository.
++///
++/// Implements: rust-init/init-git-settings
++pub(crate) fn config(repository: bool) -> String {
++    if repository {
++        CONFIG_TEMPLATE.replacen(GIT_OFF, GIT_ON, 1)
++    } else {
++        CONFIG_TEMPLATE.to_owned()
++    }
++}
++
++/// The start of opencode's agent for tasks, before the managed block.
++pub(crate) const OPENCODE_CODER: &str = include_str!("opencode/coder.txt");
++
++/// Opencode's agent for plans.
++pub(crate) const OPENCODE_PLANNER: &str = include_str!("opencode/planner.txt");
+ 
+ /// The decisions folder's README.
+ pub(crate) const DECISIONS_README: &str = include_str!("../../../../templates/decisions/README.md");
+diff --git a/crates/features/init/tests/fixtures/golden/again.txt b/crates/features/init/tests/fixtures/golden/again.txt
+index d8c2f0a5..56c16249 100644
+--- a/crates/features/init/tests/fixtures/golden/again.txt
++++ b/crates/features/init/tests/fixtures/golden/again.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,9 +20,13 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ run 2:
+   exists   osq.toml
+-  exists   .env.example
+   exists   openspec/config.yaml
+   exists   openspec/schemas/osq/schema.yaml
+   exists   openspec/schemas/osq/README.md
+@@ -36,13 +39,16 @@ run 2:
+   updated  AGENTS.md (refreshed managed block)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/empty.txt b/crates/features/init/tests/fixtures/golden/empty.txt
+index a3058a25..39fd72ad 100644
+--- a/crates/features/init/tests/fixtures/golden/empty.txt
++++ b/crates/features/init/tests/fixtures/golden/empty.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,13 +20,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/existing.txt b/crates/features/init/tests/fixtures/golden/existing.txt
+index 3c3e6302..8d96989c 100644
+--- a/crates/features/init/tests/fixtures/golden/existing.txt
++++ b/crates/features/init/tests/fixtures/golden/existing.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,13 +20,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n\n*.png binary\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/refresh.txt b/crates/features/init/tests/fixtures/golden/refresh.txt
+index 15d6504a..4941bfbf 100644
+--- a/crates/features/init/tests/fixtures/golden/refresh.txt
++++ b/crates/features/init/tests/fixtures/golden/refresh.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,9 +20,13 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ run 2:
+   exists   osq.toml
+-  exists   .env.example
+   exists   decisions/README.md
+   exists   decisions/000-how-this-project-is-built.md
+   exists   .claude/commands/osq-plan.md
+@@ -36,13 +39,16 @@ run 2:
+   updated  AGENTS.md (refreshed managed block)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/rules-removed.txt b/crates/features/init/tests/fixtures/golden/rules-removed.txt
+index c1eb4ed5..2551f16f 100644
+--- a/crates/features/init/tests/fixtures/golden/rules-removed.txt
++++ b/crates/features/init/tests/fixtures/golden/rules-removed.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -22,13 +21,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/stray-markers.txt b/crates/features/init/tests/fixtures/golden/stray-markers.txt
+index e3c1adf3..e51da7b0 100644
+--- a/crates/features/init/tests/fixtures/golden/stray-markers.txt
++++ b/crates/features/init/tests/fixtures/golden/stray-markers.txt
+@@ -7,7 +7,6 @@ run 1:
+   created  openspec/changes/
+   created  openspec/changes/archive/
+   created  osq.toml
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,13 +20,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n*.png binary\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/traceability-all.txt b/crates/features/init/tests/fixtures/golden/traceability-all.txt
+index 2dcfeb2c..6284d3f6 100644
+--- a/crates/features/init/tests/fixtures/golden/traceability-all.txt
++++ b/crates/features/init/tests/fixtures/golden/traceability-all.txt
+@@ -6,7 +6,6 @@ run 1:
+   created  openspec/specs/
+   created  openspec/changes/
+   created  openspec/changes/archive/
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -20,13 +19,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/fixtures/golden/traceability-list.txt b/crates/features/init/tests/fixtures/golden/traceability-list.txt
+index 75af9379..56b965c2 100644
+--- a/crates/features/init/tests/fixtures/golden/traceability-list.txt
++++ b/crates/features/init/tests/fixtures/golden/traceability-list.txt
+@@ -6,7 +6,6 @@ run 1:
+   created  openspec/specs/
+   created  openspec/changes/
+   created  openspec/changes/archive/
+-  created  .env.example
+   created  openspec/config.yaml
+   created  openspec/schemas/osq/schema.yaml
+   created  openspec/schemas/osq/README.md
+@@ -21,13 +20,16 @@ run 1:
+   updated  .gitattributes (line endings)
+ 
+ osq initialized successfully.
++
++Next:
++1. In osq.toml, name who plans and who builds: [planner] and [executor].
++2. Run osq init again when one of them is opencode, then osq doctor.
++3. Commit the new files, run osq server start and open the address it prints.
+ tree:
+ --- .claude/
+ --- .claude/commands/
+ --- .claude/commands/osq-plan.md
+ "# Plan a change with osq\n\n<!-- OSQ:START -->\n# Plan change $ARGUMENTS\n\nFind the change folder under `openspec/changes/` for `$ARGUMENTS`, then read\nits `plan-prompt.md` and follow it exactly.\n\n- Write only inside that change folder.\n- Run `osq lint $ARGUMENTS` and fix every finding before you finish.\n- Never run `osq approve`; a human owns that gate.\n<!-- OSQ:END -->\n"
+---- .env.example
+-"OSQ_HARNESS=pi\n# GEMINI_API_KEY=\n# ANTHROPIC_API_KEY=\n\n# Codex CLI (optional): select it with OSQ_HARNESS=codex here, or with\n# harness: 'codex' in osq.config.ts. An explicit harness in osq.config.ts wins\n# over this environment fallback. Codex needs no generated config or credentials.\n# CODEX_PATH=/path/to/codex        # binary: codex.bin -> CODEX_PATH -> codex\n# OSQ_MODEL=<your-codex-model>     # model: codex.model -> OSQ_MODEL (Codex executor) -> native\n# codex.effort in osq.config.ts sets reasoning effort; the default is native.\n\n# agy needs agy: { dangerouslySkipPermissions: true } in osq.config.ts to run headless; without it osq watch refuses to start.\n"
+ --- .gitattributes
+ "# OSQ:GITATTRIBUTES:START\n* text=auto\n# OSQ:GITATTRIBUTES:END\n"
+ --- AGENTS.md
+diff --git a/crates/features/init/tests/new_project.rs b/crates/features/init/tests/new_project.rs
+new file mode 100644
+index 00000000..d82548d5
+--- /dev/null
++++ b/crates/features/init/tests/new_project.rs
+@@ -0,0 +1,130 @@
++//! Proves what `init` prepares for a git repository and for opencode.
++
++mod support;
++
++use std::fs;
++use std::path::Path;
++
++use osq_core::{AGENTS_BLOCK, Feature, Invocation};
++use osq_feature_init::InitFeature;
++use osq_kernel_config::load_config;
++
++use support::Scratch;
++
++/// The agent for tasks.
++const CODER: &str = ".opencode/agent/osq-coder.md";
++/// The agent for plans.
++const PLANNER: &str = ".opencode/agent/osq-planner.md";
++
++/// Runs `init` and gives its output.
++fn init(root: &Path) -> String {
++    InitFeature::new()
++        .run(&Invocation::new(root, "init", Vec::new()))
++        .expect("init runs")
++        .text
++}
++
++/// Proves git is on in a repository, and off elsewhere.
++///
++/// Covers: rust-init/init-in-a-git-repository
++#[test]
++fn init_in_a_git_repository() {
++    let plain = Scratch::new("git-off");
++    init(&plain.path);
++    let off = load_config(&plain.path).expect("the config reads");
++    assert!(!off.vcs.enabled);
++
++    let repository = Scratch::new("git-on");
++    fs::create_dir(repository.path.join(".git")).expect("the folder is created");
++    init(&repository.path);
++    let on = load_config(&repository.path).expect("the config reads");
++    assert!(on.vcs.enabled);
++    assert_eq!(on.vcs.author.as_deref(), Some("osq <osq@noreply.invalid>"));
++    let differs: Vec<String> = fs::read_to_string(repository.path.join("osq.toml"))
++        .expect("the config reads")
++        .lines()
++        .filter(|line| {
++            !include_str!("../src/osq.toml")
++                .lines()
++                .any(|old| old == *line)
++        })
++        .map(str::to_owned)
++        .collect();
++    assert_eq!(
++        differs,
++        [
++            "[vcs]",
++            "enabled = true",
++            "author = \"osq <osq@noreply.invalid>\""
++        ]
++    );
++}
++
++/// Proves both agents are written once opencode builds or plans.
++///
++/// Covers: rust-init/init-for-opencode
++#[test]
++fn init_for_opencode() {
++    let none = Scratch::new("opencode-none");
++    init(&none.path);
++    assert!(!none.path.join(".opencode").exists());
++
++    for (name, toml) in [
++        ("builds", "[executor]\nharness = \"opencode\"\n"),
++        (
++            "plans",
++            "[planner]\nharness = \"opencode\"\nmodel = \"m\"\n",
++        ),
++    ] {
++        let scratch = Scratch::new(&format!("opencode-{name}"));
++        support::write(&scratch.path, "osq.toml", toml);
++        let text = init(&scratch.path);
++        for path in [CODER, PLANNER] {
++            assert!(
++                text.contains(&format!("  created  {path}\n")),
++                "{name}: {text}"
++            );
++        }
++        let coder = fs::read_to_string(scratch.path.join(CODER)).expect("the agent reads");
++        assert!(coder.starts_with("---\ndescription: "), "{name}");
++        assert!(coder.contains("    \"git *\": deny\n"), "{name}");
++        assert!(
++            coder.ends_with(&format!("---\n\n{AGENTS_BLOCK}\n")),
++            "{name}"
++        );
++        let planner = fs::read_to_string(scratch.path.join(PLANNER)).expect("the agent reads");
++        assert!(planner.contains("    \"*\": deny\n"), "{name}");
++        assert!(planner.contains("    \"osq lint*\": allow\n"), "{name}");
++    }
++}
++
++/// Proves an agent a person changed keeps its rules.
++///
++/// Covers: rust-init/init-keeps-an-agent-s-own-rules
++#[test]
++fn init_keeps_an_agents_own_rules() {
++    let scratch = Scratch::new("opencode-kept");
++    support::write(
++        &scratch.path,
++        "osq.toml",
++        "[executor]\nharness = \"opencode\"\n",
++    );
++    support::write(
++        &scratch.path,
++        CODER,
++        "---\nmine: yes\n---\n<!-- OSQ:START -->\nold\n<!-- OSQ:END -->\n",
++    );
++    support::write(&scratch.path, PLANNER, "My planner.\n");
++    let text = init(&scratch.path);
++    for path in [CODER, PLANNER] {
++        assert!(text.contains(&format!("  exists   {path}\n")), "{text}");
++    }
++    assert_eq!(
++        fs::read_to_string(scratch.path.join(CODER)).expect("the agent reads"),
++        format!("---\nmine: yes\n---\n{AGENTS_BLOCK}\n")
++    );
++    assert_eq!(
++        fs::read_to_string(scratch.path.join(PLANNER)).expect("the agent reads"),
++        "My planner.\n"
++    );
++}
+diff --git a/crates/features/watch/src/server.rs b/crates/features/watch/src/server.rs
+index 63d229c4..145a78c7 100644
+--- a/crates/features/watch/src/server.rs
++++ b/crates/features/watch/src/server.rs
+@@ -114,7 +114,11 @@ fn stop_server(setup: &Setup, server: &ServerRecord) -> Result<String, FeatureEr
+ /// Refuses a port that cannot be bound on loopback.
+ fn check_port(setup: &Setup, port: u16) -> Result<(), FeatureError> {
+     let listener = TcpListener::bind(("127.0.0.1", port))
+-        .map_err(|error| setup.failed(format!("cannot listen on 127.0.0.1:{port}: {error}")))?;
++        .map_err(|error| {
++            setup.failed(format!(
++                "cannot listen on 127.0.0.1:{port}: {error}; the server of another project may use it, so set another port under [serve.server] in osq.toml"
++            ))
++        })?;
+     drop(listener);
+     Ok(())
+ }
+diff --git a/crates/features/watch/tests/server_service.rs b/crates/features/watch/tests/server_service.rs
+index f4d0bd15..791921a2 100644
+--- a/crates/features/watch/tests/server_service.rs
++++ b/crates/features/watch/tests/server_service.rs
+@@ -439,6 +439,10 @@ fn refused_port() {
+         )),
+         "{error}"
+     );
++    assert!(
++        error.to_string().ends_with("; the server of another project may use it, so set another port under [serve.server] in osq.toml"),
++        "{error}"
++    );
+     assert!(!case.root.join("fake-supervisor-started").exists());
+     assert!(!case.watch_log().exists());
+     assert!(!case.server_log().exists());

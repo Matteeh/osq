@@ -7,6 +7,7 @@ mod feature;
 mod files;
 mod init;
 mod managed;
+mod opencode;
 mod result;
 mod scaffold;
 mod templates;

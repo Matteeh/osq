@@ -31,7 +31,10 @@ harness = "pi"
 
 ## [planner] names the harness, model and agent that plan a change. Its
 ## harness and model are required when the table is present, so none is set
-## here; planner.agent follows the harness when it is unset.
+## here; planner.agent follows the harness when it is unset. Such as:
+## [planner]
+## harness = "claude"
+## model = "claude-sonnet-5-6"
 
 ## [validator] judges each change at archive. validator.enabled defaults to
 ## true and validator.timeoutSeconds to 900. validator.harness and

@@ -51,7 +51,9 @@ text>)` and write nothing. Any write that fails SHALL fail with
 `init` SHALL do what TypeScript's `scaffoldProject` in
 `src/core/foundation/init.ts` does under the loaded config, in its order,
 with these differences only: the config file is `osq.toml`, written from
-the text "Init config file" gives, where TypeScript writes `osq.config.ts`;
+the text "Init config file" and "Init git settings" give, where TypeScript writes `osq.config.ts`;
+no `.env.example` is written, because no Rust command reads a `.env` file;
+"Init opencode agents" is done after step 5's plan command; the output ends with what to do next;
 the decisions folder is `decisions`; and the traceability scope comes from
 rust-config's `TraceabilityConfig::scope()`.
 
@@ -59,9 +61,8 @@ rust-config's `TraceabilityConfig::scope()`.
    `openspec/schemas/osq/templates`, `openspec/specs`, `openspec/changes`
    and `openspec/changes/archive` that does not exist is made and listed as
    created.
-2. `osq.toml` and `.env.example` are written when missing, and listed as
-   created, or else listed as existing. `.env.example` holds TypeScript's
-   `DEFAULT_ENV_EXAMPLE` byte for byte.
+2. `osq.toml` is written when missing, and listed as created, or else listed
+   as existing.
 3. `openspec/config.yaml`, `openspec/schemas/osq/schema.yaml`,
    `openspec/schemas/osq/README.md` and the three files under
    `openspec/schemas/osq/templates/` (`proposal.md`, `spec.md`, `tasks.md`)
@@ -100,16 +101,26 @@ steps above give it and each line followed by a newline; then
 `  updated  AGENTS.md (refreshed managed block)\n`, always; then
 `  updated  AGENTS.md (project rules)\n` when the rules block changed
 `AGENTS.md`; then `  updated  .gitattributes (line endings)\n` when
-`.gitattributes` was written; then `\nosq initialized successfully.\n`.
+`.gitattributes` was written; then `\nosq initialized successfully.\n` and these lines, each followed by a newline:
+
+```
+
+Next:
+1. In osq.toml, name who plans and who builds: [planner] and [executor].
+2. Run osq init again when one of them is opencode, then osq doctor.
+3. Commit the new files, run osq server start and open the address it prints.
+```
+
 Paths are relative to the root and written with `/`.
 
 #### Scenario: Init equals TypeScript's
 - **WHEN** a test runs each case of `crates/features/init/tests/fixtures/golden/cases.json`, a copy of `openspec/changes/349-rust-init-command/golden/`, on a new empty scratch folder: it writes the case's `files`, and its `toml` to `osq.toml` when it has one, then for each run writes the run's `before` files and runs `InitFeature::new()` with `init` and the run's arguments
-- **THEN** each run gives an `Output` whose text is the case's golden `run <n>:` section followed by `\n`, and the folder's tree equals the golden's `tree:` section, where the file `osq.toml` holds the case's `toml`, or, without one, the text "Init config file" gives; the goldens were printed by `print-goldens.mjs.txt` from TypeScript's `dist`
+- **THEN** each run gives an `Output` whose text is the case's golden `run <n>:` section followed by `\n`, and the folder's tree equals the golden's `tree:` section, where the file `osq.toml` holds the case's `toml`, or, without one, the text "Init config file" gives; the goldens were printed by `print-goldens.mjs.txt` from TypeScript's `dist`, and then changed by hand where this requirement differs from it
 
 ### Requirement: Init config file
 The `osq.toml` that `init` writes SHALL be the committed text
-`crates/features/init/src/osq.toml`. Each of its lines is one of:
+`crates/features/init/src/osq.toml`, with the lines "Init git settings" changes
+in a git repository. Each of its lines is one of:
 
 - a setting: TOML, active as written. The settings are `maxConcurrency = 1`
   at the top, and `harness = "pi"` under `[executor]`, the values
@@ -169,3 +180,32 @@ settings" keys commented out with their defaults.
 #### Scenario: Config template lists the notices
 - **WHEN** a test reads the lines of `crates/features/init/src/osq.toml` from `# [notices]` up to the next empty line or the end of the file
 - **THEN** they are `# [notices]`, `# maxShown = 5`, `# maxTasks = 6`, `# maxResolvedFiles = 15`, `# quickTasks = 2`, `# quickRequirements = 3`, `# wideUses = 10` and `# rulePaths = []`, in that order, they come after the line `# [serve]`, and the line just before them is `## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, what a plan that needs only a quick look may hold, how many parts make a part widely used, and which paths besides osq's own rule files hold rules.`
+
+### Requirement: Init git settings
+In a root that holds `.git`, the `osq.toml` that `init` writes SHALL have git
+on, because the server lands changes and starts planners through git: its lines
+`# [vcs]` and `# enabled = false` are `[vcs]`, `enabled = true` and
+`author = "osq <osq@noreply.invalid>"` instead. An `osq.toml` that exists is not
+changed.
+
+#### Scenario: Init in a git repository
+- **WHEN** `init` runs in an empty folder, and in one that holds the folder `.git`
+- **THEN** git is off in the first project's config; in the second it is on with the author `osq <osq@noreply.invalid>`, and only those three lines of its `osq.toml` are not in the committed text
+
+### Requirement: Init opencode agents
+When `osq.toml` names `opencode` for `[executor]` or `[planner]`, `init` SHALL
+write the two agents that opencode runs for osq, and list each as created or
+existing: `.opencode/agent/osq-coder.md`, TypeScript's
+`OPENCODE_AGENT_TEMPLATE` with rust-core's `AGENTS_BLOCK`, and
+`.opencode/agent/osq-planner.md`, its `OPENCODE_PLANNER_AGENT_TEMPLATE`. The
+first denies git, downloads and `sudo`, and the second every command but
+`osq lint` and `osq spec`. Of an agent that exists, only the managed block SHALL
+change, so a person's own rules stay.
+
+#### Scenario: Init for opencode
+- **WHEN** `init` runs with no `osq.toml`, with one whose executor is `opencode`, and with one whose planner is
+- **THEN** the first writes no `.opencode`, and the other two list both agents as created; the agent for tasks starts with its settings, denies `git *` and ends with the managed block, and the agent for plans denies `*` and allows `osq lint*`
+
+#### Scenario: Init keeps an agent's own rules
+- **WHEN** `init` runs with the executor `opencode` in a project whose agent for tasks has its own settings and an old managed block, and whose agent for plans is another text
+- **THEN** both are listed as existing, the first has its own settings and the current block, and the second is not changed

@@ -1,4 +1,4 @@
-//! Doctor's managed-block check for the files `osq init` and `osq setup` write.
+//! Doctor's managed-block check for the files `osq init` writes.
 //!
 //! The line is pure text; only this module reads the project's setup files
 //! (ADR 023). The canonical blocks are TypeScript's, copied byte for byte.
@@ -13,8 +13,10 @@ use osq_kernel_config::{Config, Harness};
 const START_MARKER: &str = "<!-- OSQ:START -->";
 /// The marker every managed block closes with.
 const END_MARKER: &str = "<!-- OSQ:END -->";
-/// TypeScript's default opencode agent, held in code as it holds it (ADR 029).
-const OPENCODE_AGENT: &str = "osq-coder";
+/// The opencode agent for tasks that `osq init` writes.
+const OPENCODE_CODER: &str = ".opencode/agent/osq-coder.md";
+/// The opencode agent for plans that `osq init` writes.
+const OPENCODE_PLANNER: &str = ".opencode/agent/osq-planner.md";
 /// The managed files `osq init` writes, paired with their canonical blocks.
 const MANAGED_FILES: [(&str, &str); 3] = [
     ("AGENTS.md", AGENTS_BLOCK),
@@ -43,30 +45,31 @@ pub(super) fn managed_blocks_line(root: &Path, config: &Config) -> String {
             failures.push(failure);
         }
     }
-    let setup_failure = opencode_failure(root, config);
-    let mut groups = Vec::new();
-    if !failures.is_empty() {
-        groups.push(format!("{} (run osq init)", failures.join("; ")));
-    }
-    if let Some(failure) = setup_failure {
-        groups.push(format!("{failure} (run osq setup)"));
-    }
-    if groups.is_empty() {
+    failures.extend(opencode_failures(root, config));
+    if failures.is_empty() {
         return "[ok] managed-blocks: managed blocks valid".to_owned();
     }
-    format!("[fail] managed-blocks: {}", groups.join("; "))
+    format!(
+        "[fail] managed-blocks: {} (run osq init)",
+        failures.join("; ")
+    )
 }
 
-/// The opencode agent file's failure, or none when opencode is not configured
-/// or its file is current.
+/// The failures of opencode's two agent files, none when opencode is not
+/// configured. The agent for plans has no managed block, so it only has to be
+/// there.
 ///
 /// Implements: rust-doctor/doctor-managed-blocks
-fn opencode_failure(root: &Path, config: &Config) -> Option<String> {
+fn opencode_failures(root: &Path, config: &Config) -> Vec<String> {
     if !opencode_configured(config) {
-        return None;
+        return Vec::new();
     }
-    let path = format!(".opencode/agent/{OPENCODE_AGENT}.md");
-    file_failure(root, &path, AGENTS_BLOCK)
+    let mut failures = Vec::new();
+    failures.extend(file_failure(root, OPENCODE_CODER, AGENTS_BLOCK));
+    if !root.join(OPENCODE_PLANNER).is_file() {
+        failures.push(format!("{OPENCODE_PLANNER} is missing"));
+    }
+    failures
 }
 
 /// Whether either the executor or the planner harness is opencode.
