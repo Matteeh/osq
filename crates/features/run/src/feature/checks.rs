@@ -7,7 +7,7 @@ use osq_core::FeatureError;
 use osq_core::event::RegressionReason;
 use osq_kernel_config::Config;
 use osq_kernel_specs::{parse_frontmatter, read_task_file};
-use osq_kernel_storage::{ChangeEntry, ChangeState, StateRecord, is_state_path};
+use osq_kernel_storage::{ChangeEntry, ChangeState, StateRecord, StateTask, is_state_path};
 use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
 
 use super::{commit, halt, scope};
@@ -75,10 +75,12 @@ fn commit_pending(
     config: &Config,
 ) -> Result<(), FeatureError> {
     let status = vcs.status().map_err(|error| failed(error.to_string()))?;
-    let change = scope::relative(root, &entry.path);
-    let state = ChangeState::at(&entry.path);
-    for task in pending_done(&status, &change) {
-        let text = state.read(StateRecord::Done(&task)).unwrap_or_default();
+    for task in commit::pending(root, entry, &status, |task| {
+        matches!(task, StateTask::Done(_))
+    }) {
+        let text = ChangeState::at(&entry.path)
+            .read(StateRecord::Done(&task))
+            .unwrap_or_default();
         if manual(&text) {
             continue;
         }
@@ -87,16 +89,6 @@ fn commit_pending(
         commit::verified(root, entry, &task, &task_file, config)?;
     }
     Ok(())
-}
-
-/// The done marker tasks status lists as untracked or added, in task order.
-///
-/// Implements: rust-run/worktree-checks
-fn pending_done(status: &[StatusEntry], change: &str) -> Vec<String> {
-    scope::pending(status, change, |record| match record {
-        StateRecord::Done(task) => Some(task),
-        _ => None,
-    })
 }
 
 /// Whether a done marker's frontmatter holds `manual: true`.

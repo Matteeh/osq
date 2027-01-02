@@ -5,7 +5,9 @@ use std::fmt;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
+use super::commits::FOLDER;
 use crate::files::{Database, is_working, paths_on_disk};
 use crate::read::list_changes;
 
@@ -95,6 +97,10 @@ fn copy(database: &Database, change: &str, path: &str, file: &Path) -> io::Resul
     database.write(change, path, &bytes, fs::metadata(file)?.modified()?)?;
     if database.read(change, path)? != bytes {
         return Err(io::Error::other("the database gives other bytes back"));
+    }
+    if path.starts_with("done/") || path.starts_with("dead/") {
+        // Files were committed with their task, so the task's commit was made.
+        database.write(change, &format!("{FOLDER}/{path}"), b"", SystemTime::now())?;
     }
     Ok(())
 }

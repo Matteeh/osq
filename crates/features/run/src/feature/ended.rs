@@ -9,7 +9,7 @@ use osq_kernel_specs::read_task_file;
 use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
-use super::{catch_up, commit, dead, done, events, scope};
+use super::{catch_up, commit, dead, done, events};
 
 /// The ending a task's marker names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,12 +83,11 @@ fn commit_missing(
 ) -> Result<(), FeatureError> {
     let vcs = GitVcs::new(root).with_timeouts(&config.timeouts);
     let status = vcs.status().map_err(|error| failed(error.to_string()))?;
-    let change = scope::relative(root, &entry.path);
-    let marker = match ending {
-        Ending::Done => StateRecord::Done(task).path_in(&change),
-        Ending::Dead(_) => StateRecord::Dead(task).path_in(&change),
+    let record = match ending {
+        Ending::Done => StateRecord::Done(task),
+        Ending::Dead(_) => StateRecord::Dead(task),
     };
-    if !status.iter().any(|entry| entry.path == marker) {
+    if !commit::is_missing(root, entry, &status, record) {
         return Ok(());
     }
     match ending {

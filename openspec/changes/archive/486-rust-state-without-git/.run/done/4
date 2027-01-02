@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: sha256:1689991067b798960607adb030644acd22b24ecd56e54c8f8e97e4403388c3fc
+exit_code: 0
+scope_files:
+  crates/features/approve/src/approve/stack/approve.rs: sha256:24486327c9e899867de06d3b519a8982db0087d8107bab3307e443b07fafad40
+  crates/features/approve/tests/approve_on_database.rs: sha256:67eabfe72d64737a4286abb89a3c505f47f339417a212de6e5d7e6568c850a11
+---
+2027-01-02T14:59:42.113Z

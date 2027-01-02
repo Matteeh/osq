@@ -138,6 +138,6 @@ fn stored_path(prefix: &str, name: &str) -> String {
 fn is_run_bookkeeping(rest: &str) -> bool {
     matches!(
         rest.split('/').next(),
-        Some("delivery.lock" | "logs" | "output" | "running" | ".gitignore")
+        Some("delivery.lock" | "logs" | "output" | "running" | ".gitignore" | "committed")
     )
 }

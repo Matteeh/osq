@@ -1,0 +1,360 @@
+diff --git a/crates/kernel/storage/src/files.rs b/crates/kernel/storage/src/files.rs
+index 8eac4355c..0c73a4e60 100644
+--- a/crates/kernel/storage/src/files.rs
++++ b/crates/kernel/storage/src/files.rs
+@@ -92,6 +92,15 @@ pub fn state_wake_folder(root: &Path) -> Option<PathBuf> {
+     Some(database::wake_folder(&file))
+ }
+ 
++/// Gives whether a database keeps the state of the project whose tree is at
++/// `root`, so that git knows nothing of it.
++///
++/// Implements: rust-storage/state-in-a-database
++#[must_use]
++pub fn is_state_in_database(root: &Path) -> bool {
++    database_of(root).is_ok_and(|file| file.is_some())
++}
++
+ /// Checks that the state of the project at `root` can be read: that its
+ /// database, when it has one, is there and has tables this osq knows.
+ ///
+@@ -112,6 +121,23 @@ pub(crate) fn is_in_database(run: &Path) -> bool {
+     stored(run).is_ok_and(|kept| kept.is_some())
+ }
+ 
++/// Gives the text of the state at `path` when a database keeps it.
++///
++/// Implements: rust-storage/state-in-a-database
++#[must_use]
++pub fn state_in_database(path: &Path) -> Option<Option<String>> {
++    stored(path).ok().flatten().map(|_| read(path).ok())
++}
++
++/// Gives the folder whose state the path `path` belongs to, such as a change's,
++/// or `path` itself when it is no state.
++///
++/// Implements: rust-storage/state-in-a-database
++#[must_use]
++pub fn folder_of_state(path: &str) -> &str {
++    path.split_once("/.run/").map_or(path, |(folder, _)| folder)
++}
++
+ /// The database id in each `osq.toml` read, or why it cannot be read.
+ static IDS: FileMemo<Result<Option<String>, String>> = FileMemo::new();
+ 
+diff --git a/crates/kernel/storage/src/lib.rs b/crates/kernel/storage/src/lib.rs
+index ba19bc4bd..6489dd66a 100644
+--- a/crates/kernel/storage/src/lib.rs
++++ b/crates/kernel/storage/src/lib.rs
+@@ -12,7 +12,9 @@ pub mod scope;
+ pub mod state;
+ pub mod write;
+ 
+-pub use files::{check_state, state_wake_folder};
++pub use files::{
++    check_state, folder_of_state, is_state_in_database, state_in_database, state_wake_folder,
++};
+ pub use model::{
+     TaskOutcome, TrialLabels, build_read_model, read_trial_labels, replace_read_model,
+     task_outcomes, write_read_model, write_task_outcomes,
+@@ -56,8 +58,8 @@ pub use scope::{
+ };
+ pub use state::{
+     ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventFile, EventStream, ImportCount,
+-    ImportError, Marker, StateCopy, StateFileError, StateRecord, StoredFile, TaskHold, TaskHolder,
+-    TaskLock, import_state, is_state_bookkeeping, is_state_path, stored_change_files,
++    ImportError, Marker, StateCopy, StateFileError, StateRecord, StateTask, StoredFile, TaskHold,
++    TaskHolder, TaskLock, import_state, is_state_bookkeeping, is_state_path, stored_change_files,
+     stored_project_files,
+ };
+ pub use write::{append_line, write_durable};
+diff --git a/crates/kernel/storage/src/state.rs b/crates/kernel/storage/src/state.rs
+index dc3abdb35..7f8c4ffc8 100644
+--- a/crates/kernel/storage/src/state.rs
++++ b/crates/kernel/storage/src/state.rs
+@@ -5,6 +5,8 @@
+ //! a change's folder, and its parts hold the event, marker, cursor and lock
+ //! operations built on it.
+ 
++/// Knowing which records were committed.
++mod commits;
+ /// Copying records and streams to put them back.
+ mod copy;
+ /// Reading and writing delivery cursors.
+@@ -32,6 +34,7 @@ mod write;
+ 
+ use std::path::{Path, PathBuf};
+ 
++pub use commits::StateTask;
+ pub use copy::StateCopy;
+ pub use cursor::{CursorError, DeliveryCursor};
+ pub use events::EventStream;
+diff --git a/crates/kernel/storage/src/state/commits.rs b/crates/kernel/storage/src/state/commits.rs
+new file mode 100644
+index 000000000..f8c1ba448
+--- /dev/null
++++ b/crates/kernel/storage/src/state/commits.rs
+@@ -0,0 +1,92 @@
++//! Knowing which records' commits were made, when git does not hold them.
++
++use std::io;
++
++use super::records::folder_names;
++use super::{ChangeState, StateRecord};
++use crate::files;
++
++/// The folder of the notes, under `.run/`.
++pub(super) const FOLDER: &str = "committed";
++
++impl ChangeState {
++    /// Notes that the commit that belongs to `record` was made.
++    ///
++    /// # Errors
++    ///
++    /// Returns the error of writing the note.
++    ///
++    /// Implements: rust-storage/commit-notes
++    pub fn note_commit(&self, record: StateRecord<'_>) -> io::Result<()> {
++        files::write(&self.note_of(record), b"")
++    }
++
++    /// Gives the done and dead tasks whose commit was not made since the
++    /// record was last written, in task order.
++    ///
++    /// Implements: rust-storage/commit-notes
++    #[must_use]
++    pub fn uncommitted_tasks(&self) -> Vec<StateTask> {
++        let run = self.folder().join(".run");
++        let done = folder_names(&run.join("done"))
++            .into_iter()
++            .map(StateTask::Done);
++        let dead = folder_names(&run.join("dead"))
++            .into_iter()
++            .filter_map(|name| Some(StateTask::Dead(name.strip_suffix(".md")?.to_owned())));
++        let mut tasks: Vec<StateTask> = done
++            .chain(dead)
++            .filter(|task| task.number().is_some() && !self.is_noted(task.record()))
++            .collect();
++        tasks.sort_by_key(StateTask::number);
++        tasks
++    }
++
++    /// Whether the note of `record` is as new as the record.
++    fn is_noted(&self, record: StateRecord<'_>) -> bool {
++        files::modified(&self.note_of(record)).is_ok_and(|noted| {
++            self.written_at(record)
++                .is_none_or(|written| noted >= written)
++        })
++    }
++
++    /// Where the note of `record` is.
++    fn note_of(&self, record: StateRecord<'_>) -> std::path::PathBuf {
++        let (folder, name, suffix) = record.parts();
++        self.folder()
++            .join(".run")
++            .join(FOLDER)
++            .join(folder)
++            .join(format!("{name}{suffix}"))
++    }
++}
++
++/// A task that ended.
++///
++/// Implements: rust-storage/commit-notes
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub enum StateTask {
++    /// The task is done.
++    Done(String),
++    /// The task died.
++    Dead(String),
++}
++
++impl StateTask {
++    /// Gives the record that says how the task ended.
++    ///
++    /// Implements: rust-storage/commit-notes
++    #[must_use]
++    pub fn record(&self) -> StateRecord<'_> {
++        match self {
++            Self::Done(task) => StateRecord::Done(task),
++            Self::Dead(task) => StateRecord::Dead(task),
++        }
++    }
++
++    /// The task's number, or `None` for a kept attempt or the whole change.
++    fn number(&self) -> Option<u64> {
++        let (Self::Done(task) | Self::Dead(task)) = self;
++        task.parse().ok()
++    }
++}
+diff --git a/crates/kernel/storage/src/state/export.rs b/crates/kernel/storage/src/state/export.rs
+index 909cbf8ee..dc2fadddc 100644
+--- a/crates/kernel/storage/src/state/export.rs
++++ b/crates/kernel/storage/src/state/export.rs
+@@ -138,6 +138,6 @@ fn stored_path(prefix: &str, name: &str) -> String {
+ fn is_run_bookkeeping(rest: &str) -> bool {
+     matches!(
+         rest.split('/').next(),
+-        Some("delivery.lock" | "logs" | "output" | "running" | ".gitignore")
++        Some("delivery.lock" | "logs" | "output" | "running" | ".gitignore" | "committed")
+     )
+ }
+diff --git a/crates/kernel/storage/src/state/import.rs b/crates/kernel/storage/src/state/import.rs
+index 243110562..1ee5c84b5 100644
+--- a/crates/kernel/storage/src/state/import.rs
++++ b/crates/kernel/storage/src/state/import.rs
+@@ -5,7 +5,9 @@ use std::fmt;
+ use std::fs;
+ use std::io;
+ use std::path::{Path, PathBuf};
++use std::time::SystemTime;
+ 
++use super::commits::FOLDER;
+ use crate::files::{Database, is_working, paths_on_disk};
+ use crate::read::list_changes;
+ 
+@@ -96,6 +98,10 @@ fn copy(database: &Database, change: &str, path: &str, file: &Path) -> io::Resul
+     if database.read(change, path)? != bytes {
+         return Err(io::Error::other("the database gives other bytes back"));
+     }
++    if path.starts_with("done/") || path.starts_with("dead/") {
++        // Files were committed with their task, so the task's commit was made.
++        database.write(change, &format!("{FOLDER}/{path}"), b"", SystemTime::now())?;
++    }
+     Ok(())
+ }
+ 
+diff --git a/crates/kernel/storage/tests/committed_records.rs b/crates/kernel/storage/tests/committed_records.rs
+new file mode 100644
+index 000000000..3fe1ef09c
+--- /dev/null
++++ b/crates/kernel/storage/tests/committed_records.rs
+@@ -0,0 +1,128 @@
++//! Proves osq knows which ended tasks still miss their commit.
++
++mod database_project;
++
++use std::fs;
++use std::path::Path;
++use std::time::Duration;
++
++use database_project::{at_home, database_file, move_into_database};
++use osq_core::event::RejectedData;
++use osq_core::{Envelope, Event};
++use osq_kernel_storage::{
++    ChangeState, EventStream, StateRecord, StateTask, folder_of_state, import_state,
++    is_state_in_database, state_in_database, stored_change_files,
++};
++
++/// The change the tests use.
++const CHANGE: &str = "openspec/changes/001-one";
++
++/// A project whose one change has the state files `files`.
++fn project(home: &Path, files: &[&str]) -> std::path::PathBuf {
++    let root = home.join("project");
++    for file in files {
++        let path = root.join(CHANGE).join(".run").join(file);
++        fs::create_dir_all(path.parent().expect("a file has a folder")).expect("create the folder");
++        fs::write(path, "x\n").expect("write the record");
++    }
++    root
++}
++
++/// Proves which tasks miss their commit as records and notes are written.
++///
++/// Covers: rust-storage/tasks-without-their-commit
++#[test]
++fn tasks_without_their_commit() {
++    at_home("tasks_without_their_commit", |home| {
++        let root = project(
++            home,
++            &["done/1", "dead/2.md", "dead/2.patch", "dead/3.1.md"],
++        );
++        assert!(!is_state_in_database(&root));
++        assert_eq!(
++            state_in_database(&root.join(CHANGE).join(".run/done/1")),
++            None
++        );
++        move_into_database(home, &root, "notes");
++        assert!(is_state_in_database(&root));
++        let state = ChangeState::at(&root.join(CHANGE));
++        assert_eq!(state.uncommitted_tasks(), [], "files were committed");
++
++        let write = |record| state.write(record, "y").expect("write the record");
++        write(StateRecord::Done("10"));
++        write(StateRecord::Done("9"));
++        write(StateRecord::Dead("2"));
++        write(StateRecord::Dead("change"));
++        assert_eq!(
++            state.uncommitted_tasks(),
++            [
++                StateTask::Dead(String::from("2")),
++                StateTask::Done(String::from("9")),
++                StateTask::Done(String::from("10")),
++            ],
++            "in task order, without the whole change"
++        );
++        state
++            .note_commit(StateRecord::Done("9"))
++            .expect("note the commit");
++        state
++            .note_commit(StateRecord::Dead("2"))
++            .expect("note the commit");
++        assert_eq!(
++            state.uncommitted_tasks(),
++            [StateTask::Done(String::from("10"))]
++        );
++        std::thread::sleep(Duration::from_millis(5));
++        write(StateRecord::Done("9"));
++        let retry = Envelope {
++            timestamp: String::from("2026-12-31T10:00:00.000Z"),
++            event: Event::Rejected(RejectedData {
++                reason: String::from("retry"),
++            }),
++        };
++        state
++            .keep(&[StateRecord::Dead("2")], 1, EventStream::Task("2"), &retry)
++            .expect("keep the dead record");
++        assert_eq!(
++            state.uncommitted_tasks(),
++            [
++                StateTask::Done(String::from("9")),
++                StateTask::Done(String::from("10")),
++            ],
++            "a record written after its note misses its commit again"
++        );
++        let tasks = state.uncommitted_tasks();
++        assert_eq!(tasks[0].record(), StateRecord::Done("9"));
++        assert_eq!(
++            StateTask::Dead(String::from("4")).record(),
++            StateRecord::Dead("4")
++        );
++    });
++}
++
++/// Proves notes stay out of an export, and that a path's text is given.
++///
++/// Covers: rust-storage/notes-stay-out-of-an-export
++#[test]
++fn notes_stay_out() {
++    at_home("notes_stay_out", |home| {
++        let root = project(home, &["done/1", "approved"]);
++        let change = root.join(CHANGE);
++        let before = stored_change_files(&change).expect("read the files");
++        move_into_database(home, &root, "export");
++        assert_eq!(stored_change_files(&change).expect("read the rows"), before);
++        assert_eq!(
++            state_in_database(&change.join(".run/approved")),
++            Some(Some(String::from("x\n")))
++        );
++        assert_eq!(state_in_database(&change.join(".run/base")), Some(None));
++        assert_eq!(state_in_database(&change.join(".run/logs/1.log")), None);
++        assert_eq!(state_in_database(&change.join("proposal.md")), None);
++        assert_eq!(
++            folder_of_state("openspec/changes/001-a/.run/done/1"),
++            "openspec/changes/001-a"
++        );
++        assert_eq!(folder_of_state("src/main.rs"), "src/main.rs");
++        assert!(import_state(&root, &database_file(home, "other")).is_ok());
++    });
++}

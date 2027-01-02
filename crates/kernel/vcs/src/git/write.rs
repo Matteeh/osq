@@ -4,6 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use osq_kernel_storage::{is_state_in_database, state_in_database};
+
 use crate::VcsError;
 
 use super::GitVcs;
@@ -88,12 +90,49 @@ pub(super) fn worktree_prune(vcs: &GitVcs) -> Result<(), VcsError> {
 
 /// Stages exactly `paths`, deletions included.
 pub(super) fn stage(vcs: &GitVcs, paths: &[&str]) -> Result<(), VcsError> {
+    let paths = in_git(vcs, paths);
     if paths.is_empty() {
         return Ok(());
     }
     let mut args = vec!["add", "-A", "--"];
-    args.extend_from_slice(paths);
+    args.extend_from_slice(&paths);
     vcs.write(&args, &[], None).map(|_| ())
+}
+
+/// The paths of `paths` that git keeps: all of them, or without osq's state
+/// when a database keeps that.
+fn in_git<'a>(vcs: &GitVcs, paths: &[&'a str]) -> Vec<&'a str> {
+    let in_database = is_state_in_database(&vcs.root);
+    paths
+        .iter()
+        .copied()
+        .filter(|path| !in_database || state_in_database(&vcs.root.join(path)).is_none())
+        .collect()
+}
+
+/// Whether `paths` hold nothing for a commit, as a commit of only records
+/// does when a database keeps them.
+fn nothing_to_commit(vcs: &GitVcs, paths: &[&str]) -> Result<bool, VcsError> {
+    if !is_state_in_database(&vcs.root) {
+        return Ok(false);
+    }
+    let mut args = vec!["status", "--porcelain", "--"];
+    args.extend_from_slice(paths);
+    Ok(paths.is_empty() || vcs.write(&args, &[], None)?.stdout.trim().is_empty())
+}
+
+/// Whether the index holds nothing for a commit, when a database keeps the
+/// records that would have been in it. A merge that waits is something.
+fn nothing_staged(vcs: &GitVcs) -> Result<bool, VcsError> {
+    if !is_state_in_database(&vcs.root)
+        || vcs
+            .read(&["rev-parse", "-q", "--verify", "MERGE_HEAD"])?
+            .is_some()
+    {
+        return Ok(false);
+    }
+    let staged = vcs.write(&["diff", "--cached", "--name-only"], &[], None)?;
+    Ok(staged.stdout.trim().is_empty())
 }
 
 /// The arguments that stage `paths` before a commit of only those paths.
@@ -176,17 +215,29 @@ pub(super) fn commit(
     author: &str,
 ) -> Result<String, VcsError> {
     if paths.is_empty() {
+        if nothing_staged(vcs)? {
+            return head(vcs);
+        }
         let author_arg = format!("--author={author}");
         let args = commit_args(&author_arg, paths);
         commit_write(vcs, &args, author, &[], message)?;
     } else {
+        let paths = in_git(vcs, paths);
+        if nothing_to_commit(vcs, &paths)? {
+            return head(vcs);
+        }
         let index = index_path(vcs)?;
         let kept = keep_index(&index);
-        if let Err(error) = stage_and_commit(vcs, paths, message, author) {
+        if let Err(error) = stage_and_commit(vcs, &paths, message, author) {
             restore_index(&index, kept.as_ref());
             return Err(error);
         }
     }
+    head(vcs)
+}
+
+/// The commit that is checked out.
+fn head(vcs: &GitVcs) -> Result<String, VcsError> {
     let head = vcs.write(&["rev-parse", "--verify", "HEAD"], &[], None)?;
     Ok(head.stdout.trim().to_owned())
 }

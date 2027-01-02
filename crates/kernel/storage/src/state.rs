@@ -5,6 +5,8 @@
 //! a change's folder, and its parts hold the event, marker, cursor and lock
 //! operations built on it.
 
+/// Knowing which records were committed.
+mod commits;
 /// Copying records and streams to put them back.
 mod copy;
 /// Reading and writing delivery cursors.
@@ -32,6 +34,7 @@ mod write;
 
 use std::path::{Path, PathBuf};
 
+pub use commits::StateTask;
 pub use copy::StateCopy;
 pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;

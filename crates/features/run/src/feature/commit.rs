@@ -6,8 +6,8 @@ use osq_core::FeatureError;
 use osq_core::event::RegressionReason;
 use osq_kernel_config::Config;
 use osq_kernel_specs::{TaskFile, read_task_file};
-use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
-use osq_kernel_vcs::{GitVcs, Vcs};
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord, StateTask};
+use osq_kernel_vcs::{GitVcs, StatusEntry, Vcs};
 
 use super::{halt, message, pause, scope, text};
 
@@ -42,7 +42,7 @@ pub(crate) fn verified(
     let text = message::format(&subject, &task_file.title, &outcome, &trailers);
     let author = config.vcs.author.as_deref().unwrap_or_default();
     match vcs.commit(&refs, &text, author) {
-        Ok(_) => Ok(()),
+        Ok(_) => note(root, &entry.path, StateRecord::Done(task)).map_err(failed),
         Err(error) => {
             let detail = error.to_string();
             halt::record(&entry.path, RegressionReason::CommitFailed, &detail, config)?;
@@ -107,8 +107,58 @@ pub(crate) fn dead_with(
     let text = message::format(&subject, &task_file.title, &outcome, &trailers);
     let author = config.vcs.author.as_deref().unwrap_or_default();
     vcs.commit(&paths, &text, author)
-        .map(|_| ())
+        .map_err(|error| error.to_string())?;
+    note(root, folder, StateRecord::Dead(task))
+}
+
+/// Notes that the commit of `record` was made, when git does not show it.
+fn note(root: &Path, folder: &Path, record: StateRecord<'_>) -> Result<(), String> {
+    if !osq_kernel_storage::is_state_in_database(root) {
+        return Ok(());
+    }
+    ChangeState::at(folder)
+        .note_commit(record)
         .map_err(|error| error.to_string())
+}
+
+/// The ended tasks whose commit is missing: what git status lists, or what a
+/// database has no note of.
+///
+/// Implements: rust-run/worktree-checks
+/// Implements: rust-run/commit-catch-up
+pub(crate) fn pending(
+    root: &Path,
+    entry: &ChangeEntry,
+    status: &[StatusEntry],
+    is_wanted: impl Fn(&StateTask) -> bool,
+) -> Vec<String> {
+    let tasks = if osq_kernel_storage::is_state_in_database(root) {
+        ChangeState::at(&entry.path).uncommitted_tasks()
+    } else {
+        scope::pending(status, &scope::relative(root, &entry.path))
+    };
+    tasks
+        .into_iter()
+        .filter(is_wanted)
+        .map(|(StateTask::Done(task) | StateTask::Dead(task))| task)
+        .collect()
+}
+
+/// Whether the commit of a task that ended with `record` is missing.
+///
+/// Implements: rust-run/worktree-checks
+pub(crate) fn is_missing(
+    root: &Path,
+    entry: &ChangeEntry,
+    status: &[StatusEntry],
+    record: StateRecord<'_>,
+) -> bool {
+    if osq_kernel_storage::is_state_in_database(root) {
+        let tasks = ChangeState::at(&entry.path).uncommitted_tasks();
+        return tasks.iter().any(|ended| ended.record() == record);
+    }
+    let path = record.path_in(&scope::relative(root, &entry.path));
+    status.iter().any(|changed| changed.path == path)
 }
 
 /// The three records a dead task commits when they exist.

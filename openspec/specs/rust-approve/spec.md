@@ -1135,3 +1135,12 @@ in the checkout, which is approved instead of it as "Stacked approval" says.
 #### Scenario: Approving after a failed cut
 - **WHEN** a test halts the cut of `002-b` with `prepare = "exit 3"`, as "Cut fails and resumes" does, and runs `approve` with `2`
 - **THEN** it fails with `002-b halted while its worktree was being made; run osq retry 002 change`, the stacked copy keeps its halt with the reason `stack_cut_failed`, and the checkout holds no `openspec/changes/002-b/`
+
+### Requirement: Stacked approval on a database
+With a database, a stacked approval SHALL copy the project's `osq.toml` into the
+stacked folder, which is no git worktree, so the copy uses the same database.
+Approvals SHALL say what they say with files.
+
+#### Scenario: A stacked approval on a database
+- **WHEN** a change and one that waits for it are approved in a project with a database whose `osq.toml` is not committed
+- **THEN** osq prints the same as with files, both approvals are in the database, and neither the folders nor the branch hold a `.run/approved`

@@ -8,10 +8,10 @@ use osq_core::event::{
 };
 use osq_kernel_config::Config;
 use osq_kernel_specs::parse_frontmatter;
-use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord};
+use osq_kernel_storage::{ChangeEntry, ChangeState, EventStream, StateRecord, StateTask};
 use osq_kernel_vcs::{GitVcs, Vcs};
 
-use super::{commit, events, halt, scope, text};
+use super::{commit, events, halt, text};
 
 /// The target and reason a caught-up halt clears.
 const CHANGE: &str = "change";
@@ -62,8 +62,9 @@ fn commit_pending(root: &Path, entry: &ChangeEntry, config: &Config) -> Result<(
     let status = vcs
         .status()
         .map_err(|error| failed_text(error.to_string()))?;
-    let change = scope::relative(root, &entry.path);
-    for task in pending_dead(&status, &change) {
+    for task in commit::pending(root, entry, &status, |task| {
+        matches!(task, StateTask::Dead(_))
+    }) {
         let reason = dead_reason(&entry.path, &task);
         if let Err(error) = commit::dead_with(root, &entry.path, &task, &reason, config, true) {
             halt::record(&entry.path, RegressionReason::CommitFailed, &error, config)?;
@@ -173,16 +174,6 @@ fn commit_failed_count(folder: &Path) -> u64 {
         }
     }
     count
-}
-
-/// The pending dead marker tasks status lists as untracked or added.
-///
-/// Implements: rust-run/commit-catch-up
-fn pending_dead(status: &[osq_kernel_vcs::StatusEntry], change: &str) -> Vec<String> {
-    scope::pending(status, change, |record| match record {
-        StateRecord::Dead(task) => Some(task),
-        _ => None,
-    })
 }
 
 /// The refusal for a halt the catch-up may not clear.

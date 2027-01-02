@@ -35,6 +35,10 @@ pub(crate) fn approve(
     let target = stacked.join("openspec/changes").join(&entry.folder);
     worktree::copy::remove(&stacked).map_err(|error| failed(&error.to_string()))?;
     worktree::copy::replace(&entry.path, &target).map_err(|error| failed(&error.to_string()))?;
+    if config.state.database.is_some() {
+        std::fs::copy(root.join("osq.toml"), stacked.join("osq.toml"))
+            .map_err(|error| failed(&error.to_string()))?;
+    }
     first::record(&entry.path, &target, seal)?;
     worktree::markers::write_stacked(&target, seal, &checkout).map_err(|error| failed(&error))?;
     ChangeState::at(&target)

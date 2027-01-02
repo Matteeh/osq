@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use osq_kernel_storage::{folder_of_state, state_in_database};
+
 use crate::VcsError;
 use crate::port::{Head, StatusEntry, Worktree};
 use crate::record::TREE_RECORD_FILE;
@@ -146,6 +148,13 @@ pub(super) fn default_branch(vcs: &GitVcs, fallback: &str) -> Result<String, Vcs
 
 /// Reads one file's contents at a rev.
 pub(super) fn show(vcs: &GitVcs, rev: &str, path: &str) -> Result<Option<String>, VcsError> {
+    if let Some(text) = state_in_database(&vcs.root.join(path)) {
+        return Ok(if path_exists(vcs, rev, folder_of_state(path))? {
+            text
+        } else {
+            None
+        });
+    }
     let spec = format!("{rev}:{path}");
     vcs.read(&["show", &spec])
 }

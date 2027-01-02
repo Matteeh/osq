@@ -92,6 +92,15 @@ pub fn state_wake_folder(root: &Path) -> Option<PathBuf> {
     Some(database::wake_folder(&file))
 }
 
+/// Gives whether a database keeps the state of the project whose tree is at
+/// `root`, so that git knows nothing of it.
+///
+/// Implements: rust-storage/state-in-a-database
+#[must_use]
+pub fn is_state_in_database(root: &Path) -> bool {
+    database_of(root).is_ok_and(|file| file.is_some())
+}
+
 /// Checks that the state of the project at `root` can be read: that its
 /// database, when it has one, is there and has tables this osq knows.
 ///
@@ -110,6 +119,23 @@ pub fn check_state(root: &Path) -> io::Result<()> {
 /// Gives whether a database keeps the state under the `.run/` folder `run`.
 pub(crate) fn is_in_database(run: &Path) -> bool {
     stored(run).is_ok_and(|kept| kept.is_some())
+}
+
+/// Gives the text of the state at `path` when a database keeps it.
+///
+/// Implements: rust-storage/state-in-a-database
+#[must_use]
+pub fn state_in_database(path: &Path) -> Option<Option<String>> {
+    stored(path).ok().flatten().map(|_| read(path).ok())
+}
+
+/// Gives the folder whose state the path `path` belongs to, such as a change's,
+/// or `path` itself when it is no state.
+///
+/// Implements: rust-storage/state-in-a-database
+#[must_use]
+pub fn folder_of_state(path: &str) -> &str {
+    path.split_once("/.run/").map_or(path, |(folder, _)| folder)
 }
 
 /// The database id in each `osq.toml` read, or why it cannot be read.
