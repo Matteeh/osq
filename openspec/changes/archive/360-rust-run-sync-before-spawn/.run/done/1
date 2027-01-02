@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:019f94e1abef0151b7c283d28516a063833eca84fae504387d7f859966975d6b"
-build_stamp: "03989dcc"
-project_commit: "f8c0ec2a"
-exit_code: 0
-scope_files: {"crates/features/run/Cargo.toml":"sha256:09d594b868de0405cc17b564c8c116a1b530eaf456bdf7d63129471a9882dd2b","crates/features/run/src/feature.rs":"sha256:51916cd90385ed5c2e964f3641a0c5b37c632ead473d696b1ac002692d6d3f15","crates/features/run/src/feature/run.rs":"sha256:294e1d4483994bb729ec9cd86b6318935f55a8c3b3684e4ac916ed94c16606e9","crates/features/run/src/feature/sync.rs":"sha256:a41da271cbaef483a847dea71b94ccc13ab47d390f1f6a6f6bb71ecca8859802","crates/features/run/tests/run_sync.rs":"sha256:3320213003656a6f6bcaffcbba71a65b77beff124c94fe89b8ad371030f624c6","crates/features/run/tests/worktree_support/mod.rs":"sha256:ae1ed014ec428d8cf5cd94cd8871d0fee3673d24223cbd859d2b6ea21850e665"}
----
-2026-10-27T11:08:57.412Z

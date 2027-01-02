@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:25aa039a89fb940863a235d8c6b0dc2ae9551d5d44f33220a2c813d0dc149015"
-build_stamp: "c62ad72c"
-project_commit: "a2f046c6"
-exit_code: 0
-scope_files: {"decisions/033-rust-autopilot.md":"sha256:41bdeb53e8a01e3ba0d8c226f5684b476d1b3925848114da98a725cc9bcbc0a2","tests/rust-adrs.test.ts":"sha256:5f54505bf69474ae8dc1a7a0a69a0fb445d8a856b8988ad543189a7bd4642874"}
----
-2026-11-22T19:41:44.334Z

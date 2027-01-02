@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:4695995888724418c2ff580fa95ec1fba83728c42d7752b8cd4355e932b5958a"
-build_stamp: "5ba2768e"
-project_commit: "423d9880"
-exit_code: 0
-scope_files: {"crates/kernel/harnesses/Cargo.toml":"sha256:b7a5da202fd162e5605eac2d6f3fc0172c55badc0863d9eedc9ccad88422755d","crates/kernel/harnesses/src/lib.rs":"sha256:8885036037ea8f406f073bd171adfaf353897c52904397c7b02a2aaa8a0f9f5a","crates/kernel/harnesses/src/process.rs":"sha256:ad4b46d7ca6946d2d0008af8187e1d59b42f4aade0466151b53bd8b9211a496e","crates/kernel/harnesses/src/process/readers.rs":"sha256:a5468f763529484fa9ba5201ed8ec47effe4afdd8c67eba8e598de3e3cc99045","crates/kernel/harnesses/src/process/record.rs":"sha256:a80cb777da82545858de5bebe7ee2ddd93d15daddabaa4512e63a8872b9aa55b","crates/kernel/harnesses/src/process/runner.rs":"sha256:a3b2fd1e2ebbd19cd9652b8ab332ab99b7a1691bbba9d99cfe70858611aded39","crates/kernel/harnesses/src/process/state.rs":"sha256:8fa7c1f3b09941b3f0417e8f141816b1e99443b80fe4a0bcdd86e2544e85cf9e","crates/kernel/harnesses/src/strays.rs":"sha256:54f155fb7c12ac6431e4269ba2e441504b97a201bc021cc4605c94a9381e356c","crates/kernel/harnesses/tests/process_groups.rs":"sha256:a5db7c826e11a3d311cb3a7ddde3660841e787f09ce5b9e70abfa8588d99c129","crates/kernel/harnesses/tests/process_records.rs":"sha256:e9c400e88216cdd33caa4cd87678f73df46d7dcff611865b3302e35425a88589","crates/kernel/harnesses/tests/process_stall.rs":"sha256:e0368dd661f6cae5c1c7428e84cf4902191e08695b9075b3310790a5eac04d0a"}
----
-2026-11-05T20:17:11.481Z

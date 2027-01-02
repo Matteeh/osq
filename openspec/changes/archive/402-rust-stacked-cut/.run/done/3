@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:dc8ff917802c5eee52593ad5c503435c1dd02f8877288da6956f01656df95f08"
-build_stamp: "c62ad72c"
-project_commit: "d72c6732"
-exit_code: 0
-scope_files: {"crates/features/approve/src/approve.rs":"sha256:266c67787e6b9edffc260e28b728f7259fcfa56ace62ad5d05e9429e234674eb","crates/features/approve/src/approve/cut.rs":"sha256:503b4ae21b4bf039ecd336489a90a0caae15e25b7c3756848923f019357e9d6d","crates/features/approve/src/approve/cut/halt.rs":"sha256:e83996019208d7c92ddca97583c180b47d3ca0b325a7a9067abb766022b6dd03","crates/features/approve/src/approve/cut/stack.rs":"sha256:20ea2de8b6be7415446cbaeb2382c98b5331150ba5ae0154eb115eeda9827f6e","crates/features/approve/src/approve/worktree.rs":"sha256:6aac94bceb0a70b80feac821a2a27c283c0c28f97b16dd727c87c6216ebea892","crates/features/approve/src/approve/worktree/copy.rs":"sha256:6b2b79f4d23b946e247c5789a451d6791b0c68f8e53058bf00828c4a8d93dff5","crates/features/approve/src/approve/worktree/markers.rs":"sha256:1cf833fc081884e20a4423a320a5dc6500e31db0681cb818b034b0ef65b3e4b6","crates/features/approve/src/approve/worktree/path.rs":"sha256:359ac60e67113ecf69c86c1730628da72553209301b7ab2bdd9931306754697f","crates/features/approve/src/approve/worktree/prepare.rs":"sha256:36855d1516d8c0bbc61213406fa67c8aabcac0a9a8beddfe1059685feb20b71c","crates/features/approve/src/approve/worktree/record.rs":"sha256:ec01b8e842e50ac40a871dddac4dd4a7f2c67f08123456c244f1a29037b34133","crates/features/approve/src/approve/worktree/text.rs":"sha256:f9afaba5f9b596060a1853a0c95e4ccaccae46d79805456a20ddc38ddaf09ea2","crates/features/approve/src/feature.rs":"sha256:087b8d63e3a0a4bbe48a6fc4d7bcae1cab1310660619e1763d050c36344d4ae8","crates/features/approve/tests/approve_cut.rs":"sha256:71d64cb5eed1034cc36906fac4c5fb45d43d8fe2e938cb3b163989ab94dfab98"}
----
-2026-11-22T20:53:19.475Z

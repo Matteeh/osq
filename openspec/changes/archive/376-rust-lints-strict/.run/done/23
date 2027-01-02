@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:4313246cdfca48c2f46aa23b76fff5a1f4211c1c453cc6238f01d81358dc9d7b"
-build_stamp: "5ba2768e"
-project_commit: "524b8c87"
-exit_code: 0
-scope_files: {"crates/apps/cli/src/lib.rs":"sha256:caf65bff80687afdbaefd86167642cb7cef65ee889ce8b5359c9710dc5fd7bb5"}
----
-2026-11-03T21:07:36.584Z

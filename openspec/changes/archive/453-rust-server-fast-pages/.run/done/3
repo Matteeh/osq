@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:fa6c51803cdf7d58f06af4efe9c7d36f531c29fb88a4d841046ca6591c1fafe3
-exit_code: 0
-scope_files:
-  crates/kernel/linter/src/graph/files.rs: sha256:356fd016b4397d2fea9e042400ee06f21b6a367c265834334df5bf0cc0d7381e
-  crates/kernel/linter/tests/link_graph.rs: sha256:a1ac1acf4421d9991982813e5f36c6bf6682c288110090574130739dc38d3689
----
-2026-12-30T22:53:14.472Z

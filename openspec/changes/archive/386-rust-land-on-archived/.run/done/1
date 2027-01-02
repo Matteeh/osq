@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:d477e1550809788aa375284025d6d143303e60d266b803dd71536a63000e9e12"
-build_stamp: "302d5ba9"
-project_commit: "2e587b1a"
-exit_code: 0
-scope_files: {"crates/core/src/land.rs":"sha256:68e588570625474bd25acaa30bf88e2cb973f15b0c0a3815a15c7ee03901f1c7","crates/core/src/lib.rs":"sha256:94c4fe6459a27e2196104ba370c5fa6dd7b20793e46efd2d1bdeec26cf7c4ad8","crates/core/tests/land_schedule.rs":"sha256:18acc45a3ed0f200d37ea7856c94d929fd6604fe75593f1e651681afb89a6433"}
----
-2026-11-11T15:13:54.496Z

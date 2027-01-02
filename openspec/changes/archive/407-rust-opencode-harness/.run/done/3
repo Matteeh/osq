@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:489191b5e007ba6f5babb2d89185abfdd34ba97d74097eba85404f9e987127ae"
-build_stamp: "900ea9d0"
-project_commit: "b4cc9f9f"
-exit_code: 0
-scope_files: {"crates/kernel/harnesses/src/launch.rs":"sha256:044cf5c3617de0eaa9f060c0a68bdaaa55cd74d05164712dafdeec0b8fb9955c","crates/kernel/harnesses/src/lib.rs":"sha256:6af0a4f45cf7222de528631858c4af58a6b9f2f17f6e8aedca2300a9d71cd32a","crates/kernel/harnesses/src/opencode.rs":"sha256:cef916f3ef0eea76bbc2f5058f640e12e61f263a9f481dff366474e535ac85cd","crates/kernel/harnesses/src/opencode/harness.rs":"sha256:8b53b4cf6ab5bf5bae55b0807585bbfc44be90d38137b0104ca1936860a52407","crates/kernel/harnesses/src/pi/harness.rs":"sha256:99996a06827bfcb9c5137e8c6caf0011c5135cc1d1c3cbb30f087a7a26258720","crates/kernel/harnesses/tests/fixtures/fake-opencode/run.sh":"sha256:2e734fd7bb52d3e83dadfb7a4b152d2bca4527ec4e743e1a791f41fcc024d3df","crates/kernel/harnesses/tests/opencode_harness.rs":"sha256:682e6c4c34e53bf50ba51384f2cb6dc0ecf5c4570b029f95d28eb9ef975f5d67","crates/kernel/harnesses/tests/opencode_harness_output.rs":"sha256:f0a26ae1909bcd32c80bc1ed8e9fefc8adb1a2868bb760f1f72de2264860c9d5","crates/kernel/harnesses/tests/real_opencode_run.rs":"sha256:dfa59510130ce6b488243dffee19055bb25713d555f60750e4cb1c6dd625dc06"}
----
-2026-12-23T14:16:13.031Z

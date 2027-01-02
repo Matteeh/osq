@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:02212c4ca031a5905a9ecf3db162e47a69ed996eb07e43abe5443f363779e3de"
-build_stamp: "5ba2768e"
-project_commit: "9bae2c76"
-exit_code: 0
-scope_files: {"crates/kernel/loop/src/pass/housekeeping.rs":"sha256:4bf4f41d39328bac93f31de84ff0abffc5d2fc820b14891d5a10ca6cc6d7f814","crates/kernel/loop/src/pass/report.rs":"sha256:b312f2b01a93b5e857a2192584a11a5be33f7483dfd5d4c7c280373ae04e0363","crates/kernel/loop/src/pass/runtime.rs":"sha256:e878bda10a309270bc192828f7966c40236d7c8ffb2a3732ba4db7d0f978db41","crates/kernel/loop/tests/pass_reap.rs":"sha256:f08b7df223a80fbb5da10364f0e7e3e60e2bf6cf76ab162e33f2c4b510db2e5d"}
----
-2026-11-06T09:00:31.696Z

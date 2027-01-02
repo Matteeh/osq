@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:459185f8da2dff516a1cd46d169093d5877c9fc504cec88edeea515c4bf3bee8"
-build_stamp: "5ba2768e"
-project_commit: "27d3ec71"
-exit_code: 0
-scope_files: {"src/core/status/inbox-text.ts":"sha256:b4e47f9902657b08c11c5a294ddd087916f9af45d11b0c5f0733c9dba582a28a","src/core/status/next-step.ts":"sha256:aef11338d2431ec82356c02d743a23bc06c29d093c89c5941a50875116441436","src/core/status/plan-run-eligible.ts":"sha256:2f9dec870e762f44b4fd3d4fe38b741793b31c8a7cec18920093da3b7bef734e","src/core/status/steering.ts":"sha256:906d8ba1182b033ad21eb96fa77c884a5907c88b79b883cad19cccffb260379b","src/core/vcs/land-checks.ts":"sha256:eb29dbe2da2775042d15d2b2bb635e42812951cca8f69aa9040703b39af2bd69","tests/sync-red-retry-advice.test.ts":"sha256:ded706a080c1c061a3170344edb07555f57bf3d96aa95dab7b0fe7a1eeb570c9"}
----
-2026-11-03T08:03:54.919Z

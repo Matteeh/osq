@@ -1,9 +1,0 @@
-{"type":"tool","timestamp":"2026-11-22T19:47:21.329Z","data":{"tool":"Read","summary":"open"}}
-{"type":"tool","timestamp":"2026-11-22T19:47:21.722Z","data":{"tool":"Read","summary":"open"}}
-{"type":"tool","timestamp":"2026-11-22T19:47:23.576Z","data":{"tool":"Read","summary":"open"}}
-{"type":"tool","timestamp":"2026-11-22T19:47:34.339Z","data":{"tool":"Grep","summary":"fn sort|fn rank|fn order"}}
-{"type":"text","timestamp":"2026-11-22T19:47:35.233Z","data":{"text":"Everything holds."}}
-{"type":"tool","timestamp":"2026-11-22T19:47:35.803Z","data":{"tool":"Write","summary":"open"}}
-{"type":"file_changed","timestamp":"2026-11-22T19:47:35.821Z","data":{"path":"openspec/changes/400-rust-queue-approve/.run/validator/findings.json"}}
-{"type":"text","timestamp":"2026-11-22T19:47:38.677Z","data":{"text":"I found no problems, so `findings.json` holds `{\"findings\": []}`. I judged every listed scenario by reading the code and tests. I ran no build or test command, so the tests themselves haven't been run.\n\nEach scenario has code that does what it says and a test that checks its THEN. The ADR 033 scenario would fail on the base code. The `ROWS` entry in `tests/rust-adrs.test.ts` now lists three more checks that base `decisions/033-rust-autopilot.md` doesn't have.\n\nTwo scenarios describe behavior the base code may already have: the `approve` argument errors, and \"no queue items without an approval\". I judged them as not new, so I reported no `passes_without_change` finding for them.\n\nI didn't re-derive the TypeScript fixtures (`row-1.md` to `row-4.md`). I read them as given and checked the Rust writer against them by reading its quoting and ordering rules."}}
-{"type":"tokens","timestamp":"2026-11-22T19:47:38.686Z","data":{"promptTokens":215404,"candidateTokens":2041,"totalTokens":217445,"model":"claude-sonnet-5-5","cachedTokens":163914,"reasoningTokens":1064,"cost":0.2427414}}

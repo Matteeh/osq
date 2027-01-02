@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:42adc0a413fe9445d12d56c7d348585274446f41e3bea777fba830f151cb9406"
-build_stamp: "5ba2768e"
-project_commit: "53f2eaa5"
-exit_code: 0
-scope_files: {"tests/rust-verify-parity.test.ts":"sha256:971d5f3d9c1a17162b0ab28a669f631ea8c047f4bc72c8d28a1028376cd3d69d"}
----
-2026-11-03T22:41:31.191Z

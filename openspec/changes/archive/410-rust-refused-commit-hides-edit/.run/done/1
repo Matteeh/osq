@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:47aad22aa6bb1ac542be9cae5e15c2f5931dc44acad3dbb059ec8bd44326e4cc"
-build_stamp: "900ea9d0"
-project_commit: "a7976186"
-exit_code: 0
-scope_files: {"crates/kernel/vcs/src/git/write.rs":"sha256:f9110e923c54bdba42220276ed20b37bbdc68e1d35e7d76fc43371c55a276378","crates/kernel/vcs/tests/commit_index_time.rs":"sha256:e2f438501615374b5085435c08f248cadf1503bfe2125b4a1c238642a4d63e9a"}
----
-2026-12-26T15:46:31.958Z

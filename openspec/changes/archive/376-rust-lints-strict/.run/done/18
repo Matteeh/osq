@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:22b8e4013056e3ea0e6c524c5a2570c7f600df686130861016b27f481b878d8d"
-build_stamp: "5ba2768e"
-project_commit: "dd48cab2"
-exit_code: 0
-scope_files: {"crates/features/show/tests/show_land.rs":"sha256:6223881244178351a0f266e6022b8dcc8e53517841a36d0720227e00fedadd6a"}
----
-2026-11-03T19:21:43.438Z

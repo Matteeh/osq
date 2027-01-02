@@ -1,1 +1,0 @@
-{"type":"plan_ready","timestamp":"2026-12-28T22:16:20.180Z","data":{"hash":"sha256:b7d9d798031baf3a5fee835b290e00e0e9dc8db97d3aed6ed0f04eba4c469afc","notices":[{"id":"rules_path","severity":"red","folded":false},{"id":"assumptions","severity":"amber","folded":false},{"id":"tests_modify","severity":"grey","folded":false}]}}

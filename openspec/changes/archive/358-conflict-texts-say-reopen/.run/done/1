@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:ab28c93cbda1eca526b986121e0694719b8245427a8fef0aa39324facf025381"
-build_stamp: "03989dcc"
-project_commit: "ae06b55a"
-exit_code: 0
-scope_files: {"src/cli/plan-steer.ts":"sha256:b0438b819f34d185f6ef704578210b32aec2afd3709aae40b7c1f6b174420245","src/core/vcs/sync-main.ts":"sha256:9dbc194fe1c7edee2188b3dc2c70f0ebc582b1803dd8d12c4d57abdad8974946","tests/show-halt.test.ts":"sha256:390f2c363418d3bcaef2f636d5fc3c5b2ccc8f1feb6e7d4ee001871a2cf0dfe1","tests/steering-plan-default-branch.test.ts":"sha256:e760a06753f2f7773a73c705e19bb3adae0da4433ecf9169ae74456361942c68","tests/vcs-land-steering.test.ts":"sha256:395239b63a83f66b5e735499c77ec955b3b9bd2edb17ba5cb7825c16ae5c313e","tests/vcs-land.test.ts":"sha256:af56f1c64115cb67bea078d05738a93f14a27609583d54cc3f88b367c294c3db","tests/vcs-sync-active.test.ts":"sha256:57c3136747d46675749cedd3a9e46aaf104011f4d97c989c664d8f14212641ce","tests/vcs-sync.test.ts":"sha256:1e88e8ed66288783c1308b68d6d6ca0cb9bffdb169cc96523b64c697b5d6e212"}
----
-2026-10-27T12:55:53.498Z

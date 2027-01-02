@@ -1,8 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:20c03eaf2a5b5b91731128ae80a0358d0c1e107cdd96b9d04a30cc41c5808e53
-exit_code: 0
-scope_files:
-  crates/features/run/tests/fixtures/format-pi/format.sh: sha256:45cf12e85a724e702357d58ec7bbab784d1332800d5310b7f37c7f4ae2cb496a
----
-2026-12-30T22:40:06.735Z

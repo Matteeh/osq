@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:c569df36aaa6ed4b9d65b2430c587c2c6a1452a0a5e2ad062f94b913c6ed48e3"
-build_stamp: "900ea9d0"
-project_commit: "985d160b"
-exit_code: 0
-scope_files: {"crates/features/approve/src/reject.rs":"sha256:c8613542d462639b260cde0e3b7689199390cbf97d6f7fab22a2d7e88cfea361","crates/features/approve/src/reject/args.rs":"sha256:337512389178995dfcc50b7a4e8c4d4ade9b169a6428d1c492bf831ac51c32cd","crates/features/approve/src/reject/eligibility.rs":"sha256:64df4c89c84a5e00d8bef4043262a01699aa040fabf0a6e9aa95ac123aa8580c","crates/features/approve/src/reject/markers.rs":"sha256:72d2fc649d0758d929c2a42316417588f0c1e3d8bb0daf2118f38040e2ecc878","crates/features/approve/src/reject/record.rs":"sha256:c60d0388533d235500edbea6c38ff0b6ca9e54d972dc53f33a4b38b87037309f","crates/features/approve/src/reject/stacked.rs":"sha256:bb020116181733e98cae76ad8dea4d12ea42796727ed4dcd1cf0be61c1611b0a","crates/features/approve/src/reject/text.rs":"sha256:8fd5ecd8bf8e7c0023d0bef0b3b852521b95f79feb6b2ec6f54e9da7774bb8b8","crates/features/approve/src/reject/time.rs":"sha256:5ccb21e93037e20ed22f83b0cb4bec87c671ed27c05aff7c5e0d77963438f3ea","crates/features/approve/src/reject/worktree.rs":"sha256:0ad9fa3d27c612e3d72b1d771ec74abf5bfafb9d653a7a668ea4c15377c06a11","crates/features/approve/tests/reject_circle.rs":"sha256:d979e3e4fbdfefe08b38ee39e0f97f3fa6fbe0efd58e5a815b25d504cca9c111"}
----
-2026-12-27T10:38:14.157Z

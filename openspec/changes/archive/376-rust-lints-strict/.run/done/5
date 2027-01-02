@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:11523a467f7278d099ea8c4d3dd1701b3ebc7d417647ee3eba2571e8162cdde8"
-build_stamp: "5ba2768e"
-project_commit: "2974844e"
-exit_code: 0
-scope_files: {"crates/kernel/loop/tests/active_schedule.rs":"sha256:8332a2238d039076b341d7144ab3cdf057b9adb40316a205b411858023ec2858","crates/kernel/loop/tests/delivery_support/mod.rs":"sha256:95b14cab7b564a5fee28977d9db6709680060ac6816dcb00107c1416cbc949e2"}
----
-2026-11-03T18:03:37.520Z

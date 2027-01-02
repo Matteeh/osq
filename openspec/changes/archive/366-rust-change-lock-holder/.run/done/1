@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:f2f6a3fae27431358b16c0d3b617b0569dafba8a9d7e95cc5bc14166b989b92d"
-build_stamp: "3be9cefc"
-project_commit: "1a44cc4a"
-exit_code: 0
-scope_files: {"crates/kernel/config/src/blocks/timeouts.rs":"sha256:22155fb50a2fdc2fc945ae9fd9417b8e99105668fafb8f50d181252193ac85ae","crates/kernel/config/tests/config_timeouts.rs":"sha256:8974e8f258d199aa8e76675dc95cf4a6b63aed61e1f0c2f3d9e0f41e63d6e1bd"}
----
-2026-10-27T20:02:08.451Z

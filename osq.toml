@@ -63,3 +63,6 @@ rulePaths = ["src/harness/prompt.ts", "src/core/foundation/init-blocks.ts", "cra
 ## - capabilities.requireGroups
 ## - queue.maxPlanningSessions
 ## - queue.maxPlanningCost
+
+[state]
+database = "osq-42f969fcbd5ef945"

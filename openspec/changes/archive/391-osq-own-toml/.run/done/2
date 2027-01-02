@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:a323a9d51ca61dd0cccf439e7705e488a1bd5ac9316a2a3db40edc71d5e3388b"
-build_stamp: "302d5ba9"
-project_commit: "80070adb"
-exit_code: 0
-scope_files: {"crates/kernel/config/tests/own_config_corpus.rs":"sha256:589dd959db132da3ed2e9e3e1b4e45787afa97296a2caf0b6d6946b6d47353ae"}
----
-2026-11-11T22:45:34.807Z

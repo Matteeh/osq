@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:0c378dbcd2748b71f3035ced040c30c36a3ee2fe5ab4753d129f44b5a2fc5316"
-build_stamp: "03989dcc"
-project_commit: "d71fa041"
-exit_code: 0
-scope_files: {"crates/features/plan/src/steer/prompt.rs":"sha256:d12c2a5ce75727a7456571edb677b7226a24ebbac17bbb5fd853fb012975da60","crates/features/plan/tests/fixtures/steer-golden/conflict-004.prompt.txt":"sha256:7890e263bd21c8bc6d1507b2bf5e339217c3dd6aeead150615c138ee77e591d6","crates/features/plan/tests/fixtures/steer-worktrees-golden/conflict-005.prompt.txt":"sha256:98271705cb05f0bd970ce28a611253a81570c053d1c79fb43dc8723353ca5366"}
----
-2026-10-27T13:19:46.910Z

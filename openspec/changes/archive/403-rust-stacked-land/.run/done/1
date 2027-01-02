@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:fffc6690a93143d52869ea846eae51396d6d79cf2b77bb7833637beaec3b2426"
-build_stamp: "c62ad72c"
-project_commit: "7f77acc8"
-exit_code: 0
-scope_files: {"crates/kernel/sync/src/bridge.rs":"sha256:370d98846f049d1a2f6783d67e87bb65619c520a19d79101bbf119c7059c7062","crates/kernel/sync/src/lib.rs":"sha256:5b51b1641f8d7473fea4813181f2b829d296df7e9dac651210906b8deed810b1","crates/kernel/sync/src/sync.rs":"sha256:862f03f59827086cb821cbd6aae43b468bba500439965e665affd06983555b64","crates/kernel/sync/tests/sync_bridge.rs":"sha256:bfe70d9a753e62cb0e68437d9ff6210e606cab7106933a5fd202ebe38da38b11"}
----
-2026-11-22T18:00:10.095Z

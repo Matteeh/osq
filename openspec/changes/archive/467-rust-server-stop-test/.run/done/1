@@ -1,8 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:e6461e0dad1f7a38b028d6095032e1f522d502d01cc46c4ad17496c347715d1e
-exit_code: 0
-scope_files:
-  crates/features/watch/tests/server_service.rs: sha256:c1cd1563a830cb052647413df4825247748c9d5f176b70a8aa3223e94b1e83b5
----
-2026-12-30T23:51:41.943Z

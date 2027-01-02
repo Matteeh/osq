@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:2e59d22717a6135d01d4e30f33e6009d385c97c596f3d629860fe00ff9c44d22"
-build_stamp: "5ba2768e"
-project_commit: "894332db"
-exit_code: 0
-scope_files: {"crates/features/lint/tests/lint_entry_git.rs":"sha256:ef304467a67279c7c64f239ab3d1ece12edeaa009a79bc8d5c06b08b78cef749","crates/features/lint/tests/support/mod.rs":"sha256:22708bada7435da2292d0332a0fa5fd72a266c0cb7a436953896062c049a8f12"}
----
-2026-11-03T18:29:50.192Z

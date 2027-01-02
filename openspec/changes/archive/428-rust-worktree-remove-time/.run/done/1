@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:d52079a2fca62ca26b21e6d56692c4a81fa0c94faeac4800db7f57383bb23e2e"
-build_stamp: "dbb81a28"
-project_commit: "ff0f3339"
-exit_code: 0
-scope_files: {"crates/features/init/src/osq.toml":"sha256:5dba1c8d272dbae10f89b2624f2657b3f6ee629a966257be2c4b73f7bdb929aa","crates/kernel/config/src/blocks/timeouts.rs":"sha256:46993d9ebed30812c8a26dddc79b2b307a5b0791e83b519d1d5aed05dd52e59d","crates/kernel/config/tests/config_timeouts.rs":"sha256:57fd8514474cc054225b440b10100b526bcf22ef4ef7dd99b98897cae0c933ea","crates/kernel/vcs/src/git/run.rs":"sha256:5f487dbb1a6fab446262f7133b22855e93bc7a3b7ce2e0bdab92e8aad7f7d8a8","crates/kernel/vcs/tests/git_timeouts.rs":"sha256:34bf0bb9af577e8963fcd4280635f6817771b1867b0c4246e17706bb64373958"}
----
-2026-12-28T23:43:39.461Z

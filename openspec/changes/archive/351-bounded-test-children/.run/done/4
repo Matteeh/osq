@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:5792c770cb95b4c795e091dfb16a78313f12371b39ac7f0db9b742e4029f20c8"
-build_stamp: "03989dcc"
-project_commit: "c44c0b56"
-exit_code: 0
-scope_files: {"tests/focused-tests.test.ts":"sha256:ff9cba6ad03871fed70e7ecc681564e13cac31191dc75dc07fc9601725e833a2","tests/harness-generic-workflows.test.ts":"sha256:002a27f482a1b6223a4a7b970a975338af75300a0189af422276046709a43601","tests/harness-process.test.ts":"sha256:4c7185a1136f9940781b25de25c56e4887d00e6c37f3c1bda00136201e1c4336","tests/opencode-spawn.test.ts":"sha256:0102b0a8dd81ed69d73972e78507090afc7450777a88037420dab188463aae0b","tests/recovery-killed-watcher-child.ts":"sha256:0146896d61e11932367f080ee2c4a65b0bb970e0ace329f40be3865e6edcb69c","tests/runner-outcome-logging.test.ts":"sha256:d9342a03b52e0f9f6709e1e04ffe6d575e269803296da616a8b5e72b07968ce0","tests/runner.test.ts":"sha256:3ec18475ca6422329285a64518722d6b3ed79650d6ce0b22f5311c9fa19c3cf4"}
----
-2026-10-26T21:56:52.552Z

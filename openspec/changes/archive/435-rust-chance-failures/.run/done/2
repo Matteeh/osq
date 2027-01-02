@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:a17922d08a8e410b33c294fd229212e982014ef0b38daa53c546757811b50723
-exit_code: 0
-scope_files:
-  crates/kernel/vcs/src/git/patch_and_discard.rs: sha256:7c54a61696e8fbd01d77cf699cdd478089b08e0f4247281563842d5a56ed0eb7
-  crates/kernel/vcs/tests/patch_and_discard.rs: sha256:5d06a62417e7cf1d5a819122ee95b03e49a0ab2cecff3866b6a3763ff4f49d6a
----
-2026-12-29T21:19:55.927Z

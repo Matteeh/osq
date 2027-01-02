@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:1277f7ca563653991703f34b65197c3c9ae39d07a9ce6bcda52d1959183823f8"
-build_stamp: "900ea9d0"
-project_commit: "9912e355"
-exit_code: 0
-scope_files: {"crates/features/approve/Cargo.toml":"sha256:9da6c5313310911bbdc0d22d3ec2922cde12960983b99d86999d6a841794aa16","crates/features/approve/src/approve.rs":"sha256:69822eb3b27cb69b919641ecb556e602773228d43219530adc63d3f3ba84678c","crates/features/approve/src/approve/autopilot.rs":"sha256:c661587daf211e59d1757cb9742fa2e06825e1a33a1ac861ea93f871eca43ffb","crates/features/approve/src/feature.rs":"sha256:7a04cefadffdce787c54b8f181d5048b43539e9eb9d1367e0412a179c506e57c","crates/features/approve/tests/approve_autopilot.rs":"sha256:f6cdc8864a2eb0eb8bccd75e7c3eb6ef538fc2685f504dbda7fe0f87aa97ab01"}
----
-2026-12-23T00:58:43.237Z

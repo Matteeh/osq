@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:5c70d5ed8464fe7355071222c8d090118b9ace1857679be90ca7060f4797eca3
-exit_code: 0
-scope_files:
-  crates/kernel/vcs/src/dependency.rs: sha256:3eee0d4e2c0bb68e5006b12be2c165f9febff213030bb1e8802b5b6dd2aafe67
-  crates/kernel/vcs/tests/dependency_state.rs: sha256:3287a7280ea6e2b8b2a72af73619fca713c9627e8f0afd8a640b512f350f9d27
----
-2026-12-31T00:02:11.868Z

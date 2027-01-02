@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:caa2ed8d47d9be0dbfc674e084491fba42fb40388692d36b3add3b371f2edd13"
-build_stamp: "5ba2768e"
-project_commit: "e3059095"
-exit_code: 0
-scope_files: {"crates/features/archive/tests/archive_change_ids.rs":"sha256:83476671b3ae74c5dd2371b8fcb4446295f18c9a7e6b1288fea71aa3c1377b4c","crates/features/archive/tests/archive_commit_failed.rs":"sha256:a5bbb7581a7bd5a3ce759147d4b8d3a42cda910560a8bcc16b451427c722fbf4","crates/features/archive/tests/archive_feature.rs":"sha256:ed7eb50251f53eeecaeb5c42d20fcc1a1402fe9af9642db0bfd57c085f1c8f0d","crates/features/archive/tests/archive_golden.rs":"sha256:b45a854ef8e8a233e38a27524690317632931a6c40f5fc96cd519ec14ad5f7a5","crates/features/archive/tests/archive_move.rs":"sha256:fe45a194f5bb4a0ec00452991f62baaafa58be1aa622d080a9a79deb5068f694","crates/features/archive/tests/archive_nested_root.rs":"sha256:5aef35fc70f42f84b58cf008e778bdfb690e6a5657b2174fe1775f1aa5206071","crates/features/archive/tests/archive_record.rs":"sha256:03942ea96ed2e9f80257c1168a60e82480b2395907f30c4ca19427e6cbb76167","crates/features/archive/tests/archive_refusals.rs":"sha256:c7c0ae5d24fc7710894f983db1b416d9c454d6f36950f1c78e85a04f7329604e","crates/features/archive/tests/archive_seal.rs":"sha256:4a1efb170a8733eafe77c24c8bb6d11a3a00aa444dcc58ff7779143462666ea9","crates/features/archive/tests/archive_sync.rs":"sha256:fae65a987a67c5d452a28da26ebd25307ffac13684ee689b45bc95363713b192","crates/features/archive/tests/archive_worktree.rs":"sha256:ed9ba2a9bf28507146a28ed46c90bad76a4f9446d131f3e30b87c8fff4a67537","crates/features/archive/tests/living_spec_writes.rs":"sha256:4cac9372bb0c64c2df27156525e14a7fd0d391dac81d77d090124eb3829a1108","crates/features/archive/tests/reseal/mod.rs":"sha256:0d6a91aaea0a8732bd58d8294cb2ceb053e4d4e559def3bdde00f29edfdac5e0","crates/features/archive/tests/support/mod.rs":"sha256:7e8d93f426b9ecf6520a53c04df49d483fe7d02871d5bc46693ab743a72dcdf0"}
----
-2026-11-03T18:13:11.541Z

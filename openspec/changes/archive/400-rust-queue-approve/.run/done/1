@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:396f47e053cd77063729718ac3fabb5231f6530f1167a88904057ef0d304044d"
-build_stamp: "c62ad72c"
-project_commit: "b5ae7345"
-exit_code: 0
-scope_files: {"crates/kernel/storage/src/lib.rs":"sha256:fdc47b236e7d703f14445aac1066a7cc4872f36fa860f64d6b11c77511bb0e62","crates/kernel/storage/src/read/mod.rs":"sha256:e6888ded6dc9c43b0cf454b69161a506ae3c7d5abd1f3f6b40c8cd6195b1a3ba","crates/kernel/storage/src/read/queue.rs":"sha256:4a48be969f3345610431b8161f32596c0b6ac2ee5770e50f69b40c4696e7ecd8","crates/kernel/storage/src/read/queue_approval.rs":"sha256:fbd9ac27c73cc7316776c029b4858e01f0617ab7b9ec6f9e08bd2f7517d6e5c6","crates/kernel/storage/tests/fixtures/queue-approval/print-fixtures.ts":"sha256:184109792583a36606e2e772fd143eb7d3fcacf293514e21f4f3cf1053738249","crates/kernel/storage/tests/fixtures/queue-approval/row-1.md":"sha256:e16547cce4657cddbcc16b7d682f836afee2eb2720199f976ee8a3a57fb280fc","crates/kernel/storage/tests/fixtures/queue-approval/row-2.md":"sha256:ee793bf007be72a50ad39f099df93cf469f0d1f5a97f62351c17a08c3d7f95ce","crates/kernel/storage/tests/fixtures/queue-approval/row-3.md":"sha256:a7af54e7b6022496b4e73f33af731e4b76718bd4377255b18d15ac71233155d2","crates/kernel/storage/tests/fixtures/queue-approval/row-4.md":"sha256:55a408330fd08951da147e9f5f6a03fe82e9d9db581423490387db62bcc5fe72","crates/kernel/storage/tests/queue_approval.rs":"sha256:068164316ded9b5fa9d2a671903210ec13cbfe46de6fea5271ddf127027e6390"}
----
-2026-11-22T19:02:57.524Z

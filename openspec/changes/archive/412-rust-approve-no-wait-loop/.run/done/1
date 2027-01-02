@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:aaf3f29bffefbb7b70c9d0a6c3b39cd7d581b135c74db6d2910e30c2d42a59d6"
-build_stamp: "900ea9d0"
-project_commit: "6d8b5b5f"
-exit_code: 0
-scope_files: {"crates/core/src/lib.rs":"sha256:3f586246203cb8e473478df6b7d2456070cac470a928207f296e74e5b0da93c4","crates/core/src/stack_circle.rs":"sha256:4565416721370799b916cf705afae02aaadbc6920fed96e52c057f4a37c7c025","crates/core/tests/stack_circle.rs":"sha256:fc60585baa6da83404678333ea3a5082e3248bb7560b838d23397c905aa6eb50","crates/kernel/storage/src/lib.rs":"sha256:6f75e7c379cb9c8688897f1b0e7b655fb8a05619a570109f0feb40a870391280","crates/kernel/storage/src/read/mod.rs":"sha256:2fb4ce99511d583a883da2d6c431bdfa7a55aeda0522a96cbc7da626a6c8e384","crates/kernel/storage/src/read/stack_circles.rs":"sha256:7ceee0e61a0cbbcb3d1271493527f021c43a34c05aebce8645dc174544b44c74","crates/kernel/storage/tests/stack_circles.rs":"sha256:9591e9e36df4221e27a0692e779be475a164f452ca60895ca250d8938c8b9d97"}
----
-2026-12-27T10:16:17.569Z

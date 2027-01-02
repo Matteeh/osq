@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:5ae5275c1bb11ae08392b57e54ab57cb5fc174ecfe212e6af3bf50dff1c1891f"
-build_stamp: "0eb02b69"
-project_commit: "d454f046"
-exit_code: 0
-scope_files: {"crates/features/approve/tests/fixtures/reject-worktree-golden/hook-fails-001.txt":"sha256:f44078947aefaa7cc61d38f431157f54aa34e4f4fbbb451266008919477b4c27","crates/features/archive/tests/fixtures/commit-failed-golden/archive-fails-007.txt":"sha256:932a9c7783034690fc2abdb1e764179e754d36da3253c1a5ca7ca5fa616f66e8","crates/features/manual/tests/fixtures/golden/cases.json":"sha256:a1f76257037ee41e4a2b3975a1df560e31b0622ea4096b966c2d6acd2c0bc9d1","crates/features/manual/tests/fixtures/golden/commit-fails.txt":"sha256:df971fc61ac1bac8893d1e2688d25d2ab070d54fd9d00cc39b4e119299a19d94","crates/features/manual/tests/fixtures/golden/rename.txt":"sha256:de9d47c0cedd5dc3afaa13e4d57806e62fa629c29d6f74d094bb123782a5c3e2","crates/features/retry/tests/retry_archive_commit.rs":"sha256:10ce5ea7f9420ef550b8462f4488aec704e5c428ab91b71a385290476f4e7323","crates/kernel/vcs/src/git/write.rs":"sha256:3c1856a43b44a265ee3a9eabfba7b15d64f8e9d046f632bcd2fbb40c34fbc093","crates/kernel/vcs/tests/branch_and_commit_writes.rs":"sha256:ec577ab2f0947d67ab5ebe147d28b8e7c1679665ab97df96a2ddc1a2286c07d4","crates/kernel/vcs/tests/commit_gaps.rs":"sha256:564de7da2daa074ecf280c90e5db232011244417502745bb1b73355890053331"}
----
-2026-11-03T01:11:51.925Z

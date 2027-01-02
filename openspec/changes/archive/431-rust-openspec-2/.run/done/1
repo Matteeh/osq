@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:8cc790916e91c350ba94e2e3e2d1962d5d8c89ddbcbd6be5fcd93c1f6f733d26"
-build_stamp: "dbb81a28"
-project_commit: "a59af54a"
-exit_code: 0
-scope_files: {"packages/openspec-parity/package.json":"sha256:49ae4e9ae7cf4758bc4ae667d5445d9688272964756406e7f1227c1e0d7739df","pnpm-workspace.yaml":"sha256:8bab81c54332bc31e81c0521e91271e3f298db8e5bbfc800bb6cd45de8aadf0d","tests/openspec-parity-pin.test.ts":"sha256:4b92b9b0e38b38521cbb2262377beaf434b05c19ab0a7be5245adb32f1594f56"}
----
-2026-12-29T00:05:05.269Z

@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:7c88d67a897370a46d6725b0eb9d3828ab2e47e49c57b3eae627cb72651e477c"
-build_stamp: "c62ad72c"
-project_commit: "e8886d09"
-exit_code: 0
-scope_files: {"crates/core/src/lib.rs":"sha256:2863ec4f324926c116ed4b9a7e957216f4a808197278a7533ed6fa9b390a08c4","crates/core/src/stack_cut.rs":"sha256:bb456b7d16bbcc972ef45fb34820c405b8fa03cd6f53d4a5587b42f14e1cae64","crates/core/tests/stack_cut.rs":"sha256:cd18fd981b282e39151054aaa3cb60cde54c1895d9d4f0edb1ba5076381d0953"}
----
-2026-11-22T19:58:37.150Z

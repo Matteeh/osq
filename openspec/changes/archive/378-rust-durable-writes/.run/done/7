@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:df3e84317b405c104ac805eaee5b59028894507cecb18b30690068773a3227cf"
-build_stamp: "5ba2768e"
-project_commit: "a2202f73"
-exit_code: 0
-scope_files: {"crates/kernel/vcs/Cargo.toml":"sha256:28f35a17906b41a6dcaa6e243e9c72c0efaf78022814e2715c17f3f6762ad5ef","crates/kernel/vcs/src/record.rs":"sha256:a882af799c25d5cf3f923395ba638bd311b713e4513e698797a1ab46008a5975"}
----
-2026-11-04T09:10:52.335Z

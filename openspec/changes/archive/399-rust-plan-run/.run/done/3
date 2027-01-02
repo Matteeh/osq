@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:8d7765b15b623f8aee0b98199777aa84f42f287452a41e73199cf5101e2b930c"
-build_stamp: "c62ad72c"
-project_commit: "5b50cc8e"
-exit_code: 0
-scope_files: {"crates/kernel/config/src/config.rs":"sha256:f7e478e8ce854d77baf779089a69b7bb6071d696af7a485fc9dce7d3f300fe5a","crates/kernel/config/src/roles/mod.rs":"sha256:ce62f1d675f9c2ccf8b23ba9159e8eb48e3d0d42fa0eccd82e5b33a84f8c2ab3","crates/kernel/config/src/roles/planner.rs":"sha256:3ae70c60ebe117495e9773c304e174177a96ea0ee959d5d08be0593b3b4e91c1","crates/kernel/config/tests/planner_named.rs":"sha256:722a6c8b951775531d7611195b9ca1980310054425b5de8a70c7548693d98451"}
----
-2026-11-22T15:46:18.069Z

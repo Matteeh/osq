@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:81dcbcc232dac3ce8fb6669cd0c4bb213cbfd4c806e6eb53c6d59c4e881ae219"
-build_stamp: "900ea9d0"
-project_commit: "a48e86e1"
-exit_code: 0
-scope_files: {"crates/kernel/loop/src/pass.rs":"sha256:4fb226c30f9c40b1539ed00af9e61b79a4865b5ff206d9856060bbea58a05aa0","crates/kernel/loop/src/pass/autopilot.rs":"sha256:2b1097f48a192f70447b380a90022087909e37b08c171dee365f70b7461069f3","crates/kernel/loop/src/pass/cut.rs":"sha256:6cc534046c45caaed6bf4572febe0d8fdbd24f6f6f97dcf40a89150b4fe16e2f","crates/kernel/loop/src/pass/housekeeping.rs":"sha256:8c719e1640e593984f0780b4d614e15f7dc366b7e1c180fb684c21f2f79f2940","crates/kernel/loop/src/pass/land.rs":"sha256:e79b27bf942f49083a8e128a8651155620c68a6922cfb13be8884a7f34af6d89","crates/kernel/loop/src/pass/lane.rs":"sha256:05faa7a1ab5f330dc59cd10de3c19a5f2aa09880fc8a46ff5ecdecfb4cb0f05f","crates/kernel/loop/src/pass/report.rs":"sha256:4a286a54eb2849ee7659e935a39dfbbce96d46badee9661d331ff4ea6407eee4","crates/kernel/loop/src/pass/run.rs":"sha256:2ff9e9559139ccadfd8eb0b727576194866bc586429841209d470bc9df0624bd","crates/kernel/loop/src/pass/runtime.rs":"sha256:d42676491e023df23e16f62d17a00bd25e7f6ba16180fd862443b8ef25bb537d","crates/kernel/loop/src/pass/time.rs":"sha256:8ee0c6fb3b490548eec9f4c92cfdbe3ea819f727265a9e05f343751c4847f533","crates/kernel/loop/src/pass/worktrees.rs":"sha256:9eafaafaa4846190d52574abfbcbb0beca3a7571b06954db97ef6fef672521ca","crates/kernel/loop/src/pass_input.rs":"sha256:8c49b631b366b278d742cec4ca6197b14f464aabd176f65e0afe689a62b30ea2","crates/kernel/loop/tests/pass_autopilot.rs":"sha256:c158a045439880b11a6b24ac536c15ea0d0b314f2bb03013f82b7ba5a5366c4a"}
----
-2026-12-23T00:43:04.974Z

@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:edeab2006474ed854d7a298f1167924cdcc664cb6527dbd30587ff6471b0a370"
-build_stamp: "03989dcc"
-project_commit: "38e3bd70"
-exit_code: 0
-scope_files: {"tests/bounded-children-check.test.ts":"sha256:e6a91b4756f2b0ad82f7abd8dd4619e6801ab1971c757b36384f61b86d68b203","tests/bounded-children-check.ts":"sha256:5151e3bb85a4f01e38fd6eda2386488cc6d00541b02594dadb16437483636c12"}
----
-2026-10-26T21:27:12.206Z

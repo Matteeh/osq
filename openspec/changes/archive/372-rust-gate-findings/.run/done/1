@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:90f1ecd44a5a938b774a49a482c54ebaaccede753eaaf03a5ce1250f59d91965"
-build_stamp: "5ba2768e"
-project_commit: "a572ef08"
-exit_code: 0
-scope_files: {"crates/kernel/agents/Cargo.toml":"sha256:f5b434b34b286516616cb668c530efb6eadbcda80f6d06ccf4e6bebf19c6c88a","crates/kernel/agents/src/findings.rs":"sha256:f60e2ce30d603fe7bfcf77d960ae756960aeb720b6b415345b526a05ce9dac57","crates/kernel/agents/src/lib.rs":"sha256:7416ea2b75dff6f94d73c3ca84c37ce70f38d111b3ba8267c1cfaede409e7148","crates/kernel/agents/src/overrides.rs":"sha256:6d4c66896a3d8a3dae755961733fbb0025acf81274175416859ee5e472a78b9c","crates/kernel/agents/src/verdict.rs":"sha256:3aa16ec5f3bf7e1ce623c0b731a6d0bea6981e8c6e17a10d8958a69c37fb67d1","crates/kernel/agents/tests/gate_findings.rs":"sha256:735d3f6a8d7f6d41785c51432eb2ad9e3ea279adfff6626984e62401ee5eb882"}
----
-2026-11-03T08:24:20.083Z

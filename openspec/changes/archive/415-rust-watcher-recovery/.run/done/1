@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:6d2236ca64b05adc7ff3299a97b6bbe16992d90ea9cd7ca1922b7462b0ff922a"
-build_stamp: "9ee3c1ea"
-project_commit: "a99775fe"
-exit_code: 0
-scope_files: {"crates/kernel/loop/src/reap/stray.rs":"sha256:39ec595b634aad3ca4a7d1e9ffdae94c023d85cc6d4460a39caa4625cb6f0813","crates/kernel/loop/tests/reap_format.rs":"sha256:e5f8872453d883709a03955437391ee67522526d70a5d4d1e6748fa688b02899"}
----
-2026-12-28T15:11:03.184Z

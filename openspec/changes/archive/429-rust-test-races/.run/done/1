@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:ba1cfa9d4981284dcece0c1a5f3d878ec8584d9a061f6d32899a45114bc8bf79"
-build_stamp: "dbb81a28"
-project_commit: "8b3be6d2"
-exit_code: 0
-scope_files: {"crates/features/watch/tests/watch_service.rs":"sha256:61aff2fc9dba12d7aa78702598d399bfcba62d132213d61e58352920100fa7a0","crates/kernel/harnesses/tests/process_stop.rs":"sha256:e3de881711b45800a1ec4e9c55863116c65f31d70ffa7556e5300292ce13c0d4"}
----
-2026-12-29T00:02:53.955Z

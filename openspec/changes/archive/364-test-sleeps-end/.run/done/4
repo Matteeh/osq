@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:6d90959d2e8822857dad479de38becdf56dae01b83c186a1f4b55662cfbb3381"
-build_stamp: "3be9cefc"
-project_commit: "68b3a5ec"
-exit_code: 0
-scope_files: {"crates/features/doctor/tests/doctor_changes.rs":"sha256:916045b1695a9c1971660c5746a670ff45e71b5d2d8fa7486fb625b1ec4a40ee","crates/features/doctor/tests/doctor_checks.rs":"sha256:deae92041351e0172d18da6547e27b8d319e8d0090dff1d954527f95c3cdd71c","crates/features/doctor/tests/doctor_decisions.rs":"sha256:5ef1f35b84ded38e1fb53ef2ef72bcf4992dbefce2f8b3b86d5d232474fe682b","crates/features/doctor/tests/doctor_harness.rs":"sha256:c032c95d829dba3ef4eccd80ddaf41e71e1246eab5fff4786503dd7a8fd5f442","crates/features/doctor/tests/doctor_languages.rs":"sha256:1acc65d8b235673adb1f894a310b4795924327cda839c09a65b1f89fe31bb07a","crates/features/doctor/tests/doctor_nested_root.rs":"sha256:d2be02d4f3c05314befa5479c93a3205172b184c7a9fc2cd0bd4908cfed3916f","crates/features/doctor/tests/doctor_prices.rs":"sha256:f682a6bb43e51f8c9da637a5d909a13d1562a7c13ca9c70a31bcd242d7f0fe04","crates/features/doctor/tests/doctor_setup.rs":"sha256:fe93a3c4f33a72da1196c33181c0807a292ef6a844d4021a22a66441b4fd842a","crates/features/doctor/tests/doctor_strays.rs":"sha256:5ac281e4a92fddb260bcfb2b30ccd8ea09b6ef720806940cb1c140e435b16497","crates/features/doctor/tests/doctor_test_output.rs":"sha256:66ac8d4184be90ab4dfc6b8cd8e65ef885c5199e24da3cb460fde2fb8b01ae36","crates/features/doctor/tests/doctor_validator.rs":"sha256:43f6badafb8c11931fa348788940b6662df7bfb66d7f1cdc851aca39eb3eb97c","crates/features/doctor/tests/feature.rs":"sha256:ddff736607ecc090fa4dd2beb47d653b6c977cbac6b32145123d8a09acba381e","crates/features/doctor/tests/support/mod.rs":"sha256:0b99a18841dc94da05948bbbe93cea0ac6de27304ea3bcef74f4d40e6cad0249"}
----
-2026-10-27T18:22:59.817Z

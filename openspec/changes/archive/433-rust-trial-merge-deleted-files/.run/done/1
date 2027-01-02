@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:da7d57e0aec322a903c68dcfb4e719bd6d4cb0cd54e18257d96af8fbd53bcaf2
-exit_code: 0
-scope_files:
-  crates/kernel/vcs/src/git/trial.rs: sha256:9a512dcceea7e38dbcd258bc6b44324637a0e03873beca481a1a8dc9db83ac7f
-  crates/kernel/vcs/tests/trial_merge.rs: sha256:7183c0cd4b536f06bd2d4a0185bdc0b307b1024f6743e94c6039f7ea9d05d30d
----
-2026-12-29T14:31:53.199Z

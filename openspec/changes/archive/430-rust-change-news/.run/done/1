@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:b7f7c2fbe2ee771cb9a3d9d88d1ed46f1c1671f368945964dd6c909dc2fb32b9"
-build_stamp: "dbb81a28"
-project_commit: "f48c8d2b"
-exit_code: 0
-scope_files: {"crates/kernel/loop/src/lib.rs":"sha256:d28ee4b2dc07b5f6174442b8c474005a47bf295c677a3ee0814ae1791561f793","crates/kernel/loop/src/news.rs":"sha256:6ac4eb88f057eaad396d1d4023153da996565b88011cfe88015a0e741f191f0a","crates/kernel/loop/src/news/paths.rs":"sha256:4ae017ea5e6975e85cd7ad5be14a23d2a61b1a99333b50f596375706529243f4","crates/kernel/loop/src/news/trees.rs":"sha256:ea28911783bfdafbaa5ccb7dbd46a112d94fd022e0ccc8752299e80a5f8471a3","crates/kernel/loop/src/news/watcher.rs":"sha256:8b596b62a85aa3a4b86249130c62dc53bd1972f3486a2115ca0a0b49668a3d72","crates/kernel/loop/src/wake.rs":"sha256:0a0cea972d203a34939378af7d1bdbbf76fda3d70cd18c84d713fde21532b037","crates/kernel/loop/tests/change_news.rs":"sha256:9ab27ae96f9a39bbb37862f51533c38b8a6a20d0e795a7d647af75fcee19ba1d"}
----
-2026-12-29T00:37:33.017Z

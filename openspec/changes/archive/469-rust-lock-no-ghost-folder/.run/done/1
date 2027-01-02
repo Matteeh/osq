@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:6964085fdeba564f5536cd099bcc4046c6979f1589837b36c184d944f0cec890
-exit_code: 0
-scope_files:
-  crates/kernel/storage/src/state/lock.rs: sha256:1c3710ab87f63a3f2e6086223d3cc7765d725187fe9c6bf871d9368f956bef11
-  crates/kernel/storage/tests/change_state.rs: sha256:9f5cf746477ef1d965c21541a23b47aa9e976b3feaa54046016a35d19735b94e
----
-2026-12-31T00:47:07.870Z

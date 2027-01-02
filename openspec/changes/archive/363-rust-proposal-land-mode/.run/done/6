@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:96ddfff9b4e8334e2d0827c7b8f79a213dc57d4a3576ac0d136fda068d6559ed"
-build_stamp: "3be9cefc"
-project_commit: "dbcb55a2"
-exit_code: 0
-scope_files: {"crates/core/src/managed/planner-block.txt":"sha256:818bdb09c56c71e0be85fd7897b5040731735b4e6e85e9d101efe1dcda68ccbb","crates/features/doctor/tests/fixtures/managed/planner-block.txt":"sha256:818bdb09c56c71e0be85fd7897b5040731735b4e6e85e9d101efe1dcda68ccbb","crates/features/init/tests/fixtures/golden/again.txt":"sha256:676af4f4865ae7f6932c0385b84d00f3fd8b84391c8d96b72d2ec6deefacd3d3","crates/features/init/tests/fixtures/golden/empty.txt":"sha256:5a010fbac230daa2ba0b23852574e3e68fdc12bbe1e08fec09a00285b93a73ff","crates/features/init/tests/fixtures/golden/existing.txt":"sha256:6421826710014b33d58d4fa707fb5207ca7e48d9429ce34da408c989a2b53bd0","crates/features/init/tests/fixtures/golden/print-goldens.mjs.txt":"sha256:01b1916fb463007cee31906caad76745a139ea089294fa3d63074f3d99dad2a7","crates/features/init/tests/fixtures/golden/refresh.txt":"sha256:9ea2e955ac9515a5eaa9199d55972beb25d41f5513c99e9bd6b182a9729609a1","crates/features/init/tests/fixtures/golden/rules-removed.txt":"sha256:d88da47952eb408ef51994a5a4caee9f8f6c9bb219d94b1e1480d21dde6ce0b4","crates/features/init/tests/fixtures/golden/stray-markers.txt":"sha256:c187126671dc8cf056b34aa6b76bac132d2bd2d35cea8fff4e617d8c700b4765","crates/features/init/tests/fixtures/golden/traceability-all.txt":"sha256:e52b0c9293ecd8d199c37957c700fd3a657ae724e0aa9d80de11b10686d7cac4","crates/features/init/tests/fixtures/golden/traceability-list.txt":"sha256:90dabafbff1150edbe80edac8c4194f2ca9f7390259ca494ceb16a06709b6354"}
----
-2026-10-27T15:59:52.789Z

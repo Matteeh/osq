@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:e93d3451038878a290d9f4b4f3eec47eef7d22f455318a3435155e308e6eda94"
-build_stamp: "03989dcc"
-project_commit: "614b1cde"
-exit_code: 0
-scope_files: {"AGENTS.md":"sha256:b49f9f229dd720e97fa318ab40261735e3ae22cdec78b188ae6e4ae58999729b","crates/features/run/tests/fixtures/fake-pi/run.sh":"sha256:e8cf3b2698e7b5b139eb1ba0669f16872f49d0d021be4b6abbe41650b45059dd","crates/kernel/harnesses/tests/verify_command.rs":"sha256:ca04237286024105acd09381a3d4eecdaed262249eef598d7c953341b3028fd8","crates/kernel/linter/tests/unbounded_children_corpus.rs":"sha256:9e0b285f7eaf4f13c5f49360bde609ad016caf80ea11f0f19d7dedbe0646c071"}
----
-2026-10-26T21:08:59.833Z

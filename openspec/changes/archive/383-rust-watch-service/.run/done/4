@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:d01b18478e53593d4a2124f8dc89ddaa380d9e7069d3b4b132bcba4a7c3e797f"
-build_stamp: "5ba2768e"
-project_commit: "d9c13386"
-exit_code: 0
-scope_files: {"crates/features/watch/src/supervise.rs":"sha256:a13b820de47bf364f5cbb6379fe7429cd884a8adf01e4dbe986472a882526f2d","crates/features/watch/tests/fixtures/fake-loop/run.sh":"sha256:32a2a3d6f9913782ea64850a14e7b299ed6f2b1b9bc01036c47fdf9fa6651a1a","crates/features/watch/tests/watch_supervisor.rs":"sha256:c8e9432a6cb790f5fdc6c74ad70f53fa2ecde61d0abdf07f233eb9258b03c8d6"}
----
-2026-11-11T00:35:03.211Z

@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:489c3c07e04829f89a87f4085ebb54e6c9da7227536e81442a5ef46950cf59a0"
-build_stamp: "5ba2768e"
-project_commit: "cb469c22"
-exit_code: 0
-scope_files: {"crates/kernel/harnesses/src/pi/harness.rs":"sha256:9c0000a20d12f384c62baf8fb130344c23f9dbbb5a1752e3c2677dec0de1f9f3","crates/kernel/harnesses/tests/pi_stall.rs":"sha256:b9f200bfa4c356e86cb6eee36cff46ec8a801e26f7d357351a307c16b7c8cbfc"}
----
-2026-11-05T20:49:48.807Z

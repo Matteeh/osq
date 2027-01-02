@@ -1,8 +1,0 @@
----
-scope_resolver: 2
-scope_hash: sha256:77710d1ac4f527bc9c442480e066f093033cc6540f2c0a30cdee2fa5526f8191
-exit_code: 0
-scope_files:
-  tests/watcher-parallel-changes.test.ts: sha256:39703106190b91036aa31ce6475896b4ffe4f9f3d2489a95d572f058ea7a113d
----
-2026-12-30T23:51:30.136Z

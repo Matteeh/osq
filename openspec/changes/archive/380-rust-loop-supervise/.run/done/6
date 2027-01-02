@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:50dcd232d5cc164e4c971a8c71130cacf6be19881a08615d7810c6b7ddcf5074"
-build_stamp: "5ba2768e"
-project_commit: "5bc7b9cf"
-exit_code: 0
-scope_files: {"decisions/032-rust-loop-runtime.md":"sha256:c5d2d75ca13dabff6bd82a2a416f063c153d38f3140e0db68e5151849de72a9a","tests/rust-adrs.test.ts":"sha256:3e82648a1f31a7e69e77c0393051421900b0a11b5d93196ceb7aaf8ebb7ee1f6"}
----
-2026-11-05T21:19:43.846Z

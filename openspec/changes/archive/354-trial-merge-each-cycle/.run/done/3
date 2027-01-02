@@ -1,9 +1,0 @@
----
-scope_resolver: 2
-scope_hash: "sha256:f77ea4f4a2c66389f214ca3351cc4ac4efad91a460829bc734102d1a230c6086"
-build_stamp: "03989dcc"
-project_commit: "71a84bfc"
-exit_code: 0
-scope_files: {"src/watcher/loop.ts":"sha256:457922a270fc21cda331d1af8971c4a1e5f0d1c2c0f37f19eac19a4ef695bc97","src/watcher/sync-run.ts":"sha256:6bdbf548457c50af9083c09086b10dc43eda2c0c5cd97c7fed2cbcb5672268aa","tests/steering-approve-default-branch.test.ts":"sha256:16eb55db24c9326e7694370dd4856d1f602842511528025b20e054e38a2b278a","tests/trial-merge-support.ts":"sha256:99cd05a9f5502deac65cc30b587b826224564052829b4d2831e0e30db9f8527d","tests/watcher-trial-merge.test.ts":"sha256:691f3301d5904962e3fb4d50d3785d9ace5427ae6224c121628be6eda4546b88"}
----
-2026-10-26T23:14:21.830Z
