@@ -196,7 +196,7 @@ fn tree_repository(name: &str) -> (PathBuf, PathBuf) {
     (repo, base)
 }
 
-/// Proves the feature's name and its one command.
+/// Proves the feature's name and its commands.
 ///
 /// Covers: rust-export/export-feature-commands
 #[test]
@@ -213,6 +213,12 @@ fn export_feature_commands() {
             )
             .in_group(CommandGroup::SetupAndRunning)
             .with_argument("<folder>", "a new or empty folder to write to"),
+            Command::new(
+                "import",
+                "copy the project's state files into a new database",
+                "",
+            )
+            .in_group(CommandGroup::SetupAndRunning),
         ]
     );
 }
@@ -222,10 +228,11 @@ fn export_feature_commands() {
 /// Covers: rust-export/export-argument-errors
 #[test]
 fn export_argument_errors() {
-    let rows: [(&str, &[&str], &str); 3] = [
+    let rows: [(&str, &[&str], &str); 4] = [
         ("export", &[], "usage of export: expected <folder>"),
         ("export", &["a", "b"], "usage of export: expected <folder>"),
-        ("import", &["a"], "unknown command: import"),
+        ("import", &["a"], "usage of import: expected no arguments"),
+        ("move", &[], "unknown command: move"),
     ];
     for (index, (command, args, expected)) in rows.iter().enumerate() {
         let root = scratch(&format!("argument-errors-{index}"));

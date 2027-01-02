@@ -92,6 +92,6 @@ fn summary(changes: usize, files: usize, folder: &str) -> String {
 }
 
 /// One word when `count` is one, otherwise the plural word.
-fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
+pub(crate) fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
     if count == 1 { one } else { many }
 }

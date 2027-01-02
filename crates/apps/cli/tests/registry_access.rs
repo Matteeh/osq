@@ -49,6 +49,7 @@ fn access_of_every_command() {
         ("mcp", Access::Local, vec![]),
         ("capability", Access::Local, vec![]),
         ("export", Access::Local, vec![]),
+        ("import", Access::Local, vec![]),
     ];
     assert_eq!(rows, expected, "every command's access and local arguments");
 }

@@ -320,6 +320,7 @@ the command gives no `Usage` error.
 | `mcp` | Setup and running | none | `--cwd <dir>` |
 | `capability` | Plumbing | `<old>`, `<new>` | `--change <id>`, `--map <file>` |
 | `export` | Setup and running | `<folder>` | none |
+| `import` | Setup and running | none | none |
 
 #### Scenario: Every listed option is accepted
 - **WHEN** `run_cli` runs with `features()`, a new empty folder under `CARGO_TARGET_TMPDIR` as the root, and the row's arguments
@@ -568,7 +569,7 @@ its row, so what a server runs for another machine is decided in one table.
 | `lint` | `Plan` | none |
 | `doctor` | `Local` | none |
 | `retry` | `Human` | none |
-| `manual`, `init`, `watch`, `server`, `serve`, `mcp`, `capability`, `export` | `Local` | none |
+| `manual`, `init`, `watch`, `server`, `serve`, `mcp`, `capability`, `export`, `import` | `Local` | none |
 
 ### Requirement: Remote command line
 `run_cli_on(features, server, home, args) -> CliResult` SHALL run one command
