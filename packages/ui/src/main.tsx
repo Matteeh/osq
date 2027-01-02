@@ -6,6 +6,7 @@ import { createActionClient } from './change/actions-client.js';
 import type { WebServerStatus } from './contracts.js';
 import { type DashboardSnapshot, createDashboardData } from './data.js';
 import { pageTitle } from './frame/index.js';
+import { createStartChange } from './new/index.js';
 import type { Route } from './router.js';
 import { createHashRouter } from './router.js';
 import { createServerStatusClient, resolveApiBase } from './server/index.js';
@@ -13,6 +14,7 @@ import './change/review.css';
 import './docs/docs.css';
 import './frame/frame.css';
 import './home/home.css';
+import './new/new.css';
 import './report/report.css';
 import './server/server.css';
 import './system/system.css';
@@ -25,9 +27,9 @@ const base = resolveApiBase(window.location.pathname);
 const data = createDashboardData({ base });
 // A static export carries its documents inline and must never call an action.
 const nativeFetch = window.fetch;
-const actionClient = data.inline
-  ? undefined
-  : createActionClient((input, init) => nativeFetch(input, init), base);
+const request = (input: string, init?: RequestInit) => nativeFetch(input, init);
+const actionClient = data.inline ? undefined : createActionClient(request, base);
+const startChange = actionClient && createStartChange(request, actionClient, base);
 // Only a `/p/<project>/` page asks the server who it is.
 const statusClient = base === '' ? null : createServerStatusClient((input) => nativeFetch(input));
 
@@ -82,6 +84,7 @@ function Root(): ReactElement {
       onNavigate={(next) => router.navigate(next)}
       onRefresh={() => void refresh(route)}
       actionClient={actionClient}
+      startChange={startChange}
       server={server}
     />
   );

@@ -27,11 +27,11 @@
 @media (min-width: 60rem) {
   .home-view {
     grid-template-columns: 19rem minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
+    grid-template-rows: auto auto auto 1fr;
     gap: var(--s5) var(--s6);
   }
 
   .home-loop {
-    grid-area: 1 / 2 / span 3;
+    grid-area: 1 / 2 / span 4;
   }
 }

@@ -1,4 +1,5 @@
 import { type ReactElement, useState } from 'react';
+import { Notice } from '../../../design/react/basics.js';
 import type { Inbox, SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
 import { HomeList } from './HomeList.js';
 import { type LoopLayer, LoopSection } from './LoopSection.js';
@@ -20,6 +21,7 @@ export interface HomeViewProps {
  * three lists come from the same projection as the CLI inbox.
  *
  * @scenario web-inspection: Home in order
+ * @scenario web-inspection: Home of a new project
  * @scenario web-inspection: Home before the picture
  * @scenario web-inspection: Where it hurts
  * @adr 020
@@ -34,6 +36,12 @@ export function HomeView({
   const [layer, setLayer] = useState<LoopLayer>('now');
   return (
     <section className="view home-view osq" aria-label="Home">
+      {graph?.changes.length === 0 ? (
+        <Notice title="No changes yet">
+          A change starts with what you want, in your own words. Press New change, and the planner
+          writes a plan for you to approve.
+        </Notice>
+      ) : null}
       <HomeList
         id="home-needs-you"
         title="Needs you"

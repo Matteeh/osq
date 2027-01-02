@@ -30,6 +30,19 @@ export function Button({ kind = 'secondary', className, ...rest }: ButtonProps) 
   );
 }
 
+/** A link that looks like a button. It goes somewhere, and opens in a new tab as any link does. */
+export function ButtonLink({
+  kind = 'secondary',
+  href,
+  children,
+}: { kind?: ButtonProps['kind']; href: string; children: ReactNode }) {
+  return (
+    <a className={cx('osq-btn', kind !== 'secondary' && kind)} href={href}>
+      {children}
+    </a>
+  );
+}
+
 /** `live` adds the pulsing dot: work is happening right now. */
 export function Pill({
   tone = 'neutral',

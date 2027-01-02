@@ -157,6 +157,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
   }
 
   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
+    if (next.name === 'new') return Promise.resolve({});
     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
     if (next.name === 'system' || next.name === 'system-part') return loadSystem();
@@ -194,16 +195,17 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
   }
 
   async function refreshDocuments(ids: readonly number[]): Promise<Partial<DashboardSnapshot>> {
-    const openChange = route?.name === 'change' ? snapshot.change : null;
+    const openKey = route?.name === 'change' ? route.folderKey : null;
+    // A page whose own first read this event overtakes still needs its change.
+    const shown = snapshot.change?.folderKey === openKey ? snapshot.change : null;
     const affected =
-      openChange !== null &&
-      (ids.length === 0 || (openChange.id !== null && ids.includes(openChange.id)));
+      shown === null || ids.length === 0 || (shown.id !== null && ids.includes(shown.id));
     const docsOpen = DOCS_ROUTE_NAMES.has(route?.name ?? '');
     const [report, graph, inbox] = await Promise.all([getReport(), getGraph(), getInbox()]);
     const docsExtra = docsOpen ? { docs: await getDocs() } : {};
     const partial = { report, graph, inbox, ...docsExtra };
-    if (!affected || openChange === null) return partial;
-    return { ...partial, change: await getChange(openChange.folderKey) };
+    if (!affected || openKey === null) return partial;
+    return { ...partial, change: await getChange(openKey) };
   }
 
   async function run(task: () => Promise<Partial<DashboardSnapshot>>): Promise<DashboardSnapshot> {

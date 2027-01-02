@@ -1,0 +1,1136 @@
+diff --git a/packages/design/gallery/basics.tsx b/packages/design/gallery/basics.tsx
+index 8e366504c..5e4268974 100644
+--- a/packages/design/gallery/basics.tsx
++++ b/packages/design/gallery/basics.tsx
+@@ -1,6 +1,7 @@
+ import { type IconName, icons } from '../icons.js';
+ import {
+   Button,
++  ButtonLink,
+   ChangeMark,
+   Count,
+   Icon,
+@@ -91,6 +92,7 @@ export function Basics() {
+         </Case>
+         <Case name="Secondary">
+           <Button>See why</Button>
++          <ButtonLink href="#new">New change</ButtonLink>
+           <Button disabled>See why</Button>
+         </Case>
+         <Case name="Text">
+diff --git a/packages/design/react/basics.tsx b/packages/design/react/basics.tsx
+index 99a332cf3..32a847f38 100644
+--- a/packages/design/react/basics.tsx
++++ b/packages/design/react/basics.tsx
+@@ -30,6 +30,19 @@ export function Button({ kind = 'secondary', className, ...rest }: ButtonProps)
+   );
+ }
+ 
++/** A link that looks like a button. It goes somewhere, and opens in a new tab as any link does. */
++export function ButtonLink({
++  kind = 'secondary',
++  href,
++  children,
++}: { kind?: ButtonProps['kind']; href: string; children: ReactNode }) {
++  return (
++    <a className={cx('osq-btn', kind !== 'secondary' && kind)} href={href}>
++      {children}
++    </a>
++  );
++}
++
+ /** `live` adds the pulsing dot: work is happening right now. */
+ export function Pill({
+   tone = 'neutral',
+diff --git a/packages/ui/src/app.tsx b/packages/ui/src/app.tsx
+index f9ac3de92..1550a2374 100644
+--- a/packages/ui/src/app.tsx
++++ b/packages/ui/src/app.tsx
+@@ -1,20 +1,18 @@
+-import type { ReactElement, ReactNode } from 'react';
++import type { ReactElement } from 'react';
+ import { useState } from 'react';
+-import { Button } from '../../design/react/basics.js';
++import { Button, ButtonLink } from '../../design/react/basics.js';
+ import { AppShell } from '../../design/react/shell.js';
+ import type { ActionClient } from './change/actions-client.js';
+-import { ChangeView } from './change/index.js';
+-import { type ChangeFilter, ChangesView } from './changes/index.js';
++import type { ChangeFilter } from './changes/index.js';
+ import type { WebServerStatus } from './contracts.js';
+ import type { DashboardSnapshot } from './data.js';
+-import { DocsView } from './docs/index.js';
+ import { ScreenGuard, menuIdOf, menuPages, screenReady } from './frame/index.js';
+-import { HomeView } from './home/index.js';
+-import { ReportView } from './report/index.js';
++import { type Draft, EMPTY_DRAFT, type StartChange } from './new/index.js';
+ import type { Route } from './router.js';
+ import { routeToHash } from './router.js';
+-import { ServerHeader, ServicePanel } from './server/index.js';
+-import { PartView, type SystemPick, SystemView } from './system/index.js';
++import { Screen } from './screens.js';
++import { ServerHeader } from './server/index.js';
++import type { SystemPick } from './system/index.js';
+ 
+ export interface AppProps {
+   readonly route: Route;
+@@ -24,166 +22,12 @@ export interface AppProps {
+   readonly onNavigate: (route: Route) => void;
+   readonly onRefresh: () => void;
+   readonly actionClient?: ActionClient;
++  /** Starts a new change; a static export has none. */
++  readonly startChange?: StartChange;
+   /** The server's status; only a `/p/<project>/` page has one. */
+   readonly server?: WebServerStatus | null;
+ }
+ 
+-function EmptyState({ children }: { readonly children: ReactNode }): ReactElement {
+-  return <p className="state state-empty">{children}</p>;
+-}
+-
+-function HomeRoute({ documents }: { readonly documents: DashboardSnapshot }): ReactElement {
+-  if (documents.inbox === null) {
+-    return <EmptyState>No inbox is available yet.</EmptyState>;
+-  }
+-  const { inbox, graph, steps, setup } = documents;
+-  return <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} />;
+-}
+-
+-function ChangesRoute({
+-  documents,
+-  filter,
+-  onFilter,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  readonly filter: ChangeFilter;
+-  readonly onFilter: (filter: ChangeFilter) => void;
+-}): ReactElement {
+-  if (documents.graph === null) {
+-    return <EmptyState>No changes are available yet.</EmptyState>;
+-  }
+-  return <ChangesView graph={documents.graph} filter={filter} onFilter={onFilter} />;
+-}
+-
+-function ReportRoute({
+-  documents,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-}): ReactElement {
+-  if (documents.report === null || documents.graph === null) {
+-    return <EmptyState>No delivery report is available yet.</EmptyState>;
+-  }
+-  return <ReportView report={documents.report} graph={documents.graph} />;
+-}
+-
+-function SystemRoute({
+-  documents,
+-  part,
+-  pick,
+-  onPick,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  /** The part that is open, or none for the whole map. */
+-  readonly part?: string;
+-  readonly pick: SystemPick;
+-  readonly onPick: (pick: SystemPick) => void;
+-}): ReactElement {
+-  const { docs, graph, links } = documents;
+-  if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
+-  if (part !== undefined) return <PartView {...{ site: docs, graph, links, name: part }} />;
+-  return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
+-}
+-
+-function DocsRoute({
+-  documents,
+-  route,
+-  find,
+-  onFind,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  readonly route: Route;
+-  readonly find: string;
+-  readonly onFind: (find: string) => void;
+-}): ReactElement {
+-  if (documents.docs === null || documents.docs === undefined) {
+-    return <EmptyState>No docs are available yet.</EmptyState>;
+-  }
+-  return <DocsView site={documents.docs} route={route} find={find} onFind={onFind} />;
+-}
+-
+-function ChangeRoute({
+-  documents,
+-  error,
+-  onRefresh,
+-  actionClient,
+-}: {
+-  readonly documents: DashboardSnapshot;
+-  readonly error: string | null;
+-  readonly onRefresh: () => void;
+-  readonly actionClient?: ActionClient;
+-}): ReactElement {
+-  const change = documents.change;
+-  if (change === null) {
+-    return error !== null ? (
+-      <p className="state state-error" role="alert">
+-        {error}
+-      </p>
+-    ) : (
+-      <EmptyState>No change is selected.</EmptyState>
+-    );
+-  }
+-  return (
+-    <ChangeView
+-      key={change.folderKey}
+-      change={change}
+-      error={error}
+-      onRefresh={onRefresh}
+-      actionClient={actionClient}
+-    />
+-  );
+-}
+-
+-type ScreenProps = Omit<AppProps, 'loading'> & {
+-  readonly filter: ChangeFilter;
+-  readonly onFilter: (filter: ChangeFilter) => void;
+-  readonly find: string;
+-  readonly onFind: (find: string) => void;
+-  readonly pick: SystemPick;
+-  readonly onPick: (pick: SystemPick) => void;
+-};
+-
+-/** The one screen a route opens. */
+-function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+-  const { error, onRefresh, actionClient, server } = rest;
+-  switch (route.name) {
+-    case 'home':
+-      return (
+-        <>
+-          {server ? <ServicePanel server={server} /> : null}
+-          <HomeRoute documents={documents} />
+-        </>
+-      );
+-    case 'changes':
+-      return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
+-    case 'system':
+-      return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
+-    case 'system-part':
+-      return (
+-        <SystemRoute
+-          documents={documents}
+-          part={route.part}
+-          pick={rest.pick}
+-          onPick={rest.onPick}
+-        />
+-      );
+-    case 'report':
+-      return <ReportRoute documents={documents} />;
+-    case 'change':
+-      return (
+-        <ChangeRoute
+-          documents={documents}
+-          error={error}
+-          onRefresh={onRefresh}
+-          actionClient={actionClient}
+-        />
+-      );
+-    default:
+-      return (
+-        <DocsRoute documents={documents} route={route} find={rest.find} onFind={rest.onFind} />
+-      );
+-  }
+-}
+-
+ /**
+  * The frame around every screen: the menu, the server's name, what went wrong, and one screen.
+  *
+@@ -194,6 +38,7 @@ function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
+ export function App(props: AppProps): ReactElement {
+   const { route, documents, loading, error, onRefresh, server } = props;
+   const [filter, setFilter] = useState<ChangeFilter>('open');
++  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
+   const [find, setFind] = useState('');
+   const [pick, setPick] = useState<SystemPick>({ layer: 'now', decision: null });
+   const waitingForFirst = loading && !screenReady(route, documents);
+@@ -205,7 +50,18 @@ export function App(props: AppProps): ReactElement {
+           {server ? <ServerHeader server={server} /> : null}
+         </div>
+       }
+-      end={<Button onClick={onRefresh}>{loading ? 'Refreshing…' : 'Refresh'}</Button>}
++      end={
++        <div className="osq-row">
++          <Button kind="text" onClick={onRefresh}>
++            {loading ? 'Refreshing…' : 'Refresh'}
++          </Button>
++          {props.startChange && route.name !== 'new' ? (
++            <ButtonLink kind="primary" href={routeToHash({ name: 'new' })}>
++              New change
++            </ButtonLink>
++          ) : null}
++        </div>
++      }
+       pages={menuPages(documents.inbox?.needsYou.length)}
+       page={menuIdOf(route)}
+     >
+@@ -222,6 +78,8 @@ export function App(props: AppProps): ReactElement {
+             {...props}
+             filter={filter}
+             onFilter={setFilter}
++            draft={draft}
++            onDraft={setDraft}
+             find={find}
+             onFind={setFind}
+             pick={pick}
+diff --git a/packages/ui/src/data.ts b/packages/ui/src/data.ts
+index 17001804d..a7485ab1f 100644
+--- a/packages/ui/src/data.ts
++++ b/packages/ui/src/data.ts
+@@ -157,6 +157,7 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+   }
+ 
+   function loadRoute(next: Route): Promise<Partial<DashboardSnapshot>> {
++    if (next.name === 'new') return Promise.resolve({});
+     if (next.name === 'home') return getInbox().then((inbox) => ({ inbox }));
+     if (next.name === 'changes') return getGraph().then((graph) => ({ graph }));
+     if (next.name === 'system' || next.name === 'system-part') return loadSystem();
+@@ -194,16 +195,17 @@ export function createDashboardData(options: DashboardDataOptions = {}): Dashboa
+   }
+ 
+   async function refreshDocuments(ids: readonly number[]): Promise<Partial<DashboardSnapshot>> {
+-    const openChange = route?.name === 'change' ? snapshot.change : null;
++    const openKey = route?.name === 'change' ? route.folderKey : null;
++    // A page whose own first read this event overtakes still needs its change.
++    const shown = snapshot.change?.folderKey === openKey ? snapshot.change : null;
+     const affected =
+-      openChange !== null &&
+-      (ids.length === 0 || (openChange.id !== null && ids.includes(openChange.id)));
++      shown === null || ids.length === 0 || (shown.id !== null && ids.includes(shown.id));
+     const docsOpen = DOCS_ROUTE_NAMES.has(route?.name ?? '');
+     const [report, graph, inbox] = await Promise.all([getReport(), getGraph(), getInbox()]);
+     const docsExtra = docsOpen ? { docs: await getDocs() } : {};
+     const partial = { report, graph, inbox, ...docsExtra };
+-    if (!affected || openChange === null) return partial;
+-    return { ...partial, change: await getChange(openChange.folderKey) };
++    if (!affected || openKey === null) return partial;
++    return { ...partial, change: await getChange(openKey) };
+   }
+ 
+   async function run(task: () => Promise<Partial<DashboardSnapshot>>): Promise<DashboardSnapshot> {
+diff --git a/packages/ui/src/frame/frame-model.ts b/packages/ui/src/frame/frame-model.ts
+index dbb5d25b4..5eebc15bd 100644
+--- a/packages/ui/src/frame/frame-model.ts
++++ b/packages/ui/src/frame/frame-model.ts
+@@ -15,14 +15,14 @@ const MENU: readonly { id: MenuId; label: string; icon: Page['icon'] }[] = [
+ ];
+ 
+ /**
+- * The menu entry a route belongs to: a change is under Changes, a part under System, a docs page
++ * The menu entry a route belongs to: a change and a new one are under Changes, a part under System, a docs page
+  * under Docs.
+  *
+  * @scenario web-inspection: Menu entry and title of a route
+  * @adr 020
+  */
+ export function menuIdOf(route: Route): MenuId {
+-  if (route.name === 'change') return 'changes';
++  if (route.name === 'change' || route.name === 'new') return 'changes';
+   if (route.name === 'system-part') return 'system';
+   if (route.name === 'docs-capability' || route.name === 'docs-adr') return 'docs';
+   return route.name;
+@@ -36,6 +36,7 @@ export function menuIdOf(route: Route): MenuId {
+  */
+ export function pageTitle(route: Route): string {
+   if (route.name === 'change') return `${route.folderKey} · osq`;
++  if (route.name === 'new') return 'New change · osq';
+   if (route.name === 'system-part') return `${route.part} · osq`;
+   if (route.name === 'docs-capability') return `${route.capability} · osq`;
+   if (route.name === 'docs-adr') return `ADR ${route.number} · osq`;
+@@ -63,6 +64,7 @@ export function menuPages(waiting: number | undefined): Page[] {
+  * @adr 020
+  */
+ export function screenReady(route: Route, documents: DashboardSnapshot): boolean {
++  if (route.name === 'new') return true;
+   switch (menuIdOf(route)) {
+     case 'home':
+       return documents.inbox !== null;
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index 246a6169a..90c53c46e 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -1,4 +1,5 @@
+ import { type ReactElement, useState } from 'react';
++import { Notice } from '../../../design/react/basics.js';
+ import type { Inbox, SetupDocument, StepsDocument, WebGraph } from '../contracts.js';
+ import { HomeList } from './HomeList.js';
+ import { type LoopLayer, LoopSection } from './LoopSection.js';
+@@ -20,6 +21,7 @@ export interface HomeViewProps {
+  * three lists come from the same projection as the CLI inbox.
+  *
+  * @scenario web-inspection: Home in order
++ * @scenario web-inspection: Home of a new project
+  * @scenario web-inspection: Home before the picture
+  * @scenario web-inspection: Where it hurts
+  * @adr 020
+@@ -34,6 +36,12 @@ export function HomeView({
+   const [layer, setLayer] = useState<LoopLayer>('now');
+   return (
+     <section className="view home-view osq" aria-label="Home">
++      {graph?.changes.length === 0 ? (
++        <Notice title="No changes yet">
++          A change starts with what you want, in your own words. Press New change, and the planner
++          writes a plan for you to approve.
++        </Notice>
++      ) : null}
+       <HomeList
+         id="home-needs-you"
+         title="Needs you"
+diff --git a/packages/ui/src/home/home.css b/packages/ui/src/home/home.css
+index 8304347a9..ba14b76e8 100644
+--- a/packages/ui/src/home/home.css
++++ b/packages/ui/src/home/home.css
+@@ -27,11 +27,11 @@
+ @media (min-width: 60rem) {
+   .home-view {
+     grid-template-columns: 19rem minmax(0, 1fr);
+-    grid-template-rows: auto auto 1fr;
++    grid-template-rows: auto auto auto 1fr;
+     gap: var(--s5) var(--s6);
+   }
+ 
+   .home-loop {
+-    grid-area: 1 / 2 / span 3;
++    grid-area: 1 / 2 / span 4;
+   }
+ }
+diff --git a/packages/ui/src/main.tsx b/packages/ui/src/main.tsx
+index 382901cf3..1b9bb6019 100644
+--- a/packages/ui/src/main.tsx
++++ b/packages/ui/src/main.tsx
+@@ -6,6 +6,7 @@ import { createActionClient } from './change/actions-client.js';
+ import type { WebServerStatus } from './contracts.js';
+ import { type DashboardSnapshot, createDashboardData } from './data.js';
+ import { pageTitle } from './frame/index.js';
++import { createStartChange } from './new/index.js';
+ import type { Route } from './router.js';
+ import { createHashRouter } from './router.js';
+ import { createServerStatusClient, resolveApiBase } from './server/index.js';
+@@ -13,6 +14,7 @@ import './change/review.css';
+ import './docs/docs.css';
+ import './frame/frame.css';
+ import './home/home.css';
++import './new/new.css';
+ import './report/report.css';
+ import './server/server.css';
+ import './system/system.css';
+@@ -25,9 +27,9 @@ const base = resolveApiBase(window.location.pathname);
+ const data = createDashboardData({ base });
+ // A static export carries its documents inline and must never call an action.
+ const nativeFetch = window.fetch;
+-const actionClient = data.inline
+-  ? undefined
+-  : createActionClient((input, init) => nativeFetch(input, init), base);
++const request = (input: string, init?: RequestInit) => nativeFetch(input, init);
++const actionClient = data.inline ? undefined : createActionClient(request, base);
++const startChange = actionClient && createStartChange(request, actionClient, base);
+ // Only a `/p/<project>/` page asks the server who it is.
+ const statusClient = base === '' ? null : createServerStatusClient((input) => nativeFetch(input));
+ 
+@@ -82,6 +84,7 @@ function Root(): ReactElement {
+       onNavigate={(next) => router.navigate(next)}
+       onRefresh={() => void refresh(route)}
+       actionClient={actionClient}
++      startChange={startChange}
+       server={server}
+     />
+   );
+diff --git a/packages/ui/src/new/NewChangeView.tsx b/packages/ui/src/new/NewChangeView.tsx
+new file mode 100644
+index 000000000..bb1c4ae34
+--- /dev/null
++++ b/packages/ui/src/new/NewChangeView.tsx
+@@ -0,0 +1,77 @@
++import { type FormEvent, type ReactElement, useState } from 'react';
++import { Button, Notice } from '../../../design/react/basics.js';
++import { TextArea, TextField } from '../../../design/react/form.js';
++import { type Draft, type StartChange, draftState } from './new-client.js';
++
++export interface NewChangeViewProps {
++  /** Kept by the app, so it is still there when you look at another page first. */
++  readonly draft: Draft;
++  readonly onDraft: (draft: Draft) => void;
++  /** Missing in a static export, which cannot write. */
++  readonly start?: StartChange;
++  /** Opens the new change. */
++  readonly onStarted: (folder: string) => void;
++}
++
++/**
++ * The form that starts a change: what it is called and what should be different.
++ *
++ * @scenario web-inspection: New change form
++ * @adr 020
++ * @adr 036
++ */
++export function NewChangeView(props: NewChangeViewProps): ReactElement {
++  const { draft, onDraft, start, onStarted } = props;
++  const [pending, setPending] = useState(false);
++  const [problem, setProblem] = useState<string | null>(null);
++  const { ready, titleError } = draftState(draft);
++  const send = (event: FormEvent): void => {
++    event.preventDefault();
++    if (start === undefined || pending || !ready) return;
++    setPending(true);
++    setProblem(null);
++    start(draft).then(onStarted, (cause) => {
++      setProblem(cause instanceof Error ? cause.message : String(cause));
++      setPending(false);
++    });
++  };
++  if (start === undefined) return <p className="osq-note">This copy of osq is for reading only.</p>;
++  return (
++    <form className="new-change osq-stack" onSubmit={send} aria-labelledby="new-change-title">
++      <h2 id="new-change-title" className="osq-title">
++        New change
++      </h2>
++      <p className="osq-text">
++        Say what you want. The planner turns it into a plan, and nothing is built before you approve
++        it.
++      </p>
++      <TextField
++        label="Name"
++        note="A few words, such as Sign in with a passkey."
++        error={titleError}
++        autoComplete="off"
++        value={draft.title}
++        onChange={(event) => onDraft({ ...draft, title: event.currentTarget.value })}
++      />
++      <TextArea
++        label="What should be different?"
++        note="Write it as you would tell a colleague: what you want, why, and what to leave alone."
++        rows={9}
++        value={draft.brief}
++        onChange={(event) => onDraft({ ...draft, brief: event.currentTarget.value })}
++      />
++      {problem === null ? null : (
++        <div role="alert">
++          <Notice tone="red" title="The change did not start">
++            {problem}
++          </Notice>
++        </div>
++      )}
++      <div className="osq-row">
++        <Button type="submit" kind="primary" disabled={pending || !ready}>
++          {pending ? 'Starting…' : 'Start planning'}
++        </Button>
++      </div>
++    </form>
++  );
++}
+diff --git a/packages/ui/src/new/index.ts b/packages/ui/src/new/index.ts
+new file mode 100644
+index 000000000..f385fcec1
+--- /dev/null
++++ b/packages/ui/src/new/index.ts
+@@ -0,0 +1,2 @@
++export { NewChangeView } from './NewChangeView.js';
++export { EMPTY_DRAFT, type Draft, type StartChange, createStartChange } from './new-client.js';
+diff --git a/packages/ui/src/new/new-client.ts b/packages/ui/src/new/new-client.ts
+new file mode 100644
+index 000000000..ede41b122
+--- /dev/null
++++ b/packages/ui/src/new/new-client.ts
+@@ -0,0 +1,82 @@
++import type { ActionClient, ActionFetch } from '../change/actions-client.js';
++
++/** What a person writes to start a change. */
++export interface Draft {
++  readonly title: string;
++  readonly brief: string;
++}
++
++export const EMPTY_DRAFT: Draft = { title: '', brief: '' };
++
++/** Starts a change, then its planner, and gives the change's folder. */
++export type StartChange = (draft: Draft) => Promise<string>;
++
++const TOO_OLD =
++  'This osq server cannot start a change. Update osq, or run osq plan "<name>" --brief <file>.';
++
++/** One text member of an answer, or null. */
++async function member(response: { json(): Promise<unknown> }, name: string) {
++  const body: unknown = await response.json().catch(() => null);
++  const value = (body as Record<string, unknown> | null)?.[name];
++  return typeof value === 'string' ? value : null;
++}
++
++/**
++ * Posts a draft to the server with the write token, then asks for the planner.
++ * A planner that cannot start is no failure: the change is there, and its page
++ * says what to do next.
++ *
++ * @scenario web-inspection: A change started from the form
++ * @scenario web-inspection: A change that did not start
++ * @adr 019
++ * @adr 020
++ */
++export function createStartChange(
++  fetch: ActionFetch,
++  actions: ActionClient,
++  base = '',
++): StartChange {
++  const url = `${base}/api/new-change`;
++  const send = fetch;
++  return async (draft) => {
++    const ready = await send(url);
++    if (ready.status === 404) throw new Error(TOO_OLD);
++    const token = await member(ready, 'token');
++    if (token === null) throw new Error(`The osq server answered ${ready.status}.`);
++    const response = await send(url, {
++      method: 'POST',
++      headers: { 'Content-Type': 'application/json', 'X-Osq-Token': token },
++      body: JSON.stringify(draft),
++    });
++    if (response.status !== 200) {
++      const reason = await member(response, 'error');
++      throw new Error(reason ?? `The osq server answered ${response.status}.`);
++    }
++    const folder = await member(response, 'folder');
++    if (folder === null) throw new Error('The osq server did not name the new change.');
++    await startPlanner(actions, folder).catch(() => null);
++    return folder;
++  };
++}
++
++/** Taps `plan` when the new change offers it. */
++async function startPlanner(actions: ActionClient, folder: string): Promise<void> {
++  const document = await actions.load(folder);
++  if (document?.actions.some((action) => action.verb === 'plan')) {
++    await actions.run(folder, document.token, { verb: 'plan' });
++  }
++}
++
++/**
++ * Why a draft cannot be sent yet, or null when it can. An empty field says nothing.
++ *
++ * @scenario web-inspection: A draft that is ready
++ * @adr 020
++ */
++export function draftState(draft: Draft): { ready: boolean; titleError?: string } {
++  const title = draft.title.trim();
++  if (title !== '' && !/[a-z]/i.test(title)) {
++    return { ready: false, titleError: 'Use at least one letter from a to z.' };
++  }
++  return { ready: title !== '' && draft.brief.trim() !== '' };
++}
+diff --git a/packages/ui/src/new/new.css b/packages/ui/src/new/new.css
+new file mode 100644
+index 000000000..99be91ca9
+--- /dev/null
++++ b/packages/ui/src/new/new.css
+@@ -0,0 +1,4 @@
++/* A form reads best in one narrow column. */
++.new-change {
++  max-width: 40rem;
++}
+diff --git a/packages/ui/src/router.ts b/packages/ui/src/router.ts
+index 24e61d484..3f2ef8bdb 100644
+--- a/packages/ui/src/router.ts
++++ b/packages/ui/src/router.ts
+@@ -2,6 +2,7 @@
+ export type Route =
+   | { readonly name: 'home' }
+   | { readonly name: 'changes' }
++  | { readonly name: 'new' }
+   | { readonly name: 'system' }
+   | { readonly name: 'system-part'; readonly part: string }
+   | { readonly name: 'report' }
+@@ -12,6 +13,7 @@ export type Route =
+ 
+ export const HOME_ROUTE: Route = { name: 'home' };
+ export const CHANGES_ROUTE: Route = { name: 'changes' };
++export const NEW_ROUTE: Route = { name: 'new' };
+ export const SYSTEM_ROUTE: Route = { name: 'system' };
+ export const REPORT_ROUTE: Route = { name: 'report' };
+ export const DOCS_ROUTE: Route = { name: 'docs' };
+@@ -34,6 +36,7 @@ const HASH_PREFIX = '#';
+ export function routeToHash(route: Route): string {
+   if (route.name === 'home') return `${HASH_PREFIX}/`;
+   if (route.name === 'changes') return `${HASH_PREFIX}${CHANGES_PATH}`;
++  if (route.name === 'new') return `${HASH_PREFIX}/new`;
+   if (route.name === 'system') return `${HASH_PREFIX}/system`;
+   if (route.name === 'system-part') {
+     return `${HASH_PREFIX}${SYSTEM_PART_PREFIX}${encodeURIComponent(route.part)}`;
+@@ -77,6 +80,7 @@ export function parseHash(hash: string): Route | null {
+   if (raw === '' || raw === '/') return HOME_ROUTE;
+   if (!raw.startsWith('/')) return null;
+   if (raw === CHANGES_PATH) return CHANGES_ROUTE;
++  if (raw === '/new') return NEW_ROUTE;
+   if (raw === '/system') return SYSTEM_ROUTE;
+   if (raw === '/report') return REPORT_ROUTE;
+   if (raw === DOCS_PATH) return DOCS_ROUTE;
+diff --git a/packages/ui/src/screens.tsx b/packages/ui/src/screens.tsx
+new file mode 100644
+index 000000000..6d46844ba
+--- /dev/null
++++ b/packages/ui/src/screens.tsx
+@@ -0,0 +1,183 @@
++import type { ReactElement, ReactNode } from 'react';
++import type { AppProps } from './app.js';
++import type { ActionClient } from './change/actions-client.js';
++import { ChangeView } from './change/index.js';
++import { type ChangeFilter, ChangesView } from './changes/index.js';
++import type { DashboardSnapshot } from './data.js';
++import { DocsView } from './docs/index.js';
++import { HomeView } from './home/index.js';
++import { type Draft, EMPTY_DRAFT, NewChangeView } from './new/index.js';
++import { ReportView } from './report/index.js';
++import type { Route } from './router.js';
++import { ServicePanel } from './server/index.js';
++import { PartView, type SystemPick, SystemView } from './system/index.js';
++
++function EmptyState({ children }: { readonly children: ReactNode }): ReactElement {
++  return <p className="state state-empty">{children}</p>;
++}
++
++function HomeRoute({ documents }: { readonly documents: DashboardSnapshot }): ReactElement {
++  if (documents.inbox === null) {
++    return <EmptyState>No inbox is available yet.</EmptyState>;
++  }
++  const { inbox, graph, steps, setup } = documents;
++  return <HomeView inbox={inbox} graph={graph} steps={steps} setup={setup} />;
++}
++
++function ChangesRoute({
++  documents,
++  filter,
++  onFilter,
++}: {
++  readonly documents: DashboardSnapshot;
++  readonly filter: ChangeFilter;
++  readonly onFilter: (filter: ChangeFilter) => void;
++}): ReactElement {
++  if (documents.graph === null) {
++    return <EmptyState>No changes are available yet.</EmptyState>;
++  }
++  return <ChangesView graph={documents.graph} filter={filter} onFilter={onFilter} />;
++}
++
++function ReportRoute({
++  documents,
++}: {
++  readonly documents: DashboardSnapshot;
++}): ReactElement {
++  if (documents.report === null || documents.graph === null) {
++    return <EmptyState>No delivery report is available yet.</EmptyState>;
++  }
++  return <ReportView report={documents.report} graph={documents.graph} />;
++}
++
++function SystemRoute({
++  documents,
++  part,
++  pick,
++  onPick,
++}: {
++  readonly documents: DashboardSnapshot;
++  /** The part that is open, or none for the whole map. */
++  readonly part?: string;
++  readonly pick: SystemPick;
++  readonly onPick: (pick: SystemPick) => void;
++}): ReactElement {
++  const { docs, graph, links } = documents;
++  if (!docs || graph === null) return <EmptyState>No map is available yet.</EmptyState>;
++  if (part !== undefined) return <PartView {...{ site: docs, graph, links, name: part }} />;
++  return <SystemView site={docs} graph={graph} pick={pick} onPick={onPick} />;
++}
++
++function DocsRoute({
++  documents,
++  route,
++  find,
++  onFind,
++}: {
++  readonly documents: DashboardSnapshot;
++  readonly route: Route;
++  readonly find: string;
++  readonly onFind: (find: string) => void;
++}): ReactElement {
++  if (documents.docs === null || documents.docs === undefined) {
++    return <EmptyState>No docs are available yet.</EmptyState>;
++  }
++  return <DocsView site={documents.docs} route={route} find={find} onFind={onFind} />;
++}
++
++function ChangeRoute({
++  documents,
++  error,
++  onRefresh,
++  actionClient,
++}: {
++  readonly documents: DashboardSnapshot;
++  readonly error: string | null;
++  readonly onRefresh: () => void;
++  readonly actionClient?: ActionClient;
++}): ReactElement {
++  const change = documents.change;
++  if (change === null) {
++    return error !== null ? (
++      <p className="state state-error" role="alert">
++        {error}
++      </p>
++    ) : (
++      <EmptyState>No change is selected.</EmptyState>
++    );
++  }
++  return (
++    <ChangeView
++      key={change.folderKey}
++      change={change}
++      error={error}
++      onRefresh={onRefresh}
++      actionClient={actionClient}
++    />
++  );
++}
++
++export type ScreenProps = Omit<AppProps, 'loading'> & {
++  readonly filter: ChangeFilter;
++  readonly onFilter: (filter: ChangeFilter) => void;
++  readonly draft: Draft;
++  readonly onDraft: (draft: Draft) => void;
++  readonly find: string;
++  readonly onFind: (find: string) => void;
++  readonly pick: SystemPick;
++  readonly onPick: (pick: SystemPick) => void;
++};
++
++/** The one screen a route opens. */
++export function Screen({ route, documents, ...rest }: ScreenProps): ReactElement {
++  const { error, onRefresh, actionClient, server } = rest;
++  switch (route.name) {
++    case 'home':
++      return (
++        <>
++          {server ? <ServicePanel server={server} /> : null}
++          <HomeRoute documents={documents} />
++        </>
++      );
++    case 'changes':
++      return <ChangesRoute documents={documents} filter={rest.filter} onFilter={rest.onFilter} />;
++    case 'new':
++      return (
++        <NewChangeView
++          draft={rest.draft}
++          onDraft={rest.onDraft}
++          start={rest.startChange}
++          onStarted={(folderKey) => {
++            rest.onDraft(EMPTY_DRAFT);
++            rest.onNavigate({ name: 'change', folderKey });
++          }}
++        />
++      );
++    case 'system':
++      return <SystemRoute documents={documents} pick={rest.pick} onPick={rest.onPick} />;
++    case 'system-part':
++      return (
++        <SystemRoute
++          documents={documents}
++          part={route.part}
++          pick={rest.pick}
++          onPick={rest.onPick}
++        />
++      );
++    case 'report':
++      return <ReportRoute documents={documents} />;
++    case 'change':
++      return (
++        <ChangeRoute
++          documents={documents}
++          error={error}
++          onRefresh={onRefresh}
++          actionClient={actionClient}
++        />
++      );
++    default:
++      return (
++        <DocsRoute documents={documents} route={route} find={rest.find} onFind={rest.onFind} />
++      );
++  }
++}
+diff --git a/tests/ui-new-change.test.tsx b/tests/ui-new-change.test.tsx
+new file mode 100644
+index 000000000..bb4683af9
+--- /dev/null
++++ b/tests/ui-new-change.test.tsx
+@@ -0,0 +1,272 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { App, type AppProps } from '../packages/ui/src/app.js';
++import { type ActionFetch, createActionClient } from '../packages/ui/src/change/actions-client.js';
++import type { WebGraph } from '../packages/ui/src/contracts.js';
++import { type EventSourceLike, createDashboardData } from '../packages/ui/src/data.js';
++import {
++  type Draft,
++  EMPTY_DRAFT,
++  NewChangeView,
++  createStartChange,
++} from '../packages/ui/src/new/index.js';
++import { draftState } from '../packages/ui/src/new/new-client.js';
++
++const DRAFT: Draft = { title: 'Dark mode', brief: 'I read at night.' };
++const INBOX = { needsYou: [], running: [], landed: [] };
++const words = (html: string): string => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
++const plain = (cell: string): string => cell.replaceAll('`', '');
++
++function draw(props: Partial<AppProps> = {}): string {
++  return renderToStaticMarkup(
++    <App
++      route={{ name: 'home' }}
++      documents={{ report: null, graph: null, inbox: INBOX, change: null }}
++      loading={false}
++      error={null}
++      onNavigate={() => {}}
++      onRefresh={() => {}}
++      startChange={async () => '001-a'}
++      {...props}
++    />,
++  );
++}
++
++function drawForm(draft: Draft): string {
++  return renderToStaticMarkup(
++    <NewChangeView
++      draft={draft}
++      onDraft={() => {}}
++      start={async () => '001-a'}
++      onStarted={() => {}}
++    />,
++  );
++}
++
++const SUBMIT = /<button[^>]*type="submit"[^>]*>([^<]*)</;
++
++scenario('web-inspection', 'New change button', { covers: draw }, async ({ run, then }) => {
++  await then('the bar has a link `New change` to `#/new`', () => {
++    assert.match(
++      run(),
++      /<header.*<a class="osq-btn primary" href="#\/new">New change<\/a>.*<\/header>/s,
++    );
++  });
++  await then('the form itself and a static export have none', () => {
++    assert.ok(!run({ route: { name: 'new' } }).includes('href="#/new"'));
++    assert.ok(!run({ startChange: undefined }).includes('href="#/new"'));
++  });
++  await then('the form of a static export says it is for reading only', () =>
++    assert.match(
++      words(run({ route: { name: 'new' }, startChange: undefined })),
++      /This copy of osq is for reading only\./,
++    ),
++  );
++});
++
++scenario('web-inspection', 'New change form', { covers: drawForm }, async ({ run, then }) => {
++  await then('it has the fields `Name` and `What should be different?`', () => {
++    const html = run(EMPTY_DRAFT);
++    for (const [label, tag] of [
++      ['Name', 'input'],
++      ['What should be different\\?', 'textarea'],
++    ]) {
++      const id = new RegExp(`<label for="([^"]*)">${label}<`).exec(html)?.[1];
++      assert.ok(id !== undefined, label);
++      assert.match(html, new RegExp(`<${tag}[^>]* id="${id}"`));
++    }
++  });
++  await then('`Start planning` is off while it is empty and on with the draft', () => {
++    const off = SUBMIT.exec(run(EMPTY_DRAFT));
++    const on = SUBMIT.exec(run(DRAFT));
++    assert.equal(off?.[1], 'Start planning');
++    assert.match(off?.[0] ?? '', /disabled/);
++    assert.doesNotMatch(on?.[0] ?? '', /disabled/);
++  });
++  await then('the draft is in the fields', () => {
++    assert.match(run(DRAFT), /value="Dark mode"/);
++    assert.match(run(DRAFT), />I read at night\.<\/textarea>/);
++  });
++});
++
++scenario(
++  'web-inspection',
++  'A draft that is ready',
++  { covers: draftState },
++  async ({ run, each }) => {
++    await each('the form can be sent, or the name says why not:', (row) => {
++      const state = run({ title: plain(row.name), brief: plain(row.text) });
++      assert.equal(state.ready, row.ready === 'yes');
++      assert.equal(state.titleError ?? '', plain(row.says));
++    });
++  },
++);
++
++/** A server that answers each `METHOD path` with a status and a body, and keeps what it got. */
++function server(answers: Record<string, readonly [number, unknown]>) {
++  const calls: string[] = [];
++  const fetch: ActionFetch = async (input, init) => {
++    const call = `${init?.method ?? 'GET'} ${input}`;
++    calls.push(
++      init?.body === undefined ? call : `${call} ${init.headers?.['X-Osq-Token']} ${init.body}`,
++    );
++    const [status, body] = answers[call] ?? [404, { error: 'not found' }];
++    return { status, json: async () => body };
++  };
++  const start = (draft: Draft) =>
++    createStartChange(fetch, createActionClient(fetch, '/p/box'), '/p/box')(draft);
++  return { calls, start };
++}
++
++const PLAN = { verb: 'plan', command: 'osq plan 001 --run', target: null };
++const actions = (list: readonly unknown[]) =>
++  [200, { folderKey: '001-dark-mode', token: 'tap', actions: list, manual: [] }] as const;
++const TOKEN = [200, { token: 'new' }] as const;
++const STARTED = [200, { folder: '001-dark-mode' }] as const;
++
++scenario(
++  'web-inspection',
++  'A change started from the form',
++  { covers: server },
++  async ({ run, then }) => {
++    const sent = 'POST /p/box/api/new-change new {"title":"Dark mode","brief":"I read at night."}';
++    const offered = run({
++      'GET /p/box/api/new-change': TOKEN,
++      'POST /p/box/api/new-change': STARTED,
++      'GET /p/box/api/actions/001-dark-mode': actions([PLAN]),
++      'POST /p/box/api/actions/001-dark-mode': [200, { exitCode: 0, stdout: '', stderr: '' }],
++    });
++    await then('it posts the draft with the token, taps `plan` and gives the folder', async () => {
++      assert.equal(await offered.start(DRAFT), '001-dark-mode');
++      assert.deepEqual(offered.calls, [
++        'GET /p/box/api/new-change',
++        sent,
++        'GET /p/box/api/actions/001-dark-mode',
++        'POST /p/box/api/actions/001-dark-mode tap {"verb":"plan"}',
++      ]);
++    });
++    await then('without that action it taps nothing and gives the folder', async () => {
++      const quiet = run({
++        'GET /p/box/api/new-change': TOKEN,
++        'POST /p/box/api/new-change': STARTED,
++        'GET /p/box/api/actions/001-dark-mode': actions([]),
++      });
++      assert.equal(await quiet.start(DRAFT), '001-dark-mode');
++      assert.equal(quiet.calls.length, 3);
++    });
++    await then('a planner that fails to start still gives the folder', async () => {
++      const broken = run({
++        'GET /p/box/api/new-change': TOKEN,
++        'POST /p/box/api/new-change': STARTED,
++        'GET /p/box/api/actions/001-dark-mode': [500, {}],
++      });
++      assert.equal(await broken.start(DRAFT), '001-dark-mode');
++    });
++  },
++);
++
++scenario(
++  'web-inspection',
++  'A change that did not start',
++  { covers: server },
++  async ({ run, then }) => {
++    run({});
++    const rejects = (answers: Parameters<typeof server>[0], message: string) =>
++      assert.rejects(run(answers).start(DRAFT), { message });
++    await then("the error is the server's text", () =>
++      rejects(
++        {
++          'GET /p/box/api/new-change': TOKEN,
++          'POST /p/box/api/new-change': [
++            409,
++            { error: 'change 003-dark-mode has this title already' },
++          ],
++        },
++        'change 003-dark-mode has this title already',
++      ),
++    );
++    await then('without a text it is the status', async () => {
++      await rejects(
++        { 'GET /p/box/api/new-change': TOKEN, 'POST /p/box/api/new-change': [502, null] },
++        'The osq server answered 502.',
++      );
++      await rejects(
++        { 'GET /p/box/api/new-change': [403, { error: 'request refused' }] },
++        'The osq server answered 403.',
++      );
++      await rejects(
++        { 'GET /p/box/api/new-change': TOKEN, 'POST /p/box/api/new-change': [200, {}] },
++        'The osq server did not name the new change.',
++      );
++    });
++    await then('a server without the route says to update osq', () =>
++      rejects(
++        {},
++        'This osq server cannot start a change. Update osq, or run osq plan "<name>" --brief <file>.',
++      ),
++    );
++  },
++);
++
++scenario('web-inspection', 'Home of a new project', { covers: draw }, async ({ run, then }) => {
++  const graph = (changes: unknown[]) =>
++    ({ capabilities: [], changes, edges: [] }) as unknown as WebGraph;
++  const documents = { report: null, inbox: INBOX, change: null };
++  await then('home says how a change starts', () =>
++    assert.match(words(run({ documents: { ...documents, graph: graph([]) } })), /No changes yet/),
++  );
++  await then('before the changes are read it does not', () =>
++    assert.ok(!run({ documents: { ...documents, graph: null } }).includes('No changes yet')),
++  );
++});
++
++class Events implements EventSourceLike {
++  static emit: () => void = () => {};
++  addEventListener(_type: 'changed', listener: (event: { data: string }) => void): void {
++    Events.emit = () => listener({ data: '{"ids":[]}' });
++  }
++  close(): void {}
++}
++
++scenario(
++  'web-inspection',
++  'An update while a change opens',
++  { covers: createDashboardData },
++  async ({ run, then }) => {
++    const change = { folderKey: '001-a', id: 1, title: 'A', tasks: [], location: 'active' };
++    const bodies: Record<string, unknown> = {
++      '/api/report': { specs: {}, history: {}, tokens: {} },
++      '/api/graph': { capabilities: [], changes: [], edges: [] },
++      '/api/inbox': INBOX,
++    };
++    let release: () => void = () => {};
++    const first = new Promise<void>((resolve) => {
++      release = resolve;
++    });
++    let reads = 0;
++    const data = run({
++      inline: null,
++      eventSource: Events,
++      fetch: async (input) => {
++        if (input !== '/api/changes/001-a') {
++          return { ok: true, status: 200, json: async () => bodies[input] };
++        }
++        reads += 1;
++        if (reads === 1) await first;
++        return { ok: true, status: 200, json: async () => change };
++      },
++    });
++    const opened = data.load({ name: 'change', folderKey: '001-a' });
++    const updated = new Promise<void>((resolve) => {
++      data.subscribe(() => resolve());
++    });
++    Events.emit();
++    await updated;
++    release();
++    await then('the page has its change, whichever answer came first', async () => {
++      assert.equal((await opened).change?.folderKey, '001-a');
++    });
++    data.close();
++  },
++);

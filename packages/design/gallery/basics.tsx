@@ -1,6 +1,7 @@
 import { type IconName, icons } from '../icons.js';
 import {
   Button,
+  ButtonLink,
   ChangeMark,
   Count,
   Icon,
@@ -91,6 +92,7 @@ export function Basics() {
         </Case>
         <Case name="Secondary">
           <Button>See why</Button>
+          <ButtonLink href="#new">New change</ButtonLink>
           <Button disabled>See why</Button>
         </Case>
         <Case name="Text">

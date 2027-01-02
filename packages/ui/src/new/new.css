@@ -1,0 +1,4 @@
+/* A form reads best in one narrow column. */
+.new-change {
+  max-width: 40rem;
+}
