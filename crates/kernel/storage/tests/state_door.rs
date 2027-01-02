@@ -4,8 +4,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The files that may name `std::fs`, each with its reason.
-const EXPECTED: [(&str, &str); 26] = [
+const EXPECTED: [(&str, &str); 28] = [
     ("files.rs", "osq's state"),
+    ("files/database.rs", "the database file"),
     ("model/labels.rs", "the read model's own files"),
     ("model/mod.rs", "the read model's own files"),
     ("model/replace.rs", "the read model's own files"),
@@ -38,6 +39,7 @@ const EXPECTED: [(&str, &str); 26] = [
     ("read/watch.rs", "the watcher's own record"),
     ("scope.rs", "the project's source"),
     ("state/files.rs", "logs and the lock, which stay files"),
+    ("state/import.rs", "the files it imports"),
     ("state/lock.rs", "logs and the lock, which stay files"),
     ("write.rs", "how a file is written"),
 ];

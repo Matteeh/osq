@@ -12,6 +12,7 @@ pub mod scope;
 pub mod state;
 pub mod write;
 
+pub use files::{check_state, state_wake_folder};
 pub use model::{
     TaskOutcome, TrialLabels, build_read_model, read_trial_labels, replace_read_model,
     task_outcomes, write_read_model, write_task_outcomes,
@@ -54,8 +55,9 @@ pub use scope::{
     write_done_marker,
 };
 pub use state::{
-    ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventFile, EventStream, Marker,
-    StateCopy, StateFileError, StateRecord, StoredFile, TaskHold, TaskHolder, TaskLock,
-    is_state_bookkeeping, is_state_path, stored_change_files, stored_project_files,
+    ChangeLockFile, ChangeState, CursorError, DeliveryCursor, EventFile, EventStream, ImportCount,
+    ImportError, Marker, StateCopy, StateFileError, StateRecord, StoredFile, TaskHold, TaskHolder,
+    TaskLock, import_state, is_state_bookkeeping, is_state_path, stored_change_files,
+    stored_project_files,
 };
 pub use write::{append_line, write_durable};

@@ -50,7 +50,11 @@ pub(crate) fn watch_set(
             .watch(folder, RecursiveMode::Recursive)
             .map_err(|error| WakeError::at(folder, &error))?;
     }
-    if let Some(folder) = targets.record_folder() {
+    for folder in targets
+        .record_folder()
+        .into_iter()
+        .chain(targets.state.as_deref())
+    {
         watcher
             .watch(folder, RecursiveMode::NonRecursive)
             .map_err(|error| WakeError::at(folder, &error))?;

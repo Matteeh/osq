@@ -5,6 +5,8 @@
 
 use osq_core::{Access, Call, Feature, FeatureError, Operation, Reply};
 
+use osq_kernel_storage::check_state;
+
 use super::failure::ReactionFailure;
 use super::run::{DeliveryReport, deliver};
 
@@ -34,6 +36,16 @@ pub fn run_operation(features: &[Box<dyn Feature>], call: &Call) -> OperationRun
             warnings: Vec::new(),
         };
     };
+    if let Err(error) = check_state(&call.root) {
+        return OperationRun {
+            result: Err(FeatureError::failed(
+                call.operation.clone(),
+                error.to_string(),
+            )),
+            failures: Vec::new(),
+            warnings: Vec::new(),
+        };
+    }
     let result = feature.call(call);
     let delivers = match operation.access {
         Access::Read => false,

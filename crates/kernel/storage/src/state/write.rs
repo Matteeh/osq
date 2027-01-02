@@ -37,8 +37,10 @@ impl ChangeState {
         stream: EventStream<'_>,
         event: &Envelope,
     ) -> io::Result<()> {
-        self.write(record, text)?;
-        self.append_event(stream, event)
+        self.together(|| {
+            self.write(record, text)?;
+            self.append_event(stream, event)
+        })
     }
 
     /// Forgets everything osq recorded about the change except its manifest and plan log.
@@ -114,19 +116,23 @@ impl ChangeState {
         stream: EventStream<'_>,
         event: &Envelope,
     ) -> io::Result<Vec<String>> {
-        let mut kept = Vec::new();
-        for &record in records {
-            if !self.has(record) {
-                continue;
+        self.together(|| {
+            let mut kept = Vec::new();
+            for record in records.iter().filter(|record| self.has(**record)) {
+                let path = record.kept_path(attempt);
+                files::rename(
+                    &self.folder().join(record.path()),
+                    &self.folder().join(&path),
+                )?;
+                kept.push(path);
             }
-            let target = record.kept_path(attempt);
-            files::rename(
-                &self.folder().join(record.path()),
-                &self.folder().join(&target),
-            )?;
-            kept.push(target);
-        }
-        self.append_event(stream, event)?;
-        Ok(kept)
+            self.append_event(stream, event)?;
+            Ok(kept)
+        })
+    }
+
+    /// Runs `steps` as one write, when a database keeps the change's state.
+    fn together<T>(&self, steps: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+        files::together(&self.folder().join(".run"), steps)
     }
 }

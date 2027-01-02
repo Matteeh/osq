@@ -17,6 +17,8 @@ use sha2::{Digest, Sha256};
 
 use crate::read::{ChangeEntry, Location, ManualEdit};
 
+use crate::files;
+
 use super::error::ReadModelError;
 use super::labels::TrialLabels;
 
@@ -44,16 +46,23 @@ pub(super) fn location_name(location: Location) -> &'static str {
 
 /// The digest of one change folder's files, or `None` when it is not trusted.
 pub(super) fn change_stamp(entry: &ChangeEntry, now: SystemTime) -> Option<String> {
-    let mut files = Vec::new();
-    collect_files(&entry.path, &entry.path, now, &mut files)?;
-    files.sort_by(|left, right| left.path.cmp(&right.path));
+    let mut stamps = Vec::new();
+    collect_files(&entry.path, &entry.path, now, &mut stamps)?;
+    stamps.sort_by(|left, right| left.path.cmp(&right.path));
     let mut hasher = Sha256::new();
     hash_bytes(&mut hasher, location_name(entry.location).as_bytes());
-    hasher.update(u64::try_from(files.len()).unwrap_or(u64::MAX).to_le_bytes());
-    for file in files {
+    hasher.update(
+        u64::try_from(stamps.len())
+            .unwrap_or(u64::MAX)
+            .to_le_bytes(),
+    );
+    for file in stamps {
         hash_bytes(&mut hasher, &file.path);
         hasher.update(file.size.to_le_bytes());
         hash_time(&mut hasher, file.modified);
+    }
+    if let Some(stamp) = files::stamp(&entry.path).ok()? {
+        hash_bytes(&mut hasher, stamp.as_bytes());
     }
     Some(hex_digest(&hasher.finalize()))
 }

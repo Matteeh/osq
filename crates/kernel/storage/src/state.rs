@@ -15,6 +15,8 @@ mod events;
 mod export;
 /// Giving a run's working files and logs.
 mod files;
+/// Importing state files into a new database.
+mod import;
 /// Holding a change's lock file.
 mod lock;
 /// Writing a marker with its event.
@@ -34,6 +36,7 @@ pub use copy::StateCopy;
 pub use cursor::{CursorError, DeliveryCursor};
 pub use events::EventStream;
 pub use export::{StoredFile, stored_change_files, stored_project_files};
+pub use import::{ImportCount, ImportError, import_state};
 pub use lock::ChangeLockFile;
 pub use marker::Marker;
 pub use records::{StateRecord, is_state_path};

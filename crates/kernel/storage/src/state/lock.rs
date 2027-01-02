@@ -5,6 +5,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use super::ChangeState;
+use crate::files;
 
 /// The ignore rules osq writes into a change's `.run` folder.
 const RUN_GITIGNORE: &str = "/.gitignore\n/delivery.lock\n/delivered/\n.*.tmp\n";
@@ -96,5 +97,10 @@ fn ensure_ignored(run: &Path) -> io::Result<()> {
     if path.exists() {
         return Ok(());
     }
-    fs::write(path, RUN_GITIGNORE)
+    let rules = if files::is_in_database(run) {
+        "*\n"
+    } else {
+        RUN_GITIGNORE
+    };
+    fs::write(path, rules)
 }

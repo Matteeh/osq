@@ -22,7 +22,11 @@ pub(crate) fn meaning(
     openspec: &Path,
     change_folders: &[PathBuf],
     tree_record: Option<&Path>,
+    state: Option<&Path>,
 ) -> PathNews {
+    if state.is_some_and(|folder| path.parent() == Some(folder)) {
+        return folder_news(path);
+    }
     if is_state_bookkeeping(path) {
         return PathNews::Nothing;
     }
@@ -48,7 +52,7 @@ pub(crate) fn meaning(
     }
 }
 
-/// Reads what a watched change folder's own name gives.
+/// Reads what the name of a change's folder, or of its wake file, gives.
 fn folder_news(folder: &Path) -> PathNews {
     match folder
         .file_name()

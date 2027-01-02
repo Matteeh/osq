@@ -35,12 +35,12 @@ It parses `text` as a TOML table, and text that is not valid TOML SHALL be
 reads the top-level keys `maxConcurrency`, `timeouts`, `vcs`, `executor`,
 `planner`, `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`,
 `limits`, `gates`, `planning`, `bannedWords`, `traceability`, `land`,
-`watch`, `autopilot`, `format`, `retry`, `serve` and `notices` into
+`watch`, `autopilot`, `format`, `retry`, `serve`, `notices` and `state` into
 `Config`, whose
 fields are `max_concurrency`, `timeouts`, `vcs`, `executor`, `planner`,
 `validator`, `pi`, `agy`, `opencode`, `codex`, `claude`, `limits`,
 `gates`, `planning`, `banned_words`, `traceability`, `land`, `watch`,
-`autopilot`, `format`, `retry`, `serve` and `notices`,
+`autopilot`, `format`, `retry`, `serve`, `notices` and `state`,
 as the requirements of each key say, and `planner_named`, which no key holds, as "Named planner" says. `Config` SHALL derive `Debug`, `Clone` and `PartialEq`, but not `Eq`,
 since `planning.prices` holds floating-point prices, and
 `Config::default()` SHALL equal `parse_config("")`.
@@ -1189,3 +1189,28 @@ for a new build as often as for its record.
 | `/work/My appé/` | `My-app-` |
 | `/work/a.b_c-1` | `a.b_c-1` |
 | `/` | `project` |
+
+### Requirement: State settings
+The `[state]` table SHALL read into `Config.state`, a `StateConfig` with the
+field `database: Option<String>`. Its only key is `database`, the id of the
+database that keeps the project's state (ADR 035). Without the table or the key
+it is `None`, and the state is in files. A value with anything but small
+letters, digits and hyphens SHALL be `ConfigError::InvalidValue` with the reason
+`must hold only small letters, digits and hyphens`, because the id names a
+folder.
+
+#### Scenario: State keys
+- **WHEN** `parse_config` reads the row's text
+- **THEN** `state` has the row's `database`, or the row's error is returned:
+
+| Text | Result |
+|---|---|
+| empty | `None` |
+| `[state]` | `None` |
+| `[state]\ndatabase = "osq-7f3a"` | `osq-7f3a` |
+| `[state]\ndatabase = "../other"` | `InvalidValue` for `state.database` |
+| `[state]\ndatabase = "Osq"` | the same |
+| `[state]\ndatabase = "a b"` | the same |
+| `[state]\ndatabase = 7` | `WrongType` for `state.database`, expected `a string` |
+| `[state]\nfile = "a"` | `UnknownKey` for `state.file` |
+| `state = "a"` | `WrongType` for `state`, expected `a table` |

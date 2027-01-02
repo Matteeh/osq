@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use notify::event::EventKind;
 use notify::{Event, RecommendedWatcher, RecursiveMode, Watcher};
-use osq_kernel_storage::is_state_bookkeeping;
+use osq_kernel_storage::{is_state_bookkeeping, state_wake_folder};
 
 /// The only message a wake signal carries: nothing.
 type Signal = ();
@@ -120,6 +120,11 @@ impl Wake {
         watcher
             .watch(&openspec, RecursiveMode::Recursive)
             .map_err(|error| WakeError::at(&openspec, &error))?;
+        if let Some(folder) = state_wake_folder(root) {
+            watcher
+                .watch(&folder, RecursiveMode::NonRecursive)
+                .map_err(|error| WakeError::at(&folder, &error))?;
+        }
         wake.root = Some(root.to_path_buf());
         wake.watcher = Some(watcher);
         Ok(wake)

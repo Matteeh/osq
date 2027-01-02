@@ -6,7 +6,7 @@ use std::path::Path;
 use osq_core::{
     EventKind, Feature, FeatureError, Invocation, Output, Printed, Reaction, parse_event_line,
 };
-use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor};
+use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor, check_state};
 
 use super::changes::delivered_changes;
 use super::event_file;
@@ -78,11 +78,22 @@ pub(crate) struct DeliveryReport {
     pub(crate) warnings: Vec<String>,
 }
 
-/// Runs one command through its feature, then delivers new events.
+/// Runs one command through its feature, then delivers new events. A project
+/// whose state cannot be read runs nothing.
 ///
 /// Implements: rust-loop/command-entry-point
 #[must_use]
 pub fn run_command(features: &[Box<dyn Feature>], invocation: &Invocation) -> CommandRun {
+    if let Err(error) = check_state(&invocation.root) {
+        return CommandRun {
+            result: Err(FeatureError::failed(
+                invocation.command.clone(),
+                error.to_string(),
+            )),
+            failures: Vec::new(),
+            warnings: Vec::new(),
+        };
+    }
     let result = match features
         .iter()
         .find(|feature| lists(feature.as_ref(), &invocation.command))

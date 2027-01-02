@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use osq_kernel_config::Config;
-use osq_kernel_storage::{TreeCandidate, change_trees};
+use osq_kernel_storage::{TreeCandidate, change_trees, state_wake_folder};
 use osq_kernel_vcs::{GitVcs, Vcs, Worktree, project_git_root, stacked_root};
 
 /// The folders to watch for change news.
@@ -18,6 +18,8 @@ pub(crate) struct WatchSet {
     pub(crate) folders: Vec<PathBuf>,
     /// The tree record file, whose folder alone is watched.
     pub(crate) tree_record: Option<PathBuf>,
+    /// The folder a database touches a change's file in, watched alone.
+    pub(crate) state: Option<PathBuf>,
 }
 
 impl WatchSet {
@@ -27,6 +29,7 @@ impl WatchSet {
             openspec: root.join("openspec"),
             folders: Vec::new(),
             tree_record: None,
+            state: state_wake_folder(root),
         }
     }
 
@@ -45,7 +48,8 @@ impl WatchSet {
 
     /// Whether the folders to watch differ from another set.
     pub(crate) fn differs_from(&self, other: &Self) -> bool {
-        self.folders != other.folders || self.tree_record != other.tree_record
+        (&self.folders, &self.tree_record, &self.state)
+            != (&other.folders, &other.tree_record, &other.state)
     }
 
     /// Whether an event named one of the watched folders itself.

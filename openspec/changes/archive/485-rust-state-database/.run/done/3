@@ -1,0 +1,27 @@
+---
+scope_resolver: 2
+scope_hash: sha256:3b8342eb2b15182efda0a418509be2ca34dc492543dd7bb2aa83e02e8e048ec4
+exit_code: 0
+scope_files:
+  crates/kernel/storage/Cargo.toml: sha256:b67aaf9658d27e3a7bb45d25eb382adb1bb681728a4b68aed34610870b561755
+  crates/kernel/storage/src/files.rs: sha256:adfd8885306d28da9ace4ba285dfe734f0ade9028eed9767c3016d470daad0ce
+  crates/kernel/storage/src/files/database.rs: sha256:90a5e9910c18584606651a23242a4d3c350a26b1802895d60ae8e6f3749ff276
+  crates/kernel/storage/src/files/place.rs: sha256:5c0f1f330a93c396227f38fc7d0e7a9d5b8aef47d616193938afb7cf8f25a035
+  crates/kernel/storage/src/lib.rs: sha256:52425208f837ffc92ee7b181ec8aacf67c22234ba96e938afcf8c1b0c53de0a7
+  crates/kernel/storage/src/model/stamps.rs: sha256:8732e185bb6abd71e68eea1477a1f951ae06e46ac23ebf1f63ac0c54626473ac
+  crates/kernel/storage/src/state/copy.rs: sha256:3c0ed1b8876516a4fbcce2a94f9b7389f0fdfd855481cab7d08a6283f54b0621
+  crates/kernel/storage/src/state/cursor.rs: sha256:d3bd2d6c28bada7c3fda18a3af5f552d91111f1270231f3a2d58a65fc7ae6ff5
+  crates/kernel/storage/src/state/events.rs: sha256:f8b13c07f99a8128941e438659707cf07a5fcd133b2b5d13d4ba05094b4038b6
+  crates/kernel/storage/src/state/export.rs: sha256:a5547b20fb9e46d818a8a2a39f827857399516b92b9c9f7f333e2bfe21772380
+  crates/kernel/storage/src/state/files.rs: sha256:824641282dc99c210fbb8d41e90c3ab2fe6cdd2d55b62739e401d4ddcd6f9961
+  crates/kernel/storage/src/state/import.rs: sha256:65ac3bdfeccf20685129a869fcb53e3048fd435ce3abff573c7b1a9f55f4ecc2
+  crates/kernel/storage/src/state/lock.rs: sha256:ba97f4d3f7d85738a7a412e980ffcea9376b0e238be49dee90086efed0a44f0a
+  crates/kernel/storage/src/state/marker.rs: sha256:395bfedbdbed296b6e0aa550e5d40456bf9e886d4048c0ef43b4718fc346fbd7
+  crates/kernel/storage/src/state/records.rs: sha256:dc2131dd6f80da002696684e0e85e45016e1f85c1ad88f4ef30274703ca7e3ed
+  crates/kernel/storage/src/state/running.rs: sha256:22717976681da9ef356ccbbd09cf08b93f2e3bd792aac90cb7001ffc6958db3d
+  crates/kernel/storage/src/state/watch.rs: sha256:7092960bbd1023e4aaf1df73162d938d3e357c436518d04b78624dd288fad2e5
+  crates/kernel/storage/src/state/write.rs: sha256:6b8bcee4495d5b65e7b2c9e6f58450603164ab6500c039a5497ea26d91c2e204
+  crates/kernel/storage/tests/database_project/mod.rs: sha256:444ad6a4a9c837c9db26e26a0015d88f9653dffbca72a9f1871e5eaaae7af557
+  crates/kernel/storage/tests/state_database.rs: sha256:15a7e310e0f417c6f64a7260458f882d765a456f4294e4a7de01e85a2cc01666
+---
+2027-01-02T14:14:48.968Z

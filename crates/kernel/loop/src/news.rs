@@ -231,6 +231,7 @@ impl ChangeNews {
             &self.targets.openspec,
             &self.targets.folders,
             self.targets.tree_record.as_deref(),
+            self.targets.state.as_deref(),
         )
     }
 
