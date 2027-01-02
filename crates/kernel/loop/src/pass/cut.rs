@@ -9,6 +9,7 @@ use osq_core::Invocation;
 use super::lane::panic_text;
 use super::report::{LaneOutcome, LaneReport, Registry};
 use crate::delivery::run_command;
+use crate::wake::WakeSender;
 
 /// Everything one cut lane thread needs, and nothing shared.
 pub(crate) struct CutJob {
@@ -22,6 +23,8 @@ pub(crate) struct CutJob {
     pub(crate) folder: String,
     /// The loop's report channel.
     pub(crate) sender: Sender<LaneReport>,
+    /// The wake source's sender once the loop runs, for a finished cut.
+    pub(crate) wake: Option<WakeSender>,
 }
 
 /// Starts one cut lane thread, named for its stacked folder.
@@ -40,11 +43,15 @@ pub(crate) fn spawn(job: CutJob) -> std::io::Result<JoinHandle<()>> {
 fn run(job: &CutJob) {
     let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| execute(job)))
         .unwrap_or_else(|payload| LaneOutcome::Failed(panic_text(payload.as_ref())));
+    let finished = matches!(outcome, LaneOutcome::Finished);
     let _ = job.sender.send(LaneReport {
         folder: job.folder.clone(),
         errors: Vec::new(),
         outcome,
     });
+    if finished && let Some(wake) = &job.wake {
+        wake.wake();
+    }
 }
 
 /// Runs `approve <id> --cut` once and maps its result to a lane outcome.

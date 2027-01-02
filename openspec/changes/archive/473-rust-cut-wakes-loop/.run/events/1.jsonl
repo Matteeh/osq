@@ -1,0 +1,113 @@
+{"data":{"command":"cargo test -p osq-kernel-loop --test pass_cut_wakes --test pass_stacked --test loop_wake","exitCode":101,"expected":"red","log":".run/logs/1-1.log","mismatch":false,"output":"error: no test target named `pass_cut_wakes` in `osq-kernel-loop` package\nhelp: available test targets:\n    active_schedule\n    change_lock\n    change_lock_ignored\n    change_news\n    command_entry\n    delivery\n    delivery_moved\n    land_candidates\n    loop_dependencies\n    loop_wake\n    loop_wake_files\n    operation_entry\n    pass_adoption\n    pass_adoption_wait\n    pass_autopilot\n    pass_changes\n    pass_conflicts\n    pass_conflicts_landed\n    pass_land\n    pass_lanes\n    pass_reap\n    pass_stacked\n    pass_steps\n    pass_worktrees\n    printed_run\n    reap_adoption\n    reap_format\n    reap_locks\n    reap_strays\n    schedule_corpus\n    state_in_database\n    wake_output\n    worktree_rebuild\n","phase":"pre_spawn","task":"1"},"timestamp":"2027-01-02T14:30:44.068Z","type":"verify_ran"}
+{"data":{"attempt":1,"harness":"opencode","model":"opencode-go/deepseek-v4.1-flash","osqVersion":"0.4.0","timeoutSeconds":3600},"timestamp":"2027-01-02T14:30:44.255Z","type":"started"}
+{"data":{"summary":"openspec/changes/473-rust-cut-wakes-loop/tasks/1.md","tool":"read"},"timestamp":"2027-01-02T14:47:08.071Z","type":"tool"}
+{"data":{"summary":"openspec/changes/473-rust-cut-wakes-loop/proposal.md","tool":"read"},"timestamp":"2027-01-02T14:47:08.224Z","type":"tool"}
+{"data":{"summary":"openspec/changes/473-rust-cut-wakes-loop/specs/rust-loop/spec.md","tool":"read"},"timestamp":"2027-01-02T14:47:08.531Z","type":"tool"}
+{"data":{"cachedTokens":768,"candidateTokens":141,"cost":0.002155854,"promptTokens":13729,"reasoningTokens":16,"totalTokens":13870},"timestamp":"2027-01-02T14:47:08.680Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/src/pass/cut.rs","tool":"read"},"timestamp":"2027-01-02T14:47:08.891Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_stacked.rs","tool":"read"},"timestamp":"2027-01-02T14:47:09.799Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/wake.rs","tool":"read"},"timestamp":"2027-01-02T14:47:10.397Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/pass/run.rs","tool":"read"},"timestamp":"2027-01-02T14:47:10.669Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/pass/runtime.rs","tool":"read"},"timestamp":"2027-01-02T14:47:10.736Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_support/mod.rs","tool":"read"},"timestamp":"2027-01-02T14:47:10.790Z","type":"tool"}
+{"data":{"cachedTokens":14592,"candidateTokens":239,"cost":0.0006268259999999999,"promptTokens":2899,"reasoningTokens":8,"totalTokens":3138},"timestamp":"2027-01-02T14:47:10.831Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/tests/loop_wake.rs","tool":"read"},"timestamp":"2027-01-02T14:47:10.946Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/pass/land.rs","tool":"read"},"timestamp":"2027-01-02T14:47:11.228Z","type":"tool"}
+{"data":{"summary":"crates/kernel/loop/src/pass/report.rs","tool":"read"},"timestamp":"2027-01-02T14:47:11.620Z","type":"tool"}
+{"data":{"cachedTokens":17408,"candidateTokens":125,"cost":0.002591124,"promptTokens":16274,"reasoningTokens":38,"totalTokens":16399},"timestamp":"2027-01-02T14:47:11.757Z","type":"tokens"}
+{"data":{"summary":"ls -la openspec/changes/473-rust-cut-wakes-loop/.run/results","tool":"shell"},"timestamp":"2027-01-02T14:47:12.049Z","type":"tool"}
+{"data":{"summary":"cargo test -p osq-kernel-loop --test pass_cut_wakes --test p","tool":"shell"},"timestamp":"2027-01-02T14:47:13.112Z","type":"tool"}
+{"data":{"cachedTokens":33792,"candidateTokens":177,"cost":0.0011237760000000002,"promptTokens":4320,"reasoningTokens":447,"totalTokens":4497},"timestamp":"2027-01-02T14:47:13.984Z","type":"tokens"}
+{"data":{"summary":"rg -n \"enum FeatureError|struct FeatureError|impl FeatureErr","tool":"shell"},"timestamp":"2027-01-02T14:47:15.356Z","type":"tool"}
+{"data":{"summary":"sed -n '1,120p' crates/kernel/loop/src/lib.rs; echo ---; ls ","tool":"shell"},"timestamp":"2027-01-02T14:47:16.078Z","type":"tool"}
+{"data":{"cachedTokens":38656,"candidateTokens":159,"cost":0.001112568,"promptTokens":492,"reasoningTokens":1379,"totalTokens":651},"timestamp":"2027-01-02T14:47:17.913Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"FeatureError\" crates/kernel/loop/tests/ crates/cor","tool":"shell"},"timestamp":"2027-01-02T14:47:18.645Z","type":"tool"}
+{"data":{"summary":"FeatureError|struct Output|impl Output","tool":"grep"},"timestamp":"2027-01-02T14:47:18.752Z","type":"tool"}
+{"data":{"cachedTokens":40448,"candidateTokens":146,"cost":0.00030809399999999997,"promptTokens":633,"reasoningTokens":7,"totalTokens":779},"timestamp":"2027-01-02T14:47:19.221Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,80p' crates/kernel/loop/tests/pass_steps.rs; echo ","tool":"shell"},"timestamp":"2027-01-02T14:47:19.588Z","type":"tool"}
+{"data":{"summary":"grep -rn \"fn read_stack_cut\\|pub fn stacked_root\\|enum Stack","tool":"shell"},"timestamp":"2027-01-02T14:47:20.025Z","type":"tool"}
+{"data":{"cachedTokens":41216,"candidateTokens":139,"cost":0.000620298,"promptTokens":1747,"reasoningTokens":252,"totalTokens":1886},"timestamp":"2027-01-02T14:47:20.098Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/vcs/src/dependency.rs","tool":"read"},"timestamp":"2027-01-02T14:47:20.196Z","type":"tool"}
+{"data":{"summary":"crates/kernel/vcs/src/stacked.rs","tool":"read"},"timestamp":"2027-01-02T14:47:20.292Z","type":"tool"}
+{"data":{"cachedTokens":43264,"candidateTokens":115,"cost":0.000348042,"promptTokens":991,"reasoningTokens":1,"totalTokens":1106},"timestamp":"2027-01-02T14:47:20.407Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/vcs/src/dependency.rs","tool":"read"},"timestamp":"2027-01-02T14:47:20.502Z","type":"tool"}
+{"data":{"cachedTokens":44288,"candidateTokens":62,"cost":0.000396114,"promptTokens":1423,"reasoningTokens":21,"totalTokens":1485},"timestamp":"2027-01-02T14:47:20.813Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,160p' crates/kernel/loop/src/delivery.rs","tool":"shell"},"timestamp":"2027-01-02T14:47:21.720Z","type":"tool"}
+{"data":{"cachedTokens":45568,"candidateTokens":56,"cost":0.0017610540000000002,"promptTokens":1481,"reasoningTokens":2281,"totalTokens":1537},"timestamp":"2027-01-02T14:47:22.447Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,120p' crates/kernel/loop/src/delivery/run.rs","tool":"shell"},"timestamp":"2027-01-02T14:47:22.711Z","type":"tool"}
+{"data":{"cachedTokens":49152,"candidateTokens":58,"cost":0.000241056,"promptTokens":388,"reasoningTokens":1,"totalTokens":446},"timestamp":"2027-01-02T14:47:22.792Z","type":"tokens"}
+{"data":{"summary":"grep -rn \"pub(super)\\|pub(crate)\" crates/kernel/loop/src/pas","tool":"shell"},"timestamp":"2027-01-02T14:47:22.847Z","type":"tool"}
+{"data":{"cachedTokens":49408,"candidateTokens":84,"cost":0.0008620740000000001,"promptTokens":1079,"reasoningTokens":836,"totalTokens":1163},"timestamp":"2027-01-02T14:47:22.898Z","type":"tokens"}
+{"data":{"text":"I will start by editing `crates/kernel/loop/src/pass/cut.rs` to add the wake sender field and finished-outcome signal to the cut lane, then continue with the remaining scoped files."},"timestamp":"2027-01-02T14:47:22.955Z","type":"text"}
+{"data":{"summary":"crates/kernel/loop/src/pass/cut.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.007Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/cut.rs"},"timestamp":"2027-01-02T14:47:23.096Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/run.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.221Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/run.rs"},"timestamp":"2027-01-02T14:47:23.296Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/runtime.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.359Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/runtime.rs"},"timestamp":"2027-01-02T14:47:23.430Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/cut.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.483Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/cut.rs"},"timestamp":"2027-01-02T14:47:23.533Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/runtime.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.611Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/runtime.rs"},"timestamp":"2027-01-02T14:47:23.678Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/runtime.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:23.739Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/runtime.rs"},"timestamp":"2027-01-02T14:47:23.974Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/src/pass/runtime.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:24.077Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/src/pass/runtime.rs"},"timestamp":"2027-01-02T14:47:24.098Z","type":"file_changed"}
+{"data":{"cachedTokens":51200,"candidateTokens":1541,"cost":0.00244425,"promptTokens":527,"reasoningTokens":2145,"totalTokens":2068},"timestamp":"2027-01-02T14:47:24.126Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_cut_wakes.rs","tool":"write"},"timestamp":"2027-01-02T14:47:24.147Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/tests/pass_cut_wakes.rs"},"timestamp":"2027-01-02T14:47:24.167Z","type":"file_changed"}
+{"data":{"cachedTokens":55296,"candidateTokens":1760,"cost":0.0012686879999999998,"promptTokens":288,"reasoningTokens":6,"totalTokens":2048},"timestamp":"2027-01-02T14:47:24.370Z","type":"tokens"}
+{"data":{"text":"I will now run the verification command across the cut-wakes, stacked, and loop-wake tests to check the changes."},"timestamp":"2027-01-02T14:47:24.427Z","type":"text"}
+{"data":{"summary":"cargo test -p osq-kernel-loop --test pass_cut_wakes --test p","tool":"shell"},"timestamp":"2027-01-02T14:47:24.446Z","type":"tool"}
+{"data":{"cachedTokens":57088,"candidateTokens":113,"cost":0.000286464,"promptTokens":292,"reasoningTokens":6,"totalTokens":405},"timestamp":"2027-01-02T14:47:24.473Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && OSQ_CHANGE=openspec/changes/473-rust-cut-","tool":"shell"},"timestamp":"2027-01-02T14:47:24.491Z","type":"tool"}
+{"data":{"cachedTokens":57344,"candidateTokens":93,"cost":0.00044878200000000005,"promptTokens":1201,"reasoningTokens":68,"totalTokens":1294},"timestamp":"2027-01-02T14:47:24.510Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,200p' scripts/verify-rust.sh","tool":"shell"},"timestamp":"2027-01-02T14:47:24.530Z","type":"tool"}
+{"data":{"cachedTokens":58624,"candidateTokens":51,"cost":0.000503322,"promptTokens":1111,"reasoningTokens":217,"totalTokens":1162},"timestamp":"2027-01-02T14:47:24.547Z","type":"tokens"}
+{"data":{"summary":"sed -n '1,200p' scripts/mutants-rust.sh","tool":"shell"},"timestamp":"2027-01-02T14:47:24.577Z","type":"tool"}
+{"data":{"cachedTokens":59904,"candidateTokens":52,"cost":0.000474462,"promptTokens":1481,"reasoningTokens":69,"totalTokens":1533},"timestamp":"2027-01-02T14:47:24.651Z","type":"tokens"}
+{"data":{"summary":"cargo mutants --help 2>&1 | sed -n '1,160p'","tool":"shell"},"timestamp":"2027-01-02T14:47:24.675Z","type":"tool"}
+{"data":{"cachedTokens":61440,"candidateTokens":55,"cost":0.00045477,"promptTokens":347,"reasoningTokens":309,"totalTokens":402},"timestamp":"2027-01-02T14:47:24.694Z","type":"tokens"}
+{"data":{"summary":"cargo mutants --help 2>&1 | sed -n '160,300p'","tool":"shell"},"timestamp":"2027-01-02T14:47:24.709Z","type":"tool"}
+{"data":{"cachedTokens":61952,"candidateTokens":55,"cost":0.000426156,"promptTokens":1378,"reasoningTokens":1,"totalTokens":1433},"timestamp":"2027-01-02T14:47:24.719Z","type":"tokens"}
+{"data":{"summary":"cd . && cargo mutants -p osq-kernel-loop -f crates/kernel/lo","tool":"shell"},"timestamp":"2027-01-02T14:47:24.745Z","type":"tool"}
+{"data":{"summary":"cd . && cargo mutants -p osq-kernel-loop -f crates/kernel/lo","tool":"shell"},"timestamp":"2027-01-02T14:47:24.763Z","type":"tool"}
+{"data":{"cachedTokens":63232,"candidateTokens":293,"cost":0.000582096,"promptTokens":1124,"reasoningTokens":80,"totalTokens":1417},"timestamp":"2027-01-02T14:47:24.787Z","type":"tokens"}
+{"data":{"summary":"nl -ba crates/kernel/loop/src/pass/cut.rs; echo ----; nl -ba","tool":"shell"},"timestamp":"2027-01-02T14:47:24.808Z","type":"tool"}
+{"data":{"cachedTokens":64512,"candidateTokens":113,"cost":0.000562686,"promptTokens":1537,"reasoningTokens":118,"totalTokens":1650},"timestamp":"2027-01-02T14:47:24.856Z","type":"tokens"}
+{"data":{"summary":"cd . && python3 - <<'PY'\nimport pathlib, os\nedits = {\n 'crat","tool":"shell"},"timestamp":"2027-01-02T14:47:24.877Z","type":"tool"}
+{"data":{"cachedTokens":66048,"candidateTokens":924,"cost":0.0026195940000000003,"promptTokens":2715,"reasoningTokens":2433,"totalTokens":3639},"timestamp":"2027-01-02T14:47:24.908Z","type":"tokens"}
+{"data":{"summary":"cd . && for f in crates/kernel/loop/src/pass/cut.rs crates/k","tool":"shell"},"timestamp":"2027-01-02T14:47:24.941Z","type":"tool"}
+{"data":{"cachedTokens":71936,"candidateTokens":190,"cost":0.000381708,"promptTokens":278,"reasoningTokens":17,"totalTokens":468},"timestamp":"2027-01-02T14:47:24.980Z","type":"tokens"}
+{"data":{"summary":"cd . && cargo mutants -p osq-kernel-loop --in-diff /tmp/open","tool":"shell"},"timestamp":"2027-01-02T14:47:25.016Z","type":"tool"}
+{"data":{"cachedTokens":72192,"candidateTokens":109,"cost":0.000391176,"promptTokens":608,"reasoningTokens":30,"totalTokens":717},"timestamp":"2027-01-02T14:47:25.374Z","type":"tokens"}
+{"data":{"summary":"cat .cargo/mutants.toml 2>/dev/null; echo ---; ls .config 2>","tool":"shell"},"timestamp":"2027-01-02T14:47:25.885Z","type":"tool"}
+{"data":{"cachedTokens":72704,"candidateTokens":90,"cost":0.000933162,"promptTokens":359,"reasoningTokens":1012,"totalTokens":449},"timestamp":"2027-01-02T14:47:25.939Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_cut_wakes.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:25.959Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/tests/pass_cut_wakes.rs"},"timestamp":"2027-01-02T14:47:26.005Z","type":"file_changed"}
+{"data":{"cachedTokens":72960,"candidateTokens":379,"cost":0.00128958,"promptTokens":1338,"reasoningTokens":1071,"totalTokens":1717},"timestamp":"2027-01-02T14:47:26.035Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cd . && cargo test -p osq-kernel-loop --t","tool":"shell"},"timestamp":"2027-01-02T14:47:26.228Z","type":"tool"}
+{"data":{"cachedTokens":75520,"candidateTokens":148,"cost":0.00045366,"promptTokens":258,"reasoningTokens":166,"totalTokens":406},"timestamp":"2027-01-02T14:47:26.586Z","type":"tokens"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_cut_wakes.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:26.751Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/tests/pass_cut_wakes.rs"},"timestamp":"2027-01-02T14:47:26.823Z","type":"file_changed"}
+{"data":{"summary":"crates/kernel/loop/tests/pass_cut_wakes.rs","tool":"edit"},"timestamp":"2027-01-02T14:47:26.885Z","type":"tool"}
+{"data":{"path":"crates/kernel/loop/tests/pass_cut_wakes.rs"},"timestamp":"2027-01-02T14:47:27.048Z","type":"file_changed"}
+{"data":{"cachedTokens":76032,"candidateTokens":814,"cost":0.005715845999999999,"promptTokens":381,"reasoningTokens":8237,"totalTokens":1195},"timestamp":"2027-01-02T14:47:27.279Z","type":"tokens"}
+{"data":{"summary":"cargo fmt --all && cd . && cargo test -p osq-kernel-loop --t","tool":"shell"},"timestamp":"2027-01-02T14:47:27.355Z","type":"tool"}
+{"data":{"cachedTokens":85248,"candidateTokens":158,"cost":0.000477294,"promptTokens":273,"reasoningTokens":143,"totalTokens":431},"timestamp":"2027-01-02T14:47:27.431Z","type":"tokens"}
+{"data":{"summary":"cd . && grep -rn \"OSQ_CHANGE\" . --exclude-dir=target --exclu","tool":"shell"},"timestamp":"2027-01-02T14:47:27.532Z","type":"tool"}
+{"data":{"cachedTokens":85760,"candidateTokens":95,"cost":0.0004962300000000001,"promptTokens":517,"reasoningTokens":174,"totalTokens":612},"timestamp":"2027-01-02T14:47:27.699Z","type":"tokens"}
+{"data":{"summary":"cd . && OSQ_CHANGE=openspec/changes/473-rust-cut-wakes-loop ","tool":"shell"},"timestamp":"2027-01-02T14:47:28.084Z","type":"tool"}
+{"data":{"cachedTokens":86528,"candidateTokens":140,"cost":0.0006242339999999999,"promptTokens":1511,"reasoningTokens":90,"totalTokens":1651},"timestamp":"2027-01-02T14:47:28.314Z","type":"tokens"}
+{"data":{"summary":"cd . && cargo test -p osq-kernel-loop --test pass_cut_wakes ","tool":"shell"},"timestamp":"2027-01-02T14:47:28.371Z","type":"tool"}
+{"data":{"cachedTokens":88064,"candidateTokens":111,"cost":0.000609192,"promptTokens":584,"reasoningTokens":318,"totalTokens":695},"timestamp":"2027-01-02T14:47:28.561Z","type":"tokens"}
+{"data":{"summary":"openspec/changes/473-rust-cut-wakes-loop/.run/results/1.md","tool":"write"},"timestamp":"2027-01-02T14:47:28.877Z","type":"tool"}
+{"data":{"path":"openspec/changes/473-rust-cut-wakes-loop/.run/results/1.md"},"timestamp":"2027-01-02T14:47:29.405Z","type":"file_changed"}
+{"data":{"cachedTokens":88832,"candidateTokens":398,"cost":0.000601596,"promptTokens":606,"reasoningTokens":9,"totalTokens":1004},"timestamp":"2027-01-02T14:47:30.074Z","type":"tokens"}
+{"data":{"text":"Implemented task 1 for `473-rust-cut-wakes-loop`.\n\n- Added optional `WakeSender` to `Loop` and `CutJob`.\n- `Loop::run` now records `wake.sender()` before its first pass.\n- Finished cut lanes send their report and then one wake signal; failed cuts do not wake.\n- Added `pass_cut_wakes.rs` covering both wake scenarios.\n- Ran `cargo fmt --all`, the task verify command, and `OSQ_CHANGE=... sh scripts/verify-rust.sh`; all passed.\n- Verified the changed-line mutants with `cargo mutants` (3 caught, 1 unviable).\n- Wrote `.run/results/1.md`."},"timestamp":"2027-01-02T14:47:30.175Z","type":"text"}
+{"data":{"cachedTokens":91410,"candidateTokens":166,"cost":0.0006400999999999976,"promptTokens":282,"reasoningTokens":8,"totalTokens":448},"timestamp":"2027-01-02T14:47:30.233Z","type":"tokens"}
+{"data":{"exitCode":0,"timedOut":false},"timestamp":"2027-01-02T14:47:30.313Z","type":"exited"}
+{"data":{"command":"rustfmt --edition 2024 'crates/kernel/loop/src/pass/cut.rs' 'crates/kernel/loop/src/pass/run.rs' 'crates/kernel/loop/src/pass/runtime.rs' 'crates/kernel/loop/tests/pass_cut_wakes.rs'","duration":1,"exitCode":0,"files":["crates/kernel/loop/src/pass/cut.rs","crates/kernel/loop/src/pass/run.rs","crates/kernel/loop/src/pass/runtime.rs","crates/kernel/loop/tests/pass_cut_wakes.rs"],"timedOut":false},"timestamp":"2027-01-02T14:47:52.827Z","type":"format_ran"}
+{"data":{"command":"cargo test -p osq-kernel-loop --test pass_cut_wakes --test pass_stacked --test loop_wake","exitCode":0,"log":".run/logs/1-2.log","output":"    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.07s\n     Running tests/loop_wake.rs (target/debug/deps/loop_wake-25c470bd83828ffd)\n\nrunning 5 tests\ntest sleep_length ... ok\ntest system_clock_reads_the_time ... ok\ntest run_until ... ok\ntest wake_inputs_of_a_pass ... ok\ntest run_sleeps_to_the_deadline ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.24s\n\n     Running tests/pass_cut_wakes.rs (target/debug/deps/pass_cut_wakes-b7108ef29ba06185)\n\nrunning 2 tests\ntest a_finished_cut_wakes_the_loop ... ok\ntest a_failed_cut_waits_for_the_poll ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.28s\n\n     Running tests/pass_stacked.rs (target/debug/deps/pass_stacked-b47a8a3b6ea57c97)\n\nrunning 3 tests\ntest no_cuts_with_git_off ... ok\ntest a_live_cut_lane_is_not_started_twice ... ok\ntest pass_cuts_stacked_approvals ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.45s\n\n","task":"1"},"timestamp":"2027-01-02T14:47:59.339Z","type":"verify_ran"}
+{"data":{"task":"1"},"timestamp":"2027-01-02T14:49:55.905Z","type":"done"}
+{"data":{"command":"cargo test -p osq-kernel-loop --test pass_cut_wakes --test pass_stacked --test loop_wake","duration":2.58,"exitCode":0,"log":".run/logs/1-3.log","output":"    Blocking waiting for file lock on package cache\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s\n     Running tests/loop_wake.rs (target/debug/deps/loop_wake-25c470bd83828ffd)\n\nrunning 5 tests\ntest sleep_length ... ok\ntest system_clock_reads_the_time ... ok\ntest run_until ... ok\ntest wake_inputs_of_a_pass ... ok\ntest run_sleeps_to_the_deadline ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s\n\n     Running tests/pass_cut_wakes.rs (target/debug/deps/pass_cut_wakes-b7108ef29ba06185)\n\nrunning 2 tests\ntest a_finished_cut_wakes_the_loop ... ok\ntest a_failed_cut_waits_for_the_poll ... ok\n\ntest result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.09s\n\n     Running tests/pass_stacked.rs (target/debug/deps/pass_stacked-b47a8a3b6ea57c97)\n\nrunning 3 tests\ntest no_cuts_with_git_off ... ok\ntest a_live_cut_lane_is_not_started_twice ... ok\ntest pass_cuts_stacked_approvals ... ok\n\ntest result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s\n\n"},"timestamp":"2027-01-02T14:50:00.308Z","type":"verify_ran"}

@@ -25,6 +25,7 @@ use crate::change_lock::{HolderKind, LockHolder, LockOutcome, WhenBusy, take_cha
 use crate::delivery::{DeliveryReport, deliver};
 use crate::land::{ArchivedChange, land_candidates};
 use crate::pass_input::{Holds, PassChanges, PassError, find_conflicts, pass_changes, read_holds};
+use crate::wake::WakeSender;
 use crate::worktrees::rebuild_worktrees;
 
 /// The loop's live lanes, its report channel and its setup.
@@ -54,6 +55,8 @@ pub struct Loop {
     /// The earliest time each change may adopt a lock again after its last
     /// lane reported an error, keyed by change folder.
     adoption_wait: BTreeMap<String, i64>,
+    /// The wake source's sender once `Loop::run` sets it, for finished cuts.
+    pub(super) wake: Option<WakeSender>,
 }
 
 /// The two commits a land was tried on.
@@ -83,6 +86,7 @@ impl Loop {
             landing: None,
             reported_worktrees: BTreeMap::new(),
             adoption_wait: BTreeMap::new(),
+            wake: None,
         }
     }
 
@@ -413,6 +417,7 @@ impl Loop {
             id: leading_id(folder),
             folder: folder.to_owned(),
             sender: self.sender.clone(),
+            wake: self.wake.clone(),
         })
         .map_err(|error| PassError::Io {
             file: self.root.clone(),

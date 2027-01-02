@@ -1192,6 +1192,12 @@ active change. The pass SHALL list the folders of the cut lanes it started
 in the report's `started`, after the folders of the task lanes and the land
 lane, in name order.
 
+While `Loop::run` runs, a cut lane that finished SHALL send one signal through
+the wake source's sender after its report, because the end of a cut changes no
+watched file and the change that was cut can start. A cut lane that failed sends
+none, so a cut that keeps failing is tried once per poll and not without a
+pause.
+
 #### Scenario: Pass cuts stacked approvals
 - **WHEN** a test runs a pass of a `Loop` whose registered `approve` feature records its arguments and gives an `Output`, on a scratch git repository whose `osq.toml` turns git on with an `author` and a scratch `worktreeRoot`, whose branch `osq/001-a` holds `openspec/changes/archive/001-a/.run/approved` with `sha256:1\n`, and whose stacked approvals root holds the stacked copies below, then calls `wait_lanes` with 10 seconds and runs a second pass
 - **THEN** the first pass's `started` is `002-b`, `004-d`, the `approve` calls are `002 --cut` and `004 --cut`, and the second pass takes both lanes as finished and, as the stacked copies are unchanged, starts them again:
@@ -1211,6 +1217,14 @@ lane, in name order.
 #### Scenario: A live cut lane is not started twice
 - **WHEN** a test runs two passes of the `Loop` of "Pass cuts stacked approvals" whose `approve` feature blocks until the test releases it, without calling `wait_lanes` between them
 - **THEN** the first pass starts `002-b` and `004-d`, the second starts neither, and `approve` is called twice in all before the test releases it
+
+#### Scenario: A finished cut wakes the loop
+- **WHEN** a test runs `Loop::run` with a `Wake::new()` and an `approve` feature that gives an `Output`, on a scratch repository with git on and `[watch]` `pollSeconds = 30`, whose branch `osq/001-a` holds the archived `001-a` with the approval `sha256:1` and whose stacked copy `002-b` holds `.run/stacked-on` with `001-a sha256:1`, until a report takes a lane
+- **THEN** the loop gets there in under 20 seconds
+
+#### Scenario: A failed cut waits for the poll
+- **WHEN** the same test's `approve` feature fails and `pollSeconds` is 2
+- **THEN** the report that takes the lane comes at least one second after the first
 
 ### Requirement: Autopilot starts
 In the schedule step, after the cut starts rust-loop "Cut starts"

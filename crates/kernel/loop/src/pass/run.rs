@@ -67,6 +67,7 @@ impl Loop {
         clock: &dyn Clock,
         until: &mut dyn FnMut(&PassReport) -> bool,
     ) -> Result<(), PassError> {
+        self.wake = Some(wake.sender());
         loop {
             let report = self.pass(clock.now_ms())?;
             wake.watch_runs(&report.runs)
