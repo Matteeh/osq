@@ -21,6 +21,7 @@ const VERSION: i64 = 1;
 /// starts at, so a reader's place in a stream means the same as in a file.
 /// `records` holds one row per path, streams included, whose text is in
 /// `events`. A write gives the row a new `id`, which is never used again.
+/// `owner` holds at most one row, the folder of the clone that owns the state.
 const TABLES: &str = "
 CREATE TABLE events (
   change TEXT NOT NULL, stream TEXT NOT NULL, number INTEGER NOT NULL,
@@ -32,6 +33,7 @@ CREATE TABLE records (
   change TEXT NOT NULL, path TEXT NOT NULL, written INTEGER NOT NULL, text BLOB,
   UNIQUE (change, path)
 ) STRICT;
+CREATE TABLE owner (clone TEXT NOT NULL) STRICT;
 ";
 
 /// How long a write waits for another process.
@@ -136,6 +138,42 @@ impl Database {
             connection,
             file: file.to_path_buf(),
         })
+    }
+
+    /// Makes the folder `clone` the owner, unless another one that is still
+    /// there is it. Two clones would hand out the same change numbers and run
+    /// the same tasks.
+    pub(super) fn claim(&self, clone: &Path) -> io::Result<()> {
+        let clone = fs::canonicalize(clone)?;
+        let clone = clone.to_string_lossy();
+        if self.owner()?.as_deref() == Some(&*clone) {
+            return Ok(());
+        }
+        self.together(|| {
+            if let Some(owner) = self.owner()?
+                && Path::new(&owner).exists()
+            {
+                return Err(io::Error::other(format!(
+                    "this project's state belongs to another clone on this machine: {owner}\nRun osq there. Once that folder is gone, this clone takes over."
+                )));
+            }
+            self.connection
+                .execute("DELETE FROM owner", [])
+                .and_then(|_| {
+                    self.connection
+                        .execute("INSERT INTO owner VALUES (?)", [&*clone])
+                })
+                .map_err(failed)
+                .map(|_| ())
+        })
+    }
+
+    /// The folder of the clone that owns the state, once there is one.
+    fn owner(&self) -> io::Result<Option<String>> {
+        self.connection
+            .query_row("SELECT clone FROM owner", [], |row| row.get(0))
+            .optional()
+            .map_err(failed)
     }
 
     /// Creates a new database at `file`, which must not exist.

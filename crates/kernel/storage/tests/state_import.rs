@@ -198,7 +198,11 @@ fn assert_database_setup(file: &Path) {
         .collect();
     assert_eq!(
         tables,
-        vec![String::from("events"), String::from("records")]
+        vec![
+            String::from("events"),
+            String::from("owner"),
+            String::from("records")
+        ]
     );
 }
 

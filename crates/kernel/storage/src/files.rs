@@ -104,17 +104,19 @@ pub fn is_state_in_database(root: &Path) -> bool {
     database_of(root).is_ok_and(|file| file.is_some())
 }
 
-/// Checks that the state of the project at `root` can be read: that its
-/// database, when it has one, is there and has tables this osq knows.
+/// Checks that osq can work on the project at `root`: that its database, when
+/// it has one, is there and has tables this osq knows. The first clone that
+/// asks owns the state, and any other is refused while the owner is there.
 ///
 /// # Errors
 ///
 /// Returns what is wrong with the database and what to do about it.
 ///
 /// Implements: rust-storage/state-check
+/// Implements: rust-storage/state-owner
 pub fn check_state(root: &Path) -> io::Result<()> {
     match database_of(root) {
-        Ok(Some(file)) => Database::open(&file).map(|_| ()),
+        Ok(Some(file)) => Database::open(&file)?.claim(&setting_root(root)),
         Ok(None) | Err(_) => Ok(()),
     }
 }

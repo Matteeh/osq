@@ -1,0 +1,212 @@
+diff --git a/crates/kernel/storage/src/files.rs b/crates/kernel/storage/src/files.rs
+index bed372fdc..565f9cd79 100644
+--- a/crates/kernel/storage/src/files.rs
++++ b/crates/kernel/storage/src/files.rs
+@@ -104,17 +104,19 @@ pub fn is_state_in_database(root: &Path) -> bool {
+     database_of(root).is_ok_and(|file| file.is_some())
+ }
+ 
+-/// Checks that the state of the project at `root` can be read: that its
+-/// database, when it has one, is there and has tables this osq knows.
++/// Checks that osq can work on the project at `root`: that its database, when
++/// it has one, is there and has tables this osq knows. The first clone that
++/// asks owns the state, and any other is refused while the owner is there.
+ ///
+ /// # Errors
+ ///
+ /// Returns what is wrong with the database and what to do about it.
+ ///
+ /// Implements: rust-storage/state-check
++/// Implements: rust-storage/state-owner
+ pub fn check_state(root: &Path) -> io::Result<()> {
+     match database_of(root) {
+-        Ok(Some(file)) => Database::open(&file).map(|_| ()),
++        Ok(Some(file)) => Database::open(&file)?.claim(&setting_root(root)),
+         Ok(None) | Err(_) => Ok(()),
+     }
+ }
+diff --git a/crates/kernel/storage/src/files/database.rs b/crates/kernel/storage/src/files/database.rs
+index ed9baa0b2..aad6bfd3c 100644
+--- a/crates/kernel/storage/src/files/database.rs
++++ b/crates/kernel/storage/src/files/database.rs
+@@ -21,6 +21,7 @@ const VERSION: i64 = 1;
+ /// starts at, so a reader's place in a stream means the same as in a file.
+ /// `records` holds one row per path, streams included, whose text is in
+ /// `events`. A write gives the row a new `id`, which is never used again.
++/// `owner` holds at most one row, the folder of the clone that owns the state.
+ const TABLES: &str = "
+ CREATE TABLE events (
+   change TEXT NOT NULL, stream TEXT NOT NULL, number INTEGER NOT NULL,
+@@ -32,6 +33,7 @@ CREATE TABLE records (
+   change TEXT NOT NULL, path TEXT NOT NULL, written INTEGER NOT NULL, text BLOB,
+   UNIQUE (change, path)
+ ) STRICT;
++CREATE TABLE owner (clone TEXT NOT NULL) STRICT;
+ ";
+ 
+ /// How long a write waits for another process.
+@@ -138,6 +140,42 @@ impl Database {
+         })
+     }
+ 
++    /// Makes the folder `clone` the owner, unless another one that is still
++    /// there is it. Two clones would hand out the same change numbers and run
++    /// the same tasks.
++    pub(super) fn claim(&self, clone: &Path) -> io::Result<()> {
++        let clone = fs::canonicalize(clone)?;
++        let clone = clone.to_string_lossy();
++        if self.owner()?.as_deref() == Some(&*clone) {
++            return Ok(());
++        }
++        self.together(|| {
++            if let Some(owner) = self.owner()?
++                && Path::new(&owner).exists()
++            {
++                return Err(io::Error::other(format!(
++                    "this project's state belongs to another clone on this machine: {owner}\nRun osq there. Once that folder is gone, this clone takes over."
++                )));
++            }
++            self.connection
++                .execute("DELETE FROM owner", [])
++                .and_then(|_| {
++                    self.connection
++                        .execute("INSERT INTO owner VALUES (?)", [&*clone])
++                })
++                .map_err(failed)
++                .map(|_| ())
++        })
++    }
++
++    /// The folder of the clone that owns the state, once there is one.
++    fn owner(&self) -> io::Result<Option<String>> {
++        self.connection
++            .query_row("SELECT clone FROM owner", [], |row| row.get(0))
++            .optional()
++            .map_err(failed)
++    }
++
+     /// Creates a new database at `file`, which must not exist.
+     pub(crate) fn create(file: &Path) -> io::Result<Self> {
+         fs::create_dir_all(wake_folder(file))?;
+diff --git a/crates/kernel/storage/tests/state_import.rs b/crates/kernel/storage/tests/state_import.rs
+index 54933aa89..9728f23a1 100644
+--- a/crates/kernel/storage/tests/state_import.rs
++++ b/crates/kernel/storage/tests/state_import.rs
+@@ -198,7 +198,11 @@ fn assert_database_setup(file: &Path) {
+         .collect();
+     assert_eq!(
+         tables,
+-        vec![String::from("events"), String::from("records")]
++        vec![
++            String::from("events"),
++            String::from("owner"),
++            String::from("records")
++        ]
+     );
+ }
+ 
+diff --git a/crates/kernel/storage/tests/state_owner.rs b/crates/kernel/storage/tests/state_owner.rs
+new file mode 100644
+index 000000000..9c6f34dd9
+--- /dev/null
++++ b/crates/kernel/storage/tests/state_owner.rs
+@@ -0,0 +1,99 @@
++//! Proves one clone on a machine owns the state a database keeps.
++
++mod database_project;
++
++use std::fs;
++use std::path::Path;
++use std::process::Command;
++
++use database_project::{at_home, move_into_database};
++use osq_kernel_storage::{ChangeState, StateRecord, check_state};
++
++/// The change the tests use.
++const CHANGE: &str = "openspec/changes/001-one";
++
++/// Names the folder a second process works in.
++const CLONE: &str = "STATE_OWNER_CLONE";
++
++/// Makes a clone called `name` with one change and the setting `osq.toml`.
++fn clone_of(home: &Path, name: &str, setting: &str) -> std::path::PathBuf {
++    let root = home.join(name);
++    fs::create_dir_all(root.join(CHANGE)).expect("create the change folder");
++    fs::write(root.join("osq.toml"), setting).expect("write the setting");
++    root
++}
++
++/// The error of a clone that is not the owner.
++fn refused(owner: &Path) -> String {
++    format!(
++        "this project's state belongs to another clone on this machine: {}\nRun osq there. Once that folder is gone, this clone takes over.",
++        owner.display()
++    )
++}
++
++/// The error of the state check at `root`, or nothing.
++fn check(root: &Path) -> String {
++    check_state(root).map_or_else(|error| error.to_string(), |()| String::new())
++}
++
++/// Proves the first clone owns the state, a second one is refused, and a worktree of the owner is the owner.
++///
++/// Covers: rust-storage/two-clones-of-a-project
++#[test]
++fn second_clone_is_refused() {
++    at_home("second_clone_is_refused", |home| {
++        let first = clone_of(home, "first", "");
++        move_into_database(home, &first, "shared");
++        let setting = fs::read_to_string(first.join("osq.toml")).expect("read the setting");
++        let second = clone_of(home, "second", &setting);
++        let worktree = clone_of(home, "worktree", "");
++        fs::write(
++            worktree.join(".git"),
++            format!("gitdir: {}/.git/worktrees/worktree\n", first.display()),
++        )
++        .expect("make a worktree of the first clone");
++
++        assert_eq!(check(&first), "");
++        assert_eq!(check(&second), refused(&first));
++        let record = StateRecord::Done("1");
++
++        assert_eq!(check(&worktree), "");
++        ChangeState::at(&worktree.join(CHANGE))
++            .write(record, "worktree")
++            .expect("write in the worktree");
++        let read = ChangeState::at(&first.join(CHANGE)).read(record);
++        assert_eq!(read.as_deref(), Some("worktree"));
++        assert_eq!(check(&first.join("../first")), "", "another spelling");
++    });
++}
++
++/// Proves a clone takes over, in a process of its own, once the folder of the
++/// owner is gone, and that it is then the owner.
++///
++/// Covers: rust-storage/a-clone-that-takes-over
++#[test]
++fn clone_takes_over() {
++    at_home("clone_takes_over", |home| {
++        if let Some(clone) = std::env::var_os(CLONE) {
++            fs::write(home.join("answer"), check(Path::new(&clone))).expect("write the answer");
++            return;
++        }
++        let first = clone_of(home, "first", "");
++        move_into_database(home, &first, "moved");
++        assert_eq!(check(&first), "");
++        let moved = home.join("moved");
++        fs::rename(&first, &moved).expect("move the clone");
++        assert_eq!(check(&moved), "", "a clone that was moved goes on");
++        fs::create_dir_all(&first).expect("bring the old folder back");
++        fs::copy(moved.join("osq.toml"), first.join("osq.toml")).expect("copy the setting");
++
++        let other = Command::new(std::env::current_exe().expect("the test binary has a path"))
++            .args(["--exact", "clone_takes_over", "--nocapture"])
++            .env(CLONE, &first)
++            .output()
++            .expect("check the old folder in another process");
++        assert!(other.status.success());
++        let answer = fs::read_to_string(home.join("answer")).expect("read the answer");
++        assert_eq!(answer, refused(&moved));
++    });
++}
