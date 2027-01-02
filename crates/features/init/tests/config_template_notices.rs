@@ -4,7 +4,7 @@
 const TEMPLATE: &str = include_str!("../src/osq.toml");
 
 /// The note line the template carries about the notice settings.
-const NOTE: &str = "## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, and which paths besides osq's own rule files hold rules.";
+const NOTE: &str = "## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, what a plan that needs only a quick look may hold, how many parts make a part widely used, and which paths besides osq's own rule files hold rules.";
 
 /// Proves the notice section lists the notice settings after the serve table.
 ///
@@ -28,6 +28,9 @@ fn config_template_lists_the_notices() {
             "# maxShown = 5",
             "# maxTasks = 6",
             "# maxResolvedFiles = 15",
+            "# quickTasks = 2",
+            "# quickRequirements = 3",
+            "# wideUses = 10",
             "# rulePaths = []",
         ]
     );

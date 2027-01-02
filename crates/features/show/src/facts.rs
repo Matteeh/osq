@@ -1,9 +1,13 @@
 //! Reading the project's config, git and change listing once per show run.
 
+use std::cell::OnceCell;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
 use osq_kernel_config::{Config, Harness, VcsConfig, load_config};
+use osq_kernel_linter::part_uses;
+use osq_kernel_specs::{PlanReview, read_plan_review};
 use osq_kernel_storage::{
     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
     read_stack_circles,
@@ -13,12 +17,17 @@ use osq_kernel_vcs::{
 };
 
 use crate::lookup::Found;
+use crate::model::Change;
 
 /// The default branch name TypeScript falls back to when none is configured.
 const MAIN: &str = "main";
 
 /// What one show run reads from the root before it formats a change.
 pub(crate) struct Facts {
+    /// The project root the run reads.
+    root: PathBuf,
+    /// How many parts use each part, read once and only when a plan asks.
+    users: OnceCell<Option<BTreeMap<String, usize>>>,
     /// The root's `osq.toml`, or its defaults.
     config: Config,
     /// The git reader, absent when git is off.
@@ -96,6 +105,8 @@ pub(crate) fn read(root: &Path) -> Result<Facts, FeatureError> {
         },
     };
     Ok(Facts {
+        root: root.to_path_buf(),
+        users: OnceCell::new(),
         config,
         git,
         entries: trees.entries,
@@ -200,6 +211,22 @@ impl Facts {
     /// The notice limits the root's config sets.
     pub(crate) fn notice_limits(&self) -> &NoticeLimits {
         &self.config.notices
+    }
+
+    /// How much review a plan that waits for approval needs.
+    ///
+    /// Implements: rust-show/show-plan-review
+    pub(crate) fn plan_review(&self, change: &Change) -> Option<PlanReview> {
+        if change.next.as_ref()?.state() != "ready-for-approval" {
+            return None;
+        }
+        let users = self.users.get_or_init(|| part_users(&self.root));
+        read_plan_review(
+            &self.root,
+            &change.path,
+            &self.config.notices,
+            users.as_ref(),
+        )
     }
 
     /// The circle a folder waits in, when git is on and it is in one.
@@ -398,4 +425,14 @@ fn stacked_folders(repo_root: &Path, config: &VcsConfig) -> Vec<PathBuf> {
 /// Builds the failed error for a show read.
 fn failed(message: impl Into<String>) -> FeatureError {
     FeatureError::failed("show", message)
+}
+
+/// How many parts use each part, or none when that does not read.
+fn part_users(root: &Path) -> Option<BTreeMap<String, usize>> {
+    let mut users = BTreeMap::new();
+    for used in part_uses(root).ok()?.into_values().flatten() {
+        let count: &mut usize = users.entry(used).or_default();
+        *count = count.saturating_add(1);
+    }
+    Some(users)
 }

@@ -53,23 +53,34 @@ pub(super) fn node(
     proposal: &ProposalFields,
 ) -> Value {
     let change = read_change(facts, entry, main_landed);
-    let (title, next, tasks) = match change {
+    let (title, next, need, tasks) = match change {
         Some(change) => {
+            let need = facts.plan_review(&change);
             let title = document::title(&change);
             let next = graph_next(change.next.as_ref());
-            (title, next, change.tasks)
+            (title, next, need, change.tasks)
         }
         None => (
             fallback_title(entry, proposal),
             Value::Null,
+            None,
             fallback_tasks(entry),
         ),
     };
-    node_value(entry, &title, next, &tasks)
+    let mut fields = node_fields(entry, &title, next, &tasks);
+    if let Some(need) = need {
+        fields.push(("reviewNeed", document::review::need(&need)));
+    }
+    Value::object(fields)
 }
 
-/// Builds the change object once its title, next step and tasks are read.
-fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) -> Value {
+/// The members every node has, once its title, next step and tasks are read.
+fn node_fields(
+    entry: &ChangeEntry,
+    title: &str,
+    next: Value,
+    tasks: &[Task],
+) -> Vec<(&'static str, Value)> {
     let times = read_change_times(&entry.path);
     let activity = activity::read(&entry.path);
     let task_states: Vec<Value> = tasks
@@ -80,7 +91,7 @@ fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) -> 
         .iter()
         .filter(|task| task.state_status == TaskStatus::Done)
         .count();
-    Value::object(vec![
+    vec![
         ("kind", Value::string("change")),
         ("folderKey", Value::string(entry.folder.clone())),
         ("id", optional_number(document::numeric_id(&entry.folder))),
@@ -106,7 +117,7 @@ fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) -> 
         ("attempts", Value::number(unsigned(activity.attempts))),
         ("execution", activity.execution),
         ("planning", activity.planning),
-    ])
+    ]
 }
 
 /// Reads the full model only when an archived node needs it or the project

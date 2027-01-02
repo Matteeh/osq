@@ -3,7 +3,8 @@
 use crate::async_runtimes::{LOCK, MANIFEST, member_package_name, parse_lock};
 use crate::scan::ScanError;
 use crate::workspace::{read_text, workspace_members};
-use std::collections::BTreeSet;
+use osq_kernel_specs::{CapabilityOwnership, owner_capabilities, read_capability_ownership};
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 /// Returns the name of every workspace member that directly depends on `package`.
@@ -71,4 +72,40 @@ pub fn workspace_member_uses(root: &Path) -> Result<Vec<MemberUses>, ScanError> 
                 .collect(),
         })
         .collect())
+}
+
+/// Returns every capability that owns a workspace member, with the other
+/// capabilities its own members use.
+///
+/// A root without a manifest has none, because uses are read from `Cargo.lock`
+/// only.
+///
+/// # Errors
+///
+/// Returns the `ScanError` of `workspace_member_uses`.
+///
+/// Implements: rust-linter/part-uses
+pub fn part_uses(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, ScanError> {
+    let mut parts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    if !root.join(MANIFEST).is_file() {
+        return Ok(parts);
+    }
+    let owners = read_capability_ownership(&root.join("openspec").join("specs"));
+    for member in workspace_member_uses(root)? {
+        let used: Vec<String> = member
+            .uses
+            .iter()
+            .flat_map(|folder| owners_of(&owners, folder))
+            .collect();
+        for owner in owners_of(&owners, &member.member) {
+            let others = used.iter().filter(|name| **name != owner).cloned();
+            parts.entry(owner.clone()).or_default().extend(others);
+        }
+    }
+    Ok(parts)
+}
+
+/// The capabilities that own a workspace member, by its manifest.
+fn owners_of(owners: &[CapabilityOwnership], member: &str) -> Vec<String> {
+    owner_capabilities(owners, &format!("{member}/{MANIFEST}"))
 }

@@ -8,7 +8,15 @@ use crate::error::ConfigError;
 use super::value;
 
 /// The `notices` keys `osq.toml` may hold, in reading order.
-const KEYS: &[&str] = &["maxShown", "maxTasks", "maxResolvedFiles", "rulePaths"];
+const KEYS: &[&str] = &[
+    "maxShown",
+    "maxTasks",
+    "maxResolvedFiles",
+    "quickTasks",
+    "quickRequirements",
+    "wideUses",
+    "rulePaths",
+];
 
 /// The reason a `notices.rulePaths` value is not a list of scope patterns.
 const MUST_BE_SCOPE_PATTERNS: &str = "must be a list of scope patterns";
@@ -31,6 +39,13 @@ pub(crate) fn read_notices(table: &Table) -> Result<NoticeLimits, ConfigError> {
             "notices.maxResolvedFiles",
             defaults.max_resolved_files,
         )?,
+        quick_tasks: count(table, "notices.quickTasks", defaults.quick_tasks)?,
+        quick_requirements: count(
+            table,
+            "notices.quickRequirements",
+            defaults.quick_requirements,
+        )?,
+        wide_uses: count(table, "notices.wideUses", defaults.wide_uses)?,
         rule_paths: rule_paths(table)?,
     })
 }

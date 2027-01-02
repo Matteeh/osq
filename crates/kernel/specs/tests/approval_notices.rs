@@ -40,6 +40,7 @@ fn limits(
         max_tasks,
         max_resolved_files,
         rule_paths: rule_paths.iter().map(|path| (*path).to_owned()).collect(),
+        ..NoticeLimits::default()
     }
 }
 

@@ -530,7 +530,9 @@ fn fixture_change_reviews() {
         prepare(&repo, row.prepare);
         let document =
             call(&repo.root, row.input).unwrap_or_else(|error| panic!("{}: {error}", row.golden));
-        let actual = normalize(document, &repo.base);
+        let mut actual = normalize(document, &repo.base);
+        let review = actual["review"].as_object_mut().expect("a review");
+        assert!(review.remove("need").is_some(), "TypeScript has no need");
         let expected = golden(row.golden);
         assert_members(&actual, &expected, row.golden);
     }

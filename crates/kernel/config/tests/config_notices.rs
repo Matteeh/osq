@@ -15,6 +15,7 @@ fn limits(
         max_tasks,
         max_resolved_files,
         rule_paths: rule_paths.iter().map(|path| (*path).to_owned()).collect(),
+        ..NoticeLimits::default()
     }
 }
 
@@ -39,7 +40,7 @@ fn bad_rule_paths() -> Result<NoticeLimits, ConfigError> {
 /// Covers: rust-config/notice-keys
 #[test]
 fn notice_keys() {
-    let rows: [(&str, Result<NoticeLimits, ConfigError>); 15] = [
+    let rows: [(&str, Result<NoticeLimits, ConfigError>); 19] = [
         ("", Ok(limits(5, 6, 15, &[]))),
         ("[notices]", Ok(limits(5, 6, 15, &[]))),
         (
@@ -50,6 +51,21 @@ fn notice_keys() {
             "[notices]\nrulePaths = [\"docs/**\", \"a.md\"]",
             Ok(limits(5, 6, 15, &["docs/**", "a.md"])),
         ),
+        (
+            "[notices]\nquickTasks = 4\nquickRequirements = 5\nwideUses = 6",
+            Ok(NoticeLimits {
+                quick_tasks: 4,
+                quick_requirements: 5,
+                wide_uses: 6,
+                ..limits(5, 6, 15, &[])
+            }),
+        ),
+        ("[notices]\nquickTasks = 0", bad_count("notices.quickTasks")),
+        (
+            "[notices]\nquickRequirements = 0",
+            bad_count("notices.quickRequirements"),
+        ),
+        ("[notices]\nwideUses = 0", bad_count("notices.wideUses")),
         ("[notices]\nmaxShown = 0", bad_count("notices.maxShown")),
         ("[notices]\nmaxTasks = 0", bad_count("notices.maxTasks")),
         (

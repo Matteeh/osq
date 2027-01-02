@@ -1,6 +1,6 @@
 //! Direct dependent workspace scan tests.
 
-use osq_kernel_linter::{ScanError, workspace_direct_dependents, workspace_member_uses};
+use osq_kernel_linter::{ScanError, part_uses, workspace_direct_dependents, workspace_member_uses};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -156,6 +156,64 @@ fn members_and_what_they_use() {
             ("z".to_owned(), names(&["a", "deep/b"])),
             ("a".to_owned(), names(&["deep/b"])),
             ("deep/b".to_owned(), Vec::new()),
+        ]
+    );
+}
+
+/// Covers: rust-linter/parts-and-what-they-use
+#[test]
+fn parts_and_what_they_use() {
+    let root = scratch("part-uses");
+    assert!(part_uses(&root).expect("no manifest, no parts").is_empty());
+    write_file(
+        &root,
+        "Cargo.toml",
+        "[workspace]\nmembers = [\"shop\", \"price/a\", \"price/b\", \"lost\"]\n",
+    );
+    for member in ["shop", "price/a", "price/b", "lost"] {
+        let name = member.replace('/', "-");
+        write_file(
+            &root,
+            &format!("{member}/Cargo.toml"),
+            &format!("[package]\nname = \"{name}\"\n"),
+        );
+    }
+    for (part, globs) in [
+        ("selling", "shop/**"),
+        ("pricing", "price/**"),
+        ("web", "web/**"),
+    ] {
+        write_file(
+            &root,
+            &format!("openspec/specs/{part}/spec.md"),
+            &format!(
+                "# {part}\n\n## Requirements\n\n### Requirement: Code ownership\n<!-- source: {globs} -->\nIt SHALL own them.\n"
+            ),
+        );
+    }
+    let missing = part_uses(&root).expect_err("there is no lock yet");
+    assert_names(&missing, &root.join("Cargo.lock"));
+    write_file(
+        &root,
+        "Cargo.lock",
+        concat!(
+            "version = 4\n",
+            "[[package]]\nname = \"lost\"\ndependencies = [\"shop\"]\n",
+            "[[package]]\nname = \"price-a\"\ndependencies = [\"price-b\"]\n",
+            "[[package]]\nname = \"price-b\"\n",
+            "[[package]]\nname = \"shop\"\ndependencies = [\"lost\", \"price-a\", \"price-b\"]\n",
+        ),
+    );
+    let parts: Vec<(String, Vec<String>)> = part_uses(&root)
+        .expect("the workspace scans")
+        .into_iter()
+        .map(|(part, uses)| (part, uses.into_iter().collect()))
+        .collect();
+    assert_eq!(
+        parts,
+        [
+            ("pricing".to_owned(), Vec::new()),
+            ("selling".to_owned(), names(&["pricing"])),
         ]
     );
 }

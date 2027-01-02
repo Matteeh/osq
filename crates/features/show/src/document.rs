@@ -2,21 +2,21 @@
 //!
 //! Implements: rust-show/change-document
 
-mod review;
+pub(crate) mod review;
 mod task;
 pub(crate) mod value;
 
 use std::fs;
 use std::path::Path;
 
+use osq_core::FeatureError;
 use osq_core::event::AutoSteerOutcome;
-use osq_core::{FeatureError, NoticeLimits};
 use osq_kernel_storage::{
     Location, markdown_body, read_plan_run, read_planner, read_rejection, timestamp_text,
 };
 
 use crate::clock;
-use crate::facts::LandFacts;
+use crate::facts::{Facts, LandFacts};
 use crate::json::{self, Value, location, render};
 use crate::model::{Change, NextStep};
 use crate::source::{self, leading_digits, leading_number};
@@ -41,7 +41,7 @@ pub(crate) fn change(root: &Path, selector: &str) -> Result<serde_json::Value, F
         &source.change,
         source.land.as_ref(),
         now_ms,
-        source.facts.notice_limits(),
+        &source.facts,
     );
     let text = render(&document);
     serde_json::from_str(&text).map_err(|error| FeatureError::failed("change", error.to_string()))
@@ -77,7 +77,7 @@ fn build(
     change: &Change,
     land: Option<&LandFacts>,
     now_ms: i64,
-    limits: &NoticeLimits,
+    facts: &Facts,
 ) -> Value {
     let mut fields = vec![
         ("folderKey", Value::string(change.folder.clone())),
@@ -92,7 +92,7 @@ fn build(
         ),
         ("brief", optional_string(brief(&change.path).as_deref())),
         ("goal", Value::string(change.goal.clone())),
-        ("review", review::value(root, change, limits)),
+        ("review", review::value(root, change, facts)),
         ("land", land_value(change, land)),
         ("nextStep", next_value(change.next.as_ref())),
         ("planHandoff", plan_handoff(change)),

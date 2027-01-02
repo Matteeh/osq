@@ -7,11 +7,12 @@ use std::path::Path;
 
 use osq_core::NoticeLimits;
 use osq_kernel_specs::{
-    Delta, Requirement, normalize_requirement_name, parse_frontmatter, read_delta,
+    Delta, PlanReview, Requirement, normalize_requirement_name, parse_frontmatter, read_delta,
     read_living_spec, section,
 };
 use osq_kernel_storage::Location;
 
+use crate::facts::Facts;
 use crate::json::Value;
 use crate::model::Change;
 
@@ -19,7 +20,7 @@ use super::value::unsigned;
 
 /// The review object of an active unapproved change, or null for another.
 /// Implements: rust-show/change-document-review
-pub(super) fn value(root: &Path, change: &Change, limits: &NoticeLimits) -> Value {
+pub(super) fn value(root: &Path, change: &Change, facts: &Facts) -> Value {
     if change.location != Location::Active || change.approved_hash.is_some() {
         return Value::Null;
     }
@@ -40,7 +41,23 @@ pub(super) fn value(root: &Path, change: &Change, limits: &NoticeLimits) -> Valu
         ("deltas", deltas(root, &change.path)),
         ("digest", crate::json::digest_value(change)),
         ("digestText", Value::string(digest_text)),
-        ("notices", notices(change, limits)),
+        ("notices", notices(change, facts.notice_limits())),
+        (
+            "need",
+            facts
+                .plan_review(change)
+                .map_or(Value::Null, |review| need(&review)),
+        ),
+    ])
+}
+
+/// How much review a plan needs, as both documents hold it.
+///
+/// Implements: rust-show/show-plan-review
+pub(crate) fn need(review: &PlanReview) -> Value {
+    Value::object(vec![
+        ("level", Value::string(review.level.as_str())),
+        ("reasons", Value::strings(&review.reasons)),
     ])
 }
 

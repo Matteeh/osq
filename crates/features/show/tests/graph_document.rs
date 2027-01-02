@@ -33,6 +33,17 @@ fn call_change(root: &Path, folder: &str) -> Value {
         .expect("the change operation answers")
 }
 
+/// Takes off the one member TypeScript's nodes do not have.
+fn without_need(mut document: Value) -> Value {
+    let nodes = document["changes"].as_array_mut().expect("change nodes");
+    for node in nodes {
+        node.as_object_mut()
+            .expect("a node is an object")
+            .remove("reviewNeed");
+    }
+    document
+}
+
 /// Reads one graph golden, parsed as JSON.
 fn golden(name: &str, base: &Path) -> Value {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -121,13 +132,13 @@ fn fixture_graphs() {
 
     let repo = Repo::new("fixture_graphs", "show-project", false);
     setup(&repo, Setup::None);
-    let actual = edges_ordered(call_graph(&repo.root));
+    let actual = without_need(edges_ordered(call_graph(&repo.root)));
     let expected = edges_ordered(golden("show-project.json", &repo.base));
     assert_eq!(actual, expected, "show-project.json");
 
     let repo = Repo::new("fixture_graphs", "worktree", true);
     setup(&repo, Setup::Worktree(ARCHIVED, 1));
-    let actual = edges_ordered(call_graph(&repo.root));
+    let actual = without_need(edges_ordered(call_graph(&repo.root)));
     let expected = edges_ordered(golden("worktree.json", &repo.base));
     assert_eq!(actual, expected, "worktree.json");
 }
@@ -302,5 +313,96 @@ fn git_commands_of_a_long_archive() {
     assert_eq!(
         second_count, first_count,
         "the git command count does not grow with the archive"
+    );
+}
+
+/// What the change document and the graph node of `folder` say.
+fn needs(root: &Path, folder: &str) -> (Value, Value) {
+    let document = call_change(root, folder);
+    let graph = call_graph(root);
+    let node = graph["changes"]
+        .as_array()
+        .expect("change nodes")
+        .iter()
+        .find(|node| node["folderKey"] == folder)
+        .expect("the change has a node")
+        .clone();
+    (
+        document["review"]["need"].clone(),
+        node["reviewNeed"].clone(),
+    )
+}
+
+/// Gives the project crates, of which `users` use the one `alpha` owns.
+fn workspace(root: &Path, callers: &[&str]) {
+    let mut members = vec!["alpha"];
+    members.extend(callers);
+    let mut lock = vec!["version = 4\n".to_owned()];
+    for member in &members {
+        write(
+            &root.join(format!("{member}/Cargo.toml")),
+            &format!("[package]\nname = \"{member}\"\n"),
+        );
+        let uses = if *member == "alpha" { "" } else { "\"alpha\"" };
+        lock.push(format!(
+            "[[package]]\nname = \"{member}\"\ndependencies = [{uses}]\n"
+        ));
+        write(
+            &root.join(format!("openspec/specs/{member}/spec.md")),
+            &format!(
+                "# {member}\n\n## Requirements\n\n### Requirement: Code ownership\n<!-- source: {member}/** -->\nIt SHALL own them.\n"
+            ),
+        );
+    }
+    write(
+        &root.join("Cargo.toml"),
+        &format!("[workspace]\nmembers = {members:?}\n"),
+    );
+    write(&root.join("Cargo.lock"), &lock.concat());
+}
+
+/// Proves which changes carry a need, and that both documents agree.
+///
+/// Covers: rust-show/need-of-a-waiting-plan
+#[test]
+fn need_of_a_waiting_plan() {
+    let repo = Repo::new("show_plan_review", "waiting", false);
+    let (document, node) = needs(&repo.root, "001-active");
+    assert_eq!(document["level"], "careful");
+    assert_eq!(document["reasons"][0], "Removes 1 requirement");
+    assert_eq!(document, node);
+    for folder in ["002-approved", "007-unplanned", "011-rejected"] {
+        assert_eq!(
+            needs(&repo.root, folder),
+            (Value::Null, Value::Null),
+            "{folder}"
+        );
+    }
+}
+
+/// Proves the uses of a changed part count, and a workspace that does not read.
+///
+/// Covers: rust-show/need-of-a-used-part
+#[test]
+fn need_of_a_used_part() {
+    let repo = Repo::new("show_plan_review", "used", false);
+    workspace(&repo.root, &["one", "two"]);
+    let used = "Changes alpha, which 2 parts use";
+    let says = |settings: &str| {
+        write(&repo.root.join("osq.toml"), settings);
+        let (document, node) = needs(&repo.root, "001-active");
+        assert_eq!(document, node);
+        let reasons = document["reasons"].as_array().expect("reasons").clone();
+        reasons.iter().any(|reason| reason == used)
+    };
+    assert!(says("[notices]\nwideUses = 2\n"));
+    assert!(!says("[notices]\nwideUses = 3\n"));
+    write(&repo.root.join("Cargo.lock"), "");
+    std::fs::remove_file(repo.root.join("Cargo.lock")).expect("the lock goes");
+    let (document, _) = needs(&repo.root, "001-active");
+    let reasons = document["reasons"].as_array().expect("reasons");
+    assert_eq!(
+        reasons.last().expect("a reason"),
+        "osq could not read which parts use each other"
     );
 }

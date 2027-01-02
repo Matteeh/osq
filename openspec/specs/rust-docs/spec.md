@@ -105,13 +105,9 @@ SHALL not be read.
 | `Loose` | `No code` | none | none |
 
 ### Requirement: Links operation
-The operation `links` SHALL answer with `{"parts": [...]}`: every capability that
-owns the `Cargo.toml` of a member of the root's Cargo workspace, by name. Each
-part has its `name` and `uses`, the names of the other capabilities whose
-members its own members use, as rust-linter "Member uses" gives them, each once
-and by name. A member that no capability owns gives no part and is in no `uses`.
-A root without a `Cargo.toml` SHALL give no parts, because osq reads uses from
-Rust workspaces only. A workspace that cannot be read SHALL give
+The operation `links` SHALL answer with `{"parts": [...]}`: the parts of
+rust-linter "Part uses" by name, each with its `name` and `uses`, by name. A
+workspace that cannot be read SHALL give
 `FeatureError::failed` for `links`.
 
 #### Scenario: Parts that use each other

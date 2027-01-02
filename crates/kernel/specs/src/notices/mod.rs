@@ -3,6 +3,7 @@
 mod capability;
 mod departures;
 mod facts;
+mod review;
 mod rules;
 
 use osq_core::NoticeLimits;
@@ -13,6 +14,7 @@ pub use capability::{
 };
 pub use departures::{AdrDeparture, adr_departures};
 pub use facts::{is_frozen_test, resolved_scope};
+pub use review::{PlanReview, ReviewLevel, read_plan_review};
 
 /// How serious a notice is: red, amber or grey.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -13,6 +13,9 @@ fn default_notice_limits() {
             max_shown: 5,
             max_tasks: 6,
             max_resolved_files: 15,
+            quick_tasks: 2,
+            quick_requirements: 3,
+            wide_uses: 10,
             rule_paths: Vec::new(),
         }
     );

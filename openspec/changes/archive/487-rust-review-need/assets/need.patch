@@ -1,0 +1,1234 @@
+diff --git a/crates/core/src/notice.rs b/crates/core/src/notice.rs
+index be42e4500..1f2974aaa 100644
+--- a/crates/core/src/notice.rs
++++ b/crates/core/src/notice.rs
+@@ -13,6 +13,12 @@ pub struct NoticeLimits {
+     pub max_tasks: usize,
+     /// The most existing files one task's scope may hold without a notice.
+     pub max_resolved_files: usize,
++    /// The most tasks a plan that needs only a quick look may hold.
++    pub quick_tasks: usize,
++    /// The most requirements a plan that needs only a quick look may write.
++    pub quick_requirements: usize,
++    /// How many parts make a part that they use a widely used one.
++    pub wide_uses: usize,
+     /// Scope patterns of the project's own rule files.
+     pub rule_paths: Vec<String>,
+ }
+@@ -23,6 +29,9 @@ impl Default for NoticeLimits {
+             max_shown: 5,
+             max_tasks: 6,
+             max_resolved_files: 15,
++            quick_tasks: 2,
++            quick_requirements: 3,
++            wide_uses: 10,
+             rule_paths: Vec::new(),
+         }
+     }
+diff --git a/crates/core/tests/notice_limits.rs b/crates/core/tests/notice_limits.rs
+index 45fb3d913..37cf1c1b0 100644
+--- a/crates/core/tests/notice_limits.rs
++++ b/crates/core/tests/notice_limits.rs
+@@ -13,6 +13,9 @@ fn default_notice_limits() {
+             max_shown: 5,
+             max_tasks: 6,
+             max_resolved_files: 15,
++            quick_tasks: 2,
++            quick_requirements: 3,
++            wide_uses: 10,
+             rule_paths: Vec::new(),
+         }
+     );
+diff --git a/crates/features/docs/src/links.rs b/crates/features/docs/src/links.rs
+index bd440fd1a..242129351 100644
+--- a/crates/features/docs/src/links.rs
++++ b/crates/features/docs/src/links.rs
+@@ -2,48 +2,22 @@
+ //!
+ //! Implements: rust-docs/links-operation
+ 
+-use std::collections::{BTreeMap, BTreeSet};
+ use std::path::Path;
+ 
+-use osq_kernel_linter::{ScanError, workspace_member_uses};
+-use osq_kernel_specs::{CapabilityOwnership, owner_capabilities, read_capability_ownership};
++use osq_kernel_linter::{ScanError, part_uses};
+ use serde_json::{Value, json};
+ 
+ /// Builds the `links` document of one root, by capability name.
+ ///
+-/// A project without a Rust workspace has no parts here, because osq reads uses
+-/// from `Cargo.lock` only.
+-///
+ /// # Errors
+ ///
+ /// Returns the `ScanError` of a workspace whose manifests or lock do not read.
+ ///
+ /// Implements: rust-docs/links-operation
+ pub(crate) fn document(root: &Path) -> Result<Value, ScanError> {
+-    if !root.join("Cargo.toml").is_file() {
+-        return Ok(json!({ "parts": [] }));
+-    }
+-    let owners = read_capability_ownership(&root.join("openspec").join("specs"));
+-    let mut parts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+-    for member in workspace_member_uses(root)? {
+-        let used: Vec<String> = member
+-            .uses
+-            .iter()
+-            .flat_map(|folder| owners_of(&owners, folder))
+-            .collect();
+-        for owner in owners_of(&owners, &member.member) {
+-            let others = used.iter().filter(|name| **name != owner).cloned();
+-            parts.entry(owner.clone()).or_default().extend(others);
+-        }
+-    }
+-    let parts: Vec<Value> = parts
++    let parts: Vec<Value> = part_uses(root)?
+         .iter()
+         .map(|(name, uses)| json!({ "name": name, "uses": uses }))
+         .collect();
+     Ok(json!({ "parts": parts }))
+ }
+-
+-/// The capabilities that own a workspace member, by its manifest.
+-fn owners_of(owners: &[CapabilityOwnership], member: &str) -> Vec<String> {
+-    owner_capabilities(owners, &format!("{member}/Cargo.toml"))
+-}
+diff --git a/crates/features/init/src/osq.toml b/crates/features/init/src/osq.toml
+index 8a5886310..b3e05ba71 100644
+--- a/crates/features/init/src/osq.toml
++++ b/crates/features/init/src/osq.toml
+@@ -142,9 +142,12 @@ harness = "pi"
+ # maxCalls = 8
+ # eventDebounceMs = 100
+ 
+-## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, and which paths besides osq's own rule files hold rules.
++## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, what a plan that needs only a quick look may hold, how many parts make a part widely used, and which paths besides osq's own rule files hold rules.
+ # [notices]
+ # maxShown = 5
+ # maxTasks = 6
+ # maxResolvedFiles = 15
++# quickTasks = 2
++# quickRequirements = 3
++# wideUses = 10
+ # rulePaths = []
+diff --git a/crates/features/init/tests/config_template_notices.rs b/crates/features/init/tests/config_template_notices.rs
+index fa188f587..e2ab10e06 100644
+--- a/crates/features/init/tests/config_template_notices.rs
++++ b/crates/features/init/tests/config_template_notices.rs
+@@ -4,7 +4,7 @@
+ const TEMPLATE: &str = include_str!("../src/osq.toml");
+ 
+ /// The note line the template carries about the notice settings.
+-const NOTE: &str = "## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, and which paths besides osq's own rule files hold rules.";
++const NOTE: &str = "## [notices] says when osq approve and the change page point at a plan before you approve it: how many notices lead, how many tasks or files are many, what a plan that needs only a quick look may hold, how many parts make a part widely used, and which paths besides osq's own rule files hold rules.";
+ 
+ /// Proves the notice section lists the notice settings after the serve table.
+ ///
+@@ -28,6 +28,9 @@ fn config_template_lists_the_notices() {
+             "# maxShown = 5",
+             "# maxTasks = 6",
+             "# maxResolvedFiles = 15",
++            "# quickTasks = 2",
++            "# quickRequirements = 3",
++            "# wideUses = 10",
+             "# rulePaths = []",
+         ]
+     );
+diff --git a/crates/features/show/Cargo.toml b/crates/features/show/Cargo.toml
+index 30783db4c..bb02b6c8d 100644
+--- a/crates/features/show/Cargo.toml
++++ b/crates/features/show/Cargo.toml
+@@ -13,6 +13,7 @@ workspace = true
+ [dependencies]
+ osq-core.workspace = true
+ osq-kernel-config.workspace = true
++osq-kernel-linter.workspace = true
+ osq-kernel-storage.workspace = true
+ osq-kernel-specs.workspace = true
+ osq-kernel-vcs.workspace = true
+diff --git a/crates/features/show/src/document.rs b/crates/features/show/src/document.rs
+index 460107712..0ce592195 100644
+--- a/crates/features/show/src/document.rs
++++ b/crates/features/show/src/document.rs
+@@ -2,21 +2,21 @@
+ //!
+ //! Implements: rust-show/change-document
+ 
+-mod review;
++pub(crate) mod review;
+ mod task;
+ pub(crate) mod value;
+ 
+ use std::fs;
+ use std::path::Path;
+ 
++use osq_core::FeatureError;
+ use osq_core::event::AutoSteerOutcome;
+-use osq_core::{FeatureError, NoticeLimits};
+ use osq_kernel_storage::{
+     Location, markdown_body, read_plan_run, read_planner, read_rejection, timestamp_text,
+ };
+ 
+ use crate::clock;
+-use crate::facts::LandFacts;
++use crate::facts::{Facts, LandFacts};
+ use crate::json::{self, Value, location, render};
+ use crate::model::{Change, NextStep};
+ use crate::source::{self, leading_digits, leading_number};
+@@ -41,7 +41,7 @@ pub(crate) fn change(root: &Path, selector: &str) -> Result<serde_json::Value, F
+         &source.change,
+         source.land.as_ref(),
+         now_ms,
+-        source.facts.notice_limits(),
++        &source.facts,
+     );
+     let text = render(&document);
+     serde_json::from_str(&text).map_err(|error| FeatureError::failed("change", error.to_string()))
+@@ -77,7 +77,7 @@ fn build(
+     change: &Change,
+     land: Option<&LandFacts>,
+     now_ms: i64,
+-    limits: &NoticeLimits,
++    facts: &Facts,
+ ) -> Value {
+     let mut fields = vec![
+         ("folderKey", Value::string(change.folder.clone())),
+@@ -92,7 +92,7 @@ fn build(
+         ),
+         ("brief", optional_string(brief(&change.path).as_deref())),
+         ("goal", Value::string(change.goal.clone())),
+-        ("review", review::value(root, change, limits)),
++        ("review", review::value(root, change, facts)),
+         ("land", land_value(change, land)),
+         ("nextStep", next_value(change.next.as_ref())),
+         ("planHandoff", plan_handoff(change)),
+diff --git a/crates/features/show/src/document/review.rs b/crates/features/show/src/document/review.rs
+index 304dcf0d9..49aeb0adf 100644
+--- a/crates/features/show/src/document/review.rs
++++ b/crates/features/show/src/document/review.rs
+@@ -7,11 +7,12 @@ use std::path::Path;
+ 
+ use osq_core::NoticeLimits;
+ use osq_kernel_specs::{
+-    Delta, Requirement, normalize_requirement_name, parse_frontmatter, read_delta,
++    Delta, PlanReview, Requirement, normalize_requirement_name, parse_frontmatter, read_delta,
+     read_living_spec, section,
+ };
+ use osq_kernel_storage::Location;
+ 
++use crate::facts::Facts;
+ use crate::json::Value;
+ use crate::model::Change;
+ 
+@@ -19,7 +20,7 @@ use super::value::unsigned;
+ 
+ /// The review object of an active unapproved change, or null for another.
+ /// Implements: rust-show/change-document-review
+-pub(super) fn value(root: &Path, change: &Change, limits: &NoticeLimits) -> Value {
++pub(super) fn value(root: &Path, change: &Change, facts: &Facts) -> Value {
+     if change.location != Location::Active || change.approved_hash.is_some() {
+         return Value::Null;
+     }
+@@ -40,7 +41,23 @@ pub(super) fn value(root: &Path, change: &Change, limits: &NoticeLimits) -> Valu
+         ("deltas", deltas(root, &change.path)),
+         ("digest", crate::json::digest_value(change)),
+         ("digestText", Value::string(digest_text)),
+-        ("notices", notices(change, limits)),
++        ("notices", notices(change, facts.notice_limits())),
++        (
++            "need",
++            facts
++                .plan_review(change)
++                .map_or(Value::Null, |review| need(&review)),
++        ),
++    ])
++}
++
++/// How much review a plan needs, as both documents hold it.
++///
++/// Implements: rust-show/show-plan-review
++pub(crate) fn need(review: &PlanReview) -> Value {
++    Value::object(vec![
++        ("level", Value::string(review.level.as_str())),
++        ("reasons", Value::strings(&review.reasons)),
+     ])
+ }
+ 
+diff --git a/crates/features/show/src/facts.rs b/crates/features/show/src/facts.rs
+index b003f7def..fd31b2be2 100644
+--- a/crates/features/show/src/facts.rs
++++ b/crates/features/show/src/facts.rs
+@@ -1,9 +1,13 @@
+ //! Reading the project's config, git and change listing once per show run.
+ 
++use std::cell::OnceCell;
++use std::collections::BTreeMap;
+ use std::path::{Path, PathBuf};
+ 
+ use osq_core::{FeatureError, LandMode, NoticeLimits, StackCircle};
+ use osq_kernel_config::{Config, Harness, VcsConfig, load_config};
++use osq_kernel_linter::part_uses;
++use osq_kernel_specs::{PlanReview, read_plan_review};
+ use osq_kernel_storage::{
+     ChangeEntry, Location, TreeCandidate, change_trees, list_changes, list_tree_changes,
+     read_stack_circles,
+@@ -13,12 +17,17 @@ use osq_kernel_vcs::{
+ };
+ 
+ use crate::lookup::Found;
++use crate::model::Change;
+ 
+ /// The default branch name TypeScript falls back to when none is configured.
+ const MAIN: &str = "main";
+ 
+ /// What one show run reads from the root before it formats a change.
+ pub(crate) struct Facts {
++    /// The project root the run reads.
++    root: PathBuf,
++    /// How many parts use each part, read once and only when a plan asks.
++    users: OnceCell<Option<BTreeMap<String, usize>>>,
+     /// The root's `osq.toml`, or its defaults.
+     config: Config,
+     /// The git reader, absent when git is off.
+@@ -96,6 +105,8 @@ pub(crate) fn read(root: &Path) -> Result<Facts, FeatureError> {
+         },
+     };
+     Ok(Facts {
++        root: root.to_path_buf(),
++        users: OnceCell::new(),
+         config,
+         git,
+         entries: trees.entries,
+@@ -202,6 +213,22 @@ impl Facts {
+         &self.config.notices
+     }
+ 
++    /// How much review a plan that waits for approval needs.
++    ///
++    /// Implements: rust-show/show-plan-review
++    pub(crate) fn plan_review(&self, change: &Change) -> Option<PlanReview> {
++        if change.next.as_ref()?.state() != "ready-for-approval" {
++            return None;
++        }
++        let users = self.users.get_or_init(|| part_users(&self.root));
++        read_plan_review(
++            &self.root,
++            &change.path,
++            &self.config.notices,
++            users.as_ref(),
++        )
++    }
++
+     /// The circle a folder waits in, when git is on and it is in one.
+     pub(crate) fn circle(&self, folder: &str) -> Option<&StackCircle> {
+         self.circles
+@@ -399,3 +426,13 @@ fn stacked_folders(repo_root: &Path, config: &VcsConfig) -> Vec<PathBuf> {
+ fn failed(message: impl Into<String>) -> FeatureError {
+     FeatureError::failed("show", message)
+ }
++
++/// How many parts use each part, or none when that does not read.
++fn part_users(root: &Path) -> Option<BTreeMap<String, usize>> {
++    let mut users = BTreeMap::new();
++    for used in part_uses(root).ok()?.into_values().flatten() {
++        let count: &mut usize = users.entry(used).or_default();
++        *count = count.saturating_add(1);
++    }
++    Some(users)
++}
+diff --git a/crates/features/show/src/graph/change.rs b/crates/features/show/src/graph/change.rs
+index e1392b74c..0154d1028 100644
+--- a/crates/features/show/src/graph/change.rs
++++ b/crates/features/show/src/graph/change.rs
+@@ -53,23 +53,34 @@ pub(super) fn node(
+     proposal: &ProposalFields,
+ ) -> Value {
+     let change = read_change(facts, entry, main_landed);
+-    let (title, next, tasks) = match change {
++    let (title, next, need, tasks) = match change {
+         Some(change) => {
++            let need = facts.plan_review(&change);
+             let title = document::title(&change);
+             let next = graph_next(change.next.as_ref());
+-            (title, next, change.tasks)
++            (title, next, need, change.tasks)
+         }
+         None => (
+             fallback_title(entry, proposal),
+             Value::Null,
++            None,
+             fallback_tasks(entry),
+         ),
+     };
+-    node_value(entry, &title, next, &tasks)
++    let mut fields = node_fields(entry, &title, next, &tasks);
++    if let Some(need) = need {
++        fields.push(("reviewNeed", document::review::need(&need)));
++    }
++    Value::object(fields)
+ }
+ 
+-/// Builds the change object once its title, next step and tasks are read.
+-fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) -> Value {
++/// The members every node has, once its title, next step and tasks are read.
++fn node_fields(
++    entry: &ChangeEntry,
++    title: &str,
++    next: Value,
++    tasks: &[Task],
++) -> Vec<(&'static str, Value)> {
+     let times = read_change_times(&entry.path);
+     let activity = activity::read(&entry.path);
+     let task_states: Vec<Value> = tasks
+@@ -80,7 +91,7 @@ fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) ->
+         .iter()
+         .filter(|task| task.state_status == TaskStatus::Done)
+         .count();
+-    Value::object(vec![
++    vec![
+         ("kind", Value::string("change")),
+         ("folderKey", Value::string(entry.folder.clone())),
+         ("id", optional_number(document::numeric_id(&entry.folder))),
+@@ -106,7 +117,7 @@ fn node_value(entry: &ChangeEntry, title: &str, next: Value, tasks: &[Task]) ->
+         ("attempts", Value::number(unsigned(activity.attempts))),
+         ("execution", activity.execution),
+         ("planning", activity.planning),
+-    ])
++    ]
+ }
+ 
+ /// Reads the full model only when an archived node needs it or the project
+diff --git a/crates/features/show/tests/change_document.rs b/crates/features/show/tests/change_document.rs
+index 1a4b8b28c..984a7a2c7 100644
+--- a/crates/features/show/tests/change_document.rs
++++ b/crates/features/show/tests/change_document.rs
+@@ -530,7 +530,9 @@ fn fixture_change_reviews() {
+         prepare(&repo, row.prepare);
+         let document =
+             call(&repo.root, row.input).unwrap_or_else(|error| panic!("{}: {error}", row.golden));
+-        let actual = normalize(document, &repo.base);
++        let mut actual = normalize(document, &repo.base);
++        let review = actual["review"].as_object_mut().expect("a review");
++        assert!(review.remove("need").is_some(), "TypeScript has no need");
+         let expected = golden(row.golden);
+         assert_members(&actual, &expected, row.golden);
+     }
+diff --git a/crates/features/show/tests/graph_document.rs b/crates/features/show/tests/graph_document.rs
+index 9709f6e75..50260d05b 100644
+--- a/crates/features/show/tests/graph_document.rs
++++ b/crates/features/show/tests/graph_document.rs
+@@ -33,6 +33,17 @@ fn call_change(root: &Path, folder: &str) -> Value {
+         .expect("the change operation answers")
+ }
+ 
++/// Takes off the one member TypeScript's nodes do not have.
++fn without_need(mut document: Value) -> Value {
++    let nodes = document["changes"].as_array_mut().expect("change nodes");
++    for node in nodes {
++        node.as_object_mut()
++            .expect("a node is an object")
++            .remove("reviewNeed");
++    }
++    document
++}
++
+ /// Reads one graph golden, parsed as JSON.
+ fn golden(name: &str, base: &Path) -> Value {
+     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+@@ -121,13 +132,13 @@ fn fixture_graphs() {
+ 
+     let repo = Repo::new("fixture_graphs", "show-project", false);
+     setup(&repo, Setup::None);
+-    let actual = edges_ordered(call_graph(&repo.root));
++    let actual = without_need(edges_ordered(call_graph(&repo.root)));
+     let expected = edges_ordered(golden("show-project.json", &repo.base));
+     assert_eq!(actual, expected, "show-project.json");
+ 
+     let repo = Repo::new("fixture_graphs", "worktree", true);
+     setup(&repo, Setup::Worktree(ARCHIVED, 1));
+-    let actual = edges_ordered(call_graph(&repo.root));
++    let actual = without_need(edges_ordered(call_graph(&repo.root)));
+     let expected = edges_ordered(golden("worktree.json", &repo.base));
+     assert_eq!(actual, expected, "worktree.json");
+ }
+@@ -304,3 +315,94 @@ fn git_commands_of_a_long_archive() {
+         "the git command count does not grow with the archive"
+     );
+ }
++
++/// What the change document and the graph node of `folder` say.
++fn needs(root: &Path, folder: &str) -> (Value, Value) {
++    let document = call_change(root, folder);
++    let graph = call_graph(root);
++    let node = graph["changes"]
++        .as_array()
++        .expect("change nodes")
++        .iter()
++        .find(|node| node["folderKey"] == folder)
++        .expect("the change has a node")
++        .clone();
++    (
++        document["review"]["need"].clone(),
++        node["reviewNeed"].clone(),
++    )
++}
++
++/// Gives the project crates, of which `users` use the one `alpha` owns.
++fn workspace(root: &Path, callers: &[&str]) {
++    let mut members = vec!["alpha"];
++    members.extend(callers);
++    let mut lock = vec!["version = 4\n".to_owned()];
++    for member in &members {
++        write(
++            &root.join(format!("{member}/Cargo.toml")),
++            &format!("[package]\nname = \"{member}\"\n"),
++        );
++        let uses = if *member == "alpha" { "" } else { "\"alpha\"" };
++        lock.push(format!(
++            "[[package]]\nname = \"{member}\"\ndependencies = [{uses}]\n"
++        ));
++        write(
++            &root.join(format!("openspec/specs/{member}/spec.md")),
++            &format!(
++                "# {member}\n\n## Requirements\n\n### Requirement: Code ownership\n<!-- source: {member}/** -->\nIt SHALL own them.\n"
++            ),
++        );
++    }
++    write(
++        &root.join("Cargo.toml"),
++        &format!("[workspace]\nmembers = {members:?}\n"),
++    );
++    write(&root.join("Cargo.lock"), &lock.concat());
++}
++
++/// Proves which changes carry a need, and that both documents agree.
++///
++/// Covers: rust-show/need-of-a-waiting-plan
++#[test]
++fn need_of_a_waiting_plan() {
++    let repo = Repo::new("show_plan_review", "waiting", false);
++    let (document, node) = needs(&repo.root, "001-active");
++    assert_eq!(document["level"], "careful");
++    assert_eq!(document["reasons"][0], "Removes 1 requirement");
++    assert_eq!(document, node);
++    for folder in ["002-approved", "007-unplanned", "011-rejected"] {
++        assert_eq!(
++            needs(&repo.root, folder),
++            (Value::Null, Value::Null),
++            "{folder}"
++        );
++    }
++}
++
++/// Proves the uses of a changed part count, and a workspace that does not read.
++///
++/// Covers: rust-show/need-of-a-used-part
++#[test]
++fn need_of_a_used_part() {
++    let repo = Repo::new("show_plan_review", "used", false);
++    workspace(&repo.root, &["one", "two"]);
++    let used = "Changes alpha, which 2 parts use";
++    let says = |settings: &str| {
++        write(&repo.root.join("osq.toml"), settings);
++        let (document, node) = needs(&repo.root, "001-active");
++        assert_eq!(document, node);
++        let reasons = document["reasons"].as_array().expect("reasons").clone();
++        reasons.iter().any(|reason| reason == used)
++    };
++    assert!(says("[notices]\nwideUses = 2\n"));
++    assert!(!says("[notices]\nwideUses = 3\n"));
++    write(&repo.root.join("Cargo.lock"), "");
++    std::fs::remove_file(repo.root.join("Cargo.lock")).expect("the lock goes");
++    let (document, _) = needs(&repo.root, "001-active");
++    let reasons = document["reasons"].as_array().expect("reasons");
++    assert_eq!(
++        reasons.last().expect("a reason"),
++        "osq could not read which parts use each other"
++    );
++}
+diff --git a/crates/kernel/config/src/blocks/notices.rs b/crates/kernel/config/src/blocks/notices.rs
+index e8dbfb0ab..f217e3674 100644
+--- a/crates/kernel/config/src/blocks/notices.rs
++++ b/crates/kernel/config/src/blocks/notices.rs
+@@ -8,7 +8,15 @@ use crate::error::ConfigError;
+ use super::value;
+ 
+ /// The `notices` keys `osq.toml` may hold, in reading order.
+-const KEYS: &[&str] = &["maxShown", "maxTasks", "maxResolvedFiles", "rulePaths"];
++const KEYS: &[&str] = &[
++    "maxShown",
++    "maxTasks",
++    "maxResolvedFiles",
++    "quickTasks",
++    "quickRequirements",
++    "wideUses",
++    "rulePaths",
++];
+ 
+ /// The reason a `notices.rulePaths` value is not a list of scope patterns.
+ const MUST_BE_SCOPE_PATTERNS: &str = "must be a list of scope patterns";
+@@ -31,6 +39,13 @@ pub(crate) fn read_notices(table: &Table) -> Result<NoticeLimits, ConfigError> {
+             "notices.maxResolvedFiles",
+             defaults.max_resolved_files,
+         )?,
++        quick_tasks: count(table, "notices.quickTasks", defaults.quick_tasks)?,
++        quick_requirements: count(
++            table,
++            "notices.quickRequirements",
++            defaults.quick_requirements,
++        )?,
++        wide_uses: count(table, "notices.wideUses", defaults.wide_uses)?,
+         rule_paths: rule_paths(table)?,
+     })
+ }
+diff --git a/crates/kernel/config/tests/config_notices.rs b/crates/kernel/config/tests/config_notices.rs
+index 456422b90..4e6308862 100644
+--- a/crates/kernel/config/tests/config_notices.rs
++++ b/crates/kernel/config/tests/config_notices.rs
+@@ -15,6 +15,7 @@ fn limits(
+         max_tasks,
+         max_resolved_files,
+         rule_paths: rule_paths.iter().map(|path| (*path).to_owned()).collect(),
++        ..NoticeLimits::default()
+     }
+ }
+ 
+@@ -39,7 +40,7 @@ fn bad_rule_paths() -> Result<NoticeLimits, ConfigError> {
+ /// Covers: rust-config/notice-keys
+ #[test]
+ fn notice_keys() {
+-    let rows: [(&str, Result<NoticeLimits, ConfigError>); 15] = [
++    let rows: [(&str, Result<NoticeLimits, ConfigError>); 19] = [
+         ("", Ok(limits(5, 6, 15, &[]))),
+         ("[notices]", Ok(limits(5, 6, 15, &[]))),
+         (
+@@ -50,6 +51,21 @@ fn notice_keys() {
+             "[notices]\nrulePaths = [\"docs/**\", \"a.md\"]",
+             Ok(limits(5, 6, 15, &["docs/**", "a.md"])),
+         ),
++        (
++            "[notices]\nquickTasks = 4\nquickRequirements = 5\nwideUses = 6",
++            Ok(NoticeLimits {
++                quick_tasks: 4,
++                quick_requirements: 5,
++                wide_uses: 6,
++                ..limits(5, 6, 15, &[])
++            }),
++        ),
++        ("[notices]\nquickTasks = 0", bad_count("notices.quickTasks")),
++        (
++            "[notices]\nquickRequirements = 0",
++            bad_count("notices.quickRequirements"),
++        ),
++        ("[notices]\nwideUses = 0", bad_count("notices.wideUses")),
+         ("[notices]\nmaxShown = 0", bad_count("notices.maxShown")),
+         ("[notices]\nmaxTasks = 0", bad_count("notices.maxTasks")),
+         (
+diff --git a/crates/kernel/linter/src/dependents.rs b/crates/kernel/linter/src/dependents.rs
+index 2aaf64c5e..d4aeb40e5 100644
+--- a/crates/kernel/linter/src/dependents.rs
++++ b/crates/kernel/linter/src/dependents.rs
+@@ -3,7 +3,8 @@
+ use crate::async_runtimes::{LOCK, MANIFEST, member_package_name, parse_lock};
+ use crate::scan::ScanError;
+ use crate::workspace::{read_text, workspace_members};
+-use std::collections::BTreeSet;
++use osq_kernel_specs::{CapabilityOwnership, owner_capabilities, read_capability_ownership};
++use std::collections::{BTreeMap, BTreeSet};
+ use std::path::Path;
+ 
+ /// Returns the name of every workspace member that directly depends on `package`.
+@@ -72,3 +73,39 @@ pub fn workspace_member_uses(root: &Path) -> Result<Vec<MemberUses>, ScanError>
+         })
+         .collect())
+ }
++
++/// Returns every capability that owns a workspace member, with the other
++/// capabilities its own members use.
++///
++/// A root without a manifest has none, because uses are read from `Cargo.lock`
++/// only.
++///
++/// # Errors
++///
++/// Returns the `ScanError` of `workspace_member_uses`.
++///
++/// Implements: rust-linter/part-uses
++pub fn part_uses(root: &Path) -> Result<BTreeMap<String, BTreeSet<String>>, ScanError> {
++    let mut parts: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
++    if !root.join(MANIFEST).is_file() {
++        return Ok(parts);
++    }
++    let owners = read_capability_ownership(&root.join("openspec").join("specs"));
++    for member in workspace_member_uses(root)? {
++        let used: Vec<String> = member
++            .uses
++            .iter()
++            .flat_map(|folder| owners_of(&owners, folder))
++            .collect();
++        for owner in owners_of(&owners, &member.member) {
++            let others = used.iter().filter(|name| **name != owner).cloned();
++            parts.entry(owner.clone()).or_default().extend(others);
++        }
++    }
++    Ok(parts)
++}
++
++/// The capabilities that own a workspace member, by its manifest.
++fn owners_of(owners: &[CapabilityOwnership], member: &str) -> Vec<String> {
++    owner_capabilities(owners, &format!("{member}/{MANIFEST}"))
++}
+diff --git a/crates/kernel/linter/src/lib.rs b/crates/kernel/linter/src/lib.rs
+index 817654ed0..1dba1ccbf 100644
+--- a/crates/kernel/linter/src/lib.rs
++++ b/crates/kernel/linter/src/lib.rs
+@@ -20,7 +20,7 @@ pub use appends::{AppendCall, append_calls};
+ pub use async_runtimes::{AsyncDependency, workspace_async_runtimes};
+ pub use children::{UnboundedChild, unbounded_children, workspace_unbounded_children};
+ pub use crate_layers::{CrateFinding, CrateLayer, CrateProblem, workspace_crate_layers};
+-pub use dependents::{MemberUses, workspace_direct_dependents, workspace_member_uses};
++pub use dependents::{MemberUses, part_uses, workspace_direct_dependents, workspace_member_uses};
+ pub use gates::{
+     CompleteCapabilities, LiveReferences, OwnedOnce, ScopedCapability, TaggedFunctions,
+     change_link_gates, link_gates,
+diff --git a/crates/kernel/linter/tests/direct_dependents.rs b/crates/kernel/linter/tests/direct_dependents.rs
+index 2d823442b..174a5d0ab 100644
+--- a/crates/kernel/linter/tests/direct_dependents.rs
++++ b/crates/kernel/linter/tests/direct_dependents.rs
+@@ -1,6 +1,6 @@
+ //! Direct dependent workspace scan tests.
+ 
+-use osq_kernel_linter::{ScanError, workspace_direct_dependents, workspace_member_uses};
++use osq_kernel_linter::{ScanError, part_uses, workspace_direct_dependents, workspace_member_uses};
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+@@ -159,3 +159,61 @@ fn members_and_what_they_use() {
+         ]
+     );
+ }
++
++/// Covers: rust-linter/parts-and-what-they-use
++#[test]
++fn parts_and_what_they_use() {
++    let root = scratch("part-uses");
++    assert!(part_uses(&root).expect("no manifest, no parts").is_empty());
++    write_file(
++        &root,
++        "Cargo.toml",
++        "[workspace]\nmembers = [\"shop\", \"price/a\", \"price/b\", \"lost\"]\n",
++    );
++    for member in ["shop", "price/a", "price/b", "lost"] {
++        let name = member.replace('/', "-");
++        write_file(
++            &root,
++            &format!("{member}/Cargo.toml"),
++            &format!("[package]\nname = \"{name}\"\n"),
++        );
++    }
++    for (part, globs) in [
++        ("selling", "shop/**"),
++        ("pricing", "price/**"),
++        ("web", "web/**"),
++    ] {
++        write_file(
++            &root,
++            &format!("openspec/specs/{part}/spec.md"),
++            &format!(
++                "# {part}\n\n## Requirements\n\n### Requirement: Code ownership\n<!-- source: {globs} -->\nIt SHALL own them.\n"
++            ),
++        );
++    }
++    let missing = part_uses(&root).expect_err("there is no lock yet");
++    assert_names(&missing, &root.join("Cargo.lock"));
++    write_file(
++        &root,
++        "Cargo.lock",
++        concat!(
++            "version = 4\n",
++            "[[package]]\nname = \"lost\"\ndependencies = [\"shop\"]\n",
++            "[[package]]\nname = \"price-a\"\ndependencies = [\"price-b\"]\n",
++            "[[package]]\nname = \"price-b\"\n",
++            "[[package]]\nname = \"shop\"\ndependencies = [\"lost\", \"price-a\", \"price-b\"]\n",
++        ),
++    );
++    let parts: Vec<(String, Vec<String>)> = part_uses(&root)
++        .expect("the workspace scans")
++        .into_iter()
++        .map(|(part, uses)| (part, uses.into_iter().collect()))
++        .collect();
++    assert_eq!(
++        parts,
++        [
++            ("pricing".to_owned(), Vec::new()),
++            ("selling".to_owned(), names(&["pricing"])),
++        ]
++    );
++}
+diff --git a/crates/kernel/specs/src/lib.rs b/crates/kernel/specs/src/lib.rs
+index 169bf4a73..b4480c2c5 100644
+--- a/crates/kernel/specs/src/lib.rs
++++ b/crates/kernel/specs/src/lib.rs
+@@ -31,9 +31,9 @@ pub use merge::{
+     MergeChangeError, MergeError, MergedSpec, merge_change, merge_delta, merge_living_spec,
+ };
+ pub use notices::{
+-    AdrDeparture, Notice, NoticeSeverity, Notices, adr_departures, creates_capability,
+-    declared_creates, is_frozen_test, living_capabilities, read_notices, resembling_capability,
+-    resolved_scope,
++    AdrDeparture, Notice, NoticeSeverity, Notices, PlanReview, ReviewLevel, adr_departures,
++    creates_capability, declared_creates, is_frozen_test, living_capabilities, read_notices,
++    read_plan_review, resembling_capability, resolved_scope,
+ };
+ pub use owners::{
+     CapabilityOwnership, owner_capabilities, read_capability_ownership, scope_covers_path,
+diff --git a/crates/kernel/specs/src/notices/mod.rs b/crates/kernel/specs/src/notices/mod.rs
+index a1529cae4..eeda3fa0a 100644
+--- a/crates/kernel/specs/src/notices/mod.rs
++++ b/crates/kernel/specs/src/notices/mod.rs
+@@ -3,6 +3,7 @@
+ mod capability;
+ mod departures;
+ mod facts;
++mod review;
+ mod rules;
+ 
+ use osq_core::NoticeLimits;
+@@ -13,6 +14,7 @@ pub use capability::{
+ };
+ pub use departures::{AdrDeparture, adr_departures};
+ pub use facts::{is_frozen_test, resolved_scope};
++pub use review::{PlanReview, ReviewLevel, read_plan_review};
+ 
+ /// How serious a notice is: red, amber or grey.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+diff --git a/crates/kernel/specs/src/notices/review.rs b/crates/kernel/specs/src/notices/review.rs
+new file mode 100644
+index 000000000..a7aa2e392
+--- /dev/null
++++ b/crates/kernel/specs/src/notices/review.rs
+@@ -0,0 +1,173 @@
++//! How much review one change's plan needs, and why.
++
++use osq_core::NoticeLimits;
++use std::collections::BTreeMap;
++use std::path::Path;
++
++use super::facts::{self, Facts};
++use super::{Notice, NoticeSeverity, living_capabilities, rules};
++
++/// How much of a person's time a plan asks for before its approval.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum ReviewLevel {
++    /// Small, and nothing stands out.
++    Quick,
++    /// Something makes it more than a small plan.
++    Normal,
++    /// It touches what is hard to take back.
++    Careful,
++}
++
++impl ReviewLevel {
++    /// The level's lowercase word in documents.
++    ///
++    /// Implements: rust-specs/plan-review
++    #[must_use]
++    pub fn as_str(&self) -> &'static str {
++        match self {
++            Self::Quick => "quick",
++            Self::Normal => "normal",
++            Self::Careful => "careful",
++        }
++    }
++}
++
++/// How much review a plan needs and the facts that say so.
++#[derive(Debug, Clone, PartialEq, Eq)]
++pub struct PlanReview {
++    /// How much review the plan needs.
++    pub level: ReviewLevel,
++    /// Why, the heaviest reason first. Never empty.
++    pub reasons: Vec<String>,
++}
++
++/// Says how much review the plan in one change folder needs.
++///
++/// `users` holds how many parts use each part, and is none when that cannot be
++/// read. A folder without a task that parses has no plan to review.
++///
++/// Implements: rust-specs/plan-review
++#[must_use]
++pub fn read_plan_review(
++    project_root: &Path,
++    folder: &Path,
++    limits: &NoticeLimits,
++    users: Option<&BTreeMap<String, usize>>,
++) -> Option<PlanReview> {
++    let facts = facts::read(project_root, folder);
++    if facts.tasks.is_empty() {
++        return None;
++    }
++    let notices = rules::items(&facts, &living_capabilities(project_root), limits);
++    let mut reasons: Vec<String> = notices
++        .iter()
++        .filter_map(|notice| notice_reason(notice, &facts))
++        .collect();
++    reasons.extend(size_reasons(&facts, limits));
++    reasons.extend(use_reasons(&facts, limits, users));
++    let careful = notices
++        .iter()
++        .any(|notice| notice.severity == NoticeSeverity::Red);
++    let level = match (careful, reasons.is_empty()) {
++        (true, _) => ReviewLevel::Careful,
++        (false, false) => ReviewLevel::Normal,
++        (false, true) => ReviewLevel::Quick,
++    };
++    if reasons.is_empty() {
++        reasons.push(small_reason(&facts));
++    }
++    Some(PlanReview { level, reasons })
++}
++
++/// What a notice says about the plan, or none when it asks for no more review.
++fn notice_reason(notice: &Notice, facts: &Facts) -> Option<String> {
++    match notice.id {
++        "rules_path" => Some("Can change the project's rules".to_owned()),
++        "removed_requirement" => {
++            let removed = facts
++                .deltas
++                .iter()
++                .map(|change| change.delta.removed.len())
++                .sum();
++            Some(format!("Removes {}", counted(removed, "requirement")))
++        }
++        "adr_departure" => Some("Goes against a decision".to_owned()),
++        "large_scope" => Some("A task can change many files".to_owned()),
++        "package_json" => Some("Can change the packages it uses".to_owned()),
++        "new_capability" => Some("Adds a new part".to_owned()),
++        _ => None,
++    }
++}
++
++/// The reasons that come from how big the plan is.
++fn size_reasons(facts: &Facts, limits: &NoticeLimits) -> Vec<String> {
++    let mut reasons = Vec::new();
++    if facts.tasks.len() > limits.quick_tasks {
++        reasons.push(format!("Has {} tasks", facts.tasks.len()));
++    }
++    let written = written(facts);
++    if written > limits.quick_requirements {
++        reasons.push(format!("Writes {written} requirements"));
++    }
++    reasons
++}
++
++/// The reasons that come from who uses what the plan changes.
++fn use_reasons(
++    facts: &Facts,
++    limits: &NoticeLimits,
++    users: Option<&BTreeMap<String, usize>>,
++) -> Vec<String> {
++    let changed: Vec<&str> = facts
++        .deltas
++        .iter()
++        .filter(|change| {
++            let delta = &change.delta;
++            !(delta.modified.is_empty() && delta.removed.is_empty() && delta.renamed.is_empty())
++        })
++        .map(|change| change.name.as_str())
++        .collect();
++    let Some(users) = users else {
++        return vec!["osq could not read which parts use each other".to_owned()];
++    };
++    changed
++        .iter()
++        .filter_map(|name| users.get(*name).map(|count| (name, count)))
++        .filter(|(_, count)| **count >= limits.wide_uses)
++        .map(|(name, count)| format!("Changes {name}, which {count} parts use"))
++        .collect()
++}
++
++/// Why a plan needs only a quick look.
++fn small_reason(facts: &Facts) -> String {
++    let tasks = counted(facts.tasks.len(), "task");
++    match written(facts) {
++        0 => format!("Only {tasks}, and no requirement changes"),
++        count => format!("Only {tasks} and {}", counted(count, "requirement")),
++    }
++}
++
++/// How many requirements the plan adds, changes, removes or renames.
++fn written(facts: &Facts) -> usize {
++    facts
++        .deltas
++        .iter()
++        .map(|change| {
++            let delta = &change.delta;
++            [
++                delta.added.len(),
++                delta.modified.len(),
++                delta.removed.len(),
++                delta.renamed.len(),
++            ]
++            .iter()
++            .sum::<usize>()
++        })
++        .sum()
++}
++
++/// A count with its noun, `1 task` or `2 tasks`.
++fn counted(count: usize, noun: &str) -> String {
++    let plural = if count == 1 { "" } else { "s" };
++    format!("{count} {noun}{plural}")
++}
+diff --git a/crates/kernel/specs/tests/approval_notices.rs b/crates/kernel/specs/tests/approval_notices.rs
+index 84dc4668d..c3f99eba3 100644
+--- a/crates/kernel/specs/tests/approval_notices.rs
++++ b/crates/kernel/specs/tests/approval_notices.rs
+@@ -40,6 +40,7 @@ fn limits(
+         max_tasks,
+         max_resolved_files,
+         rule_paths: rule_paths.iter().map(|path| (*path).to_owned()).collect(),
++        ..NoticeLimits::default()
+     }
+ }
+ 
+diff --git a/crates/kernel/specs/tests/plan_review.rs b/crates/kernel/specs/tests/plan_review.rs
+new file mode 100644
+index 000000000..1e7b8d1e3
+--- /dev/null
++++ b/crates/kernel/specs/tests/plan_review.rs
+@@ -0,0 +1,212 @@
++//! Plan review tests: how much review a plan needs, and why.
++
++use osq_core::NoticeLimits;
++use osq_kernel_specs::{PlanReview, ReviewLevel, read_plan_review};
++use std::collections::BTreeMap;
++use std::fs;
++use std::path::{Path, PathBuf};
++
++/// The files of one change, by their path in its folder.
++type Files = Vec<(&'static str, String)>;
++
++/// A fresh scratch project with the living parts `alpha` and `beta`.
++fn scratch(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("plan-review")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    for part in ["alpha", "beta"] {
++        write(
++            &root,
++            &format!("openspec/specs/{part}/spec.md"),
++            "# Part\n\n## Purpose\n\nPart.\n\n## Requirements\n",
++        );
++    }
++    for file in ["many/a.ts", "many/b.ts", "many/c.ts"] {
++        write(&root, file, "// file\n");
++    }
++    root
++}
++
++/// Writes `text` at `relative` under `root`, creating parent folders.
++fn write(root: &Path, relative: &str, text: &str) {
++    let path = root.join(relative);
++    fs::create_dir_all(path.parent().expect("a parent")).expect("parent folder");
++    fs::write(path, text).expect("written file");
++}
++
++/// A task with one scope entry.
++fn task(scope: &str) -> String {
++    format!(
++        "---\ntitle: Task\nverify: node verify.cjs\nscope:\n  - \"{scope}\"\n---\n## Acceptance\n\n- [ ] one\n"
++    )
++}
++
++/// A delta of requirements under `operation`.
++fn delta(operation: &str, names: &[&str]) -> String {
++    let blocks: String = names
++        .iter()
++        .map(|name| match operation {
++            "REMOVED" => format!("### Requirement: {name}\n"),
++            "RENAMED" => {
++                format!("- FROM: `### Requirement: {name}`\n- TO: `### Requirement: New {name}`\n")
++            }
++            _ => format!("### Requirement: {name}\nIt SHALL {name}.\n\n"),
++        })
++        .collect();
++    format!("# part\n\n## {operation} Requirements\n\n{blocks}")
++}
++
++/// Reads the review of a change that holds `files`, with a plain task `1`.
++fn review(
++    name: &str,
++    files: &Files,
++    users: Option<&BTreeMap<String, usize>>,
++) -> Option<PlanReview> {
++    let root = scratch(name);
++    let folder = root.join("openspec/changes/001-a");
++    write(
++        &folder,
++        "proposal.md",
++        "---\ntitle: A\nverify: node verify.cjs\n---\n\n## Decisions\n\nNone.\n",
++    );
++    write(&folder, "tasks/1.md", &task("src/one.ts"));
++    for (path, text) in files {
++        write(&folder, path, text);
++    }
++    let limits = NoticeLimits {
++        max_resolved_files: 2,
++        ..NoticeLimits::default()
++    };
++    read_plan_review(&root, &folder, &limits, users)
++}
++
++/// Nine parts use `alpha` and ten use `beta`.
++fn users() -> BTreeMap<String, usize> {
++    BTreeMap::from([("alpha".to_owned(), 9), ("beta".to_owned(), 10)])
++}
++
++/// The rows of "Plans and their review".
++fn rows() -> Vec<(Files, &'static str, Vec<&'static str>)> {
++    let alpha = "specs/alpha/spec.md";
++    let beta = "specs/beta/spec.md";
++    vec![
++        (vec![], "quick", vec!["Only 1 task, and no requirement changes"]),
++        (
++            vec![(alpha, delta("MODIFIED", &["one"]))],
++            "quick",
++            vec!["Only 1 task and 1 requirement"],
++        ),
++        (
++            vec![
++                ("tasks/2.md", task("src/two.ts")),
++                (alpha, delta("RENAMED", &["one", "two"])),
++                (beta, delta("ADDED", &["three"])),
++            ],
++            "quick",
++            vec!["Only 2 tasks and 3 requirements"],
++        ),
++        (
++            vec![
++                ("tasks/2.md", task("src/two.ts")),
++                ("tasks/3.md", task("src/three.ts")),
++            ],
++            "normal",
++            vec!["Has 3 tasks"],
++        ),
++        (
++            vec![(alpha, delta("ADDED", &["one", "two", "three", "four"]))],
++            "normal",
++            vec!["Writes 4 requirements"],
++        ),
++        (
++            vec![("tasks/1.md", task("many/**"))],
++            "normal",
++            vec!["A task can change many files"],
++        ),
++        (
++            vec![("tasks/1.md", task("ui/package.json"))],
++            "normal",
++            vec!["Can change the packages it uses"],
++        ),
++        (
++            vec![(
++                "specs/gamma/spec.md",
++                delta("ADDED", &["one"]).replace("## ADDED", "## Purpose\n\nNew.\n\n## ADDED"),
++            )],
++            "normal",
++            vec!["Adds a new part"],
++        ),
++        (
++            vec![(beta, delta("MODIFIED", &["one"]))],
++            "normal",
++            vec!["Changes beta, which 10 parts use"],
++        ),
++        (
++            vec![(beta, delta("RENAMED", &["one"]))],
++            "normal",
++            vec!["Changes beta, which 10 parts use"],
++        ),
++        (
++            vec![("tasks/1.md", task("AGENTS.md"))],
++            "careful",
++            vec!["Can change the project's rules"],
++        ),
++        (
++            vec![(
++                "proposal.md",
++                "---\ntitle: A\nverify: node verify.cjs\n---\n\n## Decisions\n\n- Departs from ADR 002: speed.\n"
++                    .to_owned(),
++            )],
++            "careful",
++            vec!["Goes against a decision"],
++        ),
++        (
++            vec![
++                (alpha, delta("REMOVED", &["one"])),
++                (beta, delta("REMOVED", &["two"])),
++            ],
++            "careful",
++            vec!["Removes 2 requirements", "Changes beta, which 10 parts use"],
++        ),
++    ]
++}
++
++/// Proves the level and the reasons of each row.
++///
++/// Covers: rust-specs/plans-and-their-review
++#[test]
++fn plans_and_their_review() {
++    for (index, (files, level, reasons)) in rows().into_iter().enumerate() {
++        let read = review(&format!("row-{index}"), &files, Some(&users())).expect("a review");
++        assert_eq!(
++            (read.level.as_str(), read.reasons),
++            (
++                level,
++                reasons.iter().map(|text| (*text).to_owned()).collect()
++            ),
++            "row {index}"
++        );
++    }
++}
++
++/// Proves what is said without a plan, and when uses cannot be read.
++///
++/// Covers: rust-specs/plans-without-a-full-answer
++#[test]
++fn plans_without_a_full_answer() {
++    assert_eq!(
++        review(
++            "no-plan",
++            &vec![("tasks/1.md", "---\ntitle: [\n---\n".to_owned())],
++            Some(&users())
++        ),
++        None
++    );
++    let unread = review("unread", &vec![], None).expect("a review");
++    assert_eq!(unread.level, ReviewLevel::Normal);
++    assert_eq!(
++        unread.reasons,
++        ["osq could not read which parts use each other"]
++    );
++}
+diff --git a/crates/kernel/specs/tests/public_api.rs b/crates/kernel/specs/tests/public_api.rs
+index 5edbc895e..522fa1726 100644
+--- a/crates/kernel/specs/tests/public_api.rs
++++ b/crates/kernel/specs/tests/public_api.rs
+@@ -82,12 +82,15 @@ const EXPORTS: &[(&str, &[&str])] = &[
+             "Notice",
+             "NoticeSeverity",
+             "Notices",
++            "PlanReview",
++            "ReviewLevel",
+             "adr_departures",
+             "creates_capability",
+             "declared_creates",
+             "is_frozen_test",
+             "living_capabilities",
+             "read_notices",
++            "read_plan_review",
+             "resembling_capability",
+             "resolved_scope",
+         ],
