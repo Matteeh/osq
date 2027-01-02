@@ -4,7 +4,7 @@ import type { NextStep } from '../status/next-step.js';
 import type { LandView } from '../status/show-land-types.js';
 import type { SpecDetails } from '../status/show-types.js';
 import type { TaskStatus } from '../status/state.js';
-import type { WebAutoSteer, WebPlanHandoff, WebPlanRun } from './web-data-next.js';
+import type { WebAutoSteer, WebPlanHandoff, WebPlanRun, WebReviewNeed } from './web-data-next.js';
 
 /**
  * Public read-only web documents derived from the current project tree. These
@@ -96,6 +96,7 @@ export interface WebChangeNode {
   readonly nextStep?: NextStep | null;
   /** The automatic planner's record for an active change, as on `WebChange`. */
   readonly autoSteer?: WebAutoSteer | null;
+  readonly reviewNeed?: WebReviewNeed;
   readonly attempts: number;
   readonly execution: WebMetricObservation;
   readonly planning: WebMetricObservation;
@@ -200,6 +201,7 @@ export interface WebReview {
    * review digest. Optional so documents built before this field stay valid.
    */
   readonly notices?: ApprovalNotices;
+  readonly need?: WebReviewNeed | null;
 }
 
 /** One unambiguous change with its proposal, brief, and task detail. */

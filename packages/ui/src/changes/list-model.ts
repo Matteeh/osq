@@ -1,4 +1,5 @@
 import type { ChangeSummary } from '../../../design/react/change.js';
+import { needWords } from '../change/need-model.js';
 import {
   type ChangePageState,
   STATE_LABEL,
@@ -59,6 +60,8 @@ function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: stri
   // The state already says that a finished change has not landed.
   const detail = node.nextStep?.state === 'archived' ? null : node.nextStep?.detail;
   if (open && detail) parts.push(detail);
+  const need = needWords(node.reviewNeed);
+  if (need) parts.unshift(need.title);
   if (node.rejection) parts.push(node.rejection.reason);
   const cost = costText(node);
   if (cost) parts.push(cost);
@@ -70,6 +73,7 @@ function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: stri
  * One change as a list row. Only an open change has a progress bar.
  *
  * @scenario web-inspection: Rows in words
+ * @scenario web-inspection: Review level in a row
  * @scenario web-inspection: Task steps in a row
  * @adr 020
  * @adr 036

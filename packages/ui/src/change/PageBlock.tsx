@@ -5,6 +5,7 @@ import type { ApprovalFlag, WebChange } from '../contracts.js';
 import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
 import { NoticePanel } from './NoticePanel.js';
 import { diffLine, landHeadline, landLine, landTone } from './land-model.js';
+import { needWords } from './need-model.js';
 import { extraFlags } from './notice-state.js';
 import type { ChangePage } from './page-model.js';
 import { haltFacts, landedLine, planningLine, progressLine } from './page-model.js';
@@ -109,9 +110,15 @@ function blockContent(props: PageBlockProps): ReactNode {
       const review = change.review;
       if (!review) return null;
       const flags = extraFlags(review);
-      if (!review.notices && flags.length === 0) return null;
+      const need = needWords(review.need);
+      if (!review.notices && flags.length === 0 && need === null) return null;
       return (
         <>
+          {need === null ? null : (
+            <Notice tone={need.tone} title={need.title}>
+              {need.why}
+            </Notice>
+          )}
           {review.notices ? <NoticePanel notices={review.notices} onOpen={onOpenNotice} /> : null}
           <Flags flags={flags} />
         </>
@@ -173,6 +180,7 @@ function Landing({
  * @scenario web-inspection: Block for each state
  * @scenario web-inspection: Flags before approving
  * @scenario web-inspection: Planning top block
+ * @scenario web-inspection: How much review before approving
  * @adr 013
  * @adr 019
  * @adr 036

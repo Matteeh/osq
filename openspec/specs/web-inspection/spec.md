@@ -1625,7 +1625,7 @@ step per task.
 
 A change is open until it has landed or was rejected. `changeSummary(node)`
 in `packages/ui/src/changes/list-model.ts` SHALL build the row. The note SHALL
-join with ` · ` the tasks done, an open change's `nextStep.detail`, the
+join with ` · ` how much review a waiting plan needs, the tasks done, an open change's `nextStep.detail`, the
 rejection reason, what planning and building cost together through the shared
 cost formatter, and when it finished as a person says it, leaving out what a
 change does not have. The detail of a change that is ready to land SHALL be left
@@ -1802,7 +1802,8 @@ application/json` and `X-Osq-Token`.
 - **AND** the exit code and the output are one press away
 
 ### Requirement: Approving on the change page
-For a change document with a `review`, the block SHALL show the review's
+For a change document with a `review`, the block SHALL say how much review the
+plan needs, as "How much review a plan needs" says, and then the review's
 notices under `Notices`. When `unusual` is false, it SHALL first read `Nothing
 unusual`. Each of the first `maxShown` notices SHALL be an item that opens to
 its detail and says what it asks of you in words (`Read this first`, `Worth a
@@ -2502,3 +2503,37 @@ part SHALL show `No such part.` and a way back.
 - **WHEN** the data module loads the page of a part
 - **THEN** it asks for the docs and the graph, and then for the links
 - **AND** a server without the links gives no error
+
+### Requirement: How much review a plan needs
+Where a plan waits for approval, the dashboard SHALL say how much review it
+needs and why, as the server's `need` and `reviewNeed` say it. `needWords` in
+`packages/ui/src/change/need-model.ts` SHALL give the words, a colour and the
+reasons as sentences. On the change page it is the first thing in the block, in
+the changes list the first words of the note, and on home the line under the
+title. A server that does not say it, and a level the page does not know, SHALL
+leave each of them as it is without one. The level never holds a button.
+
+#### Scenario: How much review in words
+- **WHEN** `needWords` reads the row's level with the reasons `One` and `Two`
+- **THEN** it says:
+  | level | words | tone |
+  | --- | --- | --- |
+  | `quick` | `Quick look` | `green` |
+  | `normal` | `Normal review` | `neutral` |
+  | `careful` | `Read carefully` | `amber` |
+- **AND** without a level, and with one the page does not know, it says nothing
+
+#### Scenario: How much review before approving
+- **WHEN** the change view draws a plan that waits for approval, whose level is `careful` with the reasons `Removes 1 requirement` and `Has 3 tasks`
+- **THEN** the block starts with `Read carefully` and `Removes 1 requirement. Has 3 tasks.`, before the notices
+- **AND** without a level it starts with the notices
+
+#### Scenario: Review level in a row
+- **WHEN** the changes list draws a waiting plan of one task whose level is `quick`
+- **THEN** its note is `Quick look · 0 of 1 task done`
+- **AND** without a level it is `0 of 1 task done`
+
+#### Scenario: Review level on home
+- **WHEN** change `007` waits for approval and its level is `quick` with the reason `Only 1 task and 1 requirement`
+- **THEN** its row says `Quick look. Only 1 task and 1 requirement.`
+- **AND** it says `Read the plan, then approve it.` before the graph has loaded and without a level

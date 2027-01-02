@@ -1,7 +1,8 @@
 import type { ChangeSummary } from '../../../design/react/change.js';
 import { elapsedText } from '../change/format.js';
+import { needWords } from '../change/need-model.js';
 import { STATE_LABEL, STATE_TONE } from '../change/state-model.js';
-import type { Inbox } from '../contracts.js';
+import type { Inbox, WebGraph } from '../contracts.js';
 import { routeToHash } from '../router.js';
 import { timeWords } from './format.js';
 import { needsYouStatus } from './labels.js';
@@ -37,13 +38,16 @@ const STOPPED: Readonly<Record<string, string>> = {
 };
 
 /** What happened, or what a person can do about it. */
-function needsYouNote(item: NeedsYouItem): string {
+function needsYouNote(item: NeedsYouItem, graph: WebGraph | null): string {
   const task = item.task === null ? 'A task' : `Task ${item.task.number}, ${item.task.title},`;
   switch (item.kind) {
     case 'planning':
       return 'It has a brief and no plan yet.';
-    case 'approval':
-      return 'Read the plan, then approve it.';
+    case 'approval': {
+      const node = graph?.changes.find(({ id }) => id !== null && id === Number(item.change.id));
+      const need = needWords(node?.reviewNeed);
+      return need ? `${need.title}. ${need.why}` : 'Read the plan, then approve it.';
+    }
     case 'task-dead':
       return item.blocked ? `${task} needs: ${item.blocked.need}` : `${task} stopped.`;
     case 'task-regressed':
@@ -65,20 +69,22 @@ function needsYouNote(item: NeedsYouItem): string {
 
 /**
  * One thing that needs a person. An autopilot that stopped before its change
- * exists has nothing to open, so its row says what to run instead.
+ * exists has nothing to open, so its row says what to run instead. The graph
+ * says how much review a plan needs; without it, the row says what to do.
  *
+ * @scenario web-inspection: Review level on home
  * @scenario web-inspection: Needs you
  * @scenario web-inspection: Stop rows on the home view
  * @adr 020
  * @adr 021
  */
-export function needsYouRow(item: NeedsYouItem): HomeRow {
+export function needsYouRow(item: NeedsYouItem, graph: WebGraph | null = null): HomeRow {
   const { label, tone } = needsYouStatus(item.kind);
   const stopped = item.kind === 'autopilot-stopped' ? item.autopilotStopped : undefined;
   const nothingToOpen = stopped !== undefined && stopped.change === null;
   const note = stopped
     ? `${STOPPED[stopped.reason] ?? stopped.reason}${nothingToOpen ? ` Run ${item.command}` : ''}`
-    : needsYouNote(item);
+    : needsYouNote(item, graph);
   return {
     change: {
       id: item.change.id,

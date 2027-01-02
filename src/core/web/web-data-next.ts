@@ -90,3 +90,10 @@ export async function readWebChangeNext(
   }
   return { nextStep, planHandoff, autoSteer, planRun };
 }
+
+/** How much review a plan that waits for approval needs, and why: on a review as `need`, on a graph node as `reviewNeed`. Only Rust osq says it. */
+export interface WebReviewNeed {
+  readonly level: 'quick' | 'normal' | 'careful';
+  /** The facts that say so, the heaviest first. */
+  readonly reasons: readonly string[];
+}

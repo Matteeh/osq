@@ -1,0 +1,392 @@
+diff --git a/packages/ui/src/change/PageBlock.tsx b/packages/ui/src/change/PageBlock.tsx
+index 31bbbfb3e..93df37eb9 100644
+--- a/packages/ui/src/change/PageBlock.tsx
++++ b/packages/ui/src/change/PageBlock.tsx
+@@ -5,6 +5,7 @@ import type { ApprovalFlag, WebChange } from '../contracts.js';
+ import { HandoffBlock, type HandoffStart } from './HandoffBlock.js';
+ import { NoticePanel } from './NoticePanel.js';
+ import { diffLine, landHeadline, landLine, landTone } from './land-model.js';
++import { needWords } from './need-model.js';
+ import { extraFlags } from './notice-state.js';
+ import type { ChangePage } from './page-model.js';
+ import { haltFacts, landedLine, planningLine, progressLine } from './page-model.js';
+@@ -109,9 +110,15 @@ function blockContent(props: PageBlockProps): ReactNode {
+       const review = change.review;
+       if (!review) return null;
+       const flags = extraFlags(review);
+-      if (!review.notices && flags.length === 0) return null;
++      const need = needWords(review.need);
++      if (!review.notices && flags.length === 0 && need === null) return null;
+       return (
+         <>
++          {need === null ? null : (
++            <Notice tone={need.tone} title={need.title}>
++              {need.why}
++            </Notice>
++          )}
+           {review.notices ? <NoticePanel notices={review.notices} onOpen={onOpenNotice} /> : null}
+           <Flags flags={flags} />
+         </>
+@@ -173,6 +180,7 @@ function Landing({
+  * @scenario web-inspection: Block for each state
+  * @scenario web-inspection: Flags before approving
+  * @scenario web-inspection: Planning top block
++ * @scenario web-inspection: How much review before approving
+  * @adr 013
+  * @adr 019
+  * @adr 036
+diff --git a/packages/ui/src/change/need-model.ts b/packages/ui/src/change/need-model.ts
+new file mode 100644
+index 000000000..e9d193562
+--- /dev/null
++++ b/packages/ui/src/change/need-model.ts
+@@ -0,0 +1,24 @@
++import type { Tone } from '../../../design/react/words.js';
++import type { WebReviewNeed } from '../contracts.js';
++
++/** What each level asks of a person, in words and with a colour. */
++const LEVEL: Readonly<Record<WebReviewNeed['level'], { title: string; tone: Tone }>> = {
++  quick: { title: 'Quick look', tone: 'green' },
++  normal: { title: 'Normal review', tone: 'neutral' },
++  careful: { title: 'Read carefully', tone: 'amber' },
++};
++
++/**
++ * How much review a plan needs, in words. Null when the server does not say it,
++ * or says a level this page does not know.
++ *
++ * @scenario web-inspection: How much review in words
++ * @adr 020
++ */
++export function needWords(
++  need: WebReviewNeed | null | undefined,
++): { title: string; tone: Tone; why: string } | null {
++  const level = need ? LEVEL[need.level] : undefined;
++  if (!need || level === undefined) return null;
++  return { ...level, why: `${need.reasons.join('. ')}.` };
++}
+diff --git a/packages/ui/src/changes/list-model.ts b/packages/ui/src/changes/list-model.ts
+index 84974b585..8509ba89c 100644
+--- a/packages/ui/src/changes/list-model.ts
++++ b/packages/ui/src/changes/list-model.ts
+@@ -1,4 +1,5 @@
+ import type { ChangeSummary } from '../../../design/react/change.js';
++import { needWords } from '../change/need-model.js';
+ import {
+   type ChangePageState,
+   STATE_LABEL,
+@@ -59,6 +60,8 @@ function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: stri
+   // The state already says that a finished change has not landed.
+   const detail = node.nextStep?.state === 'archived' ? null : node.nextStep?.detail;
+   if (open && detail) parts.push(detail);
++  const need = needWords(node.reviewNeed);
++  if (need) parts.unshift(need.title);
+   if (node.rejection) parts.push(node.rejection.reason);
+   const cost = costText(node);
+   if (cost) parts.push(cost);
+@@ -70,6 +73,7 @@ function noteOf(node: WebChangeNode, open: boolean, now: number, timeZone?: stri
+  * One change as a list row. Only an open change has a progress bar.
+  *
+  * @scenario web-inspection: Rows in words
++ * @scenario web-inspection: Review level in a row
+  * @scenario web-inspection: Task steps in a row
+  * @adr 020
+  * @adr 036
+diff --git a/packages/ui/src/contracts.ts b/packages/ui/src/contracts.ts
+index aae4326a7..3a8a8af9f 100644
+--- a/packages/ui/src/contracts.ts
++++ b/packages/ui/src/contracts.ts
+@@ -21,6 +21,7 @@ import type {
+   WebDeltaRequirement,
+   WebGraph,
+   WebReview,
++  WebReviewNeed,
+ } from '../../../src/core/web/web-data.js';
+ import type { WebServerStatus } from '../../../src/core/web/web-site.js';
+ import type { DocsSite } from '../../../src/docs/docs-types.js';
+@@ -45,6 +46,7 @@ export type {
+   WebDeltaRequirement,
+   WebGraph,
+   WebReview,
++  WebReviewNeed,
+   WebServerStatus,
+ };
+ 
+diff --git a/packages/ui/src/home/HomeView.tsx b/packages/ui/src/home/HomeView.tsx
+index f768f2742..246a6169a 100644
+--- a/packages/ui/src/home/HomeView.tsx
++++ b/packages/ui/src/home/HomeView.tsx
+@@ -38,7 +38,7 @@ export function HomeView({
+         id="home-needs-you"
+         title="Needs you"
+         empty="Nothing needs you."
+-        rows={inbox.needsYou.map(needsYouRow)}
++        rows={inbox.needsYou.map((item) => needsYouRow(item, graph))}
+       />
+       <LoopSection {...{ graph, steps, setup, layer }} onLayer={setLayer} />
+       <HomeList
+diff --git a/packages/ui/src/home/rows-model.ts b/packages/ui/src/home/rows-model.ts
+index 0ccccda73..c6a09f69b 100644
+--- a/packages/ui/src/home/rows-model.ts
++++ b/packages/ui/src/home/rows-model.ts
+@@ -1,7 +1,8 @@
+ import type { ChangeSummary } from '../../../design/react/change.js';
+ import { elapsedText } from '../change/format.js';
++import { needWords } from '../change/need-model.js';
+ import { STATE_LABEL, STATE_TONE } from '../change/state-model.js';
+-import type { Inbox } from '../contracts.js';
++import type { Inbox, WebGraph } from '../contracts.js';
+ import { routeToHash } from '../router.js';
+ import { timeWords } from './format.js';
+ import { needsYouStatus } from './labels.js';
+@@ -37,13 +38,16 @@ const STOPPED: Readonly<Record<string, string>> = {
+ };
+ 
+ /** What happened, or what a person can do about it. */
+-function needsYouNote(item: NeedsYouItem): string {
++function needsYouNote(item: NeedsYouItem, graph: WebGraph | null): string {
+   const task = item.task === null ? 'A task' : `Task ${item.task.number}, ${item.task.title},`;
+   switch (item.kind) {
+     case 'planning':
+       return 'It has a brief and no plan yet.';
+-    case 'approval':
+-      return 'Read the plan, then approve it.';
++    case 'approval': {
++      const node = graph?.changes.find(({ id }) => id !== null && id === Number(item.change.id));
++      const need = needWords(node?.reviewNeed);
++      return need ? `${need.title}. ${need.why}` : 'Read the plan, then approve it.';
++    }
+     case 'task-dead':
+       return item.blocked ? `${task} needs: ${item.blocked.need}` : `${task} stopped.`;
+     case 'task-regressed':
+@@ -65,20 +69,22 @@ function needsYouNote(item: NeedsYouItem): string {
+ 
+ /**
+  * One thing that needs a person. An autopilot that stopped before its change
+- * exists has nothing to open, so its row says what to run instead.
++ * exists has nothing to open, so its row says what to run instead. The graph
++ * says how much review a plan needs; without it, the row says what to do.
+  *
++ * @scenario web-inspection: Review level on home
+  * @scenario web-inspection: Needs you
+  * @scenario web-inspection: Stop rows on the home view
+  * @adr 020
+  * @adr 021
+  */
+-export function needsYouRow(item: NeedsYouItem): HomeRow {
++export function needsYouRow(item: NeedsYouItem, graph: WebGraph | null = null): HomeRow {
+   const { label, tone } = needsYouStatus(item.kind);
+   const stopped = item.kind === 'autopilot-stopped' ? item.autopilotStopped : undefined;
+   const nothingToOpen = stopped !== undefined && stopped.change === null;
+   const note = stopped
+     ? `${STOPPED[stopped.reason] ?? stopped.reason}${nothingToOpen ? ` Run ${item.command}` : ''}`
+-    : needsYouNote(item);
++    : needsYouNote(item, graph);
+   return {
+     change: {
+       id: item.change.id,
+diff --git a/src/core/web/web-data-next.ts b/src/core/web/web-data-next.ts
+index e6e3282ef..048702c00 100644
+--- a/src/core/web/web-data-next.ts
++++ b/src/core/web/web-data-next.ts
+@@ -90,3 +90,10 @@ export async function readWebChangeNext(
+   }
+   return { nextStep, planHandoff, autoSteer, planRun };
+ }
++
++/** How much review a plan that waits for approval needs, and why: on a review as `need`, on a graph node as `reviewNeed`. Only Rust osq says it. */
++export interface WebReviewNeed {
++  readonly level: 'quick' | 'normal' | 'careful';
++  /** The facts that say so, the heaviest first. */
++  readonly reasons: readonly string[];
++}
+diff --git a/src/core/web/web-data-types.ts b/src/core/web/web-data-types.ts
+index 2e4ca27e4..977c5113e 100644
+--- a/src/core/web/web-data-types.ts
++++ b/src/core/web/web-data-types.ts
+@@ -4,7 +4,7 @@ import type { NextStep } from '../status/next-step.js';
+ import type { LandView } from '../status/show-land-types.js';
+ import type { SpecDetails } from '../status/show-types.js';
+ import type { TaskStatus } from '../status/state.js';
+-import type { WebAutoSteer, WebPlanHandoff, WebPlanRun } from './web-data-next.js';
++import type { WebAutoSteer, WebPlanHandoff, WebPlanRun, WebReviewNeed } from './web-data-next.js';
+ 
+ /**
+  * Public read-only web documents derived from the current project tree. These
+@@ -96,6 +96,7 @@ export interface WebChangeNode {
+   readonly nextStep?: NextStep | null;
+   /** The automatic planner's record for an active change, as on `WebChange`. */
+   readonly autoSteer?: WebAutoSteer | null;
++  readonly reviewNeed?: WebReviewNeed;
+   readonly attempts: number;
+   readonly execution: WebMetricObservation;
+   readonly planning: WebMetricObservation;
+@@ -200,6 +201,7 @@ export interface WebReview {
+    * review digest. Optional so documents built before this field stay valid.
+    */
+   readonly notices?: ApprovalNotices;
++  readonly need?: WebReviewNeed | null;
+ }
+ 
+ /** One unambiguous change with its proposal, brief, and task detail. */
+diff --git a/src/core/web/web-data.ts b/src/core/web/web-data.ts
+index 1f9f6eb30..2cb88fcaf 100644
+--- a/src/core/web/web-data.ts
++++ b/src/core/web/web-data.ts
+@@ -6,7 +6,7 @@ export { getWebGraph } from './web-data-graph.js';
+ export { getWebChange } from './web-data-change.js';
+ export { WebDataError } from './web-data-types.js';
+ export type { WebDataErrorKind } from './web-data-types.js';
+-export type { WebAutoSteer, WebPlanHandoff } from './web-data-next.js';
++export type { WebAutoSteer, WebPlanHandoff, WebReviewNeed } from './web-data-next.js';
+ export type {
+   LandDisclosure,
+   LandGate,
+diff --git a/tests/ui-review-need.test.tsx b/tests/ui-review-need.test.tsx
+new file mode 100644
+index 000000000..a7bb69591
+--- /dev/null
++++ b/tests/ui-review-need.test.tsx
+@@ -0,0 +1,142 @@
++import assert from 'node:assert/strict';
++import { scenario } from '@matteeh/osq/testing';
++import { createElement } from 'react';
++import { renderToStaticMarkup } from 'react-dom/server';
++import { PageBlock } from '../packages/ui/src/change/PageBlock.js';
++import { needWords } from '../packages/ui/src/change/need-model.js';
++import { changePage } from '../packages/ui/src/change/page-model.js';
++import { changeSummary } from '../packages/ui/src/changes/index.js';
++import type { WebGraph, WebReviewNeed } from '../packages/ui/src/contracts.js';
++import { needsYouRow } from '../packages/ui/src/home/index.js';
++import { next, webChange, webReview } from './ui-change-support.js';
++
++const plain = (cell: string): string => cell.replaceAll('`', '');
++
++const QUICK: WebReviewNeed = { level: 'quick', reasons: ['Only 1 task and 1 requirement'] };
++const CAREFUL: WebReviewNeed = {
++  level: 'careful',
++  reasons: ['Removes 1 requirement', 'Has 3 tasks'],
++};
++
++const nothing = { cost: null, costCoverage: { reported: 0, total: 0 }, tokens: [], durations: [] };
++const observation = { ...nothing, firstAttemptPass: { reported: 0, total: 0 } };
++
++const node = (reviewNeed?: WebReviewNeed): WebGraph['changes'][number] => ({
++  kind: 'change',
++  folderKey: '007-prices',
++  id: 7,
++  slug: 'prices',
++  title: 'Prices',
++  state: 'active',
++  created: null,
++  approved: null,
++  landed: null,
++  rejection: null,
++  planner: null,
++  taskCount: 1,
++  nextStep: { state: 'ready-for-approval', command: null, detail: null },
++  attempts: 0,
++  execution: observation,
++  planning: observation,
++  ...(reviewNeed && { reviewNeed }),
++});
++
++scenario(
++  'web-inspection',
++  'How much review in words',
++  { covers: needWords },
++  async ({ run, each, then }) => {
++    await each('it says:', (row) => {
++      const level = plain(row.level) as WebReviewNeed['level'];
++      const words = run({ level, reasons: ['One', 'Two'] });
++      assert.deepEqual(
++        [words?.title, words?.tone, words?.why],
++        [plain(row.words), plain(row.tone), 'One. Two.'],
++      );
++    });
++    await then('without a level, and with one the page does not know, it says nothing', () => {
++      assert.equal(run(undefined), null);
++      assert.equal(run(null), null);
++      assert.equal(run({ level: 'later' as 'quick', reasons: [] }), null);
++    });
++  },
++);
++
++scenario(
++  'web-inspection',
++  'How much review before approving',
++  { covers: PageBlock },
++  async ({ run, then }) => {
++    const block = (need?: WebReviewNeed): string => {
++      const change = webChange({
++        ...next('ready-for-approval'),
++        review: { ...webReview(), ...(need && { need }) },
++      });
++      const page = changePage(change);
++      return renderToStaticMarkup(
++        createElement(run, { change, page, onOpenNotice: () => undefined }),
++      );
++    };
++    await then(
++      'the block starts with `Read carefully` and `Removes 1 requirement. Has 3 tasks.`, before the notices',
++      () => {
++        const html = block(CAREFUL);
++        const places = [
++          'Read carefully',
++          'Removes 1 requirement. Has 3 tasks.',
++          'Nothing unusual',
++        ].map((text) => html.indexOf(text));
++        assert.ok(places.every((place) => place >= 0));
++        assert.deepEqual(
++          places,
++          [...places].sort((a, b) => a - b),
++        );
++      },
++    );
++    await then('without a level it starts with the notices', () => {
++      assert.doesNotMatch(block(), /Quick look|Normal review|Read carefully/);
++    });
++  },
++);
++
++scenario('web-inspection', 'Review level in a row', { covers: changeSummary }, async (test) => {
++  await test.then('its note is `Quick look · 0 of 1 task done`', () =>
++    assert.equal(test.run(node(QUICK)).note, 'Quick look · 0 of 1 task done'),
++  );
++  await test.then('without a level it is `0 of 1 task done`', () =>
++    assert.equal(test.run(node()).note, '0 of 1 task done'),
++  );
++});
++
++scenario(
++  'web-inspection',
++  'Review level on home',
++  { covers: needsYouRow },
++  async ({ run, then }) => {
++    const item = {
++      kind: 'approval',
++      change: { id: '007', title: 'Prices' },
++      task: null,
++      command: 'osq approve 007',
++    } as unknown as Parameters<typeof needsYouRow>[0];
++    const graph = (need?: WebReviewNeed): WebGraph => ({
++      capabilities: [],
++      changes: [node(need)],
++      edges: [],
++    });
++    await then('its row says `Quick look. Only 1 task and 1 requirement.`', () =>
++      assert.equal(
++        run(item, graph(QUICK)).change.note,
++        'Quick look. Only 1 task and 1 requirement.',
++      ),
++    );
++    await then(
++      'it says `Read the plan, then approve it.` before the graph has loaded and without a level',
++      () => {
++        for (const known of [null, graph()]) {
++          assert.equal(run(item, known).change.note, 'Read the plan, then approve it.');
++        }
++      },
++    );
++  },
++);

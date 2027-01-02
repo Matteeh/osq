@@ -38,7 +38,7 @@ export function HomeView({
         id="home-needs-you"
         title="Needs you"
         empty="Nothing needs you."
-        rows={inbox.needsYou.map(needsYouRow)}
+        rows={inbox.needsYou.map((item) => needsYouRow(item, graph))}
       />
       <LoopSection {...{ graph, steps, setup, layer }} onLayer={setLayer} />
       <HomeList

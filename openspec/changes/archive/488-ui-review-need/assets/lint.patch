@@ -1,0 +1,13 @@
+--- a/tests/rust-mutants-memory.test.ts
++++ b/tests/rust-mutants-memory.test.ts
+@@ -24,8 +24,8 @@
+     fs.writeFileSync(path.join(dir, 'cargo'), CARGO_STUB, { mode: 0o755 });
+     const env: NodeJS.ProcessEnv = { ...process.env };
+     env.PATH = `${dir}${path.delimiter}${env.PATH ?? ''}`;
+-    delete env.OSQ_MUTANTS_MEMORY_KB;
+-    if (limit !== undefined) env.OSQ_MUTANTS_MEMORY_KB = limit;
++    // An undefined setting is left out of the child's environment.
++    env.OSQ_MUTANTS_MEMORY_KB = limit;
+     const result = spawnSync('sh', ['-c', command], { cwd: repoRoot, env, encoding: 'utf8' });
+     return { code: result.status, out: result.stdout.trim(), err: result.stderr };
+   } finally {

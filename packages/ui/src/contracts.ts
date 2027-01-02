@@ -21,6 +21,7 @@ import type {
   WebDeltaRequirement,
   WebGraph,
   WebReview,
+  WebReviewNeed,
 } from '../../../src/core/web/web-data.js';
 import type { WebServerStatus } from '../../../src/core/web/web-site.js';
 import type { DocsSite } from '../../../src/docs/docs-types.js';
@@ -45,6 +46,7 @@ export type {
   WebDeltaRequirement,
   WebGraph,
   WebReview,
+  WebReviewNeed,
   WebServerStatus,
 };
 
