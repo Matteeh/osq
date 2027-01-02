@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use osq_core::{Feature, Invocation};
 use osq_feature_plan::PlanFeature;
@@ -21,12 +22,23 @@ const LAST_KEPT_AT: &str = "2026-10-21T16:00:00.000Z";
 /// The marker before the record and the sections after it.
 const MARKER: &str = "\n\n## This repository's record";
 
-/// The repository root, three folders above this crate.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../..")
-        .canonicalize()
-        .expect("the repository root exists")
+/// A copy of this repository's history at one commit, from
+/// `scripts/archive-corpus.sh`.
+fn corpus_root() -> PathBuf {
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../scripts/archive-corpus.sh"
+    );
+    let run = Command::new("sh")
+        .args([script, env!("CARGO_TARGET_TMPDIR")])
+        .output()
+        .expect("run the corpus script");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
 }
 
 /// Creates a fresh scratch root for the corpus run.
@@ -139,13 +151,13 @@ fn assert_same(actual: &str, expected: &str) {
     );
 }
 
-/// Proves "Golden archive sections" over the live archive up to change 251.
+/// Proves "Golden archive sections" over the archive copy up to change 251.
 ///
 /// Covers: rust-plan/golden-archive-sections
 #[test]
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 fn golden_archive_sections() {
-    let source = repository_root();
+    let source = corpus_root();
     let root = scratch();
     link_archives(&source, &root);
     link_manual(&source, &root);

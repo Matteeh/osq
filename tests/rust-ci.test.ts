@@ -118,14 +118,16 @@ describe('rust-core: Rust CI runs the mutation check', () => {
     assert.ok(stepRunning('cargo', VERIFY_RUST), `the cargo job must run ${VERIFY_RUST}`);
   });
 
-  it('checks the mutants job out with fetch-depth 0', () => {
-    const checkout = stepUsing('mutants', CHECKOUT);
-    assert.equal(
-      String(checkout.with?.['fetch-depth']),
-      '0',
-      'the mutants checkout must fetch the full history',
-    );
-  });
+  for (const job of ['mutants', 'cargo']) {
+    it(`checks the ${job} job out with fetch-depth 0`, () => {
+      const checkout = stepUsing(job, CHECKOUT);
+      assert.equal(
+        String(checkout.with?.['fetch-depth']),
+        '0',
+        `the ${job} checkout must fetch the full history`,
+      );
+    });
+  }
 
   it('sets up the toolchain and cache and installs cargo-mutants 27.1.0', () => {
     for (const job of ['cargo', 'mutants'] as const) {

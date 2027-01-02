@@ -893,7 +893,9 @@ with `OSQ_HARNESS` unset, builds the whole text of `osq.toml` from it, and
 fails when the committed file differs by a byte. It SHALL also fail when
 `osq.config.ts` holds a setting that is neither in the table nor in the list,
 naming the setting by its dotted path, so a new setting is either given to
-Rust or listed. The value of a listed setting is not compared.
+Rust or listed. The value of a listed setting is not compared. A `[state]`
+table at the end of the file, where `osq import` says to add it, SHALL be left
+out of the comparison, since TypeScript has no such setting.
 
 #### Scenario: Own config files agree
 - **WHEN** the test builds the text of `osq.toml` from the default export of `osq.config.ts`, read with `OSQ_HARNESS` unset
@@ -921,6 +923,10 @@ Rust or listed. The value of a listed setting is not compared.
 #### Scenario: Rust reads the repository's file
 - **WHEN** a corpus test reads the repository root's `osq.toml` with `load_config`
 - **THEN** the file exists, the result is `Ok`, and its `max_concurrency` is 3
+
+#### Scenario: A state table in the own config
+- **WHEN** the built text is followed by a `[state]` table, by nothing, or by that table while another line is changed
+- **THEN** the first two agree with the built text and the last does not
 
 ### Requirement: Named planner
 `Config.planner_named: bool` SHALL be `true` exactly when `osq.toml` holds a

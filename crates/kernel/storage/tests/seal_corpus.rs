@@ -4,9 +4,11 @@
 //! outside this crate, so it carries the corpus ignore and runs under
 //! `scripts/verify-rust.sh --include-ignored`.
 
-use std::fs;
-use std::path::{Path, PathBuf};
+mod corpus_copy;
 
+use std::fs;
+
+use corpus_copy::corpus_root;
 use osq_kernel_storage::change_folder_seal;
 
 /// The 25 changes whose seal differs from their marker: change 028 rewrote
@@ -15,22 +17,13 @@ const REWRITTEN: [u32; 25] = [
     2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
 ];
 
-/// The repository root, three folders above the storage manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/storage")
-        .to_path_buf()
-}
-
 /// Proves the folders whose seal differs from their marker are exactly the rewritten ones.
 ///
 /// Covers: rust-storage/archived-changes-keep-their-seals
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn archived_changes_keep_their_seals() {
-    let archive = repository_root().join("openspec/changes/archive");
+    let archive = corpus_root().join("openspec/changes/archive");
     let mut differing = Vec::new();
     let mut checked = 0;
     for entry in fs::read_dir(&archive).unwrap() {

@@ -2,8 +2,28 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use osq_core::{event_line, parse_event_line};
+
+/// A copy of this repository's history at one commit, from
+/// `scripts/archive-corpus.sh`.
+fn corpus_root() -> PathBuf {
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../scripts/archive-corpus.sh"
+    );
+    let run = Command::new("sh")
+        .args([script, env!("CARGO_TARGET_TMPDIR")])
+        .output()
+        .expect("run the corpus script");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
+}
 
 /// Proves every archived event line parses and writes back the same value.
 ///
@@ -11,7 +31,7 @@ use osq_core::{event_line, parse_event_line};
 #[ignore = "corpus test: reads every archived event line"]
 #[test]
 fn archived_event_logs_round_trip() {
-    let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../openspec/changes/archive");
+    let archive = corpus_root().join("openspec/changes/archive");
     let mut files = archived_event_files(&archive);
     files.sort();
     assert!(

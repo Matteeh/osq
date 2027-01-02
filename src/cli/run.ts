@@ -5,6 +5,7 @@ import { processStderr, processStdout } from './command-inputs.js';
 import { createProgram, resolvePackageVersion } from './index.js';
 import { forwardProgram } from './remote-client.js';
 import { readServerSetting } from './remote-transport.js';
+import { refuseStateDatabase } from './state-database.js';
 
 /**
  * Parse the command line and run the selected command. A `CommandError` is
@@ -16,6 +17,7 @@ import { readServerSetting } from './remote-transport.js';
  * @scenario cli-foundation: Same command from a laptop
  * @scenario cli-foundation: Local-only commands name the alternative
  * @scenario cli-foundation: Server values
+ * @scenario cli-foundation: A project on a database
  * @scenario cli-foundation: Doctor below the repository root with git on
  * @scenario version-control: Commands below the root with git on
  * @adr 014
@@ -25,6 +27,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
   try {
     const server = readServerSetting(process.env);
     if (server !== null) forwardProgram(program, server);
+    else program.hook('preAction', () => refuseStateDatabase(process.cwd()));
     await program.parseAsync(argv);
   } catch (error) {
     if (error instanceof CommandError) {

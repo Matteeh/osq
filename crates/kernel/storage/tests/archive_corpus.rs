@@ -12,9 +12,12 @@
 //! `f64::from_str`, which is correctly rounded, while `serde_json`'s default
 //! parser is one unit in the last place off for some 17-digit decimals.
 
-use std::path::{Path, PathBuf};
+mod corpus_copy;
+
+use std::path::Path;
 use std::sync::OnceLock;
 
+use corpus_copy::corpus_root;
 use osq_core::TaskStatus;
 use osq_kernel_storage::{ChangeSnapshot, read_archive, write_read_model};
 use rusqlite::Connection;
@@ -60,19 +63,10 @@ const TABLES: [(&str, &str, &[&str]); 3] = [
     ),
 ];
 
-/// The repository root, three folders above the storage manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/storage")
-        .to_path_buf()
-}
-
 /// The archive's snapshots, read once for every test of this binary.
 fn snapshots() -> &'static [ChangeSnapshot] {
     static SNAPSHOTS: OnceLock<Vec<ChangeSnapshot>> = OnceLock::new();
-    SNAPSHOTS.get_or_init(|| read_archive(&repository_root()).expect("the archive reads"))
+    SNAPSHOTS.get_or_init(|| read_archive(&corpus_root()).expect("the archive reads"))
 }
 
 /// The change number a snapshot's folder leads with, or `None`.
@@ -83,7 +77,7 @@ fn number(snapshot: &ChangeSnapshot) -> Option<u32> {
 /// Proves every archived fold matches its done markers and archive events.
 ///
 /// Covers: rust-storage/archived-changes-replay
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn archived_changes_replay() {
     let snapshots = snapshots();
@@ -126,7 +120,7 @@ fn check_fold_matches_markers(snapshot: &ChangeSnapshot, failures: &mut Vec<Stri
 /// Proves the rows of the three tables equal TypeScript's for 014 to 209.
 ///
 /// Covers: rust-storage/golden-rows
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn golden_rows() {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("archive_golden.sqlite");

@@ -1,20 +1,31 @@
 //! Corpus test: replaying this repository's archive gives its living specs.
 //!
-//! It reads the live archive, living specs and event files, so it is a corpus
+//! It reads the archive copy, living specs and event files, so it is a corpus
 //! test (rust-core "Corpus tests"): each test carries the corpus ignore, runs
 //! under `scripts/verify-rust.sh`, and cargo-mutants leaves it out.
 
 use osq_kernel_specs::merge_change;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
-/// The repository root, three folders above this crate's manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/specs")
-        .to_path_buf()
+/// A copy of this repository's history at one commit, from
+/// `scripts/archive-corpus.sh`.
+fn corpus_root() -> PathBuf {
+    let script = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../scripts/archive-corpus.sh"
+    );
+    let run = Command::new("sh")
+        .args([script, env!("CARGO_TARGET_TMPDIR")])
+        .output()
+        .expect("run the corpus script");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
 }
 
 /// The last `archived` timestamp of one change folder, when it recorded one.
@@ -170,10 +181,10 @@ fn compare_capability(root: &Path, scratch: &Path, capability: &str) -> Option<S
 }
 
 /// Covers: rust-specs/living-specs-replay
-#[ignore = "corpus test: reads the live archive and living specs"]
+#[ignore = "corpus test: reads the archive copy and living specs"]
 #[test]
 fn archive_replays_living_specs() {
-    let root = repository_root();
+    let root = corpus_root();
     let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("replay-specs");
     let _ = std::fs::remove_dir_all(&scratch);
     std::fs::create_dir_all(&scratch).expect("the scratch folder creates");

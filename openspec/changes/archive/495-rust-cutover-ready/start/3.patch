@@ -1,0 +1,135 @@
+diff --git a/src/cli/run.ts b/src/cli/run.ts
+index 74317a193..ed71188cc 100644
+--- a/src/cli/run.ts
++++ b/src/cli/run.ts
+@@ -5,6 +5,7 @@ import { processStderr, processStdout } from './command-inputs.js';
+ import { createProgram, resolvePackageVersion } from './index.js';
+ import { forwardProgram } from './remote-client.js';
+ import { readServerSetting } from './remote-transport.js';
++import { refuseStateDatabase } from './state-database.js';
+ 
+ /**
+  * Parse the command line and run the selected command. A `CommandError` is
+@@ -16,6 +17,7 @@ import { readServerSetting } from './remote-transport.js';
+  * @scenario cli-foundation: Same command from a laptop
+  * @scenario cli-foundation: Local-only commands name the alternative
+  * @scenario cli-foundation: Server values
++ * @scenario cli-foundation: A project on a database
+  * @scenario cli-foundation: Doctor below the repository root with git on
+  * @scenario version-control: Commands below the root with git on
+  * @adr 014
+@@ -25,6 +27,7 @@ export async function runCli(argv: readonly string[]): Promise<void> {
+   try {
+     const server = readServerSetting(process.env);
+     if (server !== null) forwardProgram(program, server);
++    else program.hook('preAction', () => refuseStateDatabase(process.cwd()));
+     await program.parseAsync(argv);
+   } catch (error) {
+     if (error instanceof CommandError) {
+diff --git a/src/cli/state-database.ts b/src/cli/state-database.ts
+new file mode 100644
+index 000000000..9da91d7b1
+--- /dev/null
++++ b/src/cli/state-database.ts
+@@ -0,0 +1,26 @@
++import fs from 'node:fs/promises';
++import path from 'node:path';
++import { CommandError } from './command-error.js';
++
++/** What a command of this osq says in a project it cannot read. */
++const REFUSAL =
++  "this project's state is in a database, which the TypeScript osq cannot read; use the Rust osq";
++
++/** Whether the text of an `osq.toml` has a `[state]` table that names a database. */
++function namesDatabase(toml: string): boolean {
++  const state = toml.split(/^\[state\][ \t]*$/m)[1] ?? '';
++  const table = state.split(/^\[/m)[0] ?? '';
++  return /^[ \t]*database[ \t]*=/m.test(table);
++}
++
++/**
++ * Refuse a command in a project whose state is in a database. Reading
++ * files there would show an empty project, and writing them would make a
++ * second truth.
++ * @scenario cli-foundation: A project on a database
++ * @adr 035
++ */
++export async function refuseStateDatabase(projectRoot: string): Promise<void> {
++  const toml = await fs.readFile(path.join(projectRoot, 'osq.toml'), 'utf8').catch(() => '');
++  if (namesDatabase(toml)) throw new CommandError(REFUSAL);
++}
+diff --git a/tests/state-database-refusal.test.ts b/tests/state-database-refusal.test.ts
+new file mode 100644
+index 000000000..35f894926
+--- /dev/null
++++ b/tests/state-database-refusal.test.ts
+@@ -0,0 +1,69 @@
++import assert from 'node:assert/strict';
++import fs from 'node:fs/promises';
++import os from 'node:os';
++import path from 'node:path';
++import { after, describe, it } from 'node:test';
++import { runCli } from '../src/cli/run.js';
++import { refuseStateDatabase } from '../src/cli/state-database.js';
++
++const root = await fs.mkdtemp(path.join(os.tmpdir(), 'osq-state-database-'));
++after(() => fs.rm(root, { recursive: true, force: true }));
++
++const REFUSAL =
++  "this project's state is in a database, which the TypeScript osq cannot read; use the Rust osq";
++
++/** Make a project whose `osq.toml` holds `toml`, or that has none. */
++async function project(name: string, toml: string | undefined): Promise<string> {
++  const folder = path.join(root, name);
++  await fs.mkdir(folder);
++  if (toml !== undefined) await fs.writeFile(path.join(folder, 'osq.toml'), toml);
++  return folder;
++}
++
++describe('cli-foundation: A project on a database', () => {
++  const rows = [
++    {
++      name: 'a database',
++      toml: '[land]\ndefault = "auto"\n\n[state]\ndatabase = "osq-1"\n',
++      refused: true,
++    },
++    { name: 'no file', toml: undefined, refused: false },
++    { name: 'no state table', toml: '[vcs]\nenabled = true\n', refused: false },
++    {
++      name: 'a state table without one',
++      toml: '[state]\nkeepBackups = 2\n\n[x]\ndatabase = "a"\n',
++      refused: false,
++    },
++    { name: 'the line as a comment', toml: '[state]\n# database = "osq-1"\n', refused: false },
++  ] as const;
++
++  for (const row of rows) {
++    it(`${row.refused ? 'refuses' : 'accepts'} a project with ${row.name}`, async () => {
++      const check = refuseStateDatabase(await project(row.name, row.toml));
++      if (row.refused) await assert.rejects(check, { message: REFUSAL });
++      else await check;
++    });
++  }
++
++  it('refuses before a local command does anything', async (context) => {
++    const folder = await project('command', '[state]\ndatabase = "osq-1"\n');
++    const printed: string[] = [];
++    context.mock.method(process.stderr, 'write', (text: string) => printed.push(text) > 0);
++    const before = { folder: process.cwd(), server: process.env.OSQ_SERVER };
++    Reflect.deleteProperty(process.env, 'OSQ_SERVER');
++    process.chdir(folder);
++    try {
++      for (const command of [['status'], ['new', 'a-change'], []]) {
++        printed.length = 0;
++        await runCli(['node', 'osq', ...command]);
++        assert.equal(process.exitCode, 1, `osq ${command.join(' ')}`);
++        assert.equal(printed.join(''), `${REFUSAL}\n`);
++        process.exitCode = undefined;
++      }
++    } finally {
++      process.chdir(before.folder);
++      if (before.server !== undefined) process.env.OSQ_SERVER = before.server;
++    }
++    assert.deepEqual(await fs.readdir(folder), ['osq.toml']);
++  });
++});

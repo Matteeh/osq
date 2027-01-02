@@ -1,13 +1,16 @@
 //! Compares this repository's `requirements` and `task_outcomes` tables with
 //! TypeScript's golden rows. A corpus test (rust-core "Corpus tests"): it reads
-//! the live archive, so cargo-mutants leaves it out.
+//! the archive copy, so cargo-mutants leaves it out.
 //! `tests/read_model_specs.rs` and `tests/read_model_specs_cases.rs` are its
 //! fast counterparts.
+
+mod corpus_copy;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use corpus_copy::corpus_root;
 use osq_kernel_specs::CapabilityOwnership;
 use osq_kernel_storage::{
     ChangeSnapshot, Location, read_history, write_read_model, write_task_outcomes,
@@ -52,15 +55,6 @@ const TABLES: [Table; 2] = [
     },
 ];
 
-/// The repository root, three folders above the storage manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/storage")
-        .to_path_buf()
-}
-
 /// The path the read model is built at, under the target's temp directory.
 fn database_path() -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join("specs_corpus.sqlite")
@@ -78,7 +72,7 @@ fn build_once() {
     static BUILT: OnceLock<()> = OnceLock::new();
     BUILT.get_or_init(|| {
         let path = database_path();
-        let snapshots: Vec<ChangeSnapshot> = read_history(&repository_root())
+        let snapshots: Vec<ChangeSnapshot> = read_history(&corpus_root())
             .expect("the history reads")
             .into_iter()
             .filter(covered)
@@ -126,7 +120,7 @@ fn read_ownership() -> Vec<CapabilityOwnership> {
 /// Proves both tables equal TypeScript's golden rows, row by row.
 ///
 /// Covers: rust-storage/golden-spec-table-rows
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn golden_spec_table_rows() {
     build_once();

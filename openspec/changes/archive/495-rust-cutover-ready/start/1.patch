@@ -1,0 +1,695 @@
+diff --git a/.github/workflows/rust.yml b/.github/workflows/rust.yml
+index e76a5baa4..9ee29ed6f 100644
+--- a/.github/workflows/rust.yml
++++ b/.github/workflows/rust.yml
+@@ -13,6 +13,8 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
+ 
+       - name: Install the pinned toolchain
+         run: rustup toolchain install
+diff --git a/crates/core/tests/event_corpus.rs b/crates/core/tests/event_corpus.rs
+index d20138a7c..a9101ccf9 100644
+--- a/crates/core/tests/event_corpus.rs
++++ b/crates/core/tests/event_corpus.rs
+@@ -2,16 +2,36 @@
+ 
+ use std::fs;
+ use std::path::{Path, PathBuf};
++use std::process::Command;
+ 
+ use osq_core::{event_line, parse_event_line};
+ 
++/// A copy of this repository's history at one commit, from
++/// `scripts/archive-corpus.sh`.
++fn corpus_root() -> PathBuf {
++    let script = concat!(
++        env!("CARGO_MANIFEST_DIR"),
++        "/../../scripts/archive-corpus.sh"
++    );
++    let run = Command::new("sh")
++        .args([script, env!("CARGO_TARGET_TMPDIR")])
++        .output()
++        .expect("run the corpus script");
++    assert!(
++        run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
++}
++
+ /// Proves every archived event line parses and writes back the same value.
+ ///
+ /// Covers: rust-core/archived-event-logs-round-trip
+ #[ignore = "corpus test: reads every archived event line"]
+ #[test]
+ fn archived_event_logs_round_trip() {
+-    let archive = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../openspec/changes/archive");
++    let archive = corpus_root().join("openspec/changes/archive");
+     let mut files = archived_event_files(&archive);
+     files.sort();
+     assert!(
+diff --git a/crates/features/plan/tests/prompt_sections_corpus.rs b/crates/features/plan/tests/prompt_sections_corpus.rs
+index 59f5c3beb..004c75e9f 100644
+--- a/crates/features/plan/tests/prompt_sections_corpus.rs
++++ b/crates/features/plan/tests/prompt_sections_corpus.rs
+@@ -2,6 +2,7 @@
+ 
+ use std::fs;
+ use std::path::{Path, PathBuf};
++use std::process::Command;
+ 
+ use osq_core::{Feature, Invocation};
+ use osq_feature_plan::PlanFeature;
+@@ -21,12 +22,23 @@ const LAST_KEPT_AT: &str = "2026-10-21T16:00:00.000Z";
+ /// The marker before the record and the sections after it.
+ const MARKER: &str = "\n\n## This repository's record";
+ 
+-/// The repository root, three folders above this crate.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .join("../../..")
+-        .canonicalize()
+-        .expect("the repository root exists")
++/// A copy of this repository's history at one commit, from
++/// `scripts/archive-corpus.sh`.
++fn corpus_root() -> PathBuf {
++    let script = concat!(
++        env!("CARGO_MANIFEST_DIR"),
++        "/../../../scripts/archive-corpus.sh"
++    );
++    let run = Command::new("sh")
++        .args([script, env!("CARGO_TARGET_TMPDIR")])
++        .output()
++        .expect("run the corpus script");
++    assert!(
++        run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
+ }
+ 
+ /// Creates a fresh scratch root for the corpus run.
+@@ -139,13 +151,13 @@ fn assert_same(actual: &str, expected: &str) {
+     );
+ }
+ 
+-/// Proves "Golden archive sections" over the live archive up to change 251.
++/// Proves "Golden archive sections" over the archive copy up to change 251.
+ ///
+ /// Covers: rust-plan/golden-archive-sections
+ #[test]
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ fn golden_archive_sections() {
+-    let source = repository_root();
++    let source = corpus_root();
+     let root = scratch();
+     link_archives(&source, &root);
+     link_manual(&source, &root);
+diff --git a/crates/kernel/specs/tests/replay_corpus.rs b/crates/kernel/specs/tests/replay_corpus.rs
+index e5a0c1668..8aa0265e3 100644
+--- a/crates/kernel/specs/tests/replay_corpus.rs
++++ b/crates/kernel/specs/tests/replay_corpus.rs
+@@ -1,20 +1,31 @@
+ //! Corpus test: replaying this repository's archive gives its living specs.
+ //!
+-//! It reads the live archive, living specs and event files, so it is a corpus
++//! It reads the archive copy, living specs and event files, so it is a corpus
+ //! test (rust-core "Corpus tests"): each test carries the corpus ignore, runs
+ //! under `scripts/verify-rust.sh`, and cargo-mutants leaves it out.
+ 
+ use osq_kernel_specs::merge_change;
+ use std::collections::BTreeSet;
+ use std::path::{Path, PathBuf};
+-
+-/// The repository root, three folders above this crate's manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/specs")
+-        .to_path_buf()
++use std::process::Command;
++
++/// A copy of this repository's history at one commit, from
++/// `scripts/archive-corpus.sh`.
++fn corpus_root() -> PathBuf {
++    let script = concat!(
++        env!("CARGO_MANIFEST_DIR"),
++        "/../../../scripts/archive-corpus.sh"
++    );
++    let run = Command::new("sh")
++        .args([script, env!("CARGO_TARGET_TMPDIR")])
++        .output()
++        .expect("run the corpus script");
++    assert!(
++        run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
+ }
+ 
+ /// The last `archived` timestamp of one change folder, when it recorded one.
+@@ -170,10 +181,10 @@ fn compare_capability(root: &Path, scratch: &Path, capability: &str) -> Option<S
+ }
+ 
+ /// Covers: rust-specs/living-specs-replay
+-#[ignore = "corpus test: reads the live archive and living specs"]
++#[ignore = "corpus test: reads the archive copy and living specs"]
+ #[test]
+ fn archive_replays_living_specs() {
+-    let root = repository_root();
++    let root = corpus_root();
+     let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("replay-specs");
+     let _ = std::fs::remove_dir_all(&scratch);
+     std::fs::create_dir_all(&scratch).expect("the scratch folder creates");
+diff --git a/crates/kernel/storage/tests/archive_corpus.rs b/crates/kernel/storage/tests/archive_corpus.rs
+index 269f445f8..c10348fe9 100644
+--- a/crates/kernel/storage/tests/archive_corpus.rs
++++ b/crates/kernel/storage/tests/archive_corpus.rs
+@@ -12,9 +12,12 @@
+ //! `f64::from_str`, which is correctly rounded, while `serde_json`'s default
+ //! parser is one unit in the last place off for some 17-digit decimals.
+ 
+-use std::path::{Path, PathBuf};
++mod corpus_copy;
++
++use std::path::Path;
+ use std::sync::OnceLock;
+ 
++use corpus_copy::corpus_root;
+ use osq_core::TaskStatus;
+ use osq_kernel_storage::{ChangeSnapshot, read_archive, write_read_model};
+ use rusqlite::Connection;
+@@ -60,19 +63,10 @@ const TABLES: [(&str, &str, &[&str]); 3] = [
+     ),
+ ];
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+ /// The archive's snapshots, read once for every test of this binary.
+ fn snapshots() -> &'static [ChangeSnapshot] {
+     static SNAPSHOTS: OnceLock<Vec<ChangeSnapshot>> = OnceLock::new();
+-    SNAPSHOTS.get_or_init(|| read_archive(&repository_root()).expect("the archive reads"))
++    SNAPSHOTS.get_or_init(|| read_archive(&corpus_root()).expect("the archive reads"))
+ }
+ 
+ /// The change number a snapshot's folder leads with, or `None`.
+@@ -83,7 +77,7 @@ fn number(snapshot: &ChangeSnapshot) -> Option<u32> {
+ /// Proves every archived fold matches its done markers and archive events.
+ ///
+ /// Covers: rust-storage/archived-changes-replay
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn archived_changes_replay() {
+     let snapshots = snapshots();
+@@ -126,7 +120,7 @@ fn check_fold_matches_markers(snapshot: &ChangeSnapshot, failures: &mut Vec<Stri
+ /// Proves the rows of the three tables equal TypeScript's for 014 to 209.
+ ///
+ /// Covers: rust-storage/golden-rows
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn golden_rows() {
+     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join("archive_golden.sqlite");
+diff --git a/crates/kernel/storage/tests/corpus_copy/mod.rs b/crates/kernel/storage/tests/corpus_copy/mod.rs
+new file mode 100644
+index 000000000..558e2d93c
+--- /dev/null
++++ b/crates/kernel/storage/tests/corpus_copy/mod.rs
+@@ -0,0 +1,23 @@
++//! The copy of this repository's history that the corpus tests read.
++
++use std::path::PathBuf;
++use std::process::Command;
++
++/// A copy of this repository's history at one commit, from
++/// `scripts/archive-corpus.sh`.
++pub fn corpus_root() -> PathBuf {
++    let script = concat!(
++        env!("CARGO_MANIFEST_DIR"),
++        "/../../../scripts/archive-corpus.sh"
++    );
++    let run = Command::new("sh")
++        .args([script, env!("CARGO_TARGET_TMPDIR")])
++        .output()
++        .expect("run the corpus script");
++    assert!(
++        run.status.success(),
++        "{}",
++        String::from_utf8_lossy(&run.stderr)
++    );
++    PathBuf::from(String::from_utf8_lossy(&run.stdout).trim_end())
++}
+diff --git a/crates/kernel/storage/tests/files_corpus.rs b/crates/kernel/storage/tests/files_corpus.rs
+index bc59d134a..b32026be8 100644
+--- a/crates/kernel/storage/tests/files_corpus.rs
++++ b/crates/kernel/storage/tests/files_corpus.rs
+@@ -1,14 +1,17 @@
+ //! Compares this repository's `disclosures` table with TypeScript's golden rows.
+ //!
+-//! A corpus test (rust-core "Corpus tests"): it reads the live archive outside
++//! A corpus test (rust-core "Corpus tests"): it reads the archive copy outside
+ //! this crate, so it carries the corpus ignore, runs under
+ //! `scripts/verify-rust.sh --include-ignored`, and cargo-mutants leaves it out.
+ //! `tests/read_model_files.rs` is its fast fixture counterpart.
+ 
++mod corpus_copy;
++
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ use std::sync::OnceLock;
+ 
++use corpus_copy::corpus_root;
+ use osq_kernel_storage::build_read_model;
+ use rusqlite::Connection;
+ use rusqlite::types::Value;
+@@ -23,15 +26,6 @@ const LAST_GOLDEN: u32 = 209;
+ /// The number of rows `disclosures.json` holds.
+ const GOLDEN_ROWS: usize = 661;
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+ /// The path the read model is built at, under the target's temp directory.
+ fn database_path() -> PathBuf {
+     Path::new(env!("CARGO_TARGET_TMPDIR")).join("files_corpus.sqlite")
+@@ -41,7 +35,7 @@ fn database_path() -> PathBuf {
+ fn build_once() {
+     static BUILT: OnceLock<()> = OnceLock::new();
+     BUILT.get_or_init(|| {
+-        build_read_model(&repository_root(), &database_path())
++        build_read_model(&corpus_root(), &database_path())
+             .expect("the read model builds from the archive");
+     });
+ }
+@@ -49,7 +43,7 @@ fn build_once() {
+ /// Proves the covered `disclosures` rows equal TypeScript's golden rows.
+ ///
+ /// Covers: rust-storage/golden-disclosure-rows
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn golden_disclosure_rows() {
+     build_once();
+diff --git a/crates/kernel/storage/tests/history_corpus.rs b/crates/kernel/storage/tests/history_corpus.rs
+index 50cfeb70c..51bd3a9a6 100644
+--- a/crates/kernel/storage/tests/history_corpus.rs
++++ b/crates/kernel/storage/tests/history_corpus.rs
+@@ -1,6 +1,6 @@
+ //! Compares this repository's nine event tables with TypeScript's golden rows.
+ //!
+-//! A corpus test (rust-core "Corpus tests"): it reads the live archive outside
++//! A corpus test (rust-core "Corpus tests"): it reads the archive copy outside
+ //! this crate, so it carries the corpus ignore, runs under
+ //! `scripts/verify-rust.sh --include-ignored`, and cargo-mutants leaves it out.
+ //! `tests/read_model_history.rs` is its fast fixture counterpart.
+@@ -10,9 +10,12 @@
+ //! `f64::from_str`, which is correctly rounded, while `serde_json`'s default
+ //! parser is one unit in the last place off for some 17-digit decimals.
+ 
++mod corpus_copy;
++
+ use std::path::{Path, PathBuf};
+ use std::sync::OnceLock;
+ 
++use corpus_copy::corpus_root;
+ use osq_kernel_storage::build_read_model;
+ use rusqlite::Connection;
+ use rusqlite::types::Value;
+@@ -76,15 +79,6 @@ const TABLES: [Table; 9] = [
+     ),
+ ];
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+ /// The path the read model is built at, under the target's temp directory.
+ fn database_path() -> PathBuf {
+     Path::new(env!("CARGO_TARGET_TMPDIR")).join("history_corpus.sqlite")
+@@ -94,7 +88,7 @@ fn database_path() -> PathBuf {
+ fn build_once() {
+     static BUILT: OnceLock<()> = OnceLock::new();
+     BUILT.get_or_init(|| {
+-        build_read_model(&repository_root(), &database_path())
++        build_read_model(&corpus_root(), &database_path())
+             .expect("the read model builds from the archive");
+     });
+ }
+@@ -102,7 +96,7 @@ fn build_once() {
+ /// Proves the nine event tables' covered rows equal TypeScript's golden rows.
+ ///
+ /// Covers: rust-storage/golden-event-table-rows
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn golden_event_table_rows() {
+     build_once();
+diff --git a/crates/kernel/storage/tests/seal_corpus.rs b/crates/kernel/storage/tests/seal_corpus.rs
+index 07187bd7c..6f89fc800 100644
+--- a/crates/kernel/storage/tests/seal_corpus.rs
++++ b/crates/kernel/storage/tests/seal_corpus.rs
+@@ -4,9 +4,11 @@
+ //! outside this crate, so it carries the corpus ignore and runs under
+ //! `scripts/verify-rust.sh --include-ignored`.
+ 
++mod corpus_copy;
++
+ use std::fs;
+-use std::path::{Path, PathBuf};
+ 
++use corpus_copy::corpus_root;
+ use osq_kernel_storage::change_folder_seal;
+ 
+ /// The 25 changes whose seal differs from their marker: change 028 rewrote
+@@ -15,22 +17,13 @@ const REWRITTEN: [u32; 25] = [
+     2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27,
+ ];
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+ /// Proves the folders whose seal differs from their marker are exactly the rewritten ones.
+ ///
+ /// Covers: rust-storage/archived-changes-keep-their-seals
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn archived_changes_keep_their_seals() {
+-    let archive = repository_root().join("openspec/changes/archive");
++    let archive = corpus_root().join("openspec/changes/archive");
+     let mut differing = Vec::new();
+     let mut checked = 0;
+     for entry in fs::read_dir(&archive).unwrap() {
+diff --git a/crates/kernel/storage/tests/specs_corpus.rs b/crates/kernel/storage/tests/specs_corpus.rs
+index ac4d8bb00..574105c35 100644
+--- a/crates/kernel/storage/tests/specs_corpus.rs
++++ b/crates/kernel/storage/tests/specs_corpus.rs
+@@ -1,13 +1,16 @@
+ //! Compares this repository's `requirements` and `task_outcomes` tables with
+ //! TypeScript's golden rows. A corpus test (rust-core "Corpus tests"): it reads
+-//! the live archive, so cargo-mutants leaves it out.
++//! the archive copy, so cargo-mutants leaves it out.
+ //! `tests/read_model_specs.rs` and `tests/read_model_specs_cases.rs` are its
+ //! fast counterparts.
+ 
++mod corpus_copy;
++
+ use std::fs;
+ use std::path::{Path, PathBuf};
+ use std::sync::OnceLock;
+ 
++use corpus_copy::corpus_root;
+ use osq_kernel_specs::CapabilityOwnership;
+ use osq_kernel_storage::{
+     ChangeSnapshot, Location, read_history, write_read_model, write_task_outcomes,
+@@ -52,15 +55,6 @@ const TABLES: [Table; 2] = [
+     },
+ ];
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+ /// The path the read model is built at, under the target's temp directory.
+ fn database_path() -> PathBuf {
+     Path::new(env!("CARGO_TARGET_TMPDIR")).join("specs_corpus.sqlite")
+@@ -78,7 +72,7 @@ fn build_once() {
+     static BUILT: OnceLock<()> = OnceLock::new();
+     BUILT.get_or_init(|| {
+         let path = database_path();
+-        let snapshots: Vec<ChangeSnapshot> = read_history(&repository_root())
++        let snapshots: Vec<ChangeSnapshot> = read_history(&corpus_root())
+             .expect("the history reads")
+             .into_iter()
+             .filter(covered)
+@@ -126,7 +120,7 @@ fn read_ownership() -> Vec<CapabilityOwnership> {
+ /// Proves both tables equal TypeScript's golden rows, row by row.
+ ///
+ /// Covers: rust-storage/golden-spec-table-rows
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn golden_spec_table_rows() {
+     build_once();
+diff --git a/crates/kernel/storage/tests/stored_files_corpus.rs b/crates/kernel/storage/tests/stored_files_corpus.rs
+index 85627dd6b..c182325aa 100644
+--- a/crates/kernel/storage/tests/stored_files_corpus.rs
++++ b/crates/kernel/storage/tests/stored_files_corpus.rs
+@@ -1,58 +1,46 @@
+ //! Proves every tracked file of this repository's archived changes comes back.
+ //!
+-//! A corpus test (rust-core "Corpus tests"): it reads the live archive outside
++//! A corpus test (rust-core "Corpus tests"): it reads the archive copy outside
+ //! this crate, so it carries the corpus ignore, runs under
+ //! `scripts/verify-rust.sh --run-ignored all`, and cargo-mutants leaves it out.
+ //! `tests/stored_files.rs` is its fast fixture counterpart.
+ 
++mod corpus_copy;
++
+ use std::collections::{BTreeMap, BTreeSet};
+ use std::fs;
+-use std::path::{Path, PathBuf};
+-use std::process::Command;
++use std::path::Path;
+ 
++use corpus_copy::corpus_root;
+ use osq_kernel_storage::stored_change_files;
+ 
+-/// The repository root, three folders above the storage manifest.
+-fn repository_root() -> PathBuf {
+-    Path::new(env!("CARGO_MANIFEST_DIR"))
+-        .ancestors()
+-        .nth(3)
+-        .expect("the repository root is three folders above crates/kernel/storage")
+-        .to_path_buf()
+-}
+-
+-/// Lists the tracked files below `folder`, relative to it, with `git ls-files -z`.
+-fn tracked_files(folder: &Path) -> Vec<String> {
+-    let output = Command::new("git")
+-        .args(["ls-files", "-z"])
+-        .current_dir(folder)
+-        .output()
+-        .expect("run git ls-files");
+-    assert!(
+-        output.status.success(),
+-        "git ls-files failed: {}",
+-        String::from_utf8_lossy(&output.stderr)
+-    );
+-    output
+-        .stdout
+-        .split(|byte| *byte == 0)
+-        .filter(|entry| !entry.is_empty())
+-        .map(|entry| String::from_utf8_lossy(entry).into_owned())
+-        .collect()
++/// Every file under `folder`, relative to `root`, which are the files git had.
++fn files_under(root: &Path, folder: &Path) -> Vec<String> {
++    let mut files = Vec::new();
++    for entry in fs::read_dir(folder).expect("read a folder of the copy") {
++        let path = entry.expect("read an entry").path();
++        if path.is_dir() {
++            files.extend(files_under(root, &path));
++        } else {
++            let inside = path.strip_prefix(root).expect("the path is in the copy");
++            files.push(inside.to_string_lossy().into_owned());
++        }
++    }
++    files
+ }
+ 
+ /// Proves every git-tracked file of every archived change comes back with its
+ /// bytes, except old `delivery.lock` files.
+ ///
+ /// Covers: rust-storage/the-whole-archive-comes-back
+-#[ignore = "corpus test: reads the live archive"]
++#[ignore = "corpus test: reads the archive copy"]
+ #[test]
+ fn whole_archive_comes_back() {
+-    let archive = repository_root().join("openspec/changes/archive");
+-    let tracked = tracked_files(&archive);
++    let archive = corpus_root().join("openspec/changes/archive");
++    let tracked = files_under(&archive, &archive);
+     assert!(
+         tracked.len() > 10_000,
+-        "git listed only {} tracked files",
++        "the copy holds only {} files",
+         tracked.len()
+     );
+     let changes: BTreeSet<String> = tracked
+diff --git a/scripts/archive-corpus.sh b/scripts/archive-corpus.sh
+new file mode 100644
+index 000000000..4fa074aa7
+--- /dev/null
++++ b/scripts/archive-corpus.sh
+@@ -0,0 +1,28 @@
++#!/bin/sh
++# Print the path of a copy of osq's own history for the corpus tests.
++#
++# The records osq keeps of its work leave git when a database keeps them
++# (ADR 035). Git never forgets the commit below, so the tests read decisions/,
++# openspec/ and osq.toml as they were there, and mean the same on every machine.
++# The copy is made once, under the folder the one argument names.
++set -eu
++
++commit=447618819dd53ced9f1bfa3168b637af62bdf61a
++short=$(printf '%.9s' "$commit")
++mkdir -p "$1"
++folder="$(cd "$1" && pwd)/archive-corpus-$short"
++cd "$(dirname "$0")/.."
++
++if [ ! -d "$folder" ]; then
++    if ! git cat-file -e "$commit^{commit}" 2>/dev/null; then
++        echo "the corpus tests need commit $short; run git fetch --unshallow" >&2
++        exit 1
++    fi
++    new="$folder.$$"
++    mkdir "$new"
++    git archive "$commit" decisions openspec osq.toml | tar -xf - -C "$new"
++    # Another test may have made the copy meanwhile. Then mv puts this one inside it.
++    mv "$new" "$folder"
++    rm -rf "$folder/$(basename "$new")"
++fi
++printf '%s\n' "$folder"
+diff --git a/tests/archive-corpus.test.ts b/tests/archive-corpus.test.ts
+new file mode 100644
+index 000000000..eed277104
+--- /dev/null
++++ b/tests/archive-corpus.test.ts
+@@ -0,0 +1,69 @@
++import assert from 'node:assert/strict';
++import { execFileSync, spawnSync } from 'node:child_process';
++import fs from 'node:fs';
++import os from 'node:os';
++import path from 'node:path';
++import { after, describe, it } from 'node:test';
++import { fileURLToPath } from 'node:url';
++
++const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
++const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'osq-archive-corpus-'));
++after(() => fs.rmSync(scratch, { recursive: true, force: true }));
++
++/** Run the script of the repository at `root` with the folder for the copy. */
++function copy(root: string, folder: string): { code: number | null; out: string; err: string } {
++  const run = spawnSync('sh', [path.join(root, 'scripts/archive-corpus.sh'), folder], {
++    cwd: scratch,
++    encoding: 'utf8',
++  });
++  return { code: run.status, out: run.stdout.trimEnd(), err: run.stderr };
++}
++
++/** Make a repository whose script names its first commit, or one it lacks. */
++function repository(name: string, known: boolean): string {
++  const root = path.join(scratch, name);
++  const git = (...args: string[]) =>
++    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
++      cwd: root,
++      encoding: 'utf8',
++    });
++  for (const folder of ['decisions', 'openspec', 'scripts']) {
++    fs.mkdirSync(path.join(root, folder), { recursive: true });
++    fs.writeFileSync(path.join(root, folder, 'old'), 'old');
++  }
++  fs.writeFileSync(path.join(root, 'osq.toml'), '');
++  git('init', '-q');
++  git('add', '.');
++  git('commit', '-qm', 'old');
++  const commit = known ? git('rev-parse', 'HEAD').trim() : '0123456789'.repeat(4);
++  git('rm', '-q', 'openspec/old');
++  git('commit', '-qm', 'new');
++  const script = fs.readFileSync(path.join(repoRoot, 'scripts/archive-corpus.sh'), 'utf8');
++  const changed = script.replace(/^commit=[0-9a-f]{40}$/m, `commit=${commit}`);
++  assert.ok(changed.includes(commit), 'the script names a full commit hash');
++  fs.writeFileSync(path.join(root, 'scripts/archive-corpus.sh'), changed);
++  return root;
++}
++
++describe('rust-core: The copy of the archive', () => {
++  it('holds the files of the commit and is made once', () => {
++    const root = repository('known', true);
++    const first = copy(root, 'copies');
++    assert.equal(first.code, 0, first.err);
++    assert.equal(path.dirname(first.out), path.join(fs.realpathSync(scratch), 'copies'));
++    assert.deepEqual(fs.readdirSync(first.out).sort(), ['decisions', 'openspec', 'osq.toml']);
++    assert.equal(fs.readFileSync(path.join(first.out, 'openspec/old'), 'utf8'), 'old');
++
++    fs.writeFileSync(path.join(first.out, 'mark'), '');
++    assert.deepEqual(copy(root, 'copies'), first, 'the second call gives the same folder');
++    assert.ok(fs.existsSync(path.join(first.out, 'mark')), 'and makes no new one');
++    assert.deepEqual(fs.readdirSync(path.join(scratch, 'copies')), [path.basename(first.out)]);
++  });
++
++  it('names the commit a shallow clone lacks', () => {
++    const run = copy(repository('shallow', false), 'none');
++    assert.equal(run.code, 1);
++    assert.equal(run.err, 'the corpus tests need commit 012345678; run git fetch --unshallow\n');
++    assert.deepEqual(fs.readdirSync(path.join(scratch, 'none')), []);
++  });
++});
+diff --git a/tests/rust-ci.test.ts b/tests/rust-ci.test.ts
+index c41df54f1..3f44d3e0b 100644
+--- a/tests/rust-ci.test.ts
++++ b/tests/rust-ci.test.ts
+@@ -118,14 +118,16 @@ describe('rust-core: Rust CI runs the mutation check', () => {
+     assert.ok(stepRunning('cargo', VERIFY_RUST), `the cargo job must run ${VERIFY_RUST}`);
+   });
+ 
+-  it('checks the mutants job out with fetch-depth 0', () => {
+-    const checkout = stepUsing('mutants', CHECKOUT);
+-    assert.equal(
+-      String(checkout.with?.['fetch-depth']),
+-      '0',
+-      'the mutants checkout must fetch the full history',
+-    );
+-  });
++  for (const job of ['mutants', 'cargo']) {
++    it(`checks the ${job} job out with fetch-depth 0`, () => {
++      const checkout = stepUsing(job, CHECKOUT);
++      assert.equal(
++        String(checkout.with?.['fetch-depth']),
++        '0',
++        `the ${job} checkout must fetch the full history`,
++      );
++    });
++  }
+ 
+   it('sets up the toolchain and cache and installs cargo-mutants 27.1.0', () => {
+     for (const job of ['cargo', 'mutants'] as const) {

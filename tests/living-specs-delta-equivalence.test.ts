@@ -12,10 +12,23 @@ import { readLandedAt } from '../src/core/web/web-data-lifecycle.js';
 import { archiveSpecsRecordPath } from '../src/watcher/archive-specs.js';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CHANGES_DIR = path.join(REPO_ROOT, 'openspec', 'changes');
+/** The history of this repository at one commit, which no later change touches. */
+const CORPUS_ROOT = archiveCorpus();
+const CHANGES_DIR = path.join(CORPUS_ROOT, 'openspec', 'changes');
 const ARCHIVE_DIR = path.join(CHANGES_DIR, 'archive');
-const LIVING_SPECS_DIR = path.join(REPO_ROOT, 'openspec', 'specs');
+const LIVING_SPECS_DIR = path.join(CORPUS_ROOT, 'openspec', 'specs');
 const SRC_DIR = path.join(REPO_ROOT, 'src');
+
+/** Make or find the copy of the history that the corpus tests read. */
+function archiveCorpus(): string {
+  const folder = path.join(REPO_ROOT, 'node_modules', '.cache');
+  const run = spawnSync('sh', ['scripts/archive-corpus.sh', folder], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  return run.stdout.trimEnd();
+}
 
 /** The first archive that carries OpenSpec delta specifications. */
 const FIRST_ARCHIVED_DELTA = '016';

@@ -10,7 +10,7 @@ workspace.
 ## Requirements
 
 ### Requirement: Code ownership
-<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, tests/rust-mutants-memory.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts, packages/openspec-parity/**, tests/openspec-parity-pin.test.ts -->
+<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, tests/rust-mutants-memory.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, scripts/archive-corpus.sh, tests/archive-corpus.test.ts, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts, packages/openspec-parity/**, tests/openspec-parity-pin.test.ts -->
 The rust-core capability SHALL own the `osq-core` crate, the Rust decisions
 test, and the Rust workspace's tooling files and their tests.
 
@@ -788,6 +788,7 @@ tests, since the verify script and cargo-mutants both run them with it.
 | Part | Fact |
 |---|---|
 | `on` | `push` and `pull_request` on branch `main`, and one `schedule` entry with a `cron` |
+| `jobs.cargo` | checks out with `fetch-depth: 0` |
 | `jobs.cargo` | runs `sh scripts/verify-rust.sh` |
 | `jobs.mutants` | checks out with `fetch-depth: 0` |
 | `jobs.mutants` | runs `cargo install cargo-mutants --version 27.1.0 --locked` |
@@ -2162,3 +2163,21 @@ command's `access` otherwise.
 #### Scenario: Nothing printed
 - **WHEN** a test outside `osq-core` reads `Printed::default()`
 - **THEN** both texts are empty and the code is 0
+
+### Requirement: Copy of the archive
+osq's own records leave git when a database keeps them (ADR 035), and git keeps
+their past. So a corpus test that reads the archive, its records or the living
+specs they led to SHALL read them in the folder `scripts/archive-corpus.sh`
+prints, and "this repository's archive" in such a scenario is that copy.
+
+`sh scripts/archive-corpus.sh <folder>` SHALL print the path of a copy of
+`decisions/`, `openspec/` and `osq.toml` as they were at the one commit it
+names. The copy lies in `<folder>`, is made once, and is whole when its path is
+printed, also when two tests ask at the same time. In a clone without that commit
+it SHALL exit 1 and say `the corpus tests need commit <short hash>; run git fetch
+--unshallow`. Every workflow job that runs these tests SHALL check out the full
+history.
+
+#### Scenario: The copy of the archive
+- **WHEN** the script runs twice in a repository where a later commit removed a file, and once in one without the commit
+- **THEN** the first two give one folder that holds the file, which the second run did not make again, and the last gives the error and no folder

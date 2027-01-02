@@ -1,58 +1,46 @@
 //! Proves every tracked file of this repository's archived changes comes back.
 //!
-//! A corpus test (rust-core "Corpus tests"): it reads the live archive outside
+//! A corpus test (rust-core "Corpus tests"): it reads the archive copy outside
 //! this crate, so it carries the corpus ignore, runs under
 //! `scripts/verify-rust.sh --run-ignored all`, and cargo-mutants leaves it out.
 //! `tests/stored_files.rs` is its fast fixture counterpart.
 
+mod corpus_copy;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
+use corpus_copy::corpus_root;
 use osq_kernel_storage::stored_change_files;
 
-/// The repository root, three folders above the storage manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/storage")
-        .to_path_buf()
-}
-
-/// Lists the tracked files below `folder`, relative to it, with `git ls-files -z`.
-fn tracked_files(folder: &Path) -> Vec<String> {
-    let output = Command::new("git")
-        .args(["ls-files", "-z"])
-        .current_dir(folder)
-        .output()
-        .expect("run git ls-files");
-    assert!(
-        output.status.success(),
-        "git ls-files failed: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    output
-        .stdout
-        .split(|byte| *byte == 0)
-        .filter(|entry| !entry.is_empty())
-        .map(|entry| String::from_utf8_lossy(entry).into_owned())
-        .collect()
+/// Every file under `folder`, relative to `root`, which are the files git had.
+fn files_under(root: &Path, folder: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(folder).expect("read a folder of the copy") {
+        let path = entry.expect("read an entry").path();
+        if path.is_dir() {
+            files.extend(files_under(root, &path));
+        } else {
+            let inside = path.strip_prefix(root).expect("the path is in the copy");
+            files.push(inside.to_string_lossy().into_owned());
+        }
+    }
+    files
 }
 
 /// Proves every git-tracked file of every archived change comes back with its
 /// bytes, except old `delivery.lock` files.
 ///
 /// Covers: rust-storage/the-whole-archive-comes-back
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn whole_archive_comes_back() {
-    let archive = repository_root().join("openspec/changes/archive");
-    let tracked = tracked_files(&archive);
+    let archive = corpus_root().join("openspec/changes/archive");
+    let tracked = files_under(&archive, &archive);
     assert!(
         tracked.len() > 10_000,
-        "git listed only {} tracked files",
+        "the copy holds only {} files",
         tracked.len()
     );
     let changes: BTreeSet<String> = tracked

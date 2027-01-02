@@ -1,0 +1,102 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b9c95968e..4dd237cea 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -11,6 +11,8 @@ jobs:
+     runs-on: ubuntu-latest
+     steps:
+       - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
+ 
+       - uses: pnpm/action-setup@v4
+ 
+diff --git a/.github/workflows/release.yml b/.github/workflows/release.yml
+index 4f9e9cbb4..1c6fd18a2 100644
+--- a/.github/workflows/release.yml
++++ b/.github/workflows/release.yml
+@@ -13,6 +13,8 @@ jobs:
+       id-token: write
+     steps:
+       - uses: actions/checkout@v4
++        with:
++          fetch-depth: 0
+ 
+       - uses: pnpm/action-setup@v4
+ 
+diff --git a/tests/living-specs-delta-equivalence.test.ts b/tests/living-specs-delta-equivalence.test.ts
+index 810f07e97..2a3f9bd83 100644
+--- a/tests/living-specs-delta-equivalence.test.ts
++++ b/tests/living-specs-delta-equivalence.test.ts
+@@ -12,11 +12,24 @@ import { readLandedAt } from '../src/core/web/web-data-lifecycle.js';
+ import { archiveSpecsRecordPath } from '../src/watcher/archive-specs.js';
+ 
+ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+-const CHANGES_DIR = path.join(REPO_ROOT, 'openspec', 'changes');
++/** The history of this repository at one commit, which no later change touches. */
++const CORPUS_ROOT = archiveCorpus();
++const CHANGES_DIR = path.join(CORPUS_ROOT, 'openspec', 'changes');
+ const ARCHIVE_DIR = path.join(CHANGES_DIR, 'archive');
+-const LIVING_SPECS_DIR = path.join(REPO_ROOT, 'openspec', 'specs');
++const LIVING_SPECS_DIR = path.join(CORPUS_ROOT, 'openspec', 'specs');
+ const SRC_DIR = path.join(REPO_ROOT, 'src');
+ 
++/** Make or find the copy of the history that the corpus tests read. */
++function archiveCorpus(): string {
++  const folder = path.join(REPO_ROOT, 'node_modules', '.cache');
++  const run = spawnSync('sh', ['scripts/archive-corpus.sh', folder], {
++    cwd: REPO_ROOT,
++    encoding: 'utf8',
++  });
++  assert.equal(run.status, 0, run.stderr);
++  return run.stdout.trimEnd();
++}
++
+ /** The first archive that carries OpenSpec delta specifications. */
+ const FIRST_ARCHIVED_DELTA = '016';
+ 
+diff --git a/tests/osq-own-toml.test.ts b/tests/osq-own-toml.test.ts
+index 2814595f4..1e90d958d 100644
+--- a/tests/osq-own-toml.test.ts
++++ b/tests/osq-own-toml.test.ts
+@@ -278,13 +278,29 @@ async function readAuthoredConfig(): Promise<Block> {
+   }
+ }
+ 
++/**
++ * The text of `osq.toml` without the `[state]` table `osq import` prints for
++ * its end. TypeScript osq has no such setting.
++ */
++function withoutState(toml: string): string {
++  const start = toml.search(/\n\[state\]\n/);
++  return start === -1 ? toml : toml.slice(0, start);
++}
++
+ const AUTHORED = await readAuthoredConfig();
+ 
+ describe('rust-config: Own config files agree', () => {
+   it('builds the committed osq.toml from osq.config.ts byte for byte', async () => {
+     const built = buildOsqToml(AUTHORED);
+-    const committed = await fs.readFile(TOML_PATH);
+-    assert.deepEqual(Buffer.from(built, 'utf8'), committed);
++    assert.equal(built, withoutState(await fs.readFile(TOML_PATH, 'utf8')));
++  });
++
++  it('leaves out only the [state] table at the end', () => {
++    const built = buildOsqToml(AUTHORED);
++    const state = '\n[state]\ndatabase = "osq-1"\nbackupDir = "~/backups"\n';
++    assert.equal(withoutState(`${built}${state}`), built);
++    assert.notEqual(withoutState(`other = 1\n${built}${state}`), built);
++    assert.equal(withoutState(built), built);
+   });
+ });
+ 
+@@ -364,7 +380,7 @@ describe('rust-config: A changed setting is caught', () => {
+   it('queue.maxPlanningCost is 30: the text equals osq.toml', async () => {
+     const config = changedConfig();
+     (config.queue as Block).maxPlanningCost = 30;
+-    assert.equal(buildOsqToml(config), await fs.readFile(TOML_PATH, 'utf8'));
++    assert.equal(buildOsqToml(config), withoutState(await fs.readFile(TOML_PATH, 'utf8')));
+   });
+ 
+   it('limits is { maxScopeFiles: 9 }: building names limits.maxScopeFiles', () => {

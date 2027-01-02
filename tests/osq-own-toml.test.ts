@@ -278,13 +278,29 @@ async function readAuthoredConfig(): Promise<Block> {
   }
 }
 
+/**
+ * The text of `osq.toml` without the `[state]` table `osq import` prints for
+ * its end. TypeScript osq has no such setting.
+ */
+function withoutState(toml: string): string {
+  const start = toml.search(/\n\[state\]\n/);
+  return start === -1 ? toml : toml.slice(0, start);
+}
+
 const AUTHORED = await readAuthoredConfig();
 
 describe('rust-config: Own config files agree', () => {
   it('builds the committed osq.toml from osq.config.ts byte for byte', async () => {
     const built = buildOsqToml(AUTHORED);
-    const committed = await fs.readFile(TOML_PATH);
-    assert.deepEqual(Buffer.from(built, 'utf8'), committed);
+    assert.equal(built, withoutState(await fs.readFile(TOML_PATH, 'utf8')));
+  });
+
+  it('leaves out only the [state] table at the end', () => {
+    const built = buildOsqToml(AUTHORED);
+    const state = '\n[state]\ndatabase = "osq-1"\nbackupDir = "~/backups"\n';
+    assert.equal(withoutState(`${built}${state}`), built);
+    assert.notEqual(withoutState(`other = 1\n${built}${state}`), built);
+    assert.equal(withoutState(built), built);
   });
 });
 
@@ -364,7 +380,7 @@ describe('rust-config: A changed setting is caught', () => {
   it('queue.maxPlanningCost is 30: the text equals osq.toml', async () => {
     const config = changedConfig();
     (config.queue as Block).maxPlanningCost = 30;
-    assert.equal(buildOsqToml(config), await fs.readFile(TOML_PATH, 'utf8'));
+    assert.equal(buildOsqToml(config), withoutState(await fs.readFile(TOML_PATH, 'utf8')));
   });
 
   it('limits is { maxScopeFiles: 9 }: building names limits.maxScopeFiles', () => {

@@ -1,14 +1,17 @@
 //! Compares this repository's `disclosures` table with TypeScript's golden rows.
 //!
-//! A corpus test (rust-core "Corpus tests"): it reads the live archive outside
+//! A corpus test (rust-core "Corpus tests"): it reads the archive copy outside
 //! this crate, so it carries the corpus ignore, runs under
 //! `scripts/verify-rust.sh --include-ignored`, and cargo-mutants leaves it out.
 //! `tests/read_model_files.rs` is its fast fixture counterpart.
+
+mod corpus_copy;
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+use corpus_copy::corpus_root;
 use osq_kernel_storage::build_read_model;
 use rusqlite::Connection;
 use rusqlite::types::Value;
@@ -23,15 +26,6 @@ const LAST_GOLDEN: u32 = 209;
 /// The number of rows `disclosures.json` holds.
 const GOLDEN_ROWS: usize = 661;
 
-/// The repository root, three folders above the storage manifest.
-fn repository_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .expect("the repository root is three folders above crates/kernel/storage")
-        .to_path_buf()
-}
-
 /// The path the read model is built at, under the target's temp directory.
 fn database_path() -> PathBuf {
     Path::new(env!("CARGO_TARGET_TMPDIR")).join("files_corpus.sqlite")
@@ -41,7 +35,7 @@ fn database_path() -> PathBuf {
 fn build_once() {
     static BUILT: OnceLock<()> = OnceLock::new();
     BUILT.get_or_init(|| {
-        build_read_model(&repository_root(), &database_path())
+        build_read_model(&corpus_root(), &database_path())
             .expect("the read model builds from the archive");
     });
 }
@@ -49,7 +43,7 @@ fn build_once() {
 /// Proves the covered `disclosures` rows equal TypeScript's golden rows.
 ///
 /// Covers: rust-storage/golden-disclosure-rows
-#[ignore = "corpus test: reads the live archive"]
+#[ignore = "corpus test: reads the archive copy"]
 #[test]
 fn golden_disclosure_rows() {
     build_once();
