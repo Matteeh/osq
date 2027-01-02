@@ -75,8 +75,18 @@ pub(super) fn stale_ms(stale: Duration) -> i64 {
     i64::try_from(stale.as_millis()).unwrap_or(i64::MAX)
 }
 
-/// Why a lock is reaped, or none when its holder is live and it is fresh.
+/// Whether a live lane of this loop holds the lock. The lane ends its task
+/// itself, by a clock that stands still while the machine sleeps.
+pub(super) fn held_by_live_lane(lock: &LockFile, check: &ReapCheck<'_>) -> bool {
+    lock.readable && lock.pid == check.own_pid && check.lane_live
+}
+
+/// Why a lock is reaped, or none when a live lane holds it, or when its
+/// holder is live and it is fresh.
 pub(super) fn reason(lock: &LockFile, check: &ReapCheck<'_>) -> Option<DeadReason> {
+    if held_by_live_lane(lock, check) {
+        return None;
+    }
     let age = i128::from(check.now_ms) - i128::from(lock.started_at);
     if age > i128::from(stale_ms(check.stale)) {
         return Some(DeadReason::Timeout);
@@ -85,7 +95,7 @@ pub(super) fn reason(lock: &LockFile, check: &ReapCheck<'_>) -> Option<DeadReaso
         return None;
     }
     let own = lock.pid == check.own_pid;
-    if (own && !check.lane_live) || (!own && !check.proc_root.join(lock.pid.to_string()).exists()) {
+    if own || !check.proc_root.join(lock.pid.to_string()).exists() {
         return Some(DeadReason::Crashed);
     }
     None

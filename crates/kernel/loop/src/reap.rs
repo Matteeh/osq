@@ -91,7 +91,7 @@ pub struct ChangeReap {
     pub stopped: Vec<StoppedGroup>,
     /// The tasks whose locks were left for adoption, in name order.
     pub adoptable: Vec<String>,
-    /// The earliest deadline of the locks the change keeps.
+    /// The earliest deadline of the kept locks that no live lane holds.
     pub deadline_ms: Option<i64>,
 }
 
@@ -132,9 +132,11 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
             lock::append_event(change, &item, check.now_ms)?;
             reaped.push(item);
         } else {
+            if !lock::held_by_live_lane(&lock, check) {
+                let deadline = lock.started_at.saturating_add(stale_ms);
+                deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
+            }
             kept.insert(lock.task);
-            let deadline = lock.started_at.saturating_add(stale_ms);
-            deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
         }
     }
     let stopped = stray::reap_strays(change, &folder, check, &kept, &adoptable)?;

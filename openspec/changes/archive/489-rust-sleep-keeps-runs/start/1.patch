@@ -1,0 +1,95 @@
+diff --git a/crates/kernel/loop/src/reap.rs b/crates/kernel/loop/src/reap.rs
+index f9e3bfbd4..4532427bf 100644
+--- a/crates/kernel/loop/src/reap.rs
++++ b/crates/kernel/loop/src/reap.rs
+@@ -91,7 +91,7 @@ pub struct ChangeReap {
+     pub stopped: Vec<StoppedGroup>,
+     /// The tasks whose locks were left for adoption, in name order.
+     pub adoptable: Vec<String>,
+-    /// The earliest deadline of the locks the change keeps.
++    /// The earliest deadline of the kept locks that no live lane holds.
+     pub deadline_ms: Option<i64>,
+ }
+ 
+@@ -132,9 +132,11 @@ pub fn reap_change(change: &Path, check: &ReapCheck<'_>) -> Result<ChangeReap, P
+             lock::append_event(change, &item, check.now_ms)?;
+             reaped.push(item);
+         } else {
++            if !lock::held_by_live_lane(&lock, check) {
++                let deadline = lock.started_at.saturating_add(stale_ms);
++                deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
++            }
+             kept.insert(lock.task);
+-            let deadline = lock.started_at.saturating_add(stale_ms);
+-            deadline_ms = Some(deadline_ms.map_or(deadline, |earliest| earliest.min(deadline)));
+         }
+     }
+     let stopped = stray::reap_strays(change, &folder, check, &kept, &adoptable)?;
+diff --git a/crates/kernel/loop/src/reap/lock.rs b/crates/kernel/loop/src/reap/lock.rs
+index 3f1777dd5..95f539bdd 100644
+--- a/crates/kernel/loop/src/reap/lock.rs
++++ b/crates/kernel/loop/src/reap/lock.rs
+@@ -75,8 +75,18 @@ pub(super) fn stale_ms(stale: Duration) -> i64 {
+     i64::try_from(stale.as_millis()).unwrap_or(i64::MAX)
+ }
+ 
+-/// Why a lock is reaped, or none when its holder is live and it is fresh.
++/// Whether a live lane of this loop holds the lock. The lane ends its task
++/// itself, by a clock that stands still while the machine sleeps.
++pub(super) fn held_by_live_lane(lock: &LockFile, check: &ReapCheck<'_>) -> bool {
++    lock.readable && lock.pid == check.own_pid && check.lane_live
++}
++
++/// Why a lock is reaped, or none when a live lane holds it, or when its
++/// holder is live and it is fresh.
+ pub(super) fn reason(lock: &LockFile, check: &ReapCheck<'_>) -> Option<DeadReason> {
++    if held_by_live_lane(lock, check) {
++        return None;
++    }
+     let age = i128::from(check.now_ms) - i128::from(lock.started_at);
+     if age > i128::from(stale_ms(check.stale)) {
+         return Some(DeadReason::Timeout);
+@@ -85,7 +95,7 @@ pub(super) fn reason(lock: &LockFile, check: &ReapCheck<'_>) -> Option<DeadReaso
+         return None;
+     }
+     let own = lock.pid == check.own_pid;
+-    if (own && !check.lane_live) || (!own && !check.proc_root.join(lock.pid.to_string()).exists()) {
++    if own || !check.proc_root.join(lock.pid.to_string()).exists() {
+         return Some(DeadReason::Crashed);
+     }
+     None
+diff --git a/crates/kernel/loop/tests/reap_locks.rs b/crates/kernel/loop/tests/reap_locks.rs
+index a166bcb6d..31a9fa436 100644
+--- a/crates/kernel/loop/tests/reap_locks.rs
++++ b/crates/kernel/loop/tests/reap_locks.rs
+@@ -138,12 +138,27 @@ fn rows() -> Vec<Row> {
+             Some((DeadReason::Timeout, 4242, NOW - 2_701_000)),
+             None,
+         ),
++        row("own-live-lane", json(4300, NOW - 60_000), true, None, None),
+         row(
+-            "own-live-lane",
+-            json(4300, NOW - 60_000),
++            "own-live-lane-after-sleep",
++            json(4300, NOW - 2_701_000),
+             true,
+             None,
+-            Some(NOW + STALE_MS - 60_000),
++            None,
++        ),
++        row(
++            "own-dead-lane-stale",
++            json(4300, NOW - 2_701_000),
++            false,
++            Some((DeadReason::Timeout, 4300, NOW - 2_701_000)),
++            None,
++        ),
++        row(
++            "other-holder-stale-beside-live-lane",
++            json(4242, NOW - 2_701_000),
++            true,
++            Some((DeadReason::Timeout, 4242, NOW - 2_701_000)),
++            None,
+         ),
+         row(
+             "own-dead-lane",
