@@ -1,0 +1,9 @@
+---
+scope_resolver: 2
+scope_hash: sha256:816a67c4fab4aa7e1288170cf333183761e399f68a86e863ffd54457c429e1b6
+exit_code: 0
+scope_files:
+  scripts/mutants-rust.sh: sha256:c1669eb0a846f76bc4656e338ba8cc73ff87a3eabca0ff907799fb3817f717b0
+  tests/rust-mutants-memory.test.ts: sha256:ff9ff0e1b6a01069b031f28e607c19f6cc501905a2307b8d13bdbb583c7fc728
+---
+2027-01-02T14:51:54.237Z

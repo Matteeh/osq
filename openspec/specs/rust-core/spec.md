@@ -10,7 +10,7 @@ workspace.
 ## Requirements
 
 ### Requirement: Code ownership
-<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts, packages/openspec-parity/**, tests/openspec-parity-pin.test.ts -->
+<!-- source: crates/core/**, tests/rust-adrs.test.ts, tests/rust-ci.test.ts, tests/rust-verify-script.test.ts, tests/rust-verify-nextest.test.ts, tests/rust-mutants-memory.test.ts, scripts/verify-rust.sh, scripts/mutants-rust.sh, .cargo/mutants.toml, .github/workflows/rust.yml, rust-toolchain.toml, clippy.toml, tests/rust-clippy-settings.test.ts, tests/rust-workspace-lints.test.ts, tests/rust-workspace-settings.test.ts, packages/openspec-parity/**, tests/openspec-parity-pin.test.ts -->
 The rust-core capability SHALL own the `osq-core` crate, the Rust decisions
 test, and the Rust workspace's tooling files and their tests.
 
@@ -744,6 +744,11 @@ or the unmutated tests fail. `.cargo/mutants.toml` SHALL hold an
 saying why. It SHALL set `test_tool = "nextest"`, so cargo-mutants runs each
 mutant's tests with cargo-nextest, whether the script or a person starts it.
 
+The script SHALL run cargo-mutants under `ulimit -v`, so no process the check
+starts gets more than `OSQ_MUTANTS_MEMORY_KB` kilobytes of address space,
+10000000 when it is not set. A system that refuses the limit SHALL run the check
+without it, and print nothing about that.
+
 #### Scenario: rust-core has no missed mutants
 - **WHEN** `sh scripts/mutants-rust.sh` runs with no argument on the repository
 - **THEN** it exits 0, and the repository holds no `mutants.out` folder afterwards
@@ -755,6 +760,16 @@ mutant's tests with cargo-nextest, whether the script or a person starts it.
 #### Scenario: Mutation settings use nextest
 - **WHEN** `.cargo/mutants.toml` is read
 - **THEN** it holds the line `test_tool = "nextest"`
+
+#### Scenario: Mutation check memory limit
+- **WHEN** a test runs `sh scripts/mutants-rust.sh` with a `cargo` on PATH that prints `ulimit -v` and exits 2, as each row says
+- **THEN** the script exits 2, prints the row's limit and writes nothing to standard error:
+
+| Run | Limit |
+|---|---|
+| `OSQ_MUTANTS_MEMORY_KB` not set | `10000000` |
+| `OSQ_MUTANTS_MEMORY_KB` is `8000000` | `8000000` |
+| not set, in a shell that already ran `ulimit -v 5000000` | `5000000` |
 
 ### Requirement: Rust CI mutation check
 Rust CI SHALL install cargo-mutants 27.1.0 and run `scripts/mutants-rust.sh`
