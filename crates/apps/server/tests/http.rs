@@ -175,7 +175,6 @@ fn paths_of_an_operation() {
         ("/api/echo", 404, not_found),
         ("/echo/hi", 404, not_found),
         ("/other.js", 404, not_found),
-        ("/api/plan", 403, r#"{"error":"not allowed: plan"}"#),
     ];
     for (path, status, body) in rows {
         let response = get(address, path);

@@ -264,7 +264,12 @@ fn brief_change_names() {
             "001-fix-the-login-page",
             "title: Fix the Login page",
         ),
-        ("colon", "Fix: login", "001-fix-login", "title: Fix: login"),
+        (
+            "colon",
+            "Fix: login",
+            "001-fix-login",
+            "title: \"Fix: login\"",
+        ),
     ];
     for (name, given, folder_name, title_line) in rows {
         let root = scratch("brief_change_names", name);
@@ -283,7 +288,7 @@ fn brief_change_names() {
         assert!(
             prompt.contains(&format!(
                 "# Change: 001 - {}",
-                title_line.trim_start_matches("title: ")
+                title_line.trim_start_matches("title: ").trim_matches('"')
             )),
             "row {name} change line"
         );

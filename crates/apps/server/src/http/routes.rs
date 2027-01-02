@@ -7,6 +7,7 @@ use axum::Router;
 use axum::extract::RawPathParams;
 use axum::http::StatusCode;
 use axum::routing::get;
+use osq_core::Access;
 use serde_json::{Map, Value};
 
 use super::actions::{self, Tap};
@@ -14,8 +15,19 @@ use super::commands::{self, Commands};
 use super::files::{self, Files};
 use super::pages::Pages;
 use super::proof::Proof;
+use super::writes::{self, Writes};
 use super::{Turn, answers, events};
 use crate::{Announcer, Dashboard, Dispatch};
+
+/// The paths of the operations that write.
+pub(crate) fn writing_paths(dispatch: &Dispatch) -> Vec<String> {
+    dispatch
+        .operations()
+        .into_iter()
+        .filter(|operation| operation.access != Access::Read)
+        .filter_map(|operation| operation.path)
+        .collect()
+}
 
 /// Builds the router with one route per operation path, the event streams,
 /// the taps, the remote paths and the dashboard fallback.
@@ -68,11 +80,21 @@ pub(crate) fn router(
             let Some(path) = &operation.path else {
                 continue;
             };
-            let handler = method_router(
-                Arc::clone(&dispatch),
-                project.name.clone(),
-                operation.name.clone(),
-            );
+            let handler = if operation.access == Access::Read {
+                method_router(
+                    Arc::clone(&dispatch),
+                    project.name.clone(),
+                    operation.name.clone(),
+                )
+            } else {
+                writes::route(Writes {
+                    dispatch: Arc::clone(&dispatch),
+                    proof: tap_proof.clone(),
+                    turn: Arc::clone(&turn),
+                    project: project.name.clone(),
+                    operation: operation.name.clone(),
+                })
+            };
             let prefixed = format!("/p/{}/api/{path}", project.name);
             router = router.route(&prefixed, handler.clone());
             if index == 0 {

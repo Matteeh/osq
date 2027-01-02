@@ -445,7 +445,8 @@ before any program is replaced or removed.
 `osq serve` SHALL answer with the operations of the features in `features()`
 and with no other list, so a feature that offers one is served without a
 change to the server. An operation's name SHALL be used once in the
-registry, and each operation that has a path SHALL be one a visitor may use.
+registry, and each operation that has a path SHALL be one a visitor may use, or one that
+writes as rust-server "Writing operations" says.
 
 #### Scenario: Operations of the registry
 - **WHEN** a test reads the operations of `features()`
@@ -460,6 +461,7 @@ registry, and each operation that has a path SHALL be one a visitor may use.
 | `delete_file` | `Plan` | none |
 | `read_files` | `Read` | none |
 | `replace_files` | `Plan` | none |
+| `start_change` | `Plan` | `new-change` |
 | `talk` | `Read` | `changes/{change}/talk` |
 | `inbox` | `Read` | `inbox` |
 | `report` | `Read` | `report` |
@@ -518,7 +520,7 @@ writes one file.
 ### Requirement: Registry tools
 The tools of the features in `features()` SHALL be exactly those of the
 table below, with the names and descriptions TypeScript's `osq mcp` gives
-them, each input with a description. No tool SHALL approve, land, reject or
+those it has, each input with a description. No tool SHALL approve, land, reject or
 retry, and no command or operation with `Human` or `Local` SHALL be reached
 as a tool, even by its name.
 
@@ -534,6 +536,7 @@ as a tool, even by its name.
 | `write_file` | `change`, `path`, `text` | no |
 | `edit_file` | `change`, `path`, `old_text`, `new_text` | no |
 | `delete_file` | `change`, `path` | no |
+| `start_change` | `title`, `brief` | no |
 | `query` | `select?` | yes |
 | `spec` | `capability?`, `requirement?` | yes |
 | `lint` | `change` | no |

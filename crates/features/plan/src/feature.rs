@@ -110,15 +110,20 @@ impl Feature for PlanFeature {
         files::operations()
     }
 
-    /// Answers one of the plan file operations or file set operations.
+    /// Starts a change, or answers one of the plan file operations.
     ///
     /// # Errors
     ///
-    /// Returns the refusals "Plan file operations" gives.
+    /// Returns the refusals "Start change operation" and "Plan file
+    /// operations" give.
     ///
+    /// Implements: rust-plan/start-change-operation
     /// Implements: rust-plan/plan-file-operations
     /// Implements: rust-plan/plan-file-set-operations
     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
+        if call.operation == "start_change" {
+            return new::start(call, self.now_ms.unwrap_or_else(system_now_ms));
+        }
         files::call(call)
     }
 

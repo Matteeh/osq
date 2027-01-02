@@ -102,6 +102,11 @@ fn tools_of_the_registry() {
             false,
         ),
         ("delete_file", vec![("change", true), ("path", true)], false),
+        (
+            "start_change",
+            vec![("title", true), ("brief", true)],
+            false,
+        ),
         ("query", vec![("select", false)], true),
         (
             "spec",

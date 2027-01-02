@@ -1080,7 +1080,9 @@ under `DEFAULT_CONFIG` with no planner model, in this order:
 
 `plan` SHALL write into that folder the `proposal.md`, `tasks.md` and
 `tasks/1.md` "Change folder files" names, with the proposal's title line
-`title: <name>` and its `depends_on: []` line unchanged; the `brief.md`
+`title: <name>`, or `title: ` and the name as a JSON text when rust-storage
+`frontmatter_string` does not read the plain line back as the name, and its
+`depends_on: []` line unchanged; the `brief.md`
 "Brief file text" names; and, as "Plan prompt" says, `plan-prompt.md` with
 no landed dependencies, its `<title>` being the proposal's `title` as
 rust-storage `frontmatter_string` reads it, or the name when it gives
@@ -1125,7 +1127,7 @@ steps is trimmed.
 | Name | Folder | Title line | Change line |
 |---|---|---|---|
 | `  Fix the Login page ` | `001-fix-the-login-page` | `title: Fix the Login page` | `# Change: 001 - Fix the Login page` |
-| `Fix: login` | `001-fix-login` | `title: Fix: login` | `# Change: 001 - Fix: login` |
+| `Fix: login` | `001-fix-login` | `title: "Fix: login"` | `# Change: 001 - Fix: login` |
 
 ### Requirement: Brief file text
 The `brief.md` of a change planned from a brief SHALL be the text
@@ -1630,7 +1632,7 @@ changes no file:
 - **THEN** it gives `change 005-away is approved; only an unapproved change's files move`
 
 ### Requirement: Plan file set operations
-The plan feature SHALL offer two more operations, before the one of "Planner
+The plan feature SHALL offer two more operations, before those of "Start change operation" and "Planner
 talk", which move every file of a
 change that waits for approval at once. They have no path and are no tools:
 
@@ -1695,3 +1697,35 @@ from `read_planner_talk`, writes nothing, and finds the change and refuses as
 #### Scenario: Reading the conversation
 - **WHEN** `talk` is called for a change before any run, after a run with the notes `Make it small` and one without, and for a change that does not exist, and the feature's operations are read
 - **THEN** the first answers no message; the second the person's `Make it small`, the planner's `Answer 1.` and the planner's `Answer 2.`, the first with the time of its run; the third gives the error `list_files` gives for it; and `talk` is the last operation, with the access, path and input above
+
+### Requirement: Start change operation
+The plan feature SHALL offer the operation `start_change`, before `talk`, with
+the summary `Start a new change from a title and a brief`, `Access::Plan`, the
+path `new-change`, the inputs `title` and `brief`, and the mark of a tool. It is
+for a caller without a terminal or a brief file: the dashboard and AI clients.
+
+It SHALL write the folder that `plan <title> --brief <file>` writes for a file
+with the brief's text, as "Plan from a brief" says, `plan-prompt.md` among it,
+with each run of whitespace in the title as one space. It starts no planner, and
+answers `{"folder": <name>}`. Each refusal below writes nothing:
+
+| Case | Error |
+|---|---|
+| an input is missing or not a text | `usage`, `<name> must be a string` |
+| the title's slug has no letter | `usage`, `title needs a letter from a to z` |
+| the brief is only whitespace | `usage`, `brief is empty` |
+| an active change of the "Steering lookup" candidates has the slug | `conflict`, `change <folder> has this title already` |
+
+The last one keeps a form that is sent twice from starting two changes.
+
+#### Scenario: Start change data
+- **WHEN** a test reads the operations of `PlanFeature::new()`
+- **THEN** `start_change` has the summary, access, path, inputs and mark above
+
+#### Scenario: A change from the browser
+- **WHEN** `start_change` runs on an empty root with the title `  Gateway:\n first  route ` and the brief `Do it.\n`, and `plan` with the name `Gateway: first route` and a brief file with that text on another, both with the same clock; and then `start_change` with the title `Second` on the first root
+- **THEN** it answers `{"folder":"001-gateway-first-route"}`, both folders hold the same `proposal.md`, `tasks.md`, `tasks/1.md`, `brief.md` and, apart from the root's path, `plan-prompt.md`, whose change line is `# Change: 001 - Gateway: first route`, and the second answers `{"folder":"002-second"}`
+
+#### Scenario: Changes that do not start
+- **WHEN** `start_change` runs with no title, with no brief, with the titles ` 42 ` and `!!`, with a brief of whitespace, and with the title `Dark mode!`, in a project with the active change `003-dark-mode` and the archived `002-old-look`; and then with the title `Old look`
+- **THEN** each of the first gives the error of its case and writes nothing, and the last answers `{"folder":"004-old-look"}`

@@ -1,16 +1,19 @@
 //! The `plan <name> --brief <file>` command: write a new change from a brief.
 
 use std::io::{self, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use osq_core::{ChangeId, FeatureError, parse_change_id};
+use osq_core::{Call, ChangeId, FeatureError, Reply, parse_change_id};
 use osq_kernel_config::Config;
 use osq_kernel_specs::{js_trim, parse_frontmatter};
-use osq_kernel_storage::{Location, changes_named};
+use osq_kernel_storage::{Location, changes_named, frontmatter_string};
 use osq_kernel_vcs::{GitVcs, Vcs};
+use serde_json::json;
 use yaml_rust2::Yaml;
 
-use crate::next::{self, date, files, handoff, number};
+use crate::files;
+use crate::next::files::PROPOSAL;
+use crate::next::{self, date, handoff, number};
 use crate::steer::{self, lookup};
 
 /// Every location a change folder can sit in.
@@ -77,32 +80,133 @@ pub(crate) fn run_new(
         }
     }
     let raw = read_brief(root, brief)?;
-    let slug = slugify(name);
-    if slug.is_empty() {
-        return Err(FeatureError::failed("plan", "Spec name cannot be empty"));
-    }
-    let number = number::next(root, &config, git_root.as_deref())
-        .map_err(|message| FeatureError::failed("plan", message))?;
-    let folder = format!("{number}-{slug}");
-    let change = root.join("openspec").join("changes").join(&folder);
-    let proposal = proposal(name);
-    let brief_text = brief_text(&raw, &date::utc_date(now_ms));
-    next::write_folder(&change, &proposal, &brief_text)?;
-    let title = osq_kernel_storage::frontmatter_string(&proposal, "title");
-    let title = title.as_deref().unwrap_or(name);
-    let prompt = next::opening_prompt(root, &number, Some(title), &folder, &[], &brief_text);
-    let sections = next::sections(root)?;
-    let text = format!("{prompt}\n\n{sections}");
+    let made = create(root, &config, git_root.as_deref(), name, &raw, now_ms)?;
+    let text = opening(root, name, &made)?;
     if print {
         return Ok(format!("{text}\n"));
     }
-    next::write(&change.join("plan-prompt.md"), &text)?;
+    next::write(&made.change.join("plan-prompt.md"), &text)?;
     let command = root
         .join(".claude")
         .join("commands")
         .join("osq-plan.md")
         .is_file();
-    Ok(handoff::format(&change, &number, "unplanned", command))
+    Ok(handoff::format(
+        &made.change,
+        &made.number,
+        "unplanned",
+        command,
+    ))
+}
+
+/// Starts a new change from a title and a brief's text, for a caller without
+/// a terminal, and answers with its folder's name.
+///
+/// # Errors
+///
+/// Returns a usage error for a title or brief that says nothing, a conflict
+/// when an open change has the title's folder name already, and a failure when
+/// the folder cannot be written.
+///
+/// Implements: rust-plan/start-change-operation
+pub(crate) fn start(call: &Call, now_ms: i64) -> Result<Reply, FeatureError> {
+    let operation = call.operation.as_str();
+    let title = files::string(call, "title")?;
+    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
+    let brief = files::string(call, "brief")?;
+    let slug = slugify(&title);
+    if !slug.bytes().any(|byte| byte.is_ascii_lowercase()) {
+        return Err(FeatureError::usage(
+            operation,
+            "title needs a letter from a to z",
+        ));
+    }
+    if js_trim(brief).is_empty() {
+        return Err(FeatureError::usage(operation, "brief is empty"));
+    }
+    let (config, git_root, found) = lookup::candidates(&call.root)?;
+    if let Ok(id) = parse_change_id(&slug, true)
+        && let Some(open) = changes_named(&found, &id, &[Location::Active]).first()
+    {
+        return Err(FeatureError::conflict(format!(
+            "change {} has this title already",
+            open.entry.folder
+        )));
+    }
+    let made = create(
+        &call.root,
+        &config,
+        git_root.as_deref(),
+        &title,
+        brief,
+        now_ms,
+    )?;
+    let text = opening(&call.root, &title, &made)?;
+    next::write(&made.change.join("plan-prompt.md"), &text)?;
+    Ok(Reply::json(json!({ "folder": made.folder })))
+}
+
+/// A new change folder and what its opening prompt is built from.
+struct Made {
+    /// The folder's path.
+    change: PathBuf,
+    /// The folder's name.
+    folder: String,
+    /// The change's number.
+    number: String,
+    /// The text of its `proposal.md`.
+    proposal: String,
+    /// The text of its `brief.md`.
+    brief: String,
+}
+
+/// Writes the next change folder for a name and a brief's raw text.
+///
+/// Implements: rust-plan/plan-from-a-brief
+fn create(
+    root: &Path,
+    config: &Config,
+    git_root: Option<&Path>,
+    name: &str,
+    raw: &str,
+    now_ms: i64,
+) -> Result<Made, FeatureError> {
+    let slug = slugify(name);
+    if slug.is_empty() {
+        return Err(FeatureError::failed("plan", "Spec name cannot be empty"));
+    }
+    let number = number::next(root, config, git_root)
+        .map_err(|message| FeatureError::failed("plan", message))?;
+    let folder = format!("{number}-{slug}");
+    let change = root.join("openspec").join("changes").join(&folder);
+    let proposal = proposal(name);
+    let brief = brief_text(raw, &date::utc_date(now_ms));
+    next::write_folder(&change, &proposal, &brief)?;
+    Ok(Made {
+        change,
+        folder,
+        number,
+        proposal,
+        brief,
+    })
+}
+
+/// The opening prompt of a new change.
+///
+/// Implements: rust-plan/plan-prompt
+fn opening(root: &Path, name: &str, made: &Made) -> Result<String, FeatureError> {
+    let title = frontmatter_string(&made.proposal, "title");
+    let title = title.as_deref().unwrap_or(name);
+    let prompt = next::opening_prompt(
+        root,
+        &made.number,
+        Some(title),
+        &made.folder,
+        &[],
+        &made.brief,
+    );
+    let sections = next::sections(root)?;
+    Ok(format!("{prompt}\n\n{sections}"))
 }
 
 /// The state TypeScript reports for an archived change: landed or archived.
@@ -145,9 +249,14 @@ fn read_brief(root: &Path, brief: &str) -> Result<String, FeatureError> {
     std::fs::read_to_string(root.join(brief)).map_err(|source| brief_error(brief, &source))
 }
 
-/// The new proposal: the template with its title line seeded with the name.
+/// The new proposal: the template with its title line seeded with the name,
+/// in quotes when it does not read back without them.
 fn proposal(name: &str) -> String {
-    files::PROPOSAL.replace("title: Change title", &format!("title: {name}"))
+    let plain = PROPOSAL.replace("title: Change title", &format!("title: {name}"));
+    if frontmatter_string(&plain, "title").as_deref() == Some(name) {
+        return plain;
+    }
+    PROPOSAL.replace("title: Change title", &format!("title: {}", json!(name)))
 }
 
 /// The new brief with its frontmatter ordered as TypeScript writes it.

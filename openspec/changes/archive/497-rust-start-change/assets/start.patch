@@ -1,0 +1,1112 @@
+diff --git a/crates/apps/cli/tests/registry_tools.rs b/crates/apps/cli/tests/registry_tools.rs
+index e470213c5..ef690a572 100644
+--- a/crates/apps/cli/tests/registry_tools.rs
++++ b/crates/apps/cli/tests/registry_tools.rs
+@@ -102,6 +102,11 @@ fn tools_of_the_registry() {
+             false,
+         ),
+         ("delete_file", vec![("change", true), ("path", true)], false),
++        (
++            "start_change",
++            vec![("title", true), ("brief", true)],
++            false,
++        ),
+         ("query", vec![("select", false)], true),
+         (
+             "spec",
+diff --git a/crates/apps/cli/tests/serve_cli.rs b/crates/apps/cli/tests/serve_cli.rs
+index 5d2134c5a..68c5e1fcd 100644
+--- a/crates/apps/cli/tests/serve_cli.rs
++++ b/crates/apps/cli/tests/serve_cli.rs
+@@ -209,6 +209,7 @@ fn operations_of_the_registry() {
+             ("delete_file", Access::Plan, None),
+             ("read_files", Access::Read, None),
+             ("replace_files", Access::Plan, None),
++            ("start_change", Access::Plan, Some("new-change")),
+             ("talk", Access::Read, Some("changes/{change}/talk")),
+             ("inbox", Access::Read, Some("inbox")),
+             ("report", Access::Read, Some("report")),
+diff --git a/crates/apps/server/src/http.rs b/crates/apps/server/src/http.rs
+index f054c59c7..5922ce17b 100644
+--- a/crates/apps/server/src/http.rs
++++ b/crates/apps/server/src/http.rs
+@@ -21,6 +21,7 @@ mod pages;
+ mod paths;
+ mod proof;
+ mod routes;
++mod writes;
+ 
+ pub use events::Announcer;
+ 
+@@ -95,6 +96,7 @@ impl HttpServer {
+             settings.allowed_hosts,
+             projects.clone(),
+             server,
++            routes::writing_paths(&dispatch),
+         );
+         let taps = proof::Proof::new(guard.clone(), tap_token);
+         let commands = proof::Proof::new(guard.clone(), command_token);
+diff --git a/crates/apps/server/src/http/answers.rs b/crates/apps/server/src/http/answers.rs
+index 4c7f1d687..64d0ef688 100644
+--- a/crates/apps/server/src/http/answers.rs
++++ b/crates/apps/server/src/http/answers.rs
+@@ -6,7 +6,9 @@ use axum::http::{HeaderValue, StatusCode, header};
+ use axum::response::{IntoResponse, Response};
+ use osq_core::FeatureError;
+ use serde_json::{Value, json};
++use tokio::sync::OwnedMutexGuard;
+ 
++use super::Turn;
+ use crate::{Caller, Dispatch, DispatchError, Request};
+ 
+ /// Builds a JSON answer on one line with the answer headers, in byte order.
+@@ -57,7 +59,26 @@ pub(crate) async fn call(
+         operation,
+         input,
+     };
+-    let outcome = tokio::task::spawn_blocking(move || dispatch.run(&request)).await;
++    run(dispatch, request, None).await
++}
++
++/// Runs one writing operation after the project's turn and answers it as JSON.
++pub(crate) async fn write(dispatch: Arc<Dispatch>, request: Request, turn: &Turn) -> Response {
++    let held = Arc::clone(turn).lock_owned().await;
++    run(dispatch, request, Some(held)).await
++}
++
++/// Runs one operation on a blocking thread, which keeps the turn it is given.
++async fn run(
++    dispatch: Arc<Dispatch>,
++    request: Request,
++    held: Option<OwnedMutexGuard<()>>,
++) -> Response {
++    let outcome = tokio::task::spawn_blocking(move || {
++        let _held = held;
++        dispatch.run(&request)
++    })
++    .await;
+     match outcome {
+         Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "the call stopped"),
+         Ok(Err(error)) => dispatch_error(&error),
+diff --git a/crates/apps/server/src/http/files.rs b/crates/apps/server/src/http/files.rs
+index 2181f8d5c..8217a5838 100644
+--- a/crates/apps/server/src/http/files.rs
++++ b/crates/apps/server/src/http/files.rs
+@@ -93,27 +93,13 @@ async fn answer_put(files: Files, headers: HeaderMap, uri: &Uri, body: Body) ->
+         Ok(input) => input,
+         Err(text) => return answers::error(StatusCode::BAD_REQUEST, text),
+     };
+-    let held = Arc::clone(&files.turn).lock_owned().await;
+-    let dispatch = Arc::clone(&files.dispatch);
+-    let project = files.project;
+-    let outcome = tokio::task::spawn_blocking(move || {
+-        let _held = held;
+-        dispatch.run(&Request {
+-            caller: Caller::Planner,
+-            project,
+-            operation: "replace_files".to_owned(),
+-            input,
+-        })
+-    })
+-    .await;
+-    match outcome {
+-        Err(_) => answers::error(StatusCode::INTERNAL_SERVER_ERROR, "the call stopped"),
+-        Ok(Err(error)) => answers::dispatch_error(&error),
+-        Ok(Ok(run)) => match run.result {
+-            Ok(reply) => answers::json(StatusCode::OK, &reply.document),
+-            Err(error) => answers::feature_error(&error),
+-        },
+-    }
++    let request = Request {
++        caller: Caller::Planner,
++        project: files.project,
++        operation: "replace_files".to_owned(),
++        input,
++    };
++    answers::write(files.dispatch, request, &files.turn).await
+ }
+ 
+ /// Parses one files body into the `replace_files` input the path gives.
+diff --git a/crates/apps/server/src/http/guard.rs b/crates/apps/server/src/http/guard.rs
+index f0b82434b..6279c9ce1 100644
+--- a/crates/apps/server/src/http/guard.rs
++++ b/crates/apps/server/src/http/guard.rs
+@@ -18,6 +18,8 @@ pub(crate) struct Guard {
+     projects: Vec<String>,
+     /// Whether the server runs commands for other machines.
+     commands: bool,
++    /// The paths of the operations that write, as the operations give them.
++    writes: Vec<String>,
+ }
+ 
+ impl Guard {
+@@ -27,12 +29,14 @@ impl Guard {
+         allowed_hosts: Vec<String>,
+         projects: Vec<String>,
+         commands: bool,
++        writes: Vec<String>,
+     ) -> Self {
+         Self {
+             port,
+             allowed_hosts,
+             projects,
+             commands,
++            writes,
+         }
+     }
+ 
+@@ -127,9 +131,22 @@ impl Guard {
+                 .any(|project| Self::one_segment(path, &format!("/p/{project}/api/files/")))
+     }
+ 
++    /// Whether the path is one of a writing operation.
++    fn writing_path(&self, path: &str) -> bool {
++        let bare = path.strip_prefix("/api/").or_else(|| {
++            self.projects
++                .iter()
++                .find_map(|project| path.strip_prefix(&format!("/p/{project}/api/")))
++        });
++        bare.is_some_and(|bare| self.writes.iter().any(|write| follows(bare, write)))
++    }
++
+     /// The method a write path takes, if this path is one.
+     fn write_method(&self, path: &str) -> Option<&'static str> {
+-        if self.tap_path(path) || self.commands && self.commands_path(path) {
++        if self.tap_path(path)
++            || self.writing_path(path)
++            || self.commands && self.commands_path(path)
++        {
+             return Some("POST");
+         }
+         if self.commands && self.files_path(path) {
+@@ -139,6 +156,18 @@ impl Guard {
+     }
+ }
+ 
++/// Whether a path has the segments of an operation's path, where a segment in
++/// braces stands for any text.
++fn follows(path: &str, pattern: &str) -> bool {
++    let given: Vec<&str> = path.split('/').collect();
++    let wanted: Vec<&str> = pattern.split('/').collect();
++    given.len() == wanted.len()
++        && given
++            .iter()
++            .zip(wanted)
++            .all(|(given, wanted)| wanted.starts_with('{') || *given == wanted)
++}
++
+ /// Refuses a foreign Host or another method before any route runs.
+ pub(crate) async fn check(State(guard): State<Guard>, request: Request, next: Next) -> Response {
+     if !guard.allows(request.headers()) {
+diff --git a/crates/apps/server/src/http/routes.rs b/crates/apps/server/src/http/routes.rs
+index f8ecaafb8..4364356ad 100644
+--- a/crates/apps/server/src/http/routes.rs
++++ b/crates/apps/server/src/http/routes.rs
+@@ -7,6 +7,7 @@ use axum::Router;
+ use axum::extract::RawPathParams;
+ use axum::http::StatusCode;
+ use axum::routing::get;
++use osq_core::Access;
+ use serde_json::{Map, Value};
+ 
+ use super::actions::{self, Tap};
+@@ -14,9 +15,20 @@ use super::commands::{self, Commands};
+ use super::files::{self, Files};
+ use super::pages::Pages;
+ use super::proof::Proof;
++use super::writes::{self, Writes};
+ use super::{Turn, answers, events};
+ use crate::{Announcer, Dashboard, Dispatch};
+ 
++/// The paths of the operations that write.
++pub(crate) fn writing_paths(dispatch: &Dispatch) -> Vec<String> {
++    dispatch
++        .operations()
++        .into_iter()
++        .filter(|operation| operation.access != Access::Read)
++        .filter_map(|operation| operation.path)
++        .collect()
++}
++
+ /// Builds the router with one route per operation path, the event streams,
+ /// the taps, the remote paths and the dashboard fallback.
+ pub(crate) fn router(
+@@ -68,11 +80,21 @@ pub(crate) fn router(
+             let Some(path) = &operation.path else {
+                 continue;
+             };
+-            let handler = method_router(
+-                Arc::clone(&dispatch),
+-                project.name.clone(),
+-                operation.name.clone(),
+-            );
++            let handler = if operation.access == Access::Read {
++                method_router(
++                    Arc::clone(&dispatch),
++                    project.name.clone(),
++                    operation.name.clone(),
++                )
++            } else {
++                writes::route(Writes {
++                    dispatch: Arc::clone(&dispatch),
++                    proof: tap_proof.clone(),
++                    turn: Arc::clone(&turn),
++                    project: project.name.clone(),
++                    operation: operation.name.clone(),
++                })
++            };
+             let prefixed = format!("/p/{}/api/{path}", project.name);
+             router = router.route(&prefixed, handler.clone());
+             if index == 0 {
+diff --git a/crates/apps/server/src/http/writes.rs b/crates/apps/server/src/http/writes.rs
+new file mode 100644
+index 000000000..d6c29c0f0
+--- /dev/null
++++ b/crates/apps/server/src/http/writes.rs
+@@ -0,0 +1,84 @@
++//! Operations that write, over HTTP: the write token, the proof, the JSON
++//! body as the input and the project's turn.
++
++use std::sync::Arc;
++
++use axum::body::{Body, to_bytes};
++use axum::extract::RawPathParams;
++use axum::http::{HeaderMap, StatusCode};
++use axum::response::Response;
++use axum::routing::{MethodRouter, get, post};
++use serde_json::{Map, Value, json};
++
++use super::proof::Proof;
++use super::{Turn, answers, paths};
++use crate::{Caller, Dispatch, Request};
++
++/// All that one writing operation's route needs for each request.
++#[derive(Clone)]
++pub(crate) struct Writes {
++    /// The door to the features.
++    pub(crate) dispatch: Arc<Dispatch>,
++    /// The proof with the tap token.
++    pub(crate) proof: Proof,
++    /// The project's one-at-a-time turn to write.
++    pub(crate) turn: Turn,
++    /// The served project name.
++    pub(crate) project: String,
++    /// The operation's name.
++    pub(crate) operation: String,
++}
++
++/// Builds the GET and POST routes for one writing operation's path.
++pub(crate) fn route(writes: Writes) -> MethodRouter {
++    let proof = writes.proof.clone();
++    let get_handler = get(move |headers: HeaderMap| {
++        let proof = proof.clone();
++        async move { answer_get(&proof, &headers) }
++    });
++    let post_handler = post(
++        move |params: RawPathParams, headers: HeaderMap, body: Body| {
++            let writes = writes.clone();
++            async move { answer_post(writes, &params, &headers, body).await }
++        },
++    );
++    get_handler.post(post_handler)
++}
++
++/// Answers a GET with the write token, for osq's own page only.
++fn answer_get(proof: &Proof, headers: &HeaderMap) -> Response {
++    if !proof.read_allowed(headers) {
++        return answers::error(StatusCode::FORBIDDEN, "request refused");
++    }
++    answers::json(StatusCode::OK, &json!({ "token": proof.token_hex() }))
++}
++
++/// Answers a POST by running the operation as a person after its turn.
++async fn answer_post(
++    writes: Writes,
++    params: &RawPathParams,
++    headers: &HeaderMap,
++    body: Body,
++) -> Response {
++    if !writes.proof.proven(headers) {
++        return answers::error(StatusCode::FORBIDDEN, "write request refused");
++    }
++    let Ok(bytes) = to_bytes(body, paths::MAX_BODY_BYTES).await else {
++        return answers::error(StatusCode::BAD_REQUEST, "body does not read");
++    };
++    let mut input: Map<String, Value> = match serde_json::from_slice(&bytes) {
++        Ok(Value::Object(members)) => members,
++        Ok(_) => return answers::error(StatusCode::BAD_REQUEST, "body must be a JSON object"),
++        Err(_) => return answers::error(StatusCode::BAD_REQUEST, "body is not valid JSON"),
++    };
++    for (name, value) in params {
++        input.insert(name.to_owned(), Value::String(value.to_owned()));
++    }
++    let request = Request {
++        caller: Caller::Person,
++        project: writes.project,
++        operation: writes.operation,
++        input: Value::Object(input),
++    };
++    answers::write(writes.dispatch, request, &writes.turn).await
++}
+diff --git a/crates/apps/server/tests/http.rs b/crates/apps/server/tests/http.rs
+index daad00d6b..7e28b8efd 100644
+--- a/crates/apps/server/tests/http.rs
++++ b/crates/apps/server/tests/http.rs
+@@ -175,7 +175,6 @@ fn paths_of_an_operation() {
+         ("/api/echo", 404, not_found),
+         ("/echo/hi", 404, not_found),
+         ("/other.js", 404, not_found),
+-        ("/api/plan", 403, r#"{"error":"not allowed: plan"}"#),
+     ];
+     for (path, status, body) in rows {
+         let response = get(address, path);
+diff --git a/crates/apps/server/tests/write_routes.rs b/crates/apps/server/tests/write_routes.rs
+new file mode 100644
+index 000000000..9b5afc04b
+--- /dev/null
++++ b/crates/apps/server/tests/write_routes.rs
+@@ -0,0 +1,285 @@
++//! Proves operations that write over HTTP: the token, the proof, the body as
++//! the input and the wait for the project's turn.
++
++mod client;
++
++use std::fmt::Write as _;
++use std::net::{SocketAddr, TcpListener};
++use std::sync::Mutex;
++use std::sync::mpsc::{self, Receiver, Sender};
++use std::thread;
++use std::time::Duration;
++
++use osq_core::{
++    Access, Call, Command, Feature, FeatureError, Invocation, Operation, Output, Reply,
++};
++use osq_server::{Dashboard, Dispatch, HttpServer, HttpSettings, Project};
++use serde_json::{Value, json};
++
++use client::Response;
++
++/// Sends once when the blocked command starts.
++static STARTED: Mutex<Option<Sender<()>>> = Mutex::new(None);
++/// Releases the blocked command; a timeout lets it end on its own.
++static RELEASE: Mutex<Option<Receiver<()>>> = Mutex::new(None);
++/// What ran, in the order it ended.
++static ENDED: Mutex<Vec<String>> = Mutex::new(Vec::new());
++
++/// A feature with one operation of each access at a path, and a slow approve.
++struct Writer;
++
++impl Feature for Writer {
++    /// The feature's name.
++    fn name(&self) -> &'static str {
++        "writer"
++    }
++
++    /// The command of a tap.
++    fn commands(&self) -> Vec<Command> {
++        vec![Command::new("approve", "approves", "<id>").with_access(Access::Human)]
++    }
++
++    /// Waits for the test, for at most five seconds.
++    fn run(&self, _invocation: &Invocation) -> Result<Output, FeatureError> {
++        if let Some(sender) = STARTED.lock().expect("the lock is held").take() {
++            let _ = sender.send(());
++        }
++        if let Some(receiver) = RELEASE.lock().expect("the lock is held").take() {
++            let _ = receiver.recv_timeout(Duration::from_secs(5));
++        }
++        note("approve");
++        Ok(Output::text("approved\n"))
++    }
++
++    /// The operations, all with a path.
++    fn operations(&self) -> Vec<Operation> {
++        vec![
++            Operation::new("actions", "answers actions").with_access(Access::Read),
++            Operation::new("read", "reads")
++                .with_access(Access::Read)
++                .at_path("read"),
++            Operation::new("start", "starts")
++                .with_access(Access::Plan)
++                .at_path("start"),
++            Operation::new("add", "adds")
++                .with_access(Access::Human)
++                .at_path("lists/{list}/items"),
++            Operation::new("stay", "stays local").at_path("stay"),
++        ]
++    }
++
++    /// Answers with the operation and input, or a conflict for the title `no`.
++    fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
++        if call.input.get("title").and_then(Value::as_str) == Some("no") {
++            return Err(FeatureError::conflict("taken already"));
++        }
++        if call.input.get("title").and_then(Value::as_str) == Some("waits") {
++            note("start");
++        }
++        Ok(Reply::json(
++            json!({ "operation": call.operation, "input": call.input }),
++        ))
++    }
++}
++
++/// Notes what ran.
++fn note(what: &str) {
++    ENDED
++        .lock()
++        .expect("the lock is held")
++        .push(what.to_owned());
++}
++
++/// The registry the tests hand to dispatch.
++fn registry() -> Vec<Box<dyn Feature>> {
++    vec![Box::new(Writer)]
++}
++
++/// Starts a local server for the project `box` on a free loopback port.
++fn start() -> (HttpServer, SocketAddr) {
++    let listener = TcpListener::bind("127.0.0.1:0").expect("the test binds loopback");
++    let settings = HttpSettings {
++        allowed_hosts: Vec::new(),
++        max_calls: 8,
++        dashboard: Dashboard::default(),
++    };
++    let dispatch = Dispatch::new(registry, Project::at("/work/box"));
++    let server = HttpServer::start(listener, dispatch, settings).expect("the server starts");
++    let address = server.address();
++    (server, address)
++}
++
++/// Sends one request with the server's own host and these further headers.
++fn send(
++    address: SocketAddr,
++    method: &str,
++    path: &str,
++    headers: &[(&str, &str)],
++    body: &str,
++) -> Response {
++    let mut text = format!("{method} {path} HTTP/1.1\r\nHost: {address}\r\n");
++    for (name, value) in headers {
++        let _ = write!(text, "{name}: {value}\r\n");
++    }
++    let _ = write!(
++        text,
++        "Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
++        body.len()
++    );
++    client::send(address, &text)
++}
++
++/// Reads the write token the path gives.
++fn token(address: SocketAddr, path: &str) -> String {
++    let host = address.to_string();
++    let response = client::request(address, "GET", path, &[("Host", &host)]);
++    assert_eq!(response.status, 200, "{path}: {}", response.body);
++    let document: Value = serde_json::from_str(&response.body).expect("the answer is JSON");
++    let members = document.as_object().expect("the answer is an object");
++    assert_eq!(members.len(), 1, "{path} gives the token alone");
++    document["token"]
++        .as_str()
++        .expect("the answer holds the token")
++        .to_owned()
++}
++
++/// Posts a body to a path with a valid proof.
++fn post(address: SocketAddr, token: &str, path: &str, body: &str) -> Response {
++    let origin = format!("http://{address}");
++    send(
++        address,
++        "POST",
++        path,
++        &[
++            ("Origin", &origin),
++            ("Content-Type", "application/json"),
++            ("X-Osq-Token", token),
++        ],
++        body,
++    )
++}
++
++/// Proves every row of "A write by an operation".
++///
++/// Covers: rust-server/a-write-by-an-operation
++#[test]
++fn a_write_by_an_operation() {
++    let (_server, address) = start();
++    let proof = token(address, "/api/start");
++    assert_eq!(proof.len(), 64, "the write token");
++    assert_eq!(token(address, "/p/box/api/lists/a/items"), proof);
++    let long = format!("{{\"title\":\"{}\"}}", "a".repeat(1024 * 1024));
++    let rows = [
++        (
++            "/api/start",
++            r#"{"title":"New"}"#,
++            200,
++            r#"{"input":{"title":"New"},"operation":"start"}"#,
++        ),
++        (
++            "/p/box/api/lists/a%20b/items",
++            r#"{"list":"other","text":"x"}"#,
++            200,
++            r#"{"input":{"list":"a b","text":"x"},"operation":"add"}"#,
++        ),
++        (
++            "/api/start",
++            r#"{"title":"no"}"#,
++            409,
++            r#"{"error":"taken already"}"#,
++        ),
++        (
++            "/api/start",
++            "[]",
++            400,
++            r#"{"error":"body must be a JSON object"}"#,
++        ),
++        (
++            "/api/start",
++            "{",
++            400,
++            r#"{"error":"body is not valid JSON"}"#,
++        ),
++        (
++            "/api/start",
++            &long,
++            400,
++            r#"{"error":"body does not read"}"#,
++        ),
++        ("/api/stay", "{}", 403, r#"{"error":"not allowed: stay"}"#),
++    ];
++    for (path, body, status, answer) in rows {
++        let response = post(address, &proof, path, body);
++        let start: String = body.chars().take(30).collect();
++        assert_eq!(response.status, status, "{path} {start}: {}", response.body);
++        assert_eq!(response.body, answer, "{path} {start}");
++    }
++}
++
++/// Proves every row of "An operation that is not written to".
++///
++/// Covers: rust-server/refused-writes-of-an-operation
++#[test]
++fn refused_writes_of_an_operation() {
++    let (_server, address) = start();
++    let proof = token(address, "/api/start");
++    for path in [
++        "/api/read",
++        "/api/start/more",
++        "/api/lists/a",
++        "/api/lists/a/others",
++        "/p/other/api/start",
++    ] {
++        let response = post(address, &proof, path, "{}");
++        assert_eq!(response.status, 405, "{path}");
++        assert_eq!(response.header("allow"), Some("GET, HEAD"), "{path}");
++    }
++    let put = send(address, "PUT", "/api/start", &[], "{}");
++    assert_eq!(put.status, 405);
++    assert_eq!(put.header("allow"), Some("GET, HEAD, POST"));
++    let wrong = post(address, &"0".repeat(64), "/api/start", "{}");
++    assert_eq!(wrong.status, 403);
++    assert_eq!(wrong.body, r#"{"error":"write request refused"}"#);
++    let foreign = [("Origin", "https://evil.example")];
++    let read = send(address, "GET", "/api/start", &foreign, "");
++    assert_eq!(read.status, 403);
++    assert_eq!(read.body, r#"{"error":"request refused"}"#);
++}
++
++/// Proves "A write waits for a tap".
++///
++/// Covers: rust-server/a-write-waits-for-a-tap
++#[test]
++fn a_write_waits_for_a_tap() {
++    let (_server, address) = start();
++    let proof = token(address, "/api/start");
++    let (started, has_started) = mpsc::channel();
++    let (release, released) = mpsc::channel();
++    *STARTED.lock().expect("the lock is held") = Some(started);
++    *RELEASE.lock().expect("the lock is held") = Some(released);
++    let tap_proof = proof.clone();
++    let tap = thread::spawn(move || {
++        post(
++            address,
++            &tap_proof,
++            "/api/actions/1",
++            r#"{"verb":"approve"}"#,
++        )
++    });
++    has_started
++        .recv_timeout(Duration::from_secs(5))
++        .expect("the tap's command starts");
++    let write = thread::spawn(move || post(address, &proof, "/api/start", r#"{"title":"waits"}"#));
++    thread::sleep(Duration::from_millis(200));
++    assert!(
++        ENDED.lock().expect("the lock is held").is_empty(),
++        "nothing ends while the tap runs"
++    );
++    release.send(()).expect("the tap is released");
++    assert_eq!(tap.join().expect("the tap answers").status, 200);
++    assert_eq!(write.join().expect("the write answers").status, 200);
++    assert_eq!(
++        *ENDED.lock().expect("the lock is held"),
++        ["approve", "start"]
++    );
++}
+diff --git a/crates/features/plan/src/feature.rs b/crates/features/plan/src/feature.rs
+index 0b397f3f3..f0f685c7f 100644
+--- a/crates/features/plan/src/feature.rs
++++ b/crates/features/plan/src/feature.rs
+@@ -110,15 +110,20 @@ impl Feature for PlanFeature {
+         files::operations()
+     }
+ 
+-    /// Answers one of the plan file operations or file set operations.
++    /// Starts a change, or answers one of the plan file operations.
+     ///
+     /// # Errors
+     ///
+-    /// Returns the refusals "Plan file operations" gives.
++    /// Returns the refusals "Start change operation" and "Plan file
++    /// operations" give.
+     ///
++    /// Implements: rust-plan/start-change-operation
+     /// Implements: rust-plan/plan-file-operations
+     /// Implements: rust-plan/plan-file-set-operations
+     fn call(&self, call: &Call) -> Result<Reply, FeatureError> {
++        if call.operation == "start_change" {
++            return new::start(call, self.now_ms.unwrap_or_else(system_now_ms));
++        }
+         files::call(call)
+     }
+ 
+diff --git a/crates/features/plan/src/files.rs b/crates/features/plan/src/files.rs
+index 36704c154..41acca441 100644
+--- a/crates/features/plan/src/files.rs
++++ b/crates/features/plan/src/files.rs
+@@ -71,6 +71,15 @@ pub(crate) fn operations() -> Vec<Operation> {
+             .with_access(Access::Plan)
+             .with_input("change", CHANGE)
+             .with_input("files", FILES),
++        Operation::new(
++            "start_change",
++            "Start a new change from a title and a brief",
++        )
++        .with_access(Access::Plan)
++        .at_path("new-change")
++        .with_input("title", "a few words that name the change")
++        .with_input("brief", "what should be different afterwards, and why")
++        .as_tool(),
+         Operation::new(
+             "talk",
+             "Read what a person and the planner said about a plan",
+@@ -230,7 +239,7 @@ fn files_input(call: &Call) -> Result<BTreeMap<String, String>, FeatureError> {
+ /// Reads one named input as a string, or refuses with a usage error.
+ ///
+ /// Implements: rust-plan/plan-file-operations
+-fn string<'a>(call: &'a Call, name: &str) -> Result<&'a str, FeatureError> {
++pub(crate) fn string<'a>(call: &'a Call, name: &str) -> Result<&'a str, FeatureError> {
+     call.input.get(name).and_then(Value::as_str).ok_or_else(|| {
+         FeatureError::usage(call.operation.as_str(), format!("{name} must be a string"))
+     })
+diff --git a/crates/features/plan/src/new.rs b/crates/features/plan/src/new.rs
+index 0a3c999db..aacd21cd8 100644
+--- a/crates/features/plan/src/new.rs
++++ b/crates/features/plan/src/new.rs
+@@ -1,16 +1,19 @@
+ //! The `plan <name> --brief <file>` command: write a new change from a brief.
+ 
+ use std::io::{self, Read};
+-use std::path::Path;
++use std::path::{Path, PathBuf};
+ 
+-use osq_core::{ChangeId, FeatureError, parse_change_id};
++use osq_core::{Call, ChangeId, FeatureError, Reply, parse_change_id};
+ use osq_kernel_config::Config;
+ use osq_kernel_specs::{js_trim, parse_frontmatter};
+-use osq_kernel_storage::{Location, changes_named};
++use osq_kernel_storage::{Location, changes_named, frontmatter_string};
+ use osq_kernel_vcs::{GitVcs, Vcs};
++use serde_json::json;
+ use yaml_rust2::Yaml;
+ 
+-use crate::next::{self, date, files, handoff, number};
++use crate::files;
++use crate::next::files::PROPOSAL;
++use crate::next::{self, date, handoff, number};
+ use crate::steer::{self, lookup};
+ 
+ /// Every location a change folder can sit in.
+@@ -77,32 +80,133 @@ pub(crate) fn run_new(
+         }
+     }
+     let raw = read_brief(root, brief)?;
++    let made = create(root, &config, git_root.as_deref(), name, &raw, now_ms)?;
++    let text = opening(root, name, &made)?;
++    if print {
++        return Ok(format!("{text}\n"));
++    }
++    next::write(&made.change.join("plan-prompt.md"), &text)?;
++    let command = root
++        .join(".claude")
++        .join("commands")
++        .join("osq-plan.md")
++        .is_file();
++    Ok(handoff::format(
++        &made.change,
++        &made.number,
++        "unplanned",
++        command,
++    ))
++}
++
++/// Starts a new change from a title and a brief's text, for a caller without
++/// a terminal, and answers with its folder's name.
++///
++/// # Errors
++///
++/// Returns a usage error for a title or brief that says nothing, a conflict
++/// when an open change has the title's folder name already, and a failure when
++/// the folder cannot be written.
++///
++/// Implements: rust-plan/start-change-operation
++pub(crate) fn start(call: &Call, now_ms: i64) -> Result<Reply, FeatureError> {
++    let operation = call.operation.as_str();
++    let title = files::string(call, "title")?;
++    let title = title.split_whitespace().collect::<Vec<_>>().join(" ");
++    let brief = files::string(call, "brief")?;
++    let slug = slugify(&title);
++    if !slug.bytes().any(|byte| byte.is_ascii_lowercase()) {
++        return Err(FeatureError::usage(
++            operation,
++            "title needs a letter from a to z",
++        ));
++    }
++    if js_trim(brief).is_empty() {
++        return Err(FeatureError::usage(operation, "brief is empty"));
++    }
++    let (config, git_root, found) = lookup::candidates(&call.root)?;
++    if let Ok(id) = parse_change_id(&slug, true)
++        && let Some(open) = changes_named(&found, &id, &[Location::Active]).first()
++    {
++        return Err(FeatureError::conflict(format!(
++            "change {} has this title already",
++            open.entry.folder
++        )));
++    }
++    let made = create(
++        &call.root,
++        &config,
++        git_root.as_deref(),
++        &title,
++        brief,
++        now_ms,
++    )?;
++    let text = opening(&call.root, &title, &made)?;
++    next::write(&made.change.join("plan-prompt.md"), &text)?;
++    Ok(Reply::json(json!({ "folder": made.folder })))
++}
++
++/// A new change folder and what its opening prompt is built from.
++struct Made {
++    /// The folder's path.
++    change: PathBuf,
++    /// The folder's name.
++    folder: String,
++    /// The change's number.
++    number: String,
++    /// The text of its `proposal.md`.
++    proposal: String,
++    /// The text of its `brief.md`.
++    brief: String,
++}
++
++/// Writes the next change folder for a name and a brief's raw text.
++///
++/// Implements: rust-plan/plan-from-a-brief
++fn create(
++    root: &Path,
++    config: &Config,
++    git_root: Option<&Path>,
++    name: &str,
++    raw: &str,
++    now_ms: i64,
++) -> Result<Made, FeatureError> {
+     let slug = slugify(name);
+     if slug.is_empty() {
+         return Err(FeatureError::failed("plan", "Spec name cannot be empty"));
+     }
+-    let number = number::next(root, &config, git_root.as_deref())
++    let number = number::next(root, config, git_root)
+         .map_err(|message| FeatureError::failed("plan", message))?;
+     let folder = format!("{number}-{slug}");
+     let change = root.join("openspec").join("changes").join(&folder);
+     let proposal = proposal(name);
+-    let brief_text = brief_text(&raw, &date::utc_date(now_ms));
+-    next::write_folder(&change, &proposal, &brief_text)?;
+-    let title = osq_kernel_storage::frontmatter_string(&proposal, "title");
++    let brief = brief_text(raw, &date::utc_date(now_ms));
++    next::write_folder(&change, &proposal, &brief)?;
++    Ok(Made {
++        change,
++        folder,
++        number,
++        proposal,
++        brief,
++    })
++}
++
++/// The opening prompt of a new change.
++///
++/// Implements: rust-plan/plan-prompt
++fn opening(root: &Path, name: &str, made: &Made) -> Result<String, FeatureError> {
++    let title = frontmatter_string(&made.proposal, "title");
+     let title = title.as_deref().unwrap_or(name);
+-    let prompt = next::opening_prompt(root, &number, Some(title), &folder, &[], &brief_text);
++    let prompt = next::opening_prompt(
++        root,
++        &made.number,
++        Some(title),
++        &made.folder,
++        &[],
++        &made.brief,
++    );
+     let sections = next::sections(root)?;
+-    let text = format!("{prompt}\n\n{sections}");
+-    if print {
+-        return Ok(format!("{text}\n"));
+-    }
+-    next::write(&change.join("plan-prompt.md"), &text)?;
+-    let command = root
+-        .join(".claude")
+-        .join("commands")
+-        .join("osq-plan.md")
+-        .is_file();
+-    Ok(handoff::format(&change, &number, "unplanned", command))
++    Ok(format!("{prompt}\n\n{sections}"))
+ }
+ 
+ /// The state TypeScript reports for an archived change: landed or archived.
+@@ -145,9 +249,14 @@ fn read_brief(root: &Path, brief: &str) -> Result<String, FeatureError> {
+     std::fs::read_to_string(root.join(brief)).map_err(|source| brief_error(brief, &source))
+ }
+ 
+-/// The new proposal: the template with its title line seeded with the name.
++/// The new proposal: the template with its title line seeded with the name,
++/// in quotes when it does not read back without them.
+ fn proposal(name: &str) -> String {
+-    files::PROPOSAL.replace("title: Change title", &format!("title: {name}"))
++    let plain = PROPOSAL.replace("title: Change title", &format!("title: {name}"));
++    if frontmatter_string(&plain, "title").as_deref() == Some(name) {
++        return plain;
++    }
++    PROPOSAL.replace("title: Change title", &format!("title: {}", json!(name)))
+ }
+ 
+ /// The new brief with its frontmatter ordered as TypeScript writes it.
+diff --git a/crates/features/plan/tests/plan_brief.rs b/crates/features/plan/tests/plan_brief.rs
+index 07eaffcc6..3e7272e62 100644
+--- a/crates/features/plan/tests/plan_brief.rs
++++ b/crates/features/plan/tests/plan_brief.rs
+@@ -264,7 +264,12 @@ fn brief_change_names() {
+             "001-fix-the-login-page",
+             "title: Fix the Login page",
+         ),
+-        ("colon", "Fix: login", "001-fix-login", "title: Fix: login"),
++        (
++            "colon",
++            "Fix: login",
++            "001-fix-login",
++            "title: \"Fix: login\"",
++        ),
+     ];
+     for (name, given, folder_name, title_line) in rows {
+         let root = scratch("brief_change_names", name);
+@@ -283,7 +288,7 @@ fn brief_change_names() {
+         assert!(
+             prompt.contains(&format!(
+                 "# Change: 001 - {}",
+-                title_line.trim_start_matches("title: ")
++                title_line.trim_start_matches("title: ").trim_matches('"')
+             )),
+             "row {name} change line"
+         );
+diff --git a/crates/features/plan/tests/plan_file_sets.rs b/crates/features/plan/tests/plan_file_sets.rs
+index f52d29ef5..acdd1dd3f 100644
+--- a/crates/features/plan/tests/plan_file_sets.rs
++++ b/crates/features/plan/tests/plan_file_sets.rs
+@@ -104,9 +104,10 @@ fn plan_file_set_data() {
+             "delete_file",
+             "read_files",
+             "replace_files",
++            "start_change",
+             "talk",
+         ],
+-        "the five operations, the two sets, then the talk"
++        "the five operations, the two sets, the start, then the talk"
+     );
+     assert_eq!(
+         operations[5],
+diff --git a/crates/features/plan/tests/start_change.rs b/crates/features/plan/tests/start_change.rs
+new file mode 100644
+index 000000000..5571b0f40
+--- /dev/null
++++ b/crates/features/plan/tests/start_change.rs
+@@ -0,0 +1,159 @@
++//! Proves the operation that starts a change from a title and a brief.
++
++use std::fs;
++use std::path::{Path, PathBuf};
++
++use osq_core::{Access, Call, Feature, FeatureError, Invocation, Operation};
++use osq_feature_plan::PlanFeature;
++use serde_json::{Value, json};
++
++/// The fixed clock: 2026-10-24.
++const NOW: i64 = 1_792_843_200_000;
++
++/// Creates a canonical scratch root for one test, removing any left-over folder.
++fn scratch(name: &str) -> PathBuf {
++    let root = Path::new(env!("CARGO_TARGET_TMPDIR"))
++        .join("start_change")
++        .join(name);
++    let _ = fs::remove_dir_all(&root);
++    fs::create_dir_all(&root).expect("the scratch root is created");
++    fs::canonicalize(&root).expect("the scratch root resolves")
++}
++
++/// Calls `start_change` on a root.
++fn start(root: &Path, input: Value) -> Result<Value, FeatureError> {
++    PlanFeature::at(NOW)
++        .call(&Call::new(root, "start_change", input))
++        .map(|reply| reply.document)
++}
++
++/// The names of the change folders of a root, sorted.
++fn folders(root: &Path) -> Vec<String> {
++    let Ok(entries) = fs::read_dir(root.join("openspec/changes")) else {
++        return Vec::new();
++    };
++    let mut names: Vec<String> = entries
++        .map(|entry| {
++            entry
++                .expect("the entry reads")
++                .file_name()
++                .into_string()
++                .expect("the name is UTF-8")
++        })
++        .collect();
++    names.sort();
++    names
++}
++
++/// Proves the operation's data.
++///
++/// Covers: rust-plan/start-change-data
++#[test]
++fn start_change_data() {
++    let operations = PlanFeature::new().operations();
++    let found = operations
++        .iter()
++        .find(|operation| operation.name == "start_change");
++    let expected = Operation::new(
++        "start_change",
++        "Start a new change from a title and a brief",
++    )
++    .with_access(Access::Plan)
++    .at_path("new-change")
++    .with_input("title", "a few words that name the change")
++    .with_input("brief", "what should be different afterwards, and why")
++    .as_tool();
++    assert_eq!(found, Some(&expected));
++}
++
++/// Proves that the operation writes what the command writes.
++///
++/// Covers: rust-plan/a-change-from-the-browser
++#[test]
++fn a_change_from_the_browser() {
++    let by_tap = scratch("tap");
++    let by_command = scratch("command");
++    fs::write(by_command.join("b.md"), "Do it.\n").expect("the brief is written");
++    let answer = start(
++        &by_tap,
++        json!({ "title": "  Gateway:\n first  route ", "brief": "Do it.\n" }),
++    )
++    .expect("the change starts");
++    assert_eq!(answer, json!({ "folder": "001-gateway-first-route" }));
++    PlanFeature::at(NOW)
++        .run(&Invocation::new(
++            by_command.clone(),
++            "plan",
++            vec![
++                "Gateway: first route".to_owned(),
++                "--brief".to_owned(),
++                "b.md".to_owned(),
++            ],
++        ))
++        .expect("the command plans");
++    for file in ["proposal.md", "tasks.md", "tasks/1.md", "brief.md"] {
++        let path = Path::new("openspec/changes/001-gateway-first-route").join(file);
++        let tapped = fs::read_to_string(by_tap.join(&path)).expect("the file reads");
++        let commanded = fs::read_to_string(by_command.join(&path)).expect("the file reads");
++        assert_eq!(tapped, commanded, "{file}");
++    }
++    let prompt = |root: &Path| {
++        fs::read_to_string(root.join("openspec/changes/001-gateway-first-route/plan-prompt.md"))
++            .expect("the prompt reads")
++            .replace(&root.display().to_string(), "<root>")
++    };
++    assert_eq!(prompt(&by_tap), prompt(&by_command));
++    assert!(prompt(&by_tap).contains("# Change: 001 - Gateway: first route"));
++
++    let second = start(&by_tap, json!({ "title": "Second", "brief": "More." }));
++    assert_eq!(
++        second.expect("the second starts"),
++        json!({ "folder": "002-second" })
++    );
++}
++
++/// Proves every row of "Changes that do not start".
++///
++/// Covers: rust-plan/changes-that-do-not-start
++#[test]
++fn changes_that_do_not_start() {
++    let root = scratch("refusals");
++    for folder in ["003-dark-mode", "archive/002-old-look"] {
++        let path = root.join("openspec/changes").join(folder);
++        fs::create_dir_all(&path).expect("the folder is created");
++        fs::write(path.join("proposal.md"), "---\ntitle: T\n---\n").expect("the file is written");
++    }
++    let before = folders(&root);
++    let rows = [
++        (json!({ "brief": "b" }), "title must be a string"),
++        (json!({ "title": "a" }), "brief must be a string"),
++        (
++            json!({ "title": " 42 ", "brief": "b" }),
++            "title needs a letter from a to z",
++        ),
++        (
++            json!({ "title": "!!", "brief": "b" }),
++            "title needs a letter from a to z",
++        ),
++        (json!({ "title": "a", "brief": " \n" }), "brief is empty"),
++    ];
++    for (input, message) in rows {
++        match start(&root, input.clone()) {
++            Err(FeatureError::Usage { message: given, .. }) => assert_eq!(given, message),
++            other => panic!("{input}: expected a usage error, got {other:?}"),
++        }
++    }
++    match start(&root, json!({ "title": "Dark mode!", "brief": "b" })) {
++        Err(error @ FeatureError::Conflict { .. }) => assert_eq!(
++            error.to_string(),
++            "change 003-dark-mode has this title already"
++        ),
++        other => panic!("expected a conflict, got {other:?}"),
++    }
++    assert_eq!(folders(&root), before, "nothing was written");
++    let again = start(&root, json!({ "title": "Old look", "brief": "b" }));
++    assert_eq!(
++        again.expect("a finished change's title is free"),
++        json!({ "folder": "004-old-look" })
++    );
++}

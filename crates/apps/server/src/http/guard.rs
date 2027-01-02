@@ -18,6 +18,8 @@ pub(crate) struct Guard {
     projects: Vec<String>,
     /// Whether the server runs commands for other machines.
     commands: bool,
+    /// The paths of the operations that write, as the operations give them.
+    writes: Vec<String>,
 }
 
 impl Guard {
@@ -27,12 +29,14 @@ impl Guard {
         allowed_hosts: Vec<String>,
         projects: Vec<String>,
         commands: bool,
+        writes: Vec<String>,
     ) -> Self {
         Self {
             port,
             allowed_hosts,
             projects,
             commands,
+            writes,
         }
     }
 
@@ -127,9 +131,22 @@ impl Guard {
                 .any(|project| Self::one_segment(path, &format!("/p/{project}/api/files/")))
     }
 
+    /// Whether the path is one of a writing operation.
+    fn writing_path(&self, path: &str) -> bool {
+        let bare = path.strip_prefix("/api/").or_else(|| {
+            self.projects
+                .iter()
+                .find_map(|project| path.strip_prefix(&format!("/p/{project}/api/")))
+        });
+        bare.is_some_and(|bare| self.writes.iter().any(|write| follows(bare, write)))
+    }
+
     /// The method a write path takes, if this path is one.
     fn write_method(&self, path: &str) -> Option<&'static str> {
-        if self.tap_path(path) || self.commands && self.commands_path(path) {
+        if self.tap_path(path)
+            || self.writing_path(path)
+            || self.commands && self.commands_path(path)
+        {
             return Some("POST");
         }
         if self.commands && self.files_path(path) {
@@ -137,6 +154,18 @@ impl Guard {
         }
         None
     }
+}
+
+/// Whether a path has the segments of an operation's path, where a segment in
+/// braces stands for any text.
+fn follows(path: &str, pattern: &str) -> bool {
+    let given: Vec<&str> = path.split('/').collect();
+    let wanted: Vec<&str> = pattern.split('/').collect();
+    given.len() == wanted.len()
+        && given
+            .iter()
+            .zip(wanted)
+            .all(|(given, wanted)| wanted.starts_with('{') || *given == wanted)
 }
 
 /// Refuses a foreign Host or another method before any route runs.

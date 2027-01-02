@@ -21,6 +21,7 @@ mod pages;
 mod paths;
 mod proof;
 mod routes;
+mod writes;
 
 pub use events::Announcer;
 
@@ -95,6 +96,7 @@ impl HttpServer {
             settings.allowed_hosts,
             projects.clone(),
             server,
+            routes::writing_paths(&dispatch),
         );
         let taps = proof::Proof::new(guard.clone(), tap_token);
         let commands = proof::Proof::new(guard.clone(), command_token);

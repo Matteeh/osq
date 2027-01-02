@@ -6,7 +6,9 @@ use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use osq_core::FeatureError;
 use serde_json::{Value, json};
+use tokio::sync::OwnedMutexGuard;
 
+use super::Turn;
 use crate::{Caller, Dispatch, DispatchError, Request};
 
 /// Builds a JSON answer on one line with the answer headers, in byte order.
@@ -57,7 +59,26 @@ pub(crate) async fn call(
         operation,
         input,
     };
-    let outcome = tokio::task::spawn_blocking(move || dispatch.run(&request)).await;
+    run(dispatch, request, None).await
+}
+
+/// Runs one writing operation after the project's turn and answers it as JSON.
+pub(crate) async fn write(dispatch: Arc<Dispatch>, request: Request, turn: &Turn) -> Response {
+    let held = Arc::clone(turn).lock_owned().await;
+    run(dispatch, request, Some(held)).await
+}
+
+/// Runs one operation on a blocking thread, which keeps the turn it is given.
+async fn run(
+    dispatch: Arc<Dispatch>,
+    request: Request,
+    held: Option<OwnedMutexGuard<()>>,
+) -> Response {
+    let outcome = tokio::task::spawn_blocking(move || {
+        let _held = held;
+        dispatch.run(&request)
+    })
+    .await;
     match outcome {
         Err(_) => error(StatusCode::INTERNAL_SERVER_ERROR, "the call stopped"),
         Ok(Err(error)) => dispatch_error(&error),

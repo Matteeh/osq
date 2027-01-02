@@ -104,9 +104,10 @@ fn plan_file_set_data() {
             "delete_file",
             "read_files",
             "replace_files",
+            "start_change",
             "talk",
         ],
-        "the five operations, the two sets, then the talk"
+        "the five operations, the two sets, the start, then the talk"
     );
     assert_eq!(
         operations[5],

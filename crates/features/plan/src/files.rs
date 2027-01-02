@@ -72,6 +72,15 @@ pub(crate) fn operations() -> Vec<Operation> {
             .with_input("change", CHANGE)
             .with_input("files", FILES),
         Operation::new(
+            "start_change",
+            "Start a new change from a title and a brief",
+        )
+        .with_access(Access::Plan)
+        .at_path("new-change")
+        .with_input("title", "a few words that name the change")
+        .with_input("brief", "what should be different afterwards, and why")
+        .as_tool(),
+        Operation::new(
             "talk",
             "Read what a person and the planner said about a plan",
         )
@@ -230,7 +239,7 @@ fn files_input(call: &Call) -> Result<BTreeMap<String, String>, FeatureError> {
 /// Reads one named input as a string, or refuses with a usage error.
 ///
 /// Implements: rust-plan/plan-file-operations
-fn string<'a>(call: &'a Call, name: &str) -> Result<&'a str, FeatureError> {
+pub(crate) fn string<'a>(call: &'a Call, name: &str) -> Result<&'a str, FeatureError> {
     call.input.get(name).and_then(Value::as_str).ok_or_else(|| {
         FeatureError::usage(call.operation.as_str(), format!("{name} must be a string"))
     })

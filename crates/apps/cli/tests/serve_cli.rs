@@ -209,6 +209,7 @@ fn operations_of_the_registry() {
             ("delete_file", Access::Plan, None),
             ("read_files", Access::Read, None),
             ("replace_files", Access::Plan, None),
+            ("start_change", Access::Plan, Some("new-change")),
             ("talk", Access::Read, Some("changes/{change}/talk")),
             ("inbox", Access::Read, Some("inbox")),
             ("report", Access::Read, Some("report")),

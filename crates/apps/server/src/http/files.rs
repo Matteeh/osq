@@ -93,27 +93,13 @@ async fn answer_put(files: Files, headers: HeaderMap, uri: &Uri, body: Body) -> 
         Ok(input) => input,
         Err(text) => return answers::error(StatusCode::BAD_REQUEST, text),
     };
-    let held = Arc::clone(&files.turn).lock_owned().await;
-    let dispatch = Arc::clone(&files.dispatch);
-    let project = files.project;
-    let outcome = tokio::task::spawn_blocking(move || {
-        let _held = held;
-        dispatch.run(&Request {
-            caller: Caller::Planner,
-            project,
-            operation: "replace_files".to_owned(),
-            input,
-        })
-    })
-    .await;
-    match outcome {
-        Err(_) => answers::error(StatusCode::INTERNAL_SERVER_ERROR, "the call stopped"),
-        Ok(Err(error)) => answers::dispatch_error(&error),
-        Ok(Ok(run)) => match run.result {
-            Ok(reply) => answers::json(StatusCode::OK, &reply.document),
-            Err(error) => answers::feature_error(&error),
-        },
-    }
+    let request = Request {
+        caller: Caller::Planner,
+        project: files.project,
+        operation: "replace_files".to_owned(),
+        input,
+    };
+    answers::write(files.dispatch, request, &files.turn).await
 }
 
 /// Parses one files body into the `replace_files` input the path gives.
