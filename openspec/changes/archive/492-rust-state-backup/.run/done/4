@@ -1,0 +1,10 @@
+---
+scope_resolver: 2
+scope_hash: sha256:7134652f25dc88b1964e4375175a1fa6978e889340f9ce9ed9db6e3f42e27e9e
+exit_code: 0
+scope_files:
+  crates/features/doctor/src/doctor.rs: sha256:a8788444f298f0fdeed0edd80e2fc3ac3562faf790c331d940a255c57724aa1c
+  crates/features/doctor/src/doctor/backups.rs: sha256:94c6ce3d01ef4729b0dc4c67f4a199b95365ff5b5f5fb24bd19057c10fcd86f2
+  crates/features/doctor/tests/doctor_backups.rs: sha256:c490750e31fd8eaca34c3879fbdd1aed31b5c8fe4e545ec963917698e203ce72
+---
+2027-01-02T15:40:47.394Z

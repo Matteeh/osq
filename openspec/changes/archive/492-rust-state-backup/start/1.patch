@@ -1,0 +1,187 @@
+diff --git a/crates/kernel/config/src/blocks/notices.rs b/crates/kernel/config/src/blocks/notices.rs
+index f217e3674..c0189ac95 100644
+--- a/crates/kernel/config/src/blocks/notices.rs
++++ b/crates/kernel/config/src/blocks/notices.rs
+@@ -32,40 +32,24 @@ pub(crate) fn read_notices(table: &Table) -> Result<NoticeLimits, ConfigError> {
+     value::check_keys(table, KEYS, "notices")?;
+     let defaults = NoticeLimits::default();
+     Ok(NoticeLimits {
+-        max_shown: count(table, "notices.maxShown", defaults.max_shown)?,
+-        max_tasks: count(table, "notices.maxTasks", defaults.max_tasks)?,
+-        max_resolved_files: count(
++        max_shown: value::count(table, "notices.maxShown", defaults.max_shown)?,
++        max_tasks: value::count(table, "notices.maxTasks", defaults.max_tasks)?,
++        max_resolved_files: value::count(
+             table,
+             "notices.maxResolvedFiles",
+             defaults.max_resolved_files,
+         )?,
+-        quick_tasks: count(table, "notices.quickTasks", defaults.quick_tasks)?,
+-        quick_requirements: count(
++        quick_tasks: value::count(table, "notices.quickTasks", defaults.quick_tasks)?,
++        quick_requirements: value::count(
+             table,
+             "notices.quickRequirements",
+             defaults.quick_requirements,
+         )?,
+-        wide_uses: count(table, "notices.wideUses", defaults.wide_uses)?,
++        wide_uses: value::count(table, "notices.wideUses", defaults.wide_uses)?,
+         rule_paths: rule_paths(table)?,
+     })
+ }
+ 
+-/// Reads a positive integer count at the dotted `path`, over `default`.
+-///
+-/// # Errors
+-///
+-/// Returns `ConfigError::WrongType` when the value is not a TOML integer and
+-/// `ConfigError::InvalidValue` when it is below one or exceeds a `usize`.
+-fn count(table: &Table, path: &str, default: usize) -> Result<usize, ConfigError> {
+-    let Some(raw) = value::positive_integer(table, path)? else {
+-        return Ok(default);
+-    };
+-    usize::try_from(raw).map_err(|_| ConfigError::InvalidValue {
+-        key: path.to_owned(),
+-        reason: value::MUST_BE_POSITIVE.to_owned(),
+-    })
+-}
+-
+ /// Reads `notices.rulePaths`, empty when unset.
+ ///
+ /// # Errors
+diff --git a/crates/kernel/config/src/blocks/state.rs b/crates/kernel/config/src/blocks/state.rs
+index b75d5c19d..11647da20 100644
+--- a/crates/kernel/config/src/blocks/state.rs
++++ b/crates/kernel/config/src/blocks/state.rs
+@@ -7,7 +7,10 @@ use crate::error::ConfigError;
+ use super::value::{self, A_STRING};
+ 
+ /// The `state` keys `osq.toml` may hold, in reading order.
+-const KEYS: &[&str] = &["database"];
++const KEYS: &[&str] = &["database", "keepBackups", "backupDir"];
++
++/// The number of backups that stay when `osq.toml` does not say it.
++const KEEP_BACKUPS: usize = 5;
+ 
+ /// The reason a `state.database` value is not a database id.
+ const MUST_BE_AN_ID: &str = "must hold only small letters, digits and hyphens";
+@@ -15,10 +18,28 @@ const MUST_BE_AN_ID: &str = "must hold only small letters, digits and hyphens";
+ /// The `[state]` settings `osq.toml` holds.
+ ///
+ /// Implements: rust-config/state-settings
+-#[derive(Debug, Clone, Default, PartialEq, Eq)]
++#[derive(Debug, Clone, PartialEq, Eq)]
+ pub struct StateConfig {
+     /// The id of the database that keeps the project's state, if any.
+     pub database: Option<String>,
++    /// The number of daily backups of the database to keep.
++    pub keep_backups: usize,
++    /// The folder for the backups, or none for a folder next to the database.
++    /// A leading `~` is the home folder.
++    pub backup_dir: Option<String>,
++}
++
++impl Default for StateConfig {
++    /// Files keep the state, and backups of a database stay next to it.
++    ///
++    /// Implements: rust-config/state-settings
++    fn default() -> Self {
++        Self {
++            database: None,
++            keep_backups: KEEP_BACKUPS,
++            backup_dir: None,
++        }
++    }
+ }
+ 
+ /// Reads `osq.toml`'s `[state]` table.
+@@ -32,6 +53,8 @@ pub(crate) fn read_state(table: &Table) -> Result<StateConfig, ConfigError> {
+     value::check_keys(table, KEYS, "state")?;
+     Ok(StateConfig {
+         database: database(table)?,
++        keep_backups: value::count(table, "state.keepBackups", KEEP_BACKUPS)?,
++        backup_dir: value::non_empty_string(table, "state.backupDir")?,
+     })
+ }
+ 
+diff --git a/crates/kernel/config/src/blocks/value.rs b/crates/kernel/config/src/blocks/value.rs
+index ba53b3237..d8d1174e0 100644
+--- a/crates/kernel/config/src/blocks/value.rs
++++ b/crates/kernel/config/src/blocks/value.rs
+@@ -205,3 +205,19 @@ pub(crate) fn non_empty_string(table: &Table, path: &str) -> Result<Option<Strin
+     }
+     Ok(Some(value.to_owned()))
+ }
++
++/// Reads a positive integer count at the dotted `path`, over `default`.
++///
++/// # Errors
++///
++/// Returns `ConfigError::WrongType` when the value is not a TOML integer and
++/// `ConfigError::InvalidValue` when it is below one or exceeds a `usize`.
++pub(crate) fn count(table: &Table, path: &str, default: usize) -> Result<usize, ConfigError> {
++    let Some(raw) = positive_integer(table, path)? else {
++        return Ok(default);
++    };
++    usize::try_from(raw).map_err(|_| ConfigError::InvalidValue {
++        key: path.to_owned(),
++        reason: MUST_BE_POSITIVE.to_owned(),
++    })
++}
+diff --git a/crates/kernel/config/tests/config_state.rs b/crates/kernel/config/tests/config_state.rs
+index e3ce1fc7a..42d707d10 100644
+--- a/crates/kernel/config/tests/config_state.rs
++++ b/crates/kernel/config/tests/config_state.rs
+@@ -1,6 +1,6 @@
+ //! State tests: the `[state]` table and its keys.
+ 
+-use osq_kernel_config::{ConfigError, parse_config};
++use osq_kernel_config::{ConfigError, StateConfig, parse_config};
+ 
+ /// The error a refused `state.database` value gives.
+ fn bad_database() -> Result<Option<String>, ConfigError> {
+@@ -70,3 +70,44 @@ fn state_is_read_last() {
+         }
+     );
+ }
++
++/// Proves every row of the backup keys table.
++///
++/// Covers: rust-config/backup-keys
++#[test]
++fn backup_keys() {
++    let settings = |keep_backups, backup_dir: Option<&str>| StateConfig {
++        database: None,
++        keep_backups,
++        backup_dir: backup_dir.map(str::to_owned),
++    };
++    let rows: [(&str, Result<StateConfig, ConfigError>); 5] = [
++        ("", Ok(settings(5, None))),
++        ("keepBackups = 1", Ok(settings(1, None))),
++        (
++            "backupDir = \"~/backups\"",
++            Ok(settings(5, Some("~/backups"))),
++        ),
++        (
++            "keepBackups = 0",
++            Err(ConfigError::InvalidValue {
++                key: "state.keepBackups".to_owned(),
++                reason: "must be a positive integer".to_owned(),
++            }),
++        ),
++        (
++            "backupDir = 1",
++            Err(ConfigError::WrongType {
++                key: "state.backupDir".to_owned(),
++                expected: "a string",
++            }),
++        ),
++    ];
++    for (text, expected) in rows {
++        assert_eq!(
++            parse_config(&format!("[state]\n{text}\n")).map(|config| config.state),
++            expected,
++            "for {text:?}"
++        );
++    }
++}

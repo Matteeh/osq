@@ -1,6 +1,6 @@
 //! State tests: the `[state]` table and its keys.
 
-use osq_kernel_config::{ConfigError, parse_config};
+use osq_kernel_config::{ConfigError, StateConfig, parse_config};
 
 /// The error a refused `state.database` value gives.
 fn bad_database() -> Result<Option<String>, ConfigError> {
@@ -69,4 +69,45 @@ fn state_is_read_last() {
             key: "notices.shown".to_owned(),
         }
     );
+}
+
+/// Proves every row of the backup keys table.
+///
+/// Covers: rust-config/backup-keys
+#[test]
+fn backup_keys() {
+    let settings = |keep_backups, backup_dir: Option<&str>| StateConfig {
+        database: None,
+        keep_backups,
+        backup_dir: backup_dir.map(str::to_owned),
+    };
+    let rows: [(&str, Result<StateConfig, ConfigError>); 5] = [
+        ("", Ok(settings(5, None))),
+        ("keepBackups = 1", Ok(settings(1, None))),
+        (
+            "backupDir = \"~/backups\"",
+            Ok(settings(5, Some("~/backups"))),
+        ),
+        (
+            "keepBackups = 0",
+            Err(ConfigError::InvalidValue {
+                key: "state.keepBackups".to_owned(),
+                reason: "must be a positive integer".to_owned(),
+            }),
+        ),
+        (
+            "backupDir = 1",
+            Err(ConfigError::WrongType {
+                key: "state.backupDir".to_owned(),
+                expected: "a string",
+            }),
+        ),
+    ];
+    for (text, expected) in rows {
+        assert_eq!(
+            parse_config(&format!("[state]\n{text}\n")).map(|config| config.state),
+            expected,
+            "for {text:?}"
+        );
+    }
 }

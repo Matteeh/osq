@@ -32,37 +32,21 @@ pub(crate) fn read_notices(table: &Table) -> Result<NoticeLimits, ConfigError> {
     value::check_keys(table, KEYS, "notices")?;
     let defaults = NoticeLimits::default();
     Ok(NoticeLimits {
-        max_shown: count(table, "notices.maxShown", defaults.max_shown)?,
-        max_tasks: count(table, "notices.maxTasks", defaults.max_tasks)?,
-        max_resolved_files: count(
+        max_shown: value::count(table, "notices.maxShown", defaults.max_shown)?,
+        max_tasks: value::count(table, "notices.maxTasks", defaults.max_tasks)?,
+        max_resolved_files: value::count(
             table,
             "notices.maxResolvedFiles",
             defaults.max_resolved_files,
         )?,
-        quick_tasks: count(table, "notices.quickTasks", defaults.quick_tasks)?,
-        quick_requirements: count(
+        quick_tasks: value::count(table, "notices.quickTasks", defaults.quick_tasks)?,
+        quick_requirements: value::count(
             table,
             "notices.quickRequirements",
             defaults.quick_requirements,
         )?,
-        wide_uses: count(table, "notices.wideUses", defaults.wide_uses)?,
+        wide_uses: value::count(table, "notices.wideUses", defaults.wide_uses)?,
         rule_paths: rule_paths(table)?,
-    })
-}
-
-/// Reads a positive integer count at the dotted `path`, over `default`.
-///
-/// # Errors
-///
-/// Returns `ConfigError::WrongType` when the value is not a TOML integer and
-/// `ConfigError::InvalidValue` when it is below one or exceeds a `usize`.
-fn count(table: &Table, path: &str, default: usize) -> Result<usize, ConfigError> {
-    let Some(raw) = value::positive_integer(table, path)? else {
-        return Ok(default);
-    };
-    usize::try_from(raw).map_err(|_| ConfigError::InvalidValue {
-        key: path.to_owned(),
-        reason: value::MUST_BE_POSITIVE.to_owned(),
     })
 }
 

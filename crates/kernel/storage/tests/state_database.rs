@@ -350,8 +350,9 @@ fn unusable_database() {
                 .expect_err("no such database")
                 .to_string(),
             format!(
-                "this project's database is missing: {}\nPut it there, or a backup of it.",
-                file.display()
+                "this project's database is missing: {}\nBackups are in {}, or in the state.backupDir of osq.toml. To go back to one, stop osq, remove osq.db-wal and osq.db-shm, and copy the backup to osq.db.",
+                file.display(),
+                file.with_file_name("backups").display()
             )
         );
         assert!(!file.exists(), "and none is made");

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use delivery_support::{Call, TestFeature, active_change, rejected, scratch, write_events};
 use osq_core::{
@@ -16,7 +16,7 @@ use osq_core::{
 };
 use osq_kernel_config::Config;
 use osq_kernel_loop::{ChangeNews, NewsTiming, Wake, Woke, run_command, run_operation};
-use osq_kernel_storage::{ChangeState, StateRecord, import_state, write_queue_approval};
+use osq_kernel_storage::{ChangeState, StateRecord, day_of, import_state, write_queue_approval};
 
 /// The change every test writes to.
 const CHANGE: &str = "007-seven";
@@ -210,5 +210,62 @@ fn news_after_a_move() {
         assert_eq!(next(), Ok(Vec::new()), "the state moved");
         state.write(StateRecord::Approval, "x").expect("approve");
         assert_eq!(next(), Ok(vec![7]), "a write to the database");
+    });
+}
+
+/// Proves a command that writes makes the backup of its day, and one that only
+/// reads does not.
+///
+/// Covers: rust-loop/a-backup-after-a-command
+#[test]
+fn backup_after_a_command() {
+    at_home("backup_after_a_command", |home| {
+        let (root, _) = project(home, "backup_after_a_command");
+        let features: Vec<Box<dyn Feature>> = vec![Box::new(seen())];
+        let invocation = Invocation::new(&root, "noop", Vec::new());
+        let setting = fs::read_to_string(root.join("osq.toml")).expect("read the setting");
+        fs::write(
+            root.join("osq.toml"),
+            format!("{setting}keepBackups = 1\nbackupDir = \"~/kept\"\n"),
+        )
+        .expect("name a folder");
+        let folder = home.join("kept/backup-after-a-command");
+        fs::create_dir_all(&folder).expect("create the folder");
+        fs::write(folder.join("2026-01-01.db"), "old").expect("write an old backup");
+        let day = day_of(SystemTime::now());
+        let ran = run_command(&features, &invocation);
+        let warnings: Vec<String> = Vec::new();
+        assert_eq!(ran.warnings, warnings);
+        let backup = folder.join(format!("{day}.db"));
+        assert!(backup.is_file(), "a backup of the day");
+        assert!(!folder.join("2026-01-01.db").exists(), "one is kept");
+
+        fs::remove_file(&backup).expect("remove the backup");
+        assert_eq!(run_command(&features, &invocation).warnings, warnings);
+        assert!(!backup.exists(), "one look a day");
+    });
+}
+
+/// Proves a backup that fails is a warning, and the command still works.
+///
+/// Covers: rust-loop/a-backup-that-fails
+#[test]
+fn backup_that_fails() {
+    at_home("backup_that_fails", |home| {
+        let (root, _) = project(home, "backup_that_fails");
+        fs::write(home.join(".osq/projects/backup-that-fails/backups"), "")
+            .expect("write a file in the way");
+        let features: Vec<Box<dyn Feature>> = vec![Box::new(seen()), Box::new(Planning)];
+        let call = OperationCall::new(&root, "draft", serde_json::json!({}));
+        let ran = run_operation(&features, &call);
+        assert!(ran.result.is_ok());
+        assert_eq!(ran.warnings.len(), 1, "{:?}", ran.warnings);
+        assert!(
+            ran.warnings[0].starts_with("today's backup of the database failed: "),
+            "{}",
+            ran.warnings[0]
+        );
+        let printed = run_command(&features, &Invocation::new(&root, "noop", Vec::new()));
+        assert!(printed.warnings.is_empty(), "one warning a day");
     });
 }

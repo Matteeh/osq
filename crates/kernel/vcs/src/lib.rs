@@ -22,4 +22,4 @@ pub use port::{
 };
 pub use project_root::{NestedRoot, project_git_root};
 pub use record::append_tree_record;
-pub use stacked::stacked_root;
+pub use stacked::{expand_home, stacked_root};

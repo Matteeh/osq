@@ -5,6 +5,7 @@
 //! Delivery is at least once, from a durable cursor per feature and change,
 //! under one lock per change, as ADR 030 says.
 
+mod backup;
 mod changes;
 mod event_file;
 mod failure;

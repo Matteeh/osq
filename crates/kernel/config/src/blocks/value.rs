@@ -205,3 +205,19 @@ pub(crate) fn non_empty_string(table: &Table, path: &str) -> Result<Option<Strin
     }
     Ok(Some(value.to_owned()))
 }
+
+/// Reads a positive integer count at the dotted `path`, over `default`.
+///
+/// # Errors
+///
+/// Returns `ConfigError::WrongType` when the value is not a TOML integer and
+/// `ConfigError::InvalidValue` when it is below one or exceeds a `usize`.
+pub(crate) fn count(table: &Table, path: &str, default: usize) -> Result<usize, ConfigError> {
+    let Some(raw) = positive_integer(table, path)? else {
+        return Ok(default);
+    };
+    usize::try_from(raw).map_err(|_| ConfigError::InvalidValue {
+        key: path.to_owned(),
+        reason: MUST_BE_POSITIVE.to_owned(),
+    })
+}

@@ -1,0 +1,140 @@
+diff --git a/crates/features/doctor/src/doctor.rs b/crates/features/doctor/src/doctor.rs
+index b19b9f57e..854cb392f 100644
+--- a/crates/features/doctor/src/doctor.rs
++++ b/crates/features/doctor/src/doctor.rs
+@@ -4,6 +4,7 @@
+ //! a harness (ADR 023). Doctor writes no file (ADR 025).
+ 
+ mod autopilot;
++mod backups;
+ mod changes;
+ mod decisions;
+ mod git;
+@@ -23,6 +24,7 @@ use osq_kernel_config::{Config, Harness, load_config};
+ use osq_kernel_vcs::project_git_root;
+ 
+ use autopilot::autopilot_line;
++use backups::backups_line;
+ use changes::change_lines;
+ use decisions::decisions_line;
+ use git::git_lines;
+@@ -60,6 +62,9 @@ pub(crate) fn run_doctor(root: &Path) -> Result<String, FeatureError> {
+     if let Some(line) = autopilot_line(&config) {
+         lines.push(line);
+     }
++    if let Some(line) = backups_line(root, &config) {
++        lines.push(line);
++    }
+     if let Some(line) = strays::stray_line(root, &config, &env) {
+         lines.push(line);
+     }
+diff --git a/crates/features/doctor/src/doctor/backups.rs b/crates/features/doctor/src/doctor/backups.rs
+new file mode 100644
+index 000000000..b17045555
+--- /dev/null
++++ b/crates/features/doctor/src/doctor/backups.rs
+@@ -0,0 +1,36 @@
++//! Doctor's line about the backups of a project's database.
++
++use std::fs;
++use std::os::unix::fs::MetadataExt;
++use std::path::{Path, PathBuf};
++
++use osq_kernel_config::Config;
++use osq_kernel_storage::{BackupRule, backup_folder};
++use osq_kernel_vcs::expand_home;
++
++/// Builds doctor's `backups` line when a database keeps the project's state.
++///
++/// Implements: rust-doctor/doctor-backups-check
++pub(super) fn backups_line(root: &Path, config: &Config) -> Option<String> {
++    let home = PathBuf::from(std::env::var_os("HOME").unwrap_or_default());
++    let mut rule = BackupRule {
++        folder: None,
++        keep: config.state.keep_backups,
++    };
++    let next_to_it = backup_folder(root, &rule)?;
++    let set = config.state.backup_dir.as_ref();
++    rule.folder = set.map(|folder| expand_home(folder, &home));
++    let folder = backup_folder(root, &rule)?;
++    Some(if disk_of(&folder) == disk_of(&next_to_it) {
++        "[warn] backups: they are on the disk that holds the database; set state.backupDir in osq.toml to a folder on another disk".to_owned()
++    } else {
++        format!("[ok] backups: {}", folder.display())
++    })
++}
++
++/// The number of the disk that holds `path`, or will once it is there.
++fn disk_of(path: &Path) -> Option<u64> {
++    path.ancestors()
++        .find_map(|folder| fs::metadata(folder).ok())
++        .map(|found| found.dev())
++}
+diff --git a/crates/features/doctor/tests/doctor_backups.rs b/crates/features/doctor/tests/doctor_backups.rs
+new file mode 100644
+index 000000000..14a261b1a
+--- /dev/null
++++ b/crates/features/doctor/tests/doctor_backups.rs
+@@ -0,0 +1,62 @@
++//! Proves doctor says when a database and its backups share a disk.
++
++use std::fs;
++use std::path::Path;
++use std::process::Command;
++
++use osq_core::{Feature, FeatureError, Invocation};
++use osq_feature_doctor::DoctorFeature;
++use osq_kernel_storage::import_state;
++
++/// The name of the one test, which runs again in a home folder of its own.
++const TEST: &str = "backups_line";
++
++/// The `backups` line of doctor with `settings` as `osq.toml`.
++fn line(root: &Path, settings: &str) -> Option<String> {
++    fs::write(root.join("osq.toml"), settings).expect("write the settings");
++    let printed = match DoctorFeature.run(&Invocation::new(root, "doctor", Vec::new())) {
++        Ok(output) => output.text,
++        Err(FeatureError::Failed { message, .. }) => message,
++        Err(other) => panic!("doctor does not run: {other:?}"),
++    };
++    printed
++        .lines()
++        .find(|line| line.contains("] backups: "))
++        .map(str::to_owned)
++}
++
++/// Proves every row of the backups line table.
++///
++/// Covers: rust-doctor/backups-line
++#[test]
++fn backups_line() {
++    let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join("doctor_backups");
++    if std::env::var_os("HOME").as_deref() != Some(home.as_os_str()) {
++        let _ = fs::remove_dir_all(&home);
++        fs::create_dir_all(home.join("project/openspec")).expect("create the project");
++        let run = Command::new(std::env::current_exe().expect("the test binary has a path"))
++            .args(["--exact", TEST, "--nocapture"])
++            .env("HOME", &home)
++            .output()
++            .expect("run the test in its own home");
++        let text = String::from_utf8_lossy(&run.stderr);
++        assert!(run.status.success(), "{text}");
++        return;
++    }
++    let root = home.join("project");
++    import_state(&root, &home.join(".osq/projects/kept/osq.db")).expect("import the state");
++    let setting = "[state]\ndatabase = \"kept\"\n";
++    let same = "[warn] backups: they are on the disk that holds the database; set state.backupDir in osq.toml to a folder on another disk";
++    assert_eq!(line(&root, ""), None, "files keep the state");
++    assert_eq!(line(&root, setting).as_deref(), Some(same));
++    assert_eq!(
++        line(&root, &format!("{setting}backupDir = \"~/new\"\n")).as_deref(),
++        Some(same)
++    );
++    #[cfg(target_os = "linux")]
++    assert_eq!(
++        line(&root, &format!("{setting}backupDir = \"/proc/new\"\n")).as_deref(),
++        Some("[ok] backups: /proc/new/kept"),
++        "another disk"
++    );
++}

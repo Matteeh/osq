@@ -9,9 +9,9 @@ use osq_core::{
 use osq_kernel_storage::{ChangeEntry, ChangeState, DeliveryCursor, check_state};
 
 use super::changes::delivered_changes;
-use super::event_file;
 use super::failure::ReactionFailure;
 use super::lock::{self, DeliveryLock};
+use super::{backup, event_file};
 
 /// What one command through the loop gave: its result and delivery's reports.
 ///
@@ -119,10 +119,20 @@ fn lists(feature: &dyn Feature, name: &str) -> bool {
         .any(|command| command.name == name)
 }
 
+/// Delivers the root's new events, and then makes the day's backup.
+///
+/// Implements: rust-loop/event-delivery
+/// Implements: rust-loop/daily-backup
+pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path) -> DeliveryReport {
+    let mut report = deliver_events(features, root);
+    report.warnings.extend(backup::back_up(root));
+    report
+}
+
 /// Delivers the root's active changes when any feature reacts.
 ///
 /// Implements: rust-loop/event-delivery
-pub(crate) fn deliver(features: &[Box<dyn Feature>], root: &Path) -> DeliveryReport {
+fn deliver_events(features: &[Box<dyn Feature>], root: &Path) -> DeliveryReport {
     let mut report = DeliveryReport::default();
     let reacting: Vec<(&dyn Feature, Vec<EventKind>)> = features
         .iter()

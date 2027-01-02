@@ -66,6 +66,16 @@ fn failed(error: rusqlite::Error) -> io::Error {
     io::Error::other(error.to_string())
 }
 
+/// A text that every write to a database changes.
+fn contents(connection: &Connection) -> rusqlite::Result<String> {
+    connection.query_row(
+        "SELECT count(*) || ' ' || coalesce(max(id), 0) || ' ' || coalesce(sum(id), 0)
+         FROM records",
+        [],
+        |row| row.get(0),
+    )
+}
+
 /// The error of a record that is not there.
 fn missing() -> io::Error {
     io::Error::from(ErrorKind::NotFound)
@@ -98,8 +108,9 @@ impl Database {
             return Err(io::Error::new(
                 ErrorKind::NotFound,
                 format!(
-                    "this project's database is missing: {}\nPut it there, or a backup of it.",
-                    file.display()
+                    "this project's database is missing: {}\nBackups are in {}, or in the state.backupDir of osq.toml. To go back to one, stop osq, remove osq.db-wal and osq.db-shm, and copy the backup to osq.db.",
+                    file.display(),
+                    file.with_file_name("backups").display()
                 ),
             ));
         }
@@ -115,6 +126,10 @@ impl Database {
             )));
         }
         connection.busy_timeout(WAIT).map_err(failed)?;
+        // A backup that was put back has the other mode.
+        connection
+            .query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
+            .map_err(failed)?;
         let connection = Rc::new(connection);
         OPEN.with_borrow_mut(|open| open.insert(file.to_path_buf(), connection.clone()));
         Ok(Self {
@@ -133,7 +148,7 @@ impl Database {
         let connection = Connection::open(file).map_err(failed)?;
         connection
             .execute_batch(&format!(
-                "PRAGMA journal_mode = WAL; BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;"
+                "BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;"
             ))
             .map_err(failed)?;
         drop(connection);
@@ -146,6 +161,22 @@ impl Database {
         drop(self.connection);
         let _ = fs::remove_file(&self.file);
         let _ = fs::remove_dir_all(wake_folder(&self.file));
+    }
+
+    /// Writes a copy of the whole database to the new file `to`, while other
+    /// programs may go on writing to the database.
+    pub(super) fn copy_to(&self, to: &Path) -> io::Result<()> {
+        self.connection
+            .execute("VACUUM INTO ?", [to.to_string_lossy()])
+            .map_err(failed)
+            .map(|_| ())
+    }
+
+    /// Whether the copy at `file` holds everything that is stored now.
+    pub(super) fn equals(&self, file: &Path) -> bool {
+        Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .and_then(|copy| Ok(contents(&copy)? == contents(&self.connection)?))
+            .unwrap_or(false)
     }
 
     /// Runs `steps` as one: all of what they write is kept, or none of it.

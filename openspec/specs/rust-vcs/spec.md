@@ -1203,3 +1203,12 @@ Without a database nothing changes.
 #### Scenario: A record at a commit
 - **WHEN** a test shows a record, a plan file and a missing record on `main`, and the record on a branch without the change
 - **THEN** it gets the two texts and twice `None`, and with a project of files `show` gives the committed text and a commit holds its record
+
+### Requirement: Paths in the home folder
+`expand_home(path: &str, home: &Path) -> PathBuf` SHALL replace a leading `~`
+alone or `~/` by `home`, and give any other path as it is, as the worktree root
+is read.
+
+#### Scenario: Expanded paths
+- **WHEN** `expand_home` reads `~`, `~/kept`, `~other/kept` and `/kept` with the home `/home/me`
+- **THEN** it gives `/home/me`, `/home/me/kept`, `~other/kept` and `/kept`

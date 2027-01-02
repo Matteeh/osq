@@ -1,0 +1,416 @@
+diff --git a/crates/kernel/storage/src/files.rs b/crates/kernel/storage/src/files.rs
+index 0c73a4e60..bed372fdc 100644
+--- a/crates/kernel/storage/src/files.rs
++++ b/crates/kernel/storage/src/files.rs
+@@ -5,6 +5,8 @@
+ //! keeps it there (ADR 035); any other project, and any other path, is plain
+ //! files.
+ 
++/// Copies of the database.
++mod backup;
+ /// The database that keeps a project's state.
+ mod database;
+ /// Telling a path of osq's state from any other.
+@@ -19,6 +21,7 @@ use std::time::SystemTime;
+ use osq_kernel_specs::FileMemo;
+ 
+ use crate::write::{append_line, write_durable};
++pub use backup::{BackupRule, back_up_state, backup_folder, day_of};
+ pub(crate) use database::Database;
+ pub(crate) use place::is_working;
+ use place::{Place, place_of};
+diff --git a/crates/kernel/storage/src/files/backup.rs b/crates/kernel/storage/src/files/backup.rs
+new file mode 100644
+index 000000000..decebeb0d
+--- /dev/null
++++ b/crates/kernel/storage/src/files/backup.rs
+@@ -0,0 +1,115 @@
++//! Copies of a project's database, one for each day it changed.
++
++use std::fs;
++use std::io;
++use std::path::{Path, PathBuf};
++use std::time::{SystemTime, UNIX_EPOCH};
++
++use super::database::Database;
++use super::database_of;
++use crate::read::{timestamp_ms, timestamp_text};
++
++/// What the name of every backup ends with, after its day.
++const END: &str = ".db";
++
++/// Where the backups of a project's database go, and how many stay.
++///
++/// Implements: rust-storage/state-backups
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct BackupRule {
++    /// The folder for the backups of every project, or none for a folder next
++    /// to the database.
++    pub folder: Option<PathBuf>,
++    /// The number of backups to keep.
++    pub keep: usize,
++}
++
++/// Gives the folder that holds the backups of the project at `root` under
++/// `rule`, when a database keeps its state.
++///
++/// Implements: rust-storage/state-backups
++#[must_use]
++pub fn backup_folder(root: &Path, rule: &BackupRule) -> Option<PathBuf> {
++    let file = database_of(root).ok().flatten()?;
++    let own = file.parent()?;
++    Some(match &rule.folder {
++        Some(folder) => folder.join(own.file_name()?),
++        None => own.join("backups"),
++    })
++}
++
++/// Copies the database of the project at `root` to a backup named after the
++/// day of `now`, and then removes the oldest ones over `rule`'s number.
++///
++/// Gives the new backup, or `None` when there is one of that day, when nothing
++/// changed since the newest one, or when files keep the state.
++///
++/// # Errors
++///
++/// Returns the first error of a file or of the database. No unfinished backup
++/// has the name of one.
++///
++/// Implements: rust-storage/state-backups
++pub fn back_up_state(
++    root: &Path,
++    rule: &BackupRule,
++    now: SystemTime,
++) -> io::Result<Option<PathBuf>> {
++    let Some(folder) = backup_folder(root, rule) else {
++        return Ok(None);
++    };
++    let backup = folder.join(format!("{}{END}", day_of(now)));
++    if backup.exists() {
++        return Ok(None);
++    }
++    let Some(file) = database_of(root)? else {
++        return Ok(None);
++    };
++    let database = Database::open(&file)?;
++    fs::create_dir_all(&folder)?;
++    if backups(&folder)?
++        .last()
++        .is_some_and(|newest| database.equals(newest))
++    {
++        return Ok(None);
++    }
++    let unfinished = folder.join(format!("unfinished-{}", std::process::id()));
++    let copied = database
++        .copy_to(&unfinished)
++        .and_then(|()| fs::rename(&unfinished, &backup));
++    if let Err(error) = copied {
++        let _ = fs::remove_file(&unfinished);
++        return Err(error);
++    }
++    let kept = backups(&folder)?;
++    for old in kept.iter().rev().skip(rule.keep) {
++        fs::remove_file(old)?;
++    }
++    Ok(Some(backup))
++}
++
++/// The day of `time` in UTC, as `YYYY-MM-DD`.
++///
++/// Implements: rust-storage/state-backups
++#[must_use]
++pub fn day_of(time: SystemTime) -> String {
++    let since = time.duration_since(UNIX_EPOCH).unwrap_or_default();
++    let mut day = timestamp_text(i64::try_from(since.as_millis()).unwrap_or(i64::MAX));
++    day.truncate("YYYY-MM-DD".len());
++    day
++}
++
++/// The backups in `folder`, oldest first. Any other file is none.
++fn backups(folder: &Path) -> io::Result<Vec<PathBuf>> {
++    let mut found = Vec::new();
++    for entry in fs::read_dir(folder)? {
++        let entry = entry?;
++        let name = entry.file_name();
++        let day = name.to_str().and_then(|name| name.strip_suffix(END));
++        if day.is_some_and(|day| timestamp_ms(&format!("{day}T00:00:00.000Z")).is_some()) {
++            found.push(entry.path());
++        }
++    }
++    found.sort();
++    Ok(found)
++}
+diff --git a/crates/kernel/storage/src/files/database.rs b/crates/kernel/storage/src/files/database.rs
+index efbcd1039..ed9baa0b2 100644
+--- a/crates/kernel/storage/src/files/database.rs
++++ b/crates/kernel/storage/src/files/database.rs
+@@ -66,6 +66,16 @@ fn failed(error: rusqlite::Error) -> io::Error {
+     io::Error::other(error.to_string())
+ }
+ 
++/// A text that every write to a database changes.
++fn contents(connection: &Connection) -> rusqlite::Result<String> {
++    connection.query_row(
++        "SELECT count(*) || ' ' || coalesce(max(id), 0) || ' ' || coalesce(sum(id), 0)
++         FROM records",
++        [],
++        |row| row.get(0),
++    )
++}
++
+ /// The error of a record that is not there.
+ fn missing() -> io::Error {
+     io::Error::from(ErrorKind::NotFound)
+@@ -98,8 +108,9 @@ impl Database {
+             return Err(io::Error::new(
+                 ErrorKind::NotFound,
+                 format!(
+-                    "this project's database is missing: {}\nPut it there, or a backup of it.",
+-                    file.display()
++                    "this project's database is missing: {}\nBackups are in {}, or in the state.backupDir of osq.toml. To go back to one, stop osq, remove osq.db-wal and osq.db-shm, and copy the backup to osq.db.",
++                    file.display(),
++                    file.with_file_name("backups").display()
+                 ),
+             ));
+         }
+@@ -115,6 +126,10 @@ impl Database {
+             )));
+         }
+         connection.busy_timeout(WAIT).map_err(failed)?;
++        // A backup that was put back has the other mode.
++        connection
++            .query_row("PRAGMA journal_mode = WAL", [], |_| Ok(()))
++            .map_err(failed)?;
+         let connection = Rc::new(connection);
+         OPEN.with_borrow_mut(|open| open.insert(file.to_path_buf(), connection.clone()));
+         Ok(Self {
+@@ -133,7 +148,7 @@ impl Database {
+         let connection = Connection::open(file).map_err(failed)?;
+         connection
+             .execute_batch(&format!(
+-                "PRAGMA journal_mode = WAL; BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;"
++                "BEGIN; {TABLES} PRAGMA user_version = {VERSION}; COMMIT;"
+             ))
+             .map_err(failed)?;
+         drop(connection);
+@@ -148,6 +163,22 @@ impl Database {
+         let _ = fs::remove_dir_all(wake_folder(&self.file));
+     }
+ 
++    /// Writes a copy of the whole database to the new file `to`, while other
++    /// programs may go on writing to the database.
++    pub(super) fn copy_to(&self, to: &Path) -> io::Result<()> {
++        self.connection
++            .execute("VACUUM INTO ?", [to.to_string_lossy()])
++            .map_err(failed)
++            .map(|_| ())
++    }
++
++    /// Whether the copy at `file` holds everything that is stored now.
++    pub(super) fn equals(&self, file: &Path) -> bool {
++        Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY)
++            .and_then(|copy| Ok(contents(&copy)? == contents(&self.connection)?))
++            .unwrap_or(false)
++    }
++
+     /// Runs `steps` as one: all of what they write is kept, or none of it.
+     pub(crate) fn together<T>(&self, steps: impl FnOnce() -> io::Result<T>) -> io::Result<T> {
+         if !self.connection.is_autocommit() {
+diff --git a/crates/kernel/storage/src/lib.rs b/crates/kernel/storage/src/lib.rs
+index 6489dd66a..e1996dd61 100644
+--- a/crates/kernel/storage/src/lib.rs
++++ b/crates/kernel/storage/src/lib.rs
+@@ -13,7 +13,8 @@ pub mod state;
+ pub mod write;
+ 
+ pub use files::{
+-    check_state, folder_of_state, is_state_in_database, state_in_database, state_wake_folder,
++    BackupRule, back_up_state, backup_folder, check_state, day_of, folder_of_state,
++    is_state_in_database, state_in_database, state_wake_folder,
+ };
+ pub use model::{
+     TaskOutcome, TrialLabels, build_read_model, read_trial_labels, replace_read_model,
+diff --git a/crates/kernel/storage/tests/state_backup.rs b/crates/kernel/storage/tests/state_backup.rs
+new file mode 100644
+index 000000000..e24ef98f1
+--- /dev/null
++++ b/crates/kernel/storage/tests/state_backup.rs
+@@ -0,0 +1,147 @@
++//! Proves a project's database is backed up once for each day it changed.
++
++mod database_project;
++
++use std::fs;
++use std::path::{Path, PathBuf};
++use std::time::{Duration, SystemTime, UNIX_EPOCH};
++
++use database_project::{at_home, database_file, move_into_database};
++use osq_kernel_storage::{
++    BackupRule, ChangeState, StateRecord, back_up_state, backup_folder, day_of,
++};
++
++/// A day in the middle of 2026, by how many days later it is.
++fn day(later: u64) -> SystemTime {
++    UNIX_EPOCH + Duration::from_secs(1_782_000_000 + later * 86_400)
++}
++
++/// The names in `folder`, sorted.
++fn names(folder: &Path) -> Vec<String> {
++    let mut names: Vec<String> = fs::read_dir(folder)
++        .expect("read the folder")
++        .map(|entry| {
++            let name = entry.expect("read the entry").file_name();
++            name.to_string_lossy().into_owned()
++        })
++        .collect();
++    names.sort();
++    names
++}
++
++/// A project with one change, its state in the database `id`.
++fn project(home: &Path, id: &str) -> (PathBuf, ChangeState) {
++    let root = home.join("project");
++    let change = root.join("openspec/changes/001-a");
++    fs::create_dir_all(change.join(".run/done")).expect("create the change");
++    fs::write(change.join(".run/approved"), "first").expect("approve the change");
++    move_into_database(home, &root, id);
++    (root, ChangeState::at(&change))
++}
++
++/// The rule that keeps `keep` backups in `folder`.
++fn rule(folder: Option<PathBuf>, keep: usize) -> BackupRule {
++    BackupRule { folder, keep }
++}
++
++/// Proves which days get a backup and which backups stay.
++///
++/// Covers: rust-storage/a-backup-a-day
++#[test]
++fn backup_a_day() {
++    at_home("backup_a_day", |home| {
++        let (root, state) = project(home, "daily");
++        let rule = rule(None, 2);
++        let folder = home.join(".osq/projects/daily/backups");
++        assert_eq!(backup_folder(&root, &rule), Some(folder.clone()));
++        let back_up = |later| back_up_state(&root, &rule, day(later)).expect("back up");
++        assert_eq!(day_of(day(0)), "2026-06-21");
++        let first = folder.join("2026-06-21.db");
++        assert_eq!(back_up(0), Some(first.clone()));
++        assert_eq!(names(&folder), ["2026-06-21.db"]);
++
++        state.write(StateRecord::Approval, "second").expect("write");
++        assert_eq!(back_up(0), None, "one a day");
++        assert_eq!(back_up(1), Some(folder.join("2026-06-22.db")));
++        assert_eq!(back_up(2), None, "nothing changed");
++
++        fs::write(folder.join("0000-notes.db"), "kept").expect("write another file");
++        state.write(StateRecord::Approval, "third").expect("write");
++        assert_eq!(back_up(3), Some(folder.join("2026-06-24.db")));
++        assert_eq!(
++            names(&folder),
++            ["0000-notes.db", "2026-06-22.db", "2026-06-24.db"],
++            "the oldest one goes"
++        );
++    });
++}
++
++/// Proves a backup put in place of the database gives the state of its day.
++///
++/// Covers: rust-storage/a-backup-put-back
++#[test]
++fn backup_put_back() {
++    if let Some(home) = std::env::var_os("OSQ_TEST_RESTORED") {
++        let root = Path::new(&home).join("project");
++        let state = ChangeState::at(&root.join("openspec/changes/001-a"));
++        assert_eq!(state.read(StateRecord::Approval).as_deref(), Some("first"));
++        state.write(StateRecord::Approval, "again").expect("write");
++        assert_eq!(state.read(StateRecord::Approval).as_deref(), Some("again"));
++        return;
++    }
++    at_home("backup_put_back", |home| {
++        let (root, state) = project(home, "restored");
++        let elsewhere = home.join("disk");
++        let rule = rule(Some(elsewhere.clone()), 5);
++        let backup = back_up_state(&root, &rule, day(0)).expect("back up");
++        let expected = elsewhere.join("restored/2026-06-21.db");
++        assert_eq!(backup, Some(expected.clone()));
++        state.write(StateRecord::Approval, "second").expect("write");
++
++        let file = database_file(home, "restored");
++        for end in ["db-wal", "db-shm"] {
++            let _ = fs::remove_file(file.with_extension(end));
++        }
++        fs::copy(&expected, &file).expect("put the backup back");
++        let run = std::process::Command::new(std::env::current_exe().expect("a test binary"))
++            .args(["--exact", "backup_put_back"])
++            .env("OSQ_TEST_RESTORED", home)
++            .output()
++            .expect("read the project with the backup");
++        let text = String::from_utf8_lossy(&run.stdout);
++        assert!(run.status.success(), "{text}");
++    });
++}
++
++/// Proves a project of files has no backup, and a failure leaves none.
++///
++/// Covers: rust-storage/no-backup
++#[test]
++fn no_backup() {
++    at_home("no_backup", |home| {
++        let files = home.join("files");
++        fs::create_dir_all(files.join("openspec")).expect("create a project of files");
++        let next_to_it = rule(None, 5);
++        assert_eq!(backup_folder(&files, &next_to_it), None);
++        assert_eq!(
++            back_up_state(&files, &next_to_it, day(0)).expect("no error"),
++            None
++        );
++
++        let (root, _) = project(home, "failing");
++        fs::write(home.join("file"), "").expect("write a file");
++        let in_a_file = rule(Some(home.join("file")), 5);
++        back_up_state(&root, &in_a_file, day(0)).expect_err("a file holds no backup");
++
++        let elsewhere = home.join("elsewhere");
++        let folder = elsewhere.join("failing");
++        let taken = folder.join(format!("unfinished-{}", std::process::id()));
++        fs::create_dir_all(&folder).expect("create the folder");
++        fs::write(&taken, "something else").expect("write in the way");
++        let elsewhere = rule(Some(elsewhere), 5);
++        back_up_state(&root, &elsewhere, day(0)).expect_err("a file is in the way");
++        assert_eq!(names(&folder), Vec::<String>::new(), "nothing is left");
++        back_up_state(&root, &elsewhere, day(0)).expect("the next one works");
++        assert_eq!(names(&folder), ["2026-06-21.db"]);
++    });
++}
+diff --git a/crates/kernel/storage/tests/state_database.rs b/crates/kernel/storage/tests/state_database.rs
+index 43c3f2f27..e9f378dca 100644
+--- a/crates/kernel/storage/tests/state_database.rs
++++ b/crates/kernel/storage/tests/state_database.rs
+@@ -350,8 +350,9 @@ fn unusable_database() {
+                 .expect_err("no such database")
+                 .to_string(),
+             format!(
+-                "this project's database is missing: {}\nPut it there, or a backup of it.",
+-                file.display()
++                "this project's database is missing: {}\nBackups are in {}, or in the state.backupDir of osq.toml. To go back to one, stop osq, remove osq.db-wal and osq.db-shm, and copy the backup to osq.db.",
++                file.display(),
++                file.with_file_name("backups").display()
+             )
+         );
+         assert!(!file.exists(), "and none is made");
+diff --git a/crates/kernel/storage/tests/state_door.rs b/crates/kernel/storage/tests/state_door.rs
+index 5c313df1e..03df57a4d 100644
+--- a/crates/kernel/storage/tests/state_door.rs
++++ b/crates/kernel/storage/tests/state_door.rs
+@@ -4,8 +4,9 @@ use std::fs;
+ use std::path::{Path, PathBuf};
+ 
+ /// The files that may name `std::fs`, each with its reason.
+-const EXPECTED: [(&str, &str); 28] = [
++const EXPECTED: [(&str, &str); 29] = [
+     ("files.rs", "osq's state"),
++    ("files/backup.rs", "copies of the database"),
+     ("files/database.rs", "the database file"),
+     ("model/labels.rs", "the read model's own files"),
+     ("model/mod.rs", "the read model's own files"),

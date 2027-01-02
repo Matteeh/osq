@@ -7,7 +7,10 @@ use osq_kernel_config::VcsConfig;
 
 /// Expands a leading `~` in `root` to `home`, as TypeScript's `expandHome`
 /// does: only `~` alone and a `~/` prefix expand.
-fn expand_home(root: &str, home: &Path) -> PathBuf {
+///
+/// Implements: rust-vcs/stacked-approvals-folder
+#[must_use]
+pub fn expand_home(root: &str, home: &Path) -> PathBuf {
     if root == "~" {
         return home.to_path_buf();
     }

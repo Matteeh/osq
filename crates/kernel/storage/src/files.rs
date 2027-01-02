@@ -5,6 +5,8 @@
 //! keeps it there (ADR 035); any other project, and any other path, is plain
 //! files.
 
+/// Copies of the database.
+mod backup;
 /// The database that keeps a project's state.
 mod database;
 /// Telling a path of osq's state from any other.
@@ -19,6 +21,7 @@ use std::time::SystemTime;
 use osq_kernel_specs::FileMemo;
 
 use crate::write::{append_line, write_durable};
+pub use backup::{BackupRule, back_up_state, backup_folder, day_of};
 pub(crate) use database::Database;
 pub(crate) use place::is_working;
 use place::{Place, place_of};

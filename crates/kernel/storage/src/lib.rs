@@ -13,7 +13,8 @@ pub mod state;
 pub mod write;
 
 pub use files::{
-    check_state, folder_of_state, is_state_in_database, state_in_database, state_wake_folder,
+    BackupRule, back_up_state, backup_folder, check_state, day_of, folder_of_state,
+    is_state_in_database, state_in_database, state_wake_folder,
 };
 pub use model::{
     TaskOutcome, TrialLabels, build_read_model, read_trial_labels, replace_read_model,
